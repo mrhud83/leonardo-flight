@@ -137,4 +137,73 @@ for i in rng.choice(np.arange(34,len(q)-4),26,replace=False):
     p=q[i]+[terrace.X0,terrace.Z0]; o=rng.uniform(-1.1,1.1); a=np.arctan2(d[i][0],d[i][1])+(np.pi if rng.random()<.5 else 0); one(p[0]-d[i][1]*o,p[1]+d[i][0]*o,a+rng.uniform(-.3,.3))
 i=70; put('mule',*(q[i]+[terrace.X0,terrace.Z0]),np.arctan2(d[i][0],d[i][1]))
 crowd(LineString([(-251,612),(-258,626),(-264,640),(-268,662)]).buffer(2.6),34,.4)
+
+# ---- what makes the town read as lived in from the air (sites by rule, all estimated)
+vn_=lambda x,z: .5+.5*np.sin(x*.043+1.3*np.sin(z*.031))*np.sin(z*.057+x*.011)
+rng=np.random.default_rng(414); core=P['core']; ring_in=ring.buffer(-14); town=ring_in.difference(river.buffer(16)); courts=shapely.STRtree([c['g'] if isinstance(c,dict) else c for c in P['courts']]) if P['courts'] else None
+incourt=lambda x,z: courts is not None and len(courts.query(Point(x,z),predicate='intersects'))>0
+dens=lambda x,z: np.exp(-(((x+110)/520)**2+((z-190)/430)**2))
+def housed(x,z,r): return len(S.query(Point(x,z).buffer(r),predicate='intersects'))
+k=t=0
+while k<2300 and t<400000:        # walkers and small knots of people in every street, thicker towards the market
+    t+=1; x,z=rng.uniform(-1250,1150),rng.uniform(-1050,950)
+    if rng.random()>dens(x,z)+.05 or not town.contains(Point(x,z)) or not free(x,z,.7) or incourt(x,z) or not housed(x,z,5.5): continue
+    m=1 if rng.random()<.55 else rng.integers(2,5); a0=rng.uniform(0,6.283)
+    for i in range(m):
+        xx,zz=(x+.5*m*.4*np.sin(i*6.283/m),z+.5*m*.4*np.cos(i*6.283/m)) if m>1 else (x,z)
+        if free(xx,zz,.3): one(xx,zz,a0+(i*6.283/m+np.pi if m>1 else 0)); k+=1
+def scatter(kind,n,ok,turn=None,c=(1,1,1),gap=14,seen=None,tries=60000):
+    seen=[] if seen is None else seen; k=t=0
+    while k<n and t<tries:
+        t+=1; x,z=rng.uniform(-1300,1200),rng.uniform(-1100,1150)
+        if not ok(x,z) or any((x-a)**2+(z-b)**2<gap*gap for a,b in seen): continue
+        seen.append((x,z)); put(kind,x,z,rng.uniform(0,6.283) if turn is None else turn(x,z),1,c() if callable(c) else c); k+=1
+    return seen
+inside=lambda x,z: town.contains(Point(x,z))
+st=scatter('cart',46,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,1.9) and not incourt(x,z) and housed(x,z,7)>0,gap=45)
+scatter('mule',44,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,1.3) and not incourt(x,z) and housed(x,z,6)>0,gap=30,seen=st)
+scatter('dryline',150,lambda x,z: inside(x,z) and free(x,z,5.3) and housed(x,z,26)>0,gap=17)
+scatter('wood',26,lambda x,z: rng.random()<dens(x,z)+.15 and inside(x,z) and free(x,z,2.2) and housed(x,z,7)>0,gap=60)
+scatter('barrels',40,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,1.2) and housed(x,z,4)>0,gap=30)
+awn=lambda: np.array([(.80,.75,.64),(.76,.70,.56),(.70,.60,.42),(.62,.34,.22),(.55,.56,.60)][rng.choice(5,p=[.4,.3,.2,.07,.03])])*1.35
+scatter('stall',70,lambda x,z: rng.random()<dens(x,z)*1.2 and inside(x,z) and free(x,z,1.7) and not incourt(x,z) and housed(x,z,4.0)>0,c=awn,gap=16)
+# the banks. Points every 5 m along both shores between the two weirs and some way beyond, with the way out of the water
+from shapely.ops import substring
+edge=[]; E_=river.exterior.intersection(box(-1500,-300,1500,1050)); E_=[g for g in (E_.geoms if hasattr(E_,'geoms') else [E_]) if g.length>60]
+for g in E_:
+    for d in np.arange(0,g.length,5.0):
+        p=g.interpolate(d); q=g.interpolate(min(d+3,g.length)); p0=g.interpolate(max(0,d-3)); v=np.array([q.x-p0.x,q.y-p0.y]); v/=np.hypot(*v)+1e-9; n=np.array([v[1],-v[0]]); n=n if not river.contains(Point(p.x+n[0]*2,p.y+n[1]*2)) else -n; edge.append((p.x,p.y,n[0],n[1]))
+pool=lambda x: 45.0 if x>900 else 41.8 if x>-915 else 38.0
+edge=[e for e in edge if len(S.query(Point(e[0],e[1]).buffer(9),predicate='intersects'))==0 and all(np.hypot(e[0]-a,e[1]-b)>r for a,b,r in((-230,566,75),(-457,452,20),(-700,317,20),(220,768,20)))]
+bank=[[round(float(v),2) for v in e]+[pool(e[0])] for e in edge]; print('bank points',len(bank))
+used=[]
+def onbank(kind,n,off,turn,gap,c=(1,1,1),y=None,near=(-1300,1000)):
+    k=0
+    for i in rng.permutation(len(edge)):
+        if k>=n: break
+        x,z,nx,nz=edge[i]; o=rng.uniform(*off); xx,zz=x+nx*o,z+nz*o
+        if not near[0]<x<near[1] or any((xx-a)**2+(zz-b)**2<max(gap,g)**2 for a,b,g in used): continue
+        used.append((xx,zz,gap*.6)); put(kind,xx,zz,np.arctan2(nx,nz)+turn+rng.normal(0,.12),1,c() if callable(c) else c,y); k+=1; yield xx,zz,nx,nz
+hide=lambda: np.array([(.66,.48,.33),(.55,.38,.26),(.80,.74,.62),(.62,.10,.07),(.12,.17,.36)][rng.choice(5,p=[.35,.25,.25,.08,.07])])
+for x,z,nx,nz in onbank('steps',9,(9,11),np.pi,40): pass
+for x,z,nx,nz in onbank('boat_up',26,(2.6,4.2),np.pi/2,13): 
+    if rng.random()<.5: one(x+nx*2.2,z+nz*2.2,rng.uniform(0,6.28),'p_worker')
+for x,z,nx,nz in onbank('raft',9,(-2.6,-1.6),np.pi/2,16,y=0,near=(-850,850)): pass
+for x,z,nx,nz in onbank('rack',44,(6,12),np.pi/2,8.5,c=hide): 
+    if rng.random()<.35: one(x+nx*1.8,z+nz*1.8,rng.uniform(0,6.28),'p_worker')
+for x,z,nx,nz in onbank('vat',9,(12,16),0,14): one(x+1.2,z-.4,rng.uniform(0,6.28),'p_worker')
+for x,z,nx,nz in onbank('dryline',30,(11,17),np.pi/2,12): one(x+rng.uniform(-3,3),z+1.0,rng.uniform(0,6.28),'p_woman')
+for x,z,nx,nz in onbank('p_sit',60,(.5,1.4),np.pi,3.2): pass          # washerwomen at the water
+for i in range(34):                                                    # boats at their moorings and at work, sand diggers in the shallows
+    x,z,nx,nz=edge[rng.integers(len(edge))]
+    if not -850<x<850: continue
+    o=-rng.uniform(1.8,5.5) if rng.random()<.7 else -rng.uniform(9,26); xx,zz=x+nx*o,z+nz*o
+    if not river.contains(Point(xx,zz).buffer(1.6)): continue
+    put('boat' if rng.random()<.6 else 'boat_sand',xx,zz,np.arctan2(nx,nz)+np.pi/2+rng.normal(0,.2),1,(1,1,1),0.0)
+    if rng.random()<.6: one(xx,zz,rng.uniform(0,6.28),'p_worker',.38)
+for i in range(1500):
+    x,z,nx,nz=edge[rng.integers(len(edge))]; o=abs(rng.normal(0,1))*4.2-.35
+    if vn_(x,z)<.42 and o<6: continue
+    put('reed',x+nx*o+rng.normal(0,1.6)*-nz,z+nz*o+rng.normal(0,1.6)*nx,rng.uniform(0,6.28),rng.uniform(.45,1.15))
+json.dump(bank,open(OUT+'bank.json','w'),separators=(',',':'))
 L={k:sorted(v) for k,v in L.items()}; json.dump(dict(inst=L,birds=B,smoke=[]),open(OUT+'life.json','w'),separators=(',',':')); print({k:len(v) for k,v in L.items()}, 'people',sum(len(v) for k,v in L.items() if k.startswith('p_')))

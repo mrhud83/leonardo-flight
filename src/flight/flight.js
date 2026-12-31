@@ -30,7 +30,7 @@ export const TUNING = {
   tailPitch: 0.30, tailYaw: 0.28,   // rad
   structDamp: 0.05,                 // modal damping ratio of wood and lashings
   CdAbody: 0.17, CdArig: 0.05,      // frontal drag areas: prone pilot with frame; ropes and posts, m^2
-  sideArea: 0.55, topArea: 0.55, finGain: 2.6, tailGain: 5.5,
+  sideArea: 0.55, topArea: 0.55, finGain: 2.6, tailGain: 1,
   staticMargin: 0.030,              // m, neutral point behind the centre of mass
   addedMass: 0.85, twistDamp: 1, luff: 2.0, luffAt: 0.05,
   carry: 0.7                        // share of the inner circulation that crosses the open middle
@@ -51,7 +51,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
   const Z = [new Float64Array(NT), new Float64Array(NT)], Zd = [new Float64Array(NT), new Float64Array(NT)];
   const gam = new Float64Array(N2), vi = new Float64Array(N2), w1 = new Float64Array(N2), w2 = new Float64Array(N2), sep = new Float64Array(N2).fill(1), cam = new Float64Array(N2), adl = new Float64Array(N2);
   const fn = new Float64Array(N2), mt = new Float64Array(N2), aoa = new Float64Array(N2), qdyn = new Float64Array(N2), tacc = new Float64Array(N2), loadS = new Float64Array(N2);
-  const act = { lat: 0, latV: 0, fore: 0, foreV: 0, twist: 0, tailP: 0, tailY: 0, e: 0, phase: 0, hz: 0, feather: 0, want: 0, hard: 0, fatigue: 1, cmd: { lat: 0, fore: 0, twist: 0, tailP: 0, tailY: 0 } };
+  const act = { lat: 0, latV: 0, fore: 0, foreV: 0, twist: 0, tailP: 0, tailY: 0, tailG: 0, e: 0, phase: 0, hz: 0, feather: 0, want: 0, hard: 0, fatigue: 1, cmd: { lat: 0, fore: 0, twist: 0, tailP: 0, tailY: 0 } };
   const trim = { inc: 0, cgz: 0, tail: 0, theta: 0, gamma: 0.13, V: 12.2, M0: 1000, sag: 0, theta0: 0 };
   const wind = { a: new Float64Array(12), b: new Float64Array(12), now: new Float64Array(12) };  // centre, right tip, left tip, tail (world)
   const env = { rho: 1.2, ground: 0, agl: 100, ge: 1, lift: 0, gx: 0, gz: 0, px: 0, pz: 0 };
@@ -170,7 +170,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
 
     // tail: low aspect-ratio cloth; the wing's downwash reaches it after the travel time
     const t = M.tail, Vz = max(4, -(Vo[2] - wC[2])); tailW += (1.55 * wIn - tailW) * (1 - exp(-h * Vz / t.zc));
-    const tp = clamp(trim.tail + act.tailP * T.tailPitch, -0.35, 0.35), ctp = cos(tp), stp = sin(tp), yw = act.tailY * T.tailYaw, cty = cos(yw), sty = sin(yw);   // tp > 0 = tip up
+    const tp = tailAngle(), ctp = cos(tp), stp = sin(tp), yw = act.tailY * T.tailYaw, cty = cos(yw), sty = sin(yw);   // tp > 0 = tip up
     const KP = PI / 2 * t.AR * T.tailGain, KV = PI * 0.9; let tl = 0;
     for (const p of t.st) {
       const dz = p.z - t.z0, x = p.x + dz * sty, y = p.y + dz * stp, z = t.z0 + dz * ctp * cty;
@@ -190,17 +190,19 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
   }
 
   // ---- skids, wing tips and tail on the ground -------------------------------
-  const gear = [[-0.3, M.skidY, -0.35], [0.3, M.skidY, -0.35], [-0.2, M.skidY, 0.55], [0.2, M.skidY, 0.55], [0, -0.32, 2.2], [1, 0, 0], [-1, 0, 0]];
+  const gear = [[-0.3, M.skidY, -0.35], [0.3, M.skidY, -0.35], [-0.2, M.skidY, 0.55], [0.2, M.skidY, 0.55], [0, 0, 0], [1, 0, 0], [-1, 0, 0]];      // two skids, tail edge, wing tips
+  const tailAngle = () => clamp(trim.tail * (1 - act.tailG) + act.tailP * T.tailPitch * (1 - 0.7 * act.tailG), -0.35, 0.35);   // on the ground the pilot hauls the tail up clear of the grass
   const gv = new Float64Array(3), gw = new Float64Array(3), gf = new Float64Array(3);
   function contact(h) {
     Fc.fill(0); Tc.fill(0); grounded = 0; if (env.agl > M.half + 4) return; let pw = 0;
     for (let k = 0; k < 7; k++) {
       const g = gear[k];
+      if (k === 4) { const a = tailAngle(), e = M.tail.edge, dy = e[1] - M.tail.hinge[1], dz = e[2] - M.tail.hinge[2]; g[1] = M.tail.hinge[1] + dy * cos(a) + dz * sin(a); g[2] = M.tail.hinge[2] - dy * sin(a) + dz * cos(a); }
       if (k > 4) { const s = k - 5, sg = s ? -1 : 1; let w = M.y0[n - 1] - hy0; for (let b = 0; b < NB; b++) w += M.bend[b].tip * Q[s][b + 1]; g[0] = sg * (cos(Q[s][0]) * M.half - sin(Q[s][0]) * w); g[1] = hy0 + sin(Q[s][0]) * M.half + cos(Q[s][0]) * w; g[2] = 0.2; }
       const x = g[0] - cg[0], y = g[1] - cg[1], z = g[2] - cg[2], wx = com[0] + R[0] * x + R[1] * y + R[2] * z, wy = com[1] + R[3] * x + R[4] * y + R[5] * z, wz = com[2] + R[6] * x + R[7] * y + R[8] * z;
       const pen = env.ground + env.gx * (wx - env.px) + env.gz * (wz - env.pz) - wy; if (pen <= 0) continue;
       gv[0] = om[1] * z - om[2] * y; gv[1] = om[2] * x - om[0] * z; gv[2] = om[0] * y - om[1] * x; toWorld(gv, gw); gw[0] += vel[0]; gw[1] += vel[1]; gw[2] += vel[2];
-      const Kc = k < 4 ? 9000 : 1500, C = k < 4 ? 900 : 180, nf = clamp(Kc * min(pen, 0.6) - C * gw[1], 0, 5000), sp = sqrt(gw[0] ** 2 + gw[2] ** 2) + 0.15, mu = k < 4 ? 0.16 : 0.10;
+      const Kc = k < 4 ? 22000 : 1500, C = k < 4 ? 1300 : 180, nf = clamp(Kc * min(pen, 0.6) - C * gw[1], 0, 5000), sp = sqrt(gw[0] ** 2 + gw[2] ** 2) + 0.15, mu = k < 4 ? 0.16 : 0.10;
       gf[0] = -mu * nf * gw[0] / sp; gf[1] = nf; gf[2] = -mu * nf * gw[2] / sp; toBody(gf, gv);
       Fc[0] += gf[0]; Fc[1] += gf[1]; Fc[2] += gf[2]; Tc[0] += y * gv[2] - z * gv[1]; Tc[1] += z * gv[0] - x * gv[2]; Tc[2] += x * gv[1] - y * gv[0];
       pw += gf[0] * gw[0] + gf[1] * gw[1] + gf[2] * gw[2]; if (k < 4) grounded = 1;
@@ -284,7 +286,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
   const slide = (k, v, tgt, w, h) => { act[v] += h * (w * w * (tgt - act[k]) - 2 * w * act[v]) / (1 + 2 * w * h); act[k] += h * act[v]; };
   function sub(h) {
     const c = act.cmd; slide('lat', 'latV', c.lat, 9, h); slide('fore', 'foreV', c.fore, 9, h);     // a body sliding on its cradle
-    const kr = 1 - exp(-h / 0.08); act.twist += (c.twist - act.twist) * kr; act.tailP += (c.tailP - act.tailP) * kr; act.tailY += (c.tailY - act.tailY) * kr;
+    const kr = 1 - exp(-h / 0.08); act.twist += (c.twist - act.twist) * kr; act.tailP += (c.tailP - act.tailP) * kr; act.tailY += (c.tailY - act.tailY) * kr; act.tailG += ((grounded ? 1 : 0) - act.tailG) * (1 - exp(-h / 0.25)); if (act.tailG < 1e-4) act.tailG = 0;
     rotFromQ(); massProps();
     const lx = Lb[0], ly = Lb[1], lz = Lb[2] - relMomentum();
     om[0] = Ii[0] * lx + Ii[1] * ly + Ii[2] * lz; om[1] = Ii[3] * lx + Ii[4] * ly + Ii[5] * lz; om[2] = Ii[6] * lx + Ii[7] * ly + Ii[8] * lz;
@@ -328,7 +330,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
 
   // trim: incidence that carries the weight at V, balance point a set margin ahead of the neutral point, tail angle that zeroes the moment
   function solveTrim(V) {
-    for (const k of ['lat', 'latV', 'fore', 'foreV', 'twist', 'tailP', 'tailY', 'e', 'want', 'feather']) act[k] = 0; for (const k in act.cmd) act.cmd[k] = 0;
+    for (const k of ['lat', 'latV', 'fore', 'foreV', 'twist', 'tailP', 'tailY', 'tailG', 'e', 'want', 'feather']) act[k] = 0; for (const k in act.cmd) act.cmd[k] = 0;
     trim.sag = 0; env.rho = density(150); env.ge = 1; addedMass(); trim.V = V; let a = 0.05, g = 0.13; const S = 0.5 * env.rho * gain * V * V * M.area, run = (alpha, secs = 0.3) => tunnel({ V, alpha, secs, keep: true }); clearFlow(); run(a, 0.8);
     for (let k = 0; k < 4; k++) {
       for (let it = 0; it < (k < 3 ? 5 : 8); it++) { const r = run(a); a += clamp((M.mass * G * cos(g) - r.L) / (S * 3.9), -0.06, 0.06); g = atan2(r.D, r.L); trim.tail = clamp(trim.tail - r.M[0] / 620, -0.3, 0.3); }
@@ -372,7 +374,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
     let d = 0; for (let i = 0; i < 4; i++) d += o[L.quat + i] * q[i]; const sg = d < 0 ? -1 : 1; for (let i = 0; i < 4; i++) o[L.quat + i] = sg * q[i];
     toBody(wind.now, wC); toBody(vel, vb); const ax = vb[0] - wC[0], ay = vb[1] - wC[1], az = vb[2] - wC[2], V = sqrt(ax * ax + ay * ay + az * az);
     for (let i = 0; i < 3; i++) { o[L.vel + i] = vel[i]; o[L.om + i] = om[i]; o[L.fa + i] = acc[i] - (-G * R[3 + i]); o[L.al + i] = alp[i]; o[L.sm + i] = fAcc[i]; o[L.wind + i] = wind.now[i]; o[L.cg + i] = cg[i]; }
-    o[L.lat] = act.lat; o[L.fore] = act.fore; o[L.tailP] = clamp(trim.tail + act.tailP * T.tailPitch, -0.35, 0.35); o[L.tailY] = act.tailY * T.tailYaw; o[L.phase] = act.phase; o[L.flap] = act.e * mix(0.65, 1, act.hard); o[L.hz] = act.hz; o[L.legs] = legW;
+    o[L.lat] = act.lat; o[L.fore] = act.fore; o[L.tailP] = tailAngle(); o[L.tailY] = act.tailY * T.tailYaw; o[L.phase] = act.phase; o[L.flap] = act.e * mix(0.65, 1, act.hard); o[L.hz] = act.hz; o[L.legs] = legW;
     o[L.V] = V; o[L.alpha] = V > 0.5 ? atan2(-ay, -az) : 0; o[L.beta] = V > 0.5 ? Math.asin(clamp(ax / V, -1, 1)) : 0; o[L.agl] = env.agl; o[L.stall] = stall; o[L.ropeR] = ropeR; o[L.ropeL] = ropeL; o[L.creak] = crk; o[L.gust] = gust; o[L.ground] = grounded; o[L.stam] = pilot.s.stam; o[L.avoid] = pilot.s.danger; o[L.tailLoad] = tailLoad;
     for (let s = 0; s < 2; s++) { const k = L.wing + s * L.ws, b = L.slow + s * L.ss; o[k] = Q[s][0]; o[k + 1] = Qd[s][0]; o[k + 2] = tipBend(s); o[k + 3] = tipTwist(s) + (s ? 1 : -1) * act.twist * T.twistTip + act.feather + wash(1);
       for (let i = 0; i < K8; i++) { let w = 0, t = 0; for (let a = 0; a < NB; a++) w += M.bend[a].st[i] * Q[s][a + 1]; for (let a = 0; a < NT; a++) t += M.tors[a].st[i] * Z[s][a];
@@ -405,7 +407,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
     com[0] = p.x ?? p[0] ?? 0; com[2] = p.z ?? p[2] ?? 0; const y = p.y ?? p[1];
     const th = sp.grounded ? 0.03 : trim.theta, cy = cos(h / 2), sy = -sin(h / 2), cx = cos(th / 2), sx = sin(th / 2);
     q[0] = cy * sx; q[1] = sy * cx; q[2] = -sy * sx; q[3] = cy * cx; if (sp.quat) { q[0] = sp.quat.x; q[1] = sp.quat.y; q[2] = sp.quat.z; q[3] = sp.quat.w; } rotFromQ();
-    for (const k of ['lat', 'latV', 'fore', 'foreV', 'twist', 'tailP', 'tailY', 'e', 'phase', 'feather', 'want', 'hard']) act[k] = 0; for (const k in act.cmd) act.cmd[k] = 0;
+    for (const k of ['lat', 'latV', 'fore', 'foreV', 'twist', 'tailP', 'tailY', 'tailG', 'e', 'phase', 'feather', 'want', 'hard']) act[k] = 0; for (const k in act.cmd) act.cmd[k] = 0;
     om.fill(0); Lb.fill(0); clearFlow(); pilot.reset(); env.lift = 0; acc.fill(0); alp.fill(0); fAcc.fill(0); ropeR = ropeL = crk = gust = 0; massProps();
     com[1] = sp.grounded ? heightAt(com[0], com[2]) - M.skidY + cg[1] : (y ?? heightAt(com[0], com[2]) + 120);
     const g = trim.gamma, v = sp.grounded ? 0 : V; vel[0] = sin(h) * v * cos(g); vel[1] = -v * sin(g); vel[2] = -cos(h) * v * cos(g);

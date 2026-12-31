@@ -97,7 +97,7 @@ export function buildModel(rig, over = {}) {
   for (let k = 0; k < 3; k++) { const N = 6; let S = 0, x = 0, yy = 0, z = 0, side = 0;
     for (let j = 0; j < N; j++) { const t = (k + (j + .5) / N) / 3, lo = R.tailSurface(8, t), hi = R.tailSurface(5, t), dz = R.TAIL.length / 3 / N, w = Math.max(lo[0], hi[0]); S += w * dz; x += w * .45 * w * dz; yy += (lo[1] * .5 + hi[1] * .5) * w * dz; z += lo[2] * w * dz; side += Math.abs(hi[1] - lo[1]) * dz; wmax = Math.max(wmax, w); }
     for (const sgn of [-1, 1]) tail.st.push({ x: sgn * x / S, y: yy / S, z: z / S, S, sgn, q: (k + .5) / 3 }); tail.area += 2 * S; tail.side += side; zc += 2 * S * z / S; }
-  tail.zc = zc / tail.area; tail.AR = (2 * wmax) ** 2 / tail.area;
+  tail.edge = R.TAIL.low[R.TAIL.low.length - 1]; tail.zc = zc / tail.area; tail.AR = (2 * wmax) ** 2 / tail.area;
   const pil = R.MASS.parts.find(p => p.id === 'pilot'), wing = R.MASS.parts.find(p => /wing/.test(p.id));
   const lumps = R.MASS.parts.filter(p => p !== pil && p !== wing && p !== tp).map(p => ({ m: p.mass, c: p.c })); lumps.push({ m: inner, c: [0, 0.2, -0.4] });
   return { X, n, x0, half, y, dy, c, zLE, zEA, zCG, ea, m, It, r, y0, slope0, inc0, camb, bend, tors, A, Ac, tail, lumps, pilot: { m: pil.mass, c: pil.c, size: [0.42, 0.24, 1.65], shift: R.PILOT.shift }, J,

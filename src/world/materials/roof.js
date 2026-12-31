@@ -14,7 +14,9 @@ void tilePhoto(float cell, vec2 q, vec4 g, float flip, out vec3 c, out vec2 n, o
   float m=max(length(gg.xy*vec2(2048.0,3072.0)),length(gg.zw*vec2(2048.0,3072.0))); float lim=m>48.0?48.0/m:1.0; gg*=lim;     // stay inside the cell at the small mips
   vec3 p=vec3((id+uv)*cs,0.0); c=textureGrad(tKC,p,gg.xy,gg.zw).rgb; vec4 d=textureGrad(tKD,p,gg.xy,gg.zw); n=(d.xy*2.0-1.0)*vec2(flip,1.0); r=d.z; }
 struct RoofTone { vec3 tint; float age; float patchy; float fresh; float north; };
-vec3 houseClay(uint seed){ uint h=fHash(seed,733u,5u); float a=fByte(h,0); vec3 c=mix(vec3(1.10,0.92,0.80),vec3(1.04,1.03,0.90),fByte(h,1)); if(a<0.16) c=vec3(1.06,1.13,1.08); else if(a>0.84) c=vec3(0.88,0.82,0.80); return c*mix(0.84,1.14,fByte(h,2)); }
+vec3 houseClay(uint seed){ uint h=fHash(seed,733u,5u); float a=fByte(h,0), b=fByte(h,1); vec3 c=mix(vec3(1.10,0.92,0.80),vec3(1.02,1.02,0.92),b);          // each house its own clay and age: terracotta
+  if(a<0.17) c=mix(vec3(1.24,1.36,1.24),vec3(1.38,1.58,1.46),b); else if(a<0.38) c=mix(vec3(0.60,0.62,0.66),vec3(0.80,0.74,0.72),b);                      // pale straw; dark brown
+  else if(a<0.55) c=mix(vec3(0.84,1.10,1.22),vec3(1.02,1.28,1.40),b); else if(a>0.90) c=vec3(1.26,1.02,0.90); return c*mix(0.84,1.14,fByte(h,2)); }      // grey with lichen; newly laid
 // town-scale and roof-scale variation: each roof has its own clay and age, with repaired patches of newer tile
 RoofTone roofTone(uint seed, float age, vec2 uv, vec3 Nw){ RoofTone t; uint h=fHash(seed,401u,9u), g=fHash(seed,402u,11u);
   t.tint=mix(vec3(0.93,0.99,1.04),vec3(1.10,1.0,0.90),fByte(h,0))*mix(0.70,1.24,fByte(h,1)*0.6+fByte(g,1)*0.4); if(fByte(h,2)<0.18) t.tint*=vec3(0.98,1.06,1.10); 
@@ -48,6 +50,15 @@ layout(location=0) out vec4 outColor;
 ${surfGLSL}
 ${latticeGLSL}
 ${roofColourGLSL}
+// a tiled roof whose rows are only a few pixels wide: sunlit flank, shaded flank, the shadow each row throws on the next, the dark pan between, averaged over the pixel.
+// returns the light on the roof (what dot(N,L) would be), how much sky it sees, and the share of pan in the pixel
+vec3 rowsAt(Lat l, vec2 p, vec2 foot, vec3 L){
+  float P=l.A.x, w=0.5*(l.A.w+l.B.x), R=l.B.y, z0=0.012, wide=clamp(foot.x*1.15,0.012,P), k=max(abs(L.x),1e-3), sl=L.z/k, reach=z0+sqrt(R*R+w*w*sl*sl), sg=L.x<0.0?-1.0:1.0; vec3 sum=vec3(0.0);
+  for(int i=0;i<6;i++){ float x=p.x+((float(i)+0.5)/6.0-0.5)*wide, c=floor(x/P+0.5); uint hc=fHash(l.seed,uint(int(c)),90001u); float d=x-(c+(fByte(hc,0)-0.5)*0.10)*P, q=clamp(d/w,-0.985,0.985); bool top=abs(d)<w; float h=sqrt(1.0-q*q);
+    vec3 n=top?normalize(vec3(q/w,0.0,h/R)):vec3(0.0,0.0,1.0); float z=top?z0+R*h:z0, far=top||d*sg>0.0?P-d*sg:-d*sg, sh=smoothstep(-0.014,0.014,z-(reach-sl*far)); if(!top&&d*sg<0.0) sh=smoothstep(-0.014,0.014,z-(reach+sl*d*sg)); float al=top?1.0:0.66;
+    sum+=vec3(max(dot(n,L),0.0)*sh*al,top?mix(0.62,1.0,h):0.34,al); }
+  sum/=6.0; uint h0=fHash(l.seed,uint(int(floor(p.x/P+0.5))),90001u); float y=fract((p.y-(fByte(h0,1)-0.5)*0.10-lWob(l,p.x))/l.A.y)*l.A.y, fy=clamp(foot.y,0.01,l.A.y);        // course steps: a line of shade, or of light, at every butt
+  float run=min(0.030*abs(L.y)/max(L.z,0.12),l.A.y*0.8), line=mix(1.0-smoothstep(run-fy*0.5,run+fy*0.5,L.y>0.0?l.A.y-y:y),run/l.A.y,smoothstep(0.45,0.9,fy/l.A.y)); sum.x*=L.y>0.0?1.0-0.85*line:1.0+min(0.55*line/max(L.z,0.25),0.9); return sum; }
 const float RW=${RIDGE.w}, RR=${RIDGE.R}, RL=${RIDGE.L}, TOP=0.128;
 // tiles over the ridge, the hips and the open gable edge
 float edgeHeight(Lat l, vec2 p, vec4 e, inout Tile t, float z){
@@ -63,7 +74,7 @@ void main(){
   Surface s=nibSurface(vP,N,cameraPosition); s.Ng=N;
   vec3 v=vec3(dot(V,M[0]),dot(V,M[1]),max(dot(V,N),0.06)), L=vec3(dot(uKeyDir,M[0]),dot(uKeyDir,M[1]),dot(uKeyDir,N));
   if(kind<3){
-    Lat l=latticeOf(kind,seed,age); Tile t; t.q=vec2(0.0); t.h=0u; t.c=0; t.r=0; vec2 p=vT; float rel=1.0-smoothstep(0.07,0.24,fw), z=0.0;
+    Lat l=latticeOf(kind,seed,age); Tile t; t.q=vec2(0.0); t.h=0u; t.c=0; t.r=0; vec2 p=vT; float rel=1.0-smoothstep(0.045,0.115,fw), z=0.0;
     vec4 ed=vec4(0.0); // how the edge distances change with p, from the derivatives of the interpolants
     mat2 J=mat2(g.x,g.y,g.z,g.w); float dj=J[0][0]*J[1][1]-J[1][0]*J[0][1]; vec2 ex=vec2(0.0),ey=vec2(0.0),ez=vec2(0.0);
     if(abs(dj)>1e-14&&min(min(e.x,e.y),e.z)<0.6){ mat2 I=inverse(J); ex=vec2(dFdx(e.x),dFdy(e.x))*I; ey=vec2(dFdx(e.y),dFdy(e.y))*I; ez=vec2(dFdx(e.z),dFdy(e.z))*I; }
@@ -98,11 +109,15 @@ void main(){
     vec4 eh=EDGE(p); float butt=t.part>0.5?(1.0-smoothstep(0.0,0.035,t.q.y))*rel:0.0; c=mix(c,vec3(0.200,0.118,0.078)*(0.75+0.5*mm.b)*tone.tint,butt);      // the sawn edge of the clay
     float mortar=t.part<0.5&&min(min(eh.x,eh.y),eh.z)<RW+0.05?1.0:0.0; c=mix(c,vec3(0.33,0.30,0.245)*(0.7+0.5*mm.b),mortar*(1.0-ag));
     // light
-    vec3 lt2=texture(tRoofSun,L.xy*0.5+0.5).rgb; float aoFar=lt2.g*0.62+0.30; float sv=lt2.r;
+    float aoFar=0.8, sv=1.0; vec3 Nfar=N;
+    if(rel<0.99){ vec2 foot=vec2(length(vec2(g.x,g.z)),length(vec2(g.y,g.w))); vec3 rw=rowsAt(l,p,foot,L); float D=rw.x, rake=1.0-sat(L.z);
+      // rows are never quite alike: streaks up the slope that stay as wide as a pixel or two at every distance
+      float lk=clamp(log2(max(foot.x,0.15)/0.30),0.0,4.0), k0=floor(lk); for(int i=0;i<2;i++){ float cw=l.A.x*exp2(k0+float(i)), wt=i==0?1.0-(lk-k0):lk-k0; uint h=fHash(seed+uint(i+int(k0))*31u,uint(int(floor(p.x/cw))),uint(int(floor(p.y/(cw*7.0)+fByte(fHash(seed,uint(int(floor(p.x/cw))),7u),0)*3.0)))); D*=1.0+wt*(fByte(h,1)-0.5)*(0.30+0.75*rake)*exp2(-1.1*(k0+float(i))); }
+      D=clamp(D,0.0,0.98); aoFar=rw.y; c*=mix(1.0,rw.z/0.86,(1.0-rel)); if(L.z>0.0&&L.z<0.995){ vec3 side=normalize(N-uKeyDir*L.z); Nfar=normalize(uKeyDir*D+side*sqrt(1.0-D*D)); } }
 #ifdef ROOF_SHADOW
     if(rel>0.02&&dist<140.0&&L.z>0.01){ float vis=1.0, st=0.0; vec2 dl=L.xy/L.z; float need=TOP-z; for(int i=1;i<=ROOF_SHADOW;i++){ float f=(float(i)-0.35)/float(ROOF_SHADOW); f*=f; float up=need*f+0.002; vec2 q=p+dl*need*f; if(length(dl*need*f)>1.4) break; Tile tq=t; float hz=H(l,q,EDGE(q),q-vT,tq); vis=min(vis,1.0-smoothstep(0.0,0.006+0.03*f,hz-(z+up))); if(vis<0.02) break; } sv=mix(sv,vis,rel); }
 #endif
-    nr.xy+=nd*0.9*(1.0-ag); nr=normalize(mix(vec3(0.0,0.0,1.0),nr,rel)); s.N=normalize(M*nr); s.sunVis=sv; s.ao=mix(aoFar,ao,rel); s.albedo=c; s.rough=clamp(mix(0.86,rr*0.35+0.58,1.0-ag),0.5,1.0); s.spec=0.035;
+    nr.xy+=nd*0.9*(1.0-ag); nr=normalize(nr); s.N=normalize(mix(Nfar,normalize(M*nr),rel)); s.sunVis=sv; s.ao=mix(aoFar,ao,rel); s.albedo=c; s.rough=clamp(mix(0.86,rr*0.35+0.58,1.0-ag),0.5,1.0); s.spec=0.035;
     if(rel>0.5) s.Ng=N;
   } else {
     int id=kind==3?L_METAL:kind==4?L_PLASTER_C:L_PAVING_BRICK; vec2 o=vec2(float(seed&255u),float(seed>>8u))*0.31; vec4 m=mask(vT+o,7.0); Tex t=surf2(id,vT+o,g,m.r,1.1,0.83); s.albedo=t.c*(0.75+0.5*m.g); 

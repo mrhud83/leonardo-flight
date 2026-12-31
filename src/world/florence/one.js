@@ -1,0 +1,69 @@
+// One material for every surface of the light landmark levels and the small parts: the numbers of materials/stone.js sit in a small table, each vertex names
+// its row. So a whole landmark, or a whole crowd, is one draw. Files come from tools/florence/lod.mjs.
+import * as THREE from 'three';
+import { surfGLSL, slot } from '../materials/surf.glsl.js';
+import { masonryGLSL } from '../materials/masonry.glsl.js';
+import { NAMED } from '../materials/stone.js';
+import { NAMES, CLAY } from './surfaces.js';
+import { MeshoptDecoder } from 'three/addons/meshopt_decoder.module.js';
+
+const W = 6;
+function table() {      // rows of 6 texels: layer, colour | block | jitter, tone, weather, normal | rough, spec, kind | second layer, amount | light through
+  const d = new Float32Array(NAMES.length * W * 4); NAMES.forEach((n, i) => { const s = NAMED[n], o = i * W * 4, roof = !s; const j = s?.j; let lay = 0, two = [0, 0]; try { if (s) { lay = slot(s.l); if (s.two && s.two[0] !== s.l) two = [slot(s.two[0]), s.two[1]]; } } catch { /* a layer that went away: plain colour */ }
+    d.set([lay, ...(s?.c ?? CLAY), ...(j ? j.slice(0, 4) : [0, 0, 0, 0]), j?.[4] ?? 0, s?.tone ?? 0, s?.w ?? 0, s?.nrm ?? 0.8, ...(s?.r ?? [0.85, 0]), s?.spec ?? 0.04, roof ? 1 : s.metal ? 2 : s.trans ? 3 : 0, two[0], two[1], s?.k ?? 1, i * 37 + 11, ...(s?.trans ?? [0, 0, 0]), s?.transMul ? 1 : 0], o); });
+  const t = new THREE.DataTexture(d, W, NAMES.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
+}
+const VERT = /* glsl */`
+in vec2 aMat;                               // row of the table, 1 = takes the colour of its instance
+out vec3 vP; out vec3 vN; out vec2 vT; out vec4 vC; flat out ivec2 vM;
+void main(){ vec4 p=vec4(position,1.0); vec3 nn=normal; vC=vec4(1.0); vM=ivec2(int(aMat.x+0.5),0);
+#if defined(USE_COLOR_ALPHA)
+  vC=vec4(color.rgb*2.0,color.a);
+#endif
+#ifdef USE_INSTANCING
+  p=instanceMatrix*p; nn=mat3(instanceMatrix)*nn; vM.y=gl_InstanceID;
+#endif
+#ifdef USE_INSTANCING_COLOR
+  if(aMat.y>0.5) vC.rgb*=instanceColor;
+#endif
+  vec4 w=modelMatrix*p; vN=normalize(mat3(modelMatrix)*nn); vP=w.xyz; vT=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
+const FRAG = /* glsl */`
+#include <nib_pars>
+in vec3 vP; in vec3 vN; in vec2 vT; in vec4 vC; flat in ivec2 vM;
+uniform sampler2D tSurf; uniform sampler2D tRoofSun;
+layout(location=0) out vec4 outColor;
+${surfGLSL}
+${masonryGLSL}
+void main(){
+  vec4 A=texelFetch(tSurf,ivec2(0,vM.x),0), J=texelFetch(tSurf,ivec2(1,vM.x),0), K=texelFetch(tSurf,ivec2(2,vM.x),0), R=texelFetch(tSurf,ivec2(3,vM.x),0), T2=texelFetch(tSurf,ivec2(4,vM.x),0), Tr=texelFetch(tSurf,ivec2(5,vM.x),0);
+  int kind=int(R.w+0.5), id=int(A.x+0.5); vec3 N=normalize(vN), V=normalize(cameraPosition-vP); if(kind==3&&!gl_FrontFacing) N=-N;
+  vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5); mat3 M=frameOf(N,vP,vT); Surface s=nibSurface(vP,N,cameraPosition);
+  vec2 wp=abs(N.y)>0.6?vP.xz:vec2(dot(vP.xz,vec2(M[0].x,M[0].z)),vP.y); vec4 m1=mask(wp,13.0), m2=mask(rot2(wp,0.7),4.7); float ao=vC.a, wear=sat((ao-0.35)*1.5); vec3 c, n=vec3(0.0,0.0,1.0);
+  if(kind==1){                               // tiles: rows running up the slope, each catching the low sun on one flank; finer than a pixel they give their measured mean
+    vec3 L=vec3(dot(uKeyDir,M[0]),dot(uKeyDir,M[1]),dot(uKeyDir,N)); vec3 far=texture(tRoofSun,L.xy*0.5+0.5).rgb; float u=vT.x/0.30, f=(fract(u)-0.5)*2.0, w=0.62, q=clamp(f/w,-1.0,1.0), roll=step(abs(f),w), rel=1.0-smoothstep(0.07,0.20,fw), cr=fract(vT.y/0.355);
+    uint h=fHash(uint(int(floor(u))),uint(int(floor(vT.y/0.355))),91u); float sh=fByte(h,0), pr=smoothstep(0.35,0.75,m1.g*0.6+m2.r*0.5); c=CLAY_*mix(0.62,1.38,mix(0.5,sh,1.0-smoothstep(0.12,0.36,fw)))*mix(vec3(0.94,1.05,1.12),vec3(0.52,0.70,0.80),pr*0.9)*mix(1.0,mix(0.34,1.0,roll),rel);
+    n=normalize(vec3(roll*q*1.25*rel,(cr<0.10?-0.55:0.06)*rel,1.0)); float up=L.z>0.01?L.x/L.z:0.0, shade=roll<0.5?1.0-smoothstep(0.15,0.75,abs(up)*0.6+(up*f<0.0?0.0:0.25)):1.0; s.sunVis=mix(far.r,shade,rel); s.ao=mix(far.g*0.62+0.30,mix(0.42,1.0,roll),rel)*ao; s.rough=0.86; s.spec=0.035; s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); outColor=litSurface(s,cameraPosition); return; }
+  vec2 q=vT; float tone=0.0, joint=0.0, cav=1.0; vec2 bn=vec2(0.0);
+  if(J.x>0.0){ Block bk=ashlar(vT,uint(T2.w+0.5),J.xy,K.x); Face fc=faceOf(bk,vT,J.z,J.w,fw); q=vT+fc.off; tone=fc.tone; joint=fc.joint; bn=fc.n; cav=fc.cav; }
+  Tex t=surf(id,q,g); c=A.yzw*pat(id,t,T2.z)*(1.0+tone*K.y); float r=t.r;
+  if(T2.y>0.0&&fw<0.25){ int i2=int(T2.x+0.5); Tex t2=surf(i2,q*0.83+3.0,g*0.83); float w=smoothstep(0.42,0.66,m2.r*0.6+m1.g*0.4+(t2.h-0.5)*0.12)*T2.y; c=mix(c,A.yzw*0.92*pat(i2,t2,0.9),w); t.n=normalize(mix(t.n,t2.n,w)); t.h=mix(t.h,t2.h,w); r=mix(r,t2.r,w); }
+  c*=mix(0.86,1.13,m1.r)*mix(0.94,1.06,m2.g); c=mix(c,c*0.45,joint);
+  if(K.z>0.0){ float up=sat(N.y*1.4), run=smoothstep(0.50,0.85,mask(wp*vec2(1.0,0.16)+2.0,3.3).r*0.6+m2.r*0.4)*(1.0-up), k=sat(run*0.75+(1.0-wear)*0.6+up*0.45*m1.g)*K.z; c=mix(c,c*vec3(0.60,0.585,0.54),k*0.62); c=mix(c,vec3(0.075,0.068,0.058),smoothstep(0.62,0.9,(1.0-wear)*0.55+run*0.35)*0.40*K.z); }
+  n=normalize(vec3(t.n.xy*K.w+bn*0.7,1.0)); s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=clamp(R.x+R.y*r,0.05,1.0); s.spec=R.z; s.ao=ao*cav; if(kind==2) s.metal=1.0; if(kind==3) s.trans=Tr.rgb*(Tr.w>0.5?s.albedo:vec3(1.0));
+  outColor=litSurface(s,cameraPosition);
+}`;
+let last = null;
+export function oneMaterial(mats) {
+  if (last && last.of === mats) return last.m; const m = mats.make({ name: 'florence-one', vertexShader: VERT, fragmentShader: FRAG.replace('CLAY_', `vec3(${CLAY.join(',')})`), vertexColors: true, side: THREE.DoubleSide, uniforms: { tSurf: { value: table() } } }); last = { of: mats, m }; return m;
+}
+export async function readSet(url) { const b = new Uint8Array(await (await fetch(url)).arrayBuffer()), n = new DataView(b.buffer).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + n))); await MeshoptDecoder.ready; const out = {}; for (const [k, p] of Object.entries(H.parts)) out[k] = { ...p, bytes: b.subarray(8 + n + p.vo, 8 + n + p.vo + p.vl), index: b.subarray(8 + n + p.io, 8 + n + p.io + p.il) }; return out; }
+const DYED = new Set(['cloth_awning', 'cloth_dyed'].map((n) => NAMES.indexOf(n)));
+// -> plain arrays in metres, so that parts can also be laid together in one mesh
+export function unpack(p) {
+  const v = new Uint8Array(p.v * 20), I = new Uint32Array(p.i); MeshoptDecoder.decodeVertexBuffer(v, p.v, 20, p.bytes); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(I.buffer), p.i, 4, p.index); const u = new Uint16Array(v.buffer), s = new Int16Array(v.buffer), b = new Int8Array(v.buffer), P = new Float32Array(p.v * 3), U = new Float32Array(p.v * 2), N = new Int8Array(p.v * 4), C = new Uint8Array(p.v * 4), M = new Uint8Array(p.v * 4);
+  for (let i = 0; i < p.v; i++) { const o = i * 20, h = i * 10; for (let q = 0; q < 3; q++) { P[i * 3 + q] = p.lo[q] + u[h + q] * p.s; N[i * 4 + q] = b[o + 12 + q]; } M[i * 4] = u[h + 3]; M[i * 4 + 1] = DYED.has(u[h + 3]) ? 1 : 0; U[i * 2] = s[h + 4] * p.us; U[i * 2 + 1] = s[h + 5] * p.us; C.set(v.subarray(o + 16, o + 20), i * 4); }
+  return { P, U, N, C, M, I };
+}
+export function geometry(a) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(a.U, 2)); g.setAttribute('color', new THREE.BufferAttribute(a.C, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(a.M, 4)); g.setIndex(new THREE.BufferAttribute(a.I, 1)); g.computeBoundingSphere(); return g;
+}

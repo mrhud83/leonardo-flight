@@ -69,16 +69,20 @@ if want('timber'):
     c*=1+(fine[...,None]-.5)*np.array([.10,.0,-.16])                         # drift between warm brown and silver grey
     sh=1/(.35+.65*np.clip(out['o'],0,1)); c/=sh[...,None]**.5
     save('timber',*pack(c,out['h'],out['n']*1.25,np.clip(out['r']*.25+.66,0,1),out['o']**1.6),M)
-# ---- pilot: pale figured hardwood, worn varnish, drying cracks. 0.5 m x 1 m
+# ---- pilot: pale dry hardwood, straight fine figure, long drying cracks with raised lips, dents, handling dirt. 0.5 m x 1 m
 if want('pilot'):
-    O=Mat('oak_veneer_01',(M,M),(300,200,2100,3800)); T=Mat('teak_veneer',(M,M),(0,0,4096,2048),rot=False)
-    T=Mat('teak_veneer',(M,M),None,rot=True)
-    C=W.view(1,0,M//3,M//16); rep=lambda a:np.concatenate([a,a[::-1],a,a[::-1]],0)
-    crack=rep(C.o); ch=rep(C.h); cn=np.concatenate([C.n,C.n[::-1]*[1,-1],C.n,C.n[::-1]*[1,-1]],0)
-    c=tone(O.c,(1,1,1),.8,1.5)*tone(T.c,(1,1,1),.7,1.7); wornm=noise((M,M),M/7,21,(1.6,1))*.65+noise((M,M),M/28,22,(1.6,1))*.35; worn=np.clip((wornm-.47)*5,0,1)
-    c=tone(c,(.345,.205,.108),1,1)*(.80+.40*noise((M,M),M/4,23))[...,None]; cav=np.clip((1-crack)*1.6,0,1)[...,None]
-    c=c*(1-.55*cav); c=c*(1-worn[...,None])+(c*np.array([1.10,1.10,1.16]))*worn[...,None]
-    save('pilot',*pack(c,ch*.6+T.h*.4,(cn*.55+O.n*.8+T.n*.8),np.clip(.46+.26*worn+.15*(O.r-.5),0,1),np.clip(crack**1.2,0,1)),M)
+    O=Mat('oak_veneer_01',(M,M),(300,200,2100,3800)); T=Mat('teak_veneer',(M,M),None,rot=True); px=.5/M; r=np.random.default_rng(77); hgt=np.zeros((M,M),np.float32); cav=np.zeros((M,M),np.float32)      # hgt in metres
+    for q in range(150):
+        big=q<46; L=r.uniform(.07,.30) if big else r.uniform(.015,.09); wd=r.uniform(.00028,.00062) if big else r.uniform(.00012,.00030); n=int(L*M); y0=r.integers(M); x0=r.integers(M); t=np.linspace(0,1,n); k=max(3,int(L/.018)); wob=np.interp(t,np.linspace(0,1,k),r.normal(0,.0011,k)); lean=r.normal(0,.012)*L
+        xc=x0+(nd.gaussian_filter1d(wob,max(1,n/k/3))+np.repeat(r.normal(0,.00010,n//5+1),5)[:n]+lean*t)/px; wt=wd*np.sin(np.pi*np.clip(t,.0,1))**.55*(.7+.6*np.interp(t,np.linspace(0,1,k*3),r.random(k*3))); R=int(.0045/px); X=np.arange(-R,R+1)
+        for a in range(n):
+            c0=int(np.floor(xc[a])); d=np.abs(X-(xc[a]-c0))*px; ix=(c0+X)%M; y=(y0+a)%M; g=1/(1+np.exp(np.clip((d-wt[a]*.5)/(px*.35),-30,30))); hgt[y,ix]+=-g*wt[a]*1.1+np.exp(-(d/.0014)**2)*wt[a]*.42; cav[y,ix]=np.maximum(cav[y,ix],g)
+    for q in range(120):                                   # knocks and tool marks
+        a,b=r.uniform(.0010,.0045),r.uniform(.0010,.0050); y,x=r.integers(M,size=2); th=r.uniform(0,3.14); R=int(.012/px); Y,X=np.mgrid[-R//2:R//2+1,-R:R+1]; v=Y*px*2; u=X*px; e=((u*np.cos(th)+v*np.sin(th))/a)**2+((-u*np.sin(th)+v*np.cos(th))/b)**2; hgt[np.ix_((y+Y[:,0])%M,(x+X[0])%M)]-=np.exp(-e)*r.uniform(.00008,.00035)
+    ridge=noise((M,M),M/330,24,(60,1))-.5; hgt+=ridge*.00007; g=np.stack([-(np.roll(hgt,-1,1)-np.roll(hgt,1,1))/(2*px),-(np.roll(hgt,-1,0)-np.roll(hgt,1,0))/(4*px)],-1); g=g/np.sqrt(1+(g**2).sum(-1,keepdims=True))
+    c=tone(O.c,(1,1,1),.30,.48)*tone(T.c,(1,1,1),.30,.24); d1=noise((M,M),M/5,21,(2,1)); d2=noise((M,M),M/24,22,(2.5,1)); d3=noise((M,M),M/110,23,(3,1)); dirt=np.clip((d1*.5+d2*.35+d3*.25-.60)*3.2,0,1)
+    c=tone(c,(.345,.240,.166),1,1)*(.86+.28*d1)[...,None]*(1+(d2[...,None]-.5)*np.array([.06,.10,.18])); c=c*(1-dirt[...,None]*np.array([.36,.38,.40])); halo=nd.gaussian_filter(cav,(6*M/2048,3*M/2048)); c=c*(1-np.clip(halo*.75,0,.5))[...,None]*(1-.80*cav)[...,None]
+    save('pilot',*pack(c,np.clip(.5+hgt*600,0,1),np.clip(g*.85+O.n*.35+T.n*.30,-1,1),np.clip(.62+.16*dirt+.18*(O.r-.5)-.10*d2,0,1),1-.85*cav),M)
 # ---- forged iron, 0.5 m: rust photograph over hammered plate
 if want('iron'):
     A=Mat('rust_coarse_01',(M,M),(900,900,2948,2948)); B=Mat('metal_plate_02',(M,M),(740,700,1360,1320)); 

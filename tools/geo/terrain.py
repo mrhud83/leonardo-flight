@@ -13,7 +13,7 @@ from geo_io import load, polys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')); WORK = '/home/user/data/geo/work'
 
 # name, x0, z0, nx, nz, cell (m). Finer first. Samples sit on the corners: x = x0 + i*cell.
-LEVELS = {'florence': [('core', -2560, -1760, 1025, 1025, 5.0), ('ceceri', 2600, -4400, 513, 513, 5.0), ('mid', -10240, -10240, 1025, 1025, 20.0), ('far', -30720, -30720, 1025, 1025, 60.0)]}
+LEVELS = {'florence': [('river', -1700, -760, 1025, 1025, 2.5), ('core', -2560, -1760, 1025, 1025, 5.0), ('ceceri', 2600, -4400, 513, 513, 5.0), ('mid', -10240, -10240, 1025, 1025, 20.0), ('far', -30720, -30720, 1025, 1025, 60.0)]}
 
 # Water level at low spring flow along the Arno: (x of the centreline, level m). Pools between weirs are nearly flat. Sources: docs/GEO.md.
 WEIR_SN = [(985, 790), (972, 808), (828, 879), (805, 905)]              # San Niccolo, standing today on the medieval line
@@ -125,13 +125,15 @@ def build(city):
             cand = shapely.dwithin(R.poly.exterior, pp, 140); d[cand] = shapely.distance(R.poly.exterior, pp[cand]); sd = np.where(ins, -d, d)
             use = sd < 139; lev, ch = R.level(xs[use], zs[use]); sd = sd[use]; h = H[near][use]
             inside_walls = sstep(-1500, -1250, xs[use]) * (1 - sstep(850, 1010, xs[use]))
+            # banks inside the walls: uneven width, spits and small bays, gullies worn by rain, carts and cattle (shape invented; open renai documented at San Niccolo and below Ognissanti)
+            wob = inside_walls * (3.2 * noise(xs[use], zs[use], 46, 21) + 1.6 * noise(xs[use], zs[use], 17, 22)); sd = np.where(np.abs(sd) < 40, sd + wob * np.clip(1 - np.abs(sd) / 40, 0, 1), sd)
             bed = lev - 1.7 + .9 * noise(ch, sd * 3 + xs[use] * .0, 170, 11)
             bars = noise(ch * .55, sd * 2.2, 95, 5) * .5 + noise(ch, sd * 3, 60, 6) * .3
             bed += (1 - inside_walls) * sstep(.05, .45, bars) * 2.5 * sstep(0, 10, -sd)                      # gravel bars and islands outside the walls
-            bank_top = np.maximum(h, lev + 2.4); w = 11 + 26 * (1 - inside_walls) * (.55 + .45 * noise(ch, sd * 0, 240, 9))
+            bank_top = np.maximum(h, lev + 2.4); w = 11 + 26 * (1 - inside_walls) * (.55 + .45 * noise(ch, sd * 0, 240, 9)) + inside_walls * 9 * np.clip(noise(ch, sd * 0, 130, 23) + .35, 0, 1)
             t = np.clip((sd + 6) / w, 0, 1); shore = bed + (lev + .25 - bed) * sstep(0, 1, np.clip((sd + 14) / 14, 0, 1))
             v = np.where(sd <= 0, np.minimum(shore, lev + .9), lev + .25 + (bank_top - lev - .25) * sstep(0, 1, np.clip(sd / w, 0, 1)))
-            v = np.where(sd <= -14, bed, v); tmp = H[near]; tmp[use] = v; H[near] = tmp
+            v = np.where(sd <= -14, bed, v); on = np.exp(-((sd - w * .45) / (w * .5)) ** 2); v += on * (.34 * noise(xs[use], zs[use], 11, 24) - .55 * np.clip(noise(ch, sd * .12, 21, 25) - .35, 0, 1) * 1.5); tmp = H[near]; tmp[use] = v; H[near] = tmp
         else:
             near = (np.abs(X) < 11500) & (np.abs(Z) < 4800); pp = shapely.points(X[near], Z[near]); d = shapely.distance(R.line, pp); lev, _ = R.level(X[near], Z[near]); tmp = H[near]; k = d < 90; tmp[k] = np.minimum(tmp[k], lev[k] - 1); H[near] = tmp
         # 5. Monte Ceceri: open grey sandstone quarries, benches cut into the south and west brow
@@ -167,7 +169,7 @@ def write(city, out):
     """int16 centimetre-ish steps, second-order delta along rows, gzip. header in terrain.json"""
     d = f'{ROOT}/data/{city}/terrain'; os.makedirs(d, exist_ok=True); meta = []
     for n, (gx, gz, h, s) in out.items():
-        q = {5.0: .05, 20.0: .1, 60.0: .25}[s]; a = np.round(h / q).astype(np.int32); p = a.copy(); p[:, 1:] -= a[:, :-1]; p[1:, 1:] -= a[:-1, 1:] - a[:-1, :-1]; p[1:, 0] -= a[:-1, 0]      # plane predictor
+        q = {2.5: .05, 5.0: .05, 20.0: .1, 60.0: .25}[s]; a = np.round(h / q).astype(np.int32); p = a.copy(); p[:, 1:] -= a[:, :-1]; p[1:, 1:] -= a[:-1, 1:] - a[:-1, :-1]; p[1:, 0] -= a[:-1, 0]      # plane predictor
         b = p.astype('<i2'); by = b.view(np.uint8).reshape(-1, 2); raw = by[:, 0].tobytes() + by[:, 1].tobytes(); z = gzip.compress(raw, 9, mtime=0); open(f'{d}/{n}.bin', 'wb').write(z)
         assert np.abs(p).max() < 32767; meta.append(dict(name=n, x0=float(gx[0]), z0=float(gz[0]), nx=len(gx), nz=len(gz), cell=s, step=q, bytes=len(z))); print(n, len(z) // 1024, 'KB')
     json.dump(dict(levels=meta), open(f'{d}/terrain.json', 'w'))

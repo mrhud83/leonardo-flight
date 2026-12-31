@@ -9,13 +9,15 @@ export function createCameras({ engine = null, camera = null, machine = null, fl
   heightAt = surfaceAt || heightAt || flight.heightAt; hit = hit || flight.hit;
   const cam = camera || engine?.camera, S = flight.state, SK = RIG.SOCKETS, up = new Vector3(0, 1, 0);
   const cfg = { gopro: { socket: 'gopro', level: 0.12, yaw: 1.9, pitchUp: 1.0, pitchDown: 0.75, shake: 1 }, chase: { back: 6.8, up: 1.8, ahead: 9, bank: 0.32, lag: 0.38, clear: 2.5, fov: 48 }, blend: 0.9 };
-  const g = { pos: new Vector3(), q: new Quaternion(), fov: 82, roll: 0, t: 0 }, c = { pos: new Vector3(), vel: new Vector3(), q: new Quaternion(), dir: new Vector3(0, 0, -1), look: new Vector3(), roll: 0, dist: 1, init: false, fov: 48 };
+  const g = { pos: new Vector3(), q: new Quaternion(), fov: 82, roll: 0, t: 0, dt: 1 / 60 }, c = { pos: new Vector3(), vel: new Vector3(), q: new Quaternion(), dir: new Vector3(0, 0, -1), look: new Vector3(), roll: 0, dist: 1, init: false, fov: 48 };
   let mode = view === 'gopro' ? 'gopro' : 'chase', mix = 1, from = null; const a = new Vector3(), b = new Vector3(), d = new Vector3(), m = new Matrix4(), e = new Euler(0, 0, 0, 'YXZ'), q1 = new Quaternion(), q2 = new Quaternion();
 
+  // a tone faster than half the picture rate would strobe: it fades out as it gets there (24 fps shows up to 12 Hz; the small steps of a blurred film frame show it all)
+  const shown = f => clamp(2 - 2 * f * g.dt / PI, 0, 1);
   function gopro(dt, look) {
-    const G = cfg.gopro, s = SK[G.socket] || SK.gopro, V = S.airspeed; g.t += dt; const t = g.t;
+    const G = cfg.gopro, s = SK[G.socket] || SK.gopro, V = S.airspeed; g.t += dt; if (dt > 0) g.dt = dt; const t = g.t;
     // vibration: rigging hum with speed, wood creak with the load changing, a thump at the end of each stroke, buffet when stalled
-    const hum = 0.0007 * clamp((V - 8) / 18, 0, 1.5), cr = 0.0045 * S.creak, bu = 0.006 * S.stall, A = G.shake, n = (f, p) => sin(f * t + p) * 0.6 + sin(f * 1.73 * t + p * 2.1) * 0.4;
+    const hum = 0.0007 * clamp((V - 8) / 18, 0, 1.5), cr = 0.0045 * S.creak, bu = 0.006 * S.stall, A = G.shake, n = (f, p) => sin(f * t + p) * 0.6 * shown(f) + sin(f * 1.73 * t + p * 2.1) * 0.4 * shown(f * 1.73);
     const vx = (hum * n(143, 0) + cr * n(37, 1) + bu * n(52, 2)) * A, vy = (hum * n(167, 3) + cr * n(41, 4) + bu * n(47, 5)) * A;
     a.set(s.position[0], s.position[1], s.position[2]); a.x += vx * 0.6; a.y += vy * 0.8; g.pos.copy(a).applyQuaternion(S.quat).add(S.pos);
     // the mount follows the frame; the picture keeps a little of the true horizon, and that share lags, which gives the wobble

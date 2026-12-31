@@ -6,6 +6,7 @@ import { V, clamp, mix, smooth, noise } from './geo.js';
 import { buildSolids, clothGeometry, BONE, ROPE, POLES, REST_LIMB, solveLimb, upright, drivePath, rowOfV } from './parts.js';
 import * as SH from './shader.js';
 import { loadTextures } from './textures.js';
+import { loadPilot } from './pilot.js';
 const { ROW } = SH, { PILOT, FRAME, SPARS, CLOTH_WING, CORDS, HINGE, deformWing, deformTail, prepareWing } = RIG, J = PILOT.joints, TAU = Math.PI * 2, W = ROW.width;
 const DIV = { low: 2, medium: 3, high: 5, ultra: 6, cine: 24 };
 
@@ -28,11 +29,13 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   const blank = { value: null }, U = { uCraft: { value: tex }, uTexA: { value: null }, uTexN: { value: null }, uCloA: { value: null }, uCloN: { value: null }, uCraftK: { value: new THREE.Vector4(1, 1.4, quality === 'cine' ? .55 : .8, .82) } };
   const cine = quality === 'cine', defs = cine ? { CRAFT_CINE: 1 } : quality === 'low' ? {} : { CRAFT_LOBES: 1 };
-  const solid = thin => engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.FrontSide }), { surface: SH.SOLID_SURFACE, fragmentPars: SH.SOLID_FRAG_PARS, vertexPars: SH.SOLID_VERT_PARS, vertexNormal: SH.SOLID_VERT_NORMAL, vertex: SH.SOLID_VERT, uniforms: U, defines: defs, machine: true, ...(thin ? { thin } : {}) });
+  const solid = (thin, surface = SH.SOLID_SURFACE) => engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.FrontSide }), { surface, fragmentPars: SH.SOLID_FRAG_PARS, vertexPars: SH.SOLID_VERT_PARS, vertexNormal: SH.SOLID_VERT_NORMAL, vertex: SH.SOLID_VERT, uniforms: U, defines: defs, machine: true, ...(thin ? { thin } : {}) });
   const cloth = engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), { surface: SH.CLOTH_SURFACE, fragmentPars: SH.CLOTH_FRAG_PARS, vertexPars: SH.CLOTH_VERT_PARS, vertexNormal: SH.CLOTH_VERT_NORMAL, vertex: SH.CLOTH_VERT, uniforms: U, defines: {}, machine: true, trans: [.5, .38, .19] });
   const meshes = [], add = (g, m, name) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; meshes.push(o); group.add(o); return o; }, stats = { triangles: 0, tags: {} };
   { const b = buildSolids(quality), g = b.finish(THREE), r = g.clone(); stats.triangles = b.ni / 3; stats.tags = b.count; const idx = g.index.array; r.setIndex(new THREE.BufferAttribute(idx.slice(b.solidEnd), 1)); g.setIndex(new THREE.BufferAttribute(idx.slice(0, b.solidEnd), 1)); for (const k in g.attributes) r.setAttribute(k, g.attributes[k]); r.boundingSphere = g.boundingSphere; r.boundingBox = g.boundingBox; add(g, solid(0), 'nibbio-solids'); add(r, solid(.0030), 'nibbio-ropes'); }
   for (const k of [0, 1, 2]) { const g = clothGeometry(THREE, k, DIV[quality] ?? 5); stats.triangles += g.index.count / 3; add(g, cloth, ['cloth-R', 'cloth-L', 'cloth-T'][k]); }
+
+  const figure = loadPilot(THREE, quality, textures ? textures + 'pilot/' : undefined).then(g => { add(g, solid(0, SH.PILOT_SURFACE), 'nibbio-pilot'); stats.triangles += g.index.count / 3; stats.tags.figure = g.index.count / 3; });
 
   /* ---- state texture */
   const put = (x, y, a, b, c, d) => { const i = (y * W + x) * 4; data[i] = a; data[i + 1] = b; data[i + 2] = c; data[i + 3] = d; }, bone = (id, m) => { const x = (id % 10) * 3, y = ROW.bone + Math.floor(id / 10); for (let r = 0; r < 3; r++) put(x + r, y, m[r * 4], m[r * 4 + 1], m[r * 4 + 2], m[r * 4 + 3]); };
@@ -75,8 +78,8 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
       const rock = clamp(turn * .16 * s + .16 * Math.sin(leg + (k ? Math.PI : 0)), -.35, .35), cR = Math.cos(rock), sR = Math.sin(rock), mH = about(rotYXZ(0, rock, 0), cb, cb); bone(BONE.hand[k], mH);
       const sh = apply(mChe, L.sh), wr = apply(mH, L.wr), el = solveLimb(sh, wr, Lp.upperArm, Lp.foreArm, L.pe); bone(BONE.upperArm[k], fromTo(L.B[0], L.sh, basis(V.sub(el, sh), L.pe), sh)); bone(BONE.foreArm[k], fromTo(L.B[1], L.el, basis(V.sub(wr, el), L.pe), el));
       // legs: opposed pedalling along the stirrup ropes
-      const q = Math.cos(leg + (k ? Math.PI : 0)), an = [L.an[0] + sx * .35, L.an[1] + .012 * Math.sin(leg + (k ? Math.PI : 0)), L.an[2] + .088 * q + Pv[2] * .9 - .012 * Math.abs(lat)], hip = apply(mPel, L.hip), kn = solveLimb(hip, an, Lp.thigh, Lp.shin, L.pk);
-      bone(BONE.thigh[k], fromTo(L.B[2], L.hip, basis(V.sub(kn, hip), L.pk), hip)); bone(BONE.shin[k], fromTo(L.B[3], L.kn, basis(V.sub(an, kn), L.pk), kn)); const mF = about(rotYXZ(0, -.16 * q, 0), L.an, an); bone(BONE.foot[k], mF);
+      const q = Math.cos(leg + (k ? Math.PI : 0)), qs = Math.sin(leg + (k ? Math.PI : 0)), an = [L.an[0] + sx * .35, L.an[1] + RIG.STIRRUPS.stroke / 2 * q, L.an[2] + RIG.STIRRUPS.strokeZ / 2 * qs - .012 * Math.abs(q) + Pv[2] * .9 - .012 * Math.abs(lat)], hip = apply(mPel, L.hip), kn = solveLimb(hip, an, Lp.thigh, Lp.shin, L.pk);
+      bone(BONE.thigh[k], fromTo(L.B[2], L.hip, basis(V.sub(kn, hip), L.pk), hip)); bone(BONE.shin[k], fromTo(L.B[3], L.kn, basis(V.sub(an, kn), L.pk), kn)); const mF = about(rotYXZ(0, .14 * q + .10 * qs, 0), L.an, an); bone(BONE.foot[k], mF);
       // post: its foot stays in the bar, its head follows the pole (the few centimetres of travel are taken along the wood)
       const u = L.up, top = deformWing(u.top, Dk, s, []), d0 = V.sub(u.top, u.guide), d1 = V.sub(top, u.guide); bone(BONE.upright[k], fromTo(basis(d0, [0, 0, 1]), u.guide, basis(d1, [0, 0, 1]), u.guide, V.len(d1) / V.len(d0)));
       // drive rope on this side belongs to the other wing: its butt crosses over here. Butt up = wing down = the hanging peg goes down.
@@ -94,5 +97,5 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
   const sock = d => { const o = new THREE.Object3D(); o.position.set(...d.position); if (d.lookAt) { o.lookAt(0, 0, 0); const m = new THREE.Matrix4().lookAt(o.position, new THREE.Vector3(...d.lookAt), new THREE.Vector3(0, 1, 0)); o.quaternion.setFromRotationMatrix(m); } else o.rotation.set(d.lookPitch || 0, d.lookYaw || 0, 0, 'YXZ'); o.userData.fov = d.fov; group.add(o); return o; };
   const sockets = Object.fromEntries(Object.entries(RIG.SOCKETS).map(([k, d]) => [k, sock(d)])); engine.setMachine?.(group); setPose(REFERENCE_POSE);
   const api = { gaps, group, meshes, stats, sockets, setPose, uniforms: U, get state() { return last; }, demo: (t, o) => setPose(demoState(t, o)), update() {}, dispose() { for (const m of meshes) m.geometry.dispose(); for (const k of ['uTexA', 'uTexN', 'uCloA', 'uCloN']) { U[k].value?.userData.free?.(); } tex.dispose(); group.removeFromParent(); } };
-  api.ready = loadTextures(engine.renderer, quality, textures || undefined).then(T => { for (const k in T) U[k].value = T[k]; return api; }); return api;
+  api.ready = Promise.all([loadTextures(engine.renderer, quality, textures || undefined).then(T => { for (const k in T) U[k].value = T[k]; }), figure]).then(() => api); return api;
 }

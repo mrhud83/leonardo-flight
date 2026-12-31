@@ -117,7 +117,7 @@ function hanging(K, x0, x1, y, z, drop, seed, tint, mat = 'cloth_dyed') { const 
   for (const [s, d] of [[1, 1], [-1, .55 + r(1) * .4]]) for (let i = 0; i < nx; i++) for (let j = 0; j < Math.round(ny * d); j++) { const q = [P(i, j + 1, s), P(i + 1, j + 1, s), P(i + 1, j, s), P(i, j, s)], sw = [[i, j + 1], [i + 1, j + 1], [i + 1, j], [i, j]].map(([a, b]) => [ph + a / nx * 1.7 + (s < 0 ? .5 : 0), (b / ny) ** 1.4 * drop * .10]); K.poly(mat, s > 0 ? q : q.slice().reverse(), { tint, sway: s > 0 ? sw : sw.reverse(), ao: s > 0 ? 1 : .7 }); } }
 
 function wallParts(K, w) {
-  const { L, H, seed, style } = w, pal = (w.palette ?? 0) & 15, hs = hash3((seed & 0xff7f) >>> 0, 77, 2), P = FLORENCE[pal], t = mix(.86, 1.12, h01(hs, 0)), k = h01(hs, 1), tint = P.tint.map((v, j) => v * t * mix([1.03, 1, .95][j], [.97, 1, 1.05][j], k)), grey = NAMED.wall_plaster_grey.c, plTint = tint.map((v, j) => v / grey[j]);
+  const { L, H, seed, style } = w, pal = (w.palette ?? 0) & 15, hs = hash3((seed & 0xff7f) >>> 0, 77, 2), P = FLORENCE[pal], t = mix(.62, 1.14, Math.sqrt(h01(hs, 0))), k = h01(hs, 1), tint = P.tint.map((v, j) => v * t * mix([1.08, 1, .84][j], [.96, 1, 1.10][j], k)), grey = NAMED.wall_plaster_grey.c, plTint = tint.map((v, j) => v / grey[j]);
   const serena = h01(hs, 2) < .28, stone = serena ? 'trim_serena' : 'trim_pietraforte', stTint = [1, 1, 1], S = (n) => cap(seed, n), rich = style === 2, layout = facadeLayout(w), n = bayCount(L, style), p = L / Math.max(1, n);
   for (const o of layout) if (o.kind === 'shop' && w.awnings !== false) { const h = h01(hash3(seed, o.bay, 77), 1); o.awning = h < .42; }
   for (const o of layout) openingParts(K, o, w, pal, stone, stTint, plTint, rich && o.tone < .6);

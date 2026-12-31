@@ -35,7 +35,17 @@ def obb(p):
 
 def decompose(p, depth=0):
     """recursive cuts from inward corners along one of the two walls that meet there; returns [(polygon, [chords])]"""
-    if depth > 26: return [p.convex_hull.intersection(p) if p.interiors else p.convex_hull]
+    def rest(p):                                                                          # nothing sensible to cut: the hull if it is close, else triangles, never a roof over a court
+        h = p.convex_hull
+        if not p.interiors and h.area < p.area * 1.025: return [h]
+        try: return [q for q in polys(shapely.constrained_delaunay_triangles(p)) if q.area > .5]
+        except Exception: return [h]
+    if depth > 60: return rest(p)
+    if p.interiors:                                                                       # through the middle of the largest court, along the block
+        h = Polygon(max(p.interiors, key=lambda r: Polygon(r).area)); c = np.array(h.centroid.coords[0]); _, u, la, lb = obb(h); _, U, _, _ = obb(p); u = u if la > lb * 1.25 else U
+        parts = [q for q in polys(split(p, LineString([c - u * 900, c + u * 900]))) if q.area > .05]
+        if len(parts) > 1: return [r for q in parts for r in decompose(q, depth + 1)]
+        return rest(p)
     best = None
     for k, ring in enumerate([p.exterior] + list(p.interiors)):
         c = ring_ccw(shapely.get_coordinates(ring)[:-1], k == 0); t = corners(c)
@@ -48,12 +58,11 @@ def decompose(p, depth=0):
                 if seg is None or seg.is_empty or seg.distance(Point(v)) > .1: continue
                 ln = seg.length; score = ln - .35 * min(L, 12) + (4 if ln < 1 else 0)
                 if best is None or score < best[0]: best = (score, v, d, ln, w)
-    if best is None:
-        q = p.convex_hull if not p.interiors else p; return [q]
+    if best is None: return rest(p)
     _, v, d, ln, w = best
     parts = [q for q in polys(split(p, LineString([v - d * .05, v + d * (ln + .05)]))) if q.area > .05]
     if len(parts) < 2: parts = [q for q in polys(split(p, LineString([v - d * 500, v + d * 500]))) if q.area > .05]
-    if len(parts) < 2: return [p.convex_hull]
+    if len(parts) < 2: return rest(p)
     return [r for q in parts for r in decompose(q, depth + 1)]
 
 
@@ -98,7 +107,7 @@ class Terrain:
 # storeys by kind and place. centre distance is measured from the Mercato Vecchio, where the houses stood tallest. Method and sources: docs/GEO.md
 def height(p, core, ring, mid):
     g = p['g']; c = g.centroid; k = p['kind']; a = g.area; sd = (round(c.x * 4), round(c.y * 4)); u, v, w = h01(*sd, 1), h01(*sd, 2), h01(*sd, 3); d = c.distance(mid)
-    inc = core.contains(c); fh = 3.25 + .55 * u
+    inc = core.contains(c); fh = 2.95 + 1.15 * u * u ** .3
     if k == 'house':
         if p['src'] in ('borgo',) : F = 2 if v < .85 else 3
         elif inc: F = 2 + int(v * 1.6 + max(0, 1 - d / 900) * 1.5 + .25); F = min(F, 5)
@@ -194,8 +203,9 @@ def main(city):
                     if fr[j]: ty[j] = EAVE if side[j] or hip else GABLE
                     elif side[j] and lb > 5.5: ty[j] = GUTTER                                   # the far long side: ridge in the middle, water to both sides
             elif fs:
+                mono = len(fs) == 2 and la < 10.5 and h01(*sd, 11) < .3                              # one slope only, to the court or to the street
                 for j in range(n):
-                    if fr[j]: ty[j] = EAVE
+                    if fr[j]: ty[j] = GABLE if mono and j == fs[h01(*sd, 12) < .35] else EAVE
                     elif not side[j] and la > 7.5: ty[j] = GUTTER
                     elif side[j] and (la > 24 or e[j] == 'cut' and lb > 7): ty[j] = GUTTER
             else:

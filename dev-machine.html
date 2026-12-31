@@ -25,6 +25,8 @@ const setPose = () => pose === 'ref' ? machine.setPose({ ...REFERENCE_POSE }) : 
 window.pose = (p, t = 0, o) => { pose = p; time = t; p === 'ref' ? setPose() : machine.setPose(demoState(t, o || {})); run = false; };
 const refcam = r => { const g = machine.group; g.updateMatrixWorld(true); camera.position.set(...r.p).applyMatrix4(g.matrixWorld); camera.quaternion.set(...r.q).premultiply(g.quaternion); lens(r.fov); camera.updateMatrixWorld(true); tgt.setFromMatrixPosition(g.matrixWorld); engine.resetHistory?.(); };
 window.yaw = a => { machine.group.rotation.y = a * Math.PI / 180; machine.group.updateMatrixWorld(true); };
+// sun(bodyAzimuth, clock): turns the machine so that the light falls from this side (0 = ahead, 90 = right wing).  neutral(): even grey light for judging colour.  nude(): the machine without the pilot
+window.sun = (az, t) => { if (t !== undefined) sky.setTime(t); const d = sky.sunDir, w = Math.atan2(d.x, -d.z) * 180 / Math.PI; yaw(az - w); }; window.nude = (v = true) => machine.group.traverse(o => { if (/pilot/.test(o.name)) o.visible = !v; });
 const view = n => REF[n] ? refcam(REF[n]) : machine.sockets[n] ? socket(n) : cam(...(VIEWS[n] || VIEWS.side)); setPose(); view(Q.get('view') || 'side');
 window.view = view; await machine.ready; console.log('# machine triangles', machine.stats.triangles, JSON.stringify(machine.stats.tags)); engine.installShoot(() => {}); window.__ready = true;
 if (!still) {

@@ -27,3 +27,9 @@ three.js r188 (MIT), `vendor/`.
 - **Footprints:** Overture Maps (c) OpenStreetMap contributors, ODbL 1.0. **Ground heights:** the geo role's terrain (TINITALY, CC BY 4.0).
 - **Dimensions and dates:** facts from the pages listed in `docs/FLORENCE.md`; no text or image copied.
 - `vendor/addons/loaders/GLTFLoader.js`, `utils/SkeletonUtils.js`, `utils/BufferGeometryUtils.js`, `controls/OrbitControls.js`: three.js r188, MIT. Compression with gltfpack (meshoptimizer, MIT).
+
+## surface artist
+- Photographs, all CC0. Poly Haven (polyhaven.com): `aerial_grass_rock`, `bark_brown_02`, `castle_brick_02_red`, `castle_wall_slates`, `cobblestone_floor_08`, `dirt_aerial_03`, `farm_soil`, `forest_leaves_04`, `gravel_ground_01`, `herringbone_brick`, `leafy_grass`, `medieval_red_brick`, `mossy_rock`, `pine_bark`, `plaster_grey_04`, `plastered_wall_03`, `quarry_wall_02`, `red_sandstone_pavement`, `river_small_rocks`, `rock_surface`, `rough_block_wall`, `rough_plaster_broken`, `rustic_stone_wall`, `withered_grass`, `wood_planks_grey`, `wood_shutter`, `worn_mossy_plasterwall`. ambientCG (ambientcg.com): `Marble012`, `Marble014`, `Marble016`, `Marble020`, `Metal032`. Rebuilt into `tex/city/` by `tools/art/build_tex.py`, which sets the mean colour and flattens uneven light. The roof tiles are cut one by one from Poly Haven `clay_roof_tiles`, `clay_roof_tiles_02` and `roof_09` by `tools/art/build_tiles.py`.
+- Code in `src/world/materials/`, `src/world/water.js` and `src/world/plants.js` is original. The red lily on the banners is drawn from arcs in the shader.
+- The owner's two pictures in `/home/user/data/refs/florence/` and the slides in its `photos/` folder were looked at only. Nothing from them ships.
+- Published reflectance values and what is estimated: `docs/SURFACES.md`, section J.

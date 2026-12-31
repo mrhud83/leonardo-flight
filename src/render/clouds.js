@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { UTIL, AERIAL } from './common.glsl.js';
 import { makePass, runPass, makeRT, u } from './pass.js';
 
-const BASE = 1150, TOP = 2550, PERIOD = 26000;                             // metres; the weather map repeats after 26 km, turned and summed at two unrelated sizes
+const BASE = 1450, TOP = 3250, PERIOD = 26000;                             // metres; the weather map repeats after 26 km, turned and summed at two unrelated sizes
 const LEVELS = {
   low:    { on: true, scale: 0.2, steps: 34, light: 2, shadow: 256, every: 30 },
   medium: { on: true, scale: 0.25, steps: 56, light: 3, shadow: 256, every: 20 },
@@ -32,21 +32,26 @@ const weatherFrag = UTIL + NOISE + /* glsl */`void main(){ vec3 p = vec3(vUv, 0.
 const DENSITY = /* glsl */`
 uniform sampler3D uShape; uniform sampler2D uWeather; uniform vec4 uCov;   // cover, density, cirrus, time drift (m)
 const float SIGMA = 0.034;   // extinction per metre at density 1
-const float CB = ${BASE.toFixed(1)}, CT = ${TOP.toFixed(1)};
-float remap(float x, float a, float b, float c, float d){ return c + (x - a) / (b - a) * (d - c); }
-float cover(vec2 xz){ vec2 p = (xz + vec2(uCov.w, uCov.w * 0.35)) / ${PERIOD.toFixed(1)}; vec4 a = textureLod(uWeather, p, 0.0), b = textureLod(uWeather, vec2(p.y, -p.x) * 0.617 + 0.31, 0.0);   // explicit level: derivatives are undefined inside the march
-  float k = a.g * 0.62 + b.r * 0.38; k += (b.a - 0.5) * 0.28; return smoothstep(0.66 - uCov.x * 0.42, 0.92 - uCov.x * 0.42, k); }
+const float PERIOD = ${PERIOD.toFixed(1)}; const float CB = ${BASE.toFixed(1)}, CT = ${TOP.toFixed(1)};
+// Spring cumulus as the plain of Florence breeds them: one flat condensation level, heaps gathered into groups, tops that boil up where the group is strongest.
+// field: x = height of the heap (0..1 of the layer), y = how strong the group is
+vec2 heap(vec2 xz){
+  vec2 p = (xz + vec2(uCov.w, uCov.w * 0.35)) / PERIOD; vec4 a = textureLod(uWeather, p, 0.0), b = textureLod(uWeather, vec2(p.y, -p.x) * 0.617 + 0.31, 0.0);   // explicit level: derivatives are undefined inside the march
+  float grp = smoothstep(0.62 - uCov.x * 0.55, 0.86 - uCov.x * 0.45, b.a * 0.55 + a.a * 0.45), cell = b.g * 0.62 + a.g * 0.38 + (a.r - 0.5) * 0.35;
+  float m = nibSat((cell - 0.66 + grp * 0.34) * 2.6); return vec2(sqrt(m) * mix(0.24, 1.0, grp) * step(0.001, m), grp);
+}
 float dens(vec3 p, float lod, bool fine){
   float h = (p.y - CB) / (CT - CB); if (h <= 0.0 || h >= 1.0) return 0.0;
-  float c = cover(p.xz); if (c <= 0.01) return 0.0;
-  float tall = mix(0.26, 1.0, smoothstep(0.05, 0.75, c) * c), hh = h / tall; if (hh >= 1.0) return 0.0;
-  float prof = smoothstep(0.0, 0.07, hh) * (1.0 - smoothstep(0.25, 1.0, hh) * 0.88);
-  vec3 q = p + vec3(uCov.w + 260.0 * h, uCov.w * -0.05, uCov.w * 0.35);
-  vec4 n = textureLod(uShape, q / vec3(4300.0, 3100.0, 4300.0), 0.0);
-  float base = nibSat(remap(n.r, 1.0 - c * prof * 0.92, 1.0, 0.0, 1.0)); if (base <= 0.0) return 0.0;
-  if (fine) { vec3 e = q / 1450.0; vec4 m = textureLod(uShape, e, 0.0), f = textureLod(uShape, e.zxy * 3.7 + 0.2, 0.0); float er = m.b * 0.68 + f.b * 0.32; er = mix(er, 1.0 - er, 0.35 * nibSat(1.0 - hh * 7.0)); base = nibSat(remap(base, (1.0 - er) * 0.74, 1.0, 0.0, 1.0)); base = nibSat(base * 2.8); }
-  else base = nibSat(remap(base, 0.28, 1.0, 0.0, 1.0) * 2.6);
-  return base * uCov.y * mix(0.5, 1.25, hh);
+  vec2 k = heap(p.xz); if (k.x <= 0.01) return 0.0;
+  vec3 q = p + vec3(uCov.w + 260.0 * h, uCov.w * -0.05, uCov.w * 0.35); float up = smoothstep(0.0, 0.30, h);
+  float big = textureLod(uShape, q / vec3(5200.0, 4200.0, 5200.0), 0.0).g;                                     // billows 1300, 650 and 325 m across
+  float f = k.x * (0.42 + 0.95 * big) - h - 0.08 * k.x + (big - 0.55) * 0.75 * up; if (f <= -0.10) return 0.0;
+  float base = smoothstep(0.0, 0.045, h + (big - 0.5) * 0.02);                                                  // the flat floor
+  if (fine) {
+    vec4 e = textureLod(uShape, q.zxy / 1700.0 + 0.2, 0.0), w = textureLod(uShape, q / 410.0, 0.0);              // knobs of 280 to 70 m, then shreds
+    f += (e.b - 0.52) * 0.36 * (0.35 + 0.65 * up) + (w.b - 0.5) * 0.11; base = smoothstep(0.0, 0.05, h - 0.035 + (e.g - 0.5) * 0.07 + (w.g - 0.5) * 0.02); float thin = nibSat(1.0 - f * 7.0); f -= thin * nibSat(0.75 - e.g) * 0.16;
+  } else f -= 0.02;
+  return nibSat(f * 11.0) * base * uCov.y * mix(0.65, 1.2, h);
 }
 `;
 const marchFrag = UTIL + AERIAL + DENSITY + /* glsl */`
@@ -61,22 +66,22 @@ void main(){
     float t0 = -(RE + y0) * b + sqrt((RE + y0) * (RE + y0) * b * b + (CB - y0) * (2.0 * RE + CB + y0)), t1 = -(RE + y0) * b + sqrt((RE + y0) * (RE + y0) * b * b + (CT - y0) * (2.0 * RE + CT + y0));
     float tMax = 52000.0;
     if (t0 < tMax) {
-      t1 = min(t1, min(tMax, t0 + 13000.0)); float len = t1 - t0, fine = clamp(len / float(CLOUD_STEPS) * 0.3, 14.0, 46.0), t = t0; float jit = nibIGN(gl_FragCoord.xy + uFrameJit.xy);
-      float ph0 = hg(mu, 0.82) * 0.55 + hg(mu, 0.30) * 0.30 + hg(mu, -0.18) * 0.15, ph1 = hg(mu, 0.42) * 0.8 + hg(mu, -0.1) * 0.2, ph2 = hg(mu, 0.16);
-      float skip = max(fine * 3.0, len / float(CLOUD_STEPS) * 1.3); bool in_ = false; int empty = 0; t += skip * jit;
+      t1 = min(t1, min(tMax, t0 + 15000.0)); float len = t1 - t0, fine = clamp(len / float(CLOUD_STEPS) * 0.3, 14.0, 46.0), t = t0; float jit = nibIGN(gl_FragCoord.xy + uFrameJit.xy);
+      float ph0 = hg(mu, 0.70) * 0.42 + hg(mu, 0.30) * 0.40 + hg(mu, -0.18) * 0.18, ph1 = hg(mu, 0.42) * 0.8 + hg(mu, -0.1) * 0.2, ph2 = hg(mu, 0.16);
+      float skip = max(fine * 3.0, len / float(CLOUD_STEPS) * 1.3); bool in_ = false; int empty = 0; float seen = t0; t += skip * jit;
       for (int i = 0; i < CLOUD_STEPS; i++) {                                                          // stride through clear air, small steps inside cloud
         if (t > t1 || T < 0.012) break;
         vec3 p = uCam + d * t; p.y += t * t / (2.0 * RE); float fd = dens(p, 0.0, in_ && t < 30000.0);
-        if (!in_) { if (fd > 0.0) { in_ = true; empty = 0; t -= skip * (1.0 - jit * fine / skip); t = max(t, t0); } else t += skip; continue; }
+        if (!in_) { if (fd > 0.0) { in_ = true; empty = 0; t -= skip * (1.0 - jit * fine / skip); t = max(t, seen); } else t += skip; continue; }
         if (fd > 0.002) {
           empty = 0; float od = 0.0, s = 55.0, a = 0.0; for (int j = 0; j < CLOUD_LIGHT; j++) { vec3 q = p + uKeyDir * (a + s * 0.5); od += dens(q, 0.0, j < 2) * s; a += s; s *= 1.9; }
           od *= SIGMA; float st = fd * SIGMA * fine, tr = exp(-st), h = nibSat((p.y - CB) / (CT - CB));
           // three orders of scattering: each deeper one sees thinner cloud and a rounder lobe
           float sun = exp(-od) * ph0 * 1.15 + 0.62 * exp(-od * 0.36) * ph1 + 0.62 * exp(-od * 0.10) * ph2;
           sun *= mix(1.0, 1.0 - 0.75 * exp(-fd * SIGMA * 220.0 - od * 1.2), nibSat(0.75 - mu));        // thin edges darker away from the sun, silver towards it
-          vec3 L = uCloudE * sun * 2.4 + uSkyIrr / (4.0 * NIB_PI) * (0.35 + 1.3 * h) * 1.4 + uGroundRad * 0.22 * (1.0 - h);
+          vec3 L = uCloudE * sun * 2.4 + uSkyIrr / (4.0 * NIB_PI) * (0.30 + 1.6 * sqrt(h)) * 1.4 + uGroundRad * 0.22 * (1.0 - h);
           acc += T * (1.0 - tr) * L; dist += t * T * (1.0 - tr); dw += T * (1.0 - tr); T *= tr;
-        } else if (++empty > 4) in_ = false;
+        } else if (++empty > 4) { in_ = false; seen = t + fine; }              // never step back over what has been searched
         t += fine;
       }
     }

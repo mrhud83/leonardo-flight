@@ -1,6 +1,6 @@
 # Surfaces: how to use them (surface artist)
 
-Draft interface, written first so that others can build against it. Names and layouts here will not change without a note at the end.
+How to use the materials, the near parts, the water and the trees, and where every colour comes from. All of it was looked at in still frames from a software renderer, not on a graphics chip.
 
 ```js
 import { createCityMaterials } from './materials.js';
@@ -39,3 +39,113 @@ Terrain mesh with position + normal. World-space mapping, no uv needed. A class 
 0 grass, 1 earth, 2 paving_flag (Florence), 3 sampietrini (Rome), 4 paving_brick, 5 gravel, 6 field ploughed, 7 field green, 8 vineyard, 9 olive ground,
 10 sand, 11 limestone, 12 river bank (wet gravel and mud), 13 woodland litter, 14 stubble or dry grass, 15 garden.
 Roads as separate ribbons use `mats.get('paving_*')` with uv in metres.
+
+In the city, class 2 is drawn as large pietraforte slabs with joints, class 11 as a sandstone quarry (ledges, joints, spoil), class 15 as kitchen plots. Ruts are not drawn: the shader does not know which way a street runs.
+Use `mats.setGroundClasses(data, w, h, box)`, or `groundUniforms()` for a material of your own.
+
+## D. Wall palette (`aStyle.w`)
+| no. | name | finish | albedo (linear) |
+|---|---|---|---|
+| 0 | greyed white | lime plaster | .485, .44, .355 |
+| 1 | straw | lime plaster | .48, .395, .25 |
+| 2 | pale earth | lime plaster | .43, .335, .205 |
+| 3 | old grey | lime plaster | .345, .305, .235 |
+| 4 | warm grey | lime plaster | .43, .365, .26 |
+| 5 | crumbling | lime plaster | .435, .37, .262 |
+| 6 | faded rose | lime plaster | .43, .312, .205 |
+| 7 | pietraforte | filaretto stone | .30, .238, .160 |
+| 8 | stone below | stone below, plaster above | .46, .40, .30 |
+| 9 | rubble | rubble | .285, .235, .17 |
+| 10 | rusticated | rusticated below, ashlar above | .305, .238, .155 |
+| 11 | ashlar | smooth ashlar | .315, .245, .16 |
+| 12 | brick | brick | .27, .155, .10 |
+| 13 | limewash new | lime plaster | .56, .53, .46 |
+| 14 | sgraffito | sgraffito plaster | .475, .43, .345 |
+| 15 | ochre earth | lime plaster | .445, .33, .18 |
+
+Each house multiplies this by its own 0.62 to 1.14 and shifts it a little warm or cool.
+
+## E. Near joinery: `mats.buildFacades(walls)`
+wall = `{ L, H, floors, seed, style, palette, matrix, eave?: { over, slope }, jetty?: { y, out }, cloth?, awnings?, banner? }`. Matrix: x along the wall from its left end seen from outside, y up from the ground line, z out of the wall.
+Set `aWall.w = 1` on the wall itself so that its openings are cut. `cloth: false`, `awnings: false`, `banner: false` leave those out; `banner: true` hangs the white banner with the red lily. Returns a group with `userData.triangles` and `userData.dispose()`.
+Window layout is shared by `facade.js` (JS) and the shader: change both or neither.
+
+## F. Near tiles: `mats.buildRoofTiles(planes)`
+plane = `{ pts, uv, seed, kind, age: 0..1, hip?, edges? }`. Same lattice as the far shader. `userData.tiles`, `userData.dispose()`. Landmark roofs with plain uv in metres: `mats.roofFlat(name)`.
+From about 0.05 m per pixel the shader stops tracing tiles and works out sunlit flank, shaded flank, thrown shadow and pan from the sun's direction, averaged over the pixel, so low sun still draws the rows.
+
+## G. Water: `mats.river`
+`track(mesh)`, `setDepth(data, w, h, box)` (byte = depth / 10 m), `setWeirs([[x0,z0,x1,z1], ...])` (up to 4), `setWind`, `setTime`, `level`, `stats`.
+The mirror picture: none at low and medium. High: at most 60 calls and 0.4 M triangles, 0.34 of the frame size, kept for up to 3 frames while the view moves under 1.2 m and 0.015 rad, water within 700 m, skipped when water covers under about 1 % of the picture. It draws `name:far` landmarks in place of `name:near` and leaves out plants. Film: everything, every frame. `userData.noMirror` leaves an object out.
+
+## H. Trees: `createPlants({ engine, mats, base, quality })`
+`await ready`, add `group` to the scene, `add(rows)` with rows of [x, y, z, scale, turn, species], `update(camera, dt)`, `setWind`, `setTime`, `stats`. Width and height vary per tree by about a quarter either way, except vines, whose garlands must meet.
+
+## I. Motion
+Everything moves from the time passed in. Bench check before the last changes: the same shot twice gave identical pixels.
+
+## J. Named materials and their colours
+Photographs set the detail; the mean colour is set to the value below. Nothing here was measured on site or on a calibrated picture.
+**pub** = chosen inside a published range (sources under the table). **est** = estimate by eye.
+| material | photograph | albedo (linear r, g, b) | basis |
+|---|---|---|---|
+| roof_lead | ambientCG Metal032 | .185, .195, .205 | est |
+| wall_plaster_ochre | plastered_wall_03 | .43, .32, .18 | est |
+| wall_plaster_cream | plastered_wall_03 | .49, .43, .32 | est |
+| wall_plaster_rose | plastered_wall_03 | .42, .295, .215 | est |
+| wall_plaster_white | plastered_wall_03 | .56, .53, .46 | est |
+| wall_plaster_grey | plastered_wall_03 | .36, .33, .275 | est |
+| stone_pietraforte | rock_surface | .305, .240, .158 | pub |
+| stone_serena | rock_surface | .215, .208, .190 | pub |
+| stone_travertine | ambientCG Marble014 | .47, .42, .335 | pub |
+| stone_tufa | quarry_wall_02 | .24, .19, .13 | pub |
+| stone_rubble | castle_wall_slates | .285, .235, .17 | pub |
+| brick_roman | medieval_red_brick | .29, .17, .11 | pub |
+| brick_medieval | medieval_red_brick | .265, .15, .098 | pub |
+| marble_white | ambientCG Marble012 | .54, .515, .455 | pub |
+| marble_green | ambientCG Marble016 | .062, .080, .064 | est |
+| marble_pink | ambientCG Marble020 | .31, .185, .150 | est |
+| marble_aged | ambientCG Marble012 | .43, .39, .32 | pub |
+| concrete_roman | castle_wall_slates | .25, .205, .15 | est |
+| wood_dark | wood_shutter | .085, .058, .038 | est |
+| wood_grey | wood_planks_grey | .16, .135, .105 | est |
+| wood_shutter_brown | wood_shutter | .125, .082, .052 | est |
+| wood_shutter_green | wood_planks_grey | .10, .115, .085 | est |
+| iron | ambientCG Metal032 | .055, .048, .042 | est |
+| bronze_verdigris | ambientCG Metal032 | .13, .19, .155 | est |
+| gold | ambientCG Metal032 | .83, .60, .27 | est |
+| glass_window | ambientCG Metal032 | .035, .042, .038 | est |
+| glass_dark | ambientCG Metal032 | .018, .020, .018 | est |
+| paving_flag | red_sandstone_pavement | .335, .290, .215 | est |
+| paving_sampietrini | cobblestone_floor_08 | .13, .125, .118 | est |
+| paving_brick | herringbone_brick | .225, .140, .095 | est |
+| gravel | gravel_ground_01 | .30, .25, .18 | est |
+| earth | gravel_ground_01 | .265, .205, .138 | pub |
+| grass | leafy_grass | .085, .115, .038 | pub |
+| limestone_cliff | quarry_wall_02 | .40, .37, .31 | pub |
+| limestone_wet | quarry_wall_02 | .16, .15, .125 | pub |
+| sand | gravel_ground_01 | .36, .31, .22 | est |
+| majolica | ambientCG Marble012 | .55, .55, .52 | est |
+| rope | worn_mossy_plasterwall | .25, .195, .12 | est |
+| cloth_awning | plastered_wall_03 | .50, .44, .33 | est |
+| trim_pietraforte | rock_surface | .31, .245, .165 | pub |
+| trim_serena | rock_surface | .225, .217, .198 | pub |
+| terracotta | plaster_grey_04 | .25, .145, .092 | pub |
+| cured | rock_surface | .17, .075, .045 | est |
+| interior | plastered_wall_03 | .030, .026, .022 | est |
+| cloth_oiled | plastered_wall_03 | .40, .33, .21 | est |
+| cloth_canvas | plastered_wall_03 | .50, .435, .315 | est |
+| cloth_banner | plastered_wall_03 | .60, .57, .49 | est |
+| cloth_dyed | plastered_wall_03 | .50, .46, .38 | est |
+
+Published values, all for the whole solar spectrum, so they only bound visible colour loosely (plants reflect far more infrared than light):
+- Red clay tile 0.16 to 0.45, new red tile 0.15 in visible light: study of roof coverings, doi 10.1016/j.buildenv.2011.09.004.
+- 1 minus absorptance: common red brick 0.32, light limestone 0.65, red sandstone 0.27, white marble 0.56: engineeringtoolbox.com, solar radiation absorbed by materials.
+- Grassland 0.18 to 0.25, deciduous wood 0.15 to 0.18, conifers 0.09 to 0.15: Penn State EARTH 103. Bare soil 0.17: Wikipedia, Albedo.
+These were read in search summaries, not in the original papers. No published value was found for pietraforte or pietra serena: both sit in the general sandstone range and their hue is an estimate.
+
+One loose check against a picture: in a 1960 slide of the cathedral (unknown film cast, so not a measurement), sunlit dome tile over sunlit marble is 0.45, 0.30, 0.31 in red, green, blue. The values above give 0.45, 0.28, 0.20. Blue is where such slides are least reliable.
+
+## K. Sizes and samplers
+Texture files on disk, MB: `t512` 2.5, `t1024` 9.7, `t2048` 8.9, `cine` 64.0. Loaded with the trees: low 3.6, medium 11.7, high and ultra 18.3; `cine/` loads only at film quality.
+Most samplers in one program (limit 16), counted on the bench: roof 13 at ultra, 12 at film quality, 11 at low and medium; walls, ground and named materials 9 or 10. The city adds one for its sky map.

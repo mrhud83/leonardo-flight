@@ -44,7 +44,7 @@ WallOut wallBody(int fin, vec3 tint, float wear, vec2 p, vec4 g, float fw, float
       Block bk=ashlar(p,seed,vec2(1.15,0.46),0.0); Face fc=faceOf(bk,p,0.022,0.03,fw); float dark=mix(fc.joint,orn,band)*(1.0-gone)*(1.0-worn*0.6); w.c=mix(w.c,vec3(0.13,0.115,0.10)*pat(L_PLASTER_A,a,0.5),dark*0.85); }
   } else if(f==1){ Tex a=surf2(L_FILARETTO,q,g,m1.r,3.1416,1.0); w.c=a.c*tint/LAY[L_FILARETTO].rgb*mix(0.80,1.16,m2.r); w.n=a.n; w.r=a.r*0.3+0.66; w.h=(a.h-1.0)*0.035; w.ao=mix(1.0,0.55+0.45*a.h,1.0-smoothstep(0.02,0.1,fw));
   } else if(f==2){ Tex a=surf2(L_RUBBLE,q,g,m1.r,3.1416,1.0); w.c=a.c*tint/LAY[L_RUBBLE].rgb*mix(0.80,1.18,m2.r); w.n=a.n; w.r=a.r*0.3+0.68; w.h=(a.h-1.0)*0.04; w.ao=mix(1.0,0.5+0.5*a.h,1.0-smoothstep(0.02,0.1,fw));
-    float left=smoothstep(0.60,0.66,mask(q,8.3).r*0.6+m2.g*0.4+0.04); Tex b=surf(L_PLASTER_B,q,g); w.c=mix(w.c,vec3(0.40,0.35,0.27)*pat(L_PLASTER_B,b,0.8),left); w.n=normalize(mix(w.n,b.n,left));
+    float left=smoothstep(0.58,0.74,mask(q*vec2(1.0,0.7),19.0).r*0.45+mask(q+3.0,8.3).r*0.25+mask(q.yx,2.1).g*0.30+0.03+(a.h-0.5)*-0.10)*0.62; Tex b=surf(L_PLASTER_B,q,g); w.c=mix(w.c,mix(tint*1.12,vec3(0.37,0.32,0.24),0.5)*pat(L_PLASTER_B,b,0.8),left); w.n=normalize(mix(w.n,b.n,left));
   } else if(f==6){ Tex a=surf2(L_BRICK,q,g,m1.r,3.1416,1.0), b=surf(L_BRICK_WORN,q,g); float k=smoothstep(0.45,0.62,m2.r); a=mixT(a,b,k); w.c=a.c*tint/LAY[L_BRICK].rgb*mix(0.82,1.15,m1.g); w.n=a.n; w.r=a.r*0.3+0.68; w.h=(a.h-1.0)*0.018; w.ao=mix(1.0,0.6+0.4*a.h,1.0-smoothstep(0.02,0.1,fw));
   } else {                                                                           // 5 smooth ashlar, 8 rusticated blocks
     bool rus=f==8; vec2 sz=rus?vec2(1.15,0.58):vec2(0.95,0.44); Block bk=ashlar(p,seed,sz,rus?0.22:0.12); Face fc=faceOf(bk,p,rus?0.035:0.010,rus?0.085:0.020,fw); 
@@ -67,13 +67,13 @@ ${masonryGLSL}
 ${weatherGLSL}
 ${wallGLSL}
 // light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
-vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.42,0.34,0.24)*albedo*(0.13*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
+vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.42,0.34,0.24)*albedo*(0.09*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
 void main(){
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP); vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5), dist=distance(cameraPosition,vP); vec2 p=vT;
   uint seed=uint(vStyle.x+0.5)+uint(vStyle.y+0.5)*256u; int style=int(vStyle.z+0.5), pal=int(vStyle.w+0.5)&15; float len=vWall.x, high=vWall.y; int floors=max(1,int(vWall.z+0.5));
   vec3 B=vec3(0.0,1.0,0.0), T=normalize(cross(B,N)); mat3 M=mat3(T,normalize(cross(N,T)),N); { float s_=dFdx(p.x)*dot(dFdx(vP),T)+dFdy(p.x)*dot(dFdy(vP),T); if(s_<0.0) M[0]=-M[0]; }
   vec3 v=vec3(dot(V,M[0]),dot(V,M[1]),max(dot(V,N),0.05)), L=vec3(dot(uKeyDir,M[0]),dot(uKeyDir,M[1]),dot(uKeyDir,N));
-  Surface s=nibSurface(vP,N,cameraPosition); int fin=FIN[pal]; vec4 pl=PAL[pal]; uint hs=fHash(seed&0xff7fu,77u,2u); vec3 tint=pl.rgb*mix(0.86,1.12,fByte(hs,0))*mix(vec3(1.03,1.0,0.95),vec3(0.97,1.0,1.05),fByte(hs,1));
+  Surface s=nibSurface(vP,N,cameraPosition); int fin=FIN[pal]; vec4 pl=PAL[pal]; uint hs=fHash(seed&0xff7fu,77u,2u); vec3 tint=pl.rgb*mix(0.62,1.14,sqrt(fByte(hs,0)))*mix(vec3(1.08,1.0,0.84),vec3(0.96,1.0,1.10),fByte(hs,1));
   Opening o=facadeAt(p,len,high,floors,seed,style); float d=o.kind>0.5?sdOpen(p,o.rect,o.arch):9.0, aa=max(fw*0.6,0.002); bool holes=vWall.w>0.5;
   if(holes&&d<0.0) discard;
   float y=p.y, rough=0.85, sun=1.0, ao=1.0; vec3 n=vec3(0.0,0.0,1.0), c;
@@ -91,6 +91,8 @@ void main(){
   c=mix(c,c*vec3(0.52,0.50,0.47),smoothstep(0.60,0.85,mask(q.yx+2.0,11.0).r)*0.5*(1.0-smoothstep(3.5,6.0,y))*0.8);                                        // soot and hands along the street
   ao*=mix(0.62,1.0,smoothstep(0.0,1.3,high-y))*mix(0.70,1.0,smoothstep(0.0,0.6,y)); 
   vec3 em=vec3(0.0); vec3 Ns=vec3(0.0); float spec=0.035;
+  if(o.kind>0.5&&o.kind<1.5){ float dn=o.rect.y-0.10-p.y, hw=o.rect.z*0.5+0.10, ax=abs(p.x-o.rect.x); if(dn>-0.02){                 // rain runs off the ends of the sill and leaves its dirt
+      float ends=exp(-pow((ax-hw)/0.07,2.0)), all=1.0-smoothstep(hw-0.10,hw+0.05,ax), run=smoothstep(0.35,0.75,mask(vec2(p.x*2.3+float(seed&31u),p.y*0.13),1.7).r); float st=(ends*0.75+all*(0.25+0.65*run))*exp(-max(dn,0.0)/mix(0.25,0.75,fByte(o.h,2))); c*=mix(vec3(1.0),vec3(0.50,0.475,0.43),sat(st*0.85)); } }
   if(o.kind>0.5){
     // stone surround, slightly proud of the plaster
     float tr=o.trim, sill=0.0; bool sg=(fByte(hs,2)<0.28); vec3 stone=sg?vec3(0.225,0.217,0.198):vec3(0.31,0.245,0.165);
@@ -115,12 +117,13 @@ void main(){
         else if(o.kind>3.5){ ic=vec3(0.02); vec2 gl=abs(fract((vT-o.rect.xy)/0.19)-0.5); float bar=1.0-smoothstep(0.38,0.42,0.5-min(gl.x,gl.y)+0.35); ic=mix(ic,vec3(0.05,0.042,0.036),1.0-smoothstep(0.05,0.08+fw*4.0,min(gl.x,gl.y))); iao=0.4; em=nibLampGlow(o.lit+0.13,0.25)*0.12; }
         else if(o.kind>1.5||shut){ vec3 bn; ic=boards(pb-vec2(o.rect.x,0.0),g,fw,o.kind>1.5?vec3(0.85):vec3(1.0),o.h,bn,ir); in_=bn; if(o.kind>1.5){ vec2 nl=abs(fract((pb-o.rect.xy)/vec2(0.21,0.30))-0.5)*vec2(0.21,0.30); float stud=1.0-smoothstep(0.012,0.018+fw,length(nl)); ic=mix(ic,vec3(0.045),stud*(1.0-smoothstep(0.02,0.06,fw))); } iao=max(iao,0.55); }
         else { bool rich=style==2&&o.tone<0.6; bool cloth=!rich&&o.tone<0.62; vec2 u=(pb-vec2(o.rect.x,o.rect.y))/vec2(o.rect.z*0.5,o.rect.w); float fr=min(min(1.0-abs(u.x),abs(u.x))*o.rect.z*0.5,min(min(u.y,1.0-u.y),abs(u.y-0.5))*o.rect.w); float wood=1.0-smoothstep(0.028,0.034+fw,fr);
-          if(cloth){ ic=mix(vec3(0.44,0.37,0.245),vec3(0.36,0.29,0.18),m3.g)*(0.8+0.4*m3.b); ir=0.55; em=nibLampGlow(o.lit,0.34)*vec3(0.30,0.24,0.16)*(1.0-0.6*wood)*(0.6+0.8*exp(-dot(u-vec2(0.0,0.35),u-vec2(0.0,0.35))*3.0)); }
+          if(cloth){ ic=mix(vec3(0.33,0.265,0.165),vec3(0.24,0.185,0.11),m3.g)*(0.8+0.4*m3.b); ir=0.55; em=nibLampGlow(o.lit,0.34)*vec3(0.30,0.24,0.16)*(1.0-0.6*wood)*(0.6+0.8*exp(-dot(u-vec2(0.0,0.35),u-vec2(0.0,0.35))*3.0)); }
           else if(rich){ vec2 r=(pb-o.rect.xy)/vec2(0.118,0.102); r.x+=0.5*mod(floor(r.y),2.0); vec2 f=(fract(r)-0.5)*vec2(1.0,0.866); float ld=length(f), lead=smoothstep(0.415-fw*3.0,0.445+fw*3.0,ld)*(1.0-0.55*smoothstep(0.02,0.07,fw)); uint gh=fHash(o.h,uint(int(floor(r.x))),uint(int(floor(r.y)))); float ring=0.5+0.5*sin(ld*46.0);      // roundels of crown glass in lead
             ic=mix(vec3(0.050,0.066,0.052)*(0.7+0.6*fByte(gh,2))*(0.9+0.2*ring),vec3(0.060,0.058,0.055),lead); in_=normalize(vec3((vec2(fByte(gh,0),fByte(gh,1))-0.5)*0.05+f*0.22*(1.0-lead)*(1.0-smoothstep(0.01,0.05,fw)),1.0)); ir=mix(0.16,0.6,lead); spec=0.05; em=nibLampGlow(o.lit,0.45)*vec3(0.20,0.17,0.10); }
           else { ic=vec3(0.022,0.019,0.016); iao=0.18; em=nibLampGlow(o.lit,0.22)*0.10; wood*=0.0; }
           ic=mix(ic,vec3(0.10,0.075,0.05),wood); }
       }
+      { float dT=o.rect.y+o.rect.w-vT.y, k=o.kind>2.5&&o.kind<3.5?0.0:1.0; iao*=mix(1.0,mix(0.42,1.0,smoothstep(0.0,0.55,dT)),k*(depth>0.1?1.0:0.4)); ic*=mix(1.0,0.72,k*(1.0-smoothstep(0.0,0.10,-d))); }      // deep under the lintel and into the corners
       c=mix(c,ic,ins); n=normalize(mix(n,in_,ins)); rough=mix(rough,ir,ins); sun=mix(sun,isun,ins); ao=mix(ao,iao,ins); em*=ins; }
   }
   s.albedo=max(c,vec3(0.004)); s.N=normalize(M*n); s.rough=clamp(rough,0.1,1.0); s.ao=ao; s.sunVis=sun; s.spec=spec; 

@@ -30,12 +30,12 @@ const dirFrom = (el, az, v = new THREE.Vector3()) => v.set(Math.cos(el * deg) * 
 
 // what each named time looks like: sun height that defines it, haze (aerosol extinction per km at sea level), mist, clouds, and the photographer's settings
 export const TIMES = {
-  dawn:    { el: 2.0, rising: true,  haze: 0.050, basin: 1.0, mist: 1.0, cover: 0.13, dens: 0.8, cirrus: 0.55, ev: -0.10, wb: 5500 },
-  morning: { el: 26,  rising: true,  haze: 0.047, basin: 0.65, mist: 0.03, cover: 0.20, dens: 0.9, cirrus: 0.25, ev: 0.0, wb: 5800 },
-  midday:  { hours: 12.2, haze: 0.055, basin: 0.60, mist: 0.0, cover: 0.27, dens: 1.0, cirrus: 0.18, ev: 0.25, wb: 5900 },
-  golden:  { el: 7.0, rising: false, haze: 0.036, basin: 1.0, mist: 0.0, cover: 0.24, dens: 0.9, cirrus: 0.65, ev: 0.0, wb: 5150, tint: 0.965 },
-  dusk:    { el: -3.4, rising: false, haze: 0.050, basin: 1.0, mist: 0.06, cover: 0.17, dens: 0.8, cirrus: 0.70, ev: -0.80, wb: 5100 },
-  night:   { hours: 23.0, haze: 0.040, basin: 0.6, mist: 0.10, cover: 0.13, dens: 0.8, cirrus: 0.30, ev: -1.6, wb: 5000 },
+  dawn:    { el: 2.0, rising: true,  haze: 0.050, basin: 1.0, mist: 1.0, cover: 0.16, dens: 0.8, cirrus: 0.55, ev: -0.10, wb: 5500 },
+  morning: { el: 26,  rising: true,  haze: 0.047, basin: 0.65, mist: 0.03, cover: 0.25, dens: 0.9, cirrus: 0.35, ev: 0.0, wb: 5800 },
+  midday:  { hours: 12.2, haze: 0.042, basin: 0.35, mist: 0.0, cover: 0.32, dens: 1.0, cirrus: 0.34, ev: 0.25, wb: 5900 },
+  golden:  { el: 7.0, rising: false, haze: 0.036, basin: 1.0, mist: 0.0, cover: 0.28, dens: 0.9, cirrus: 0.65, ev: 0.0, wb: 5150, tint: 0.965 },
+  dusk:    { el: -3.4, rising: false, haze: 0.050, basin: 1.0, mist: 0.06, cover: 0.24, dens: 0.8, cirrus: 0.7, ev: -0.80, wb: 5100 },
+  night:   { hours: 23.0, haze: 0.040, basin: 0.6, mist: 0.10, cover: 0.17, dens: 0.8, cirrus: 0.3, ev: -1.6, wb: 5000 },
 };
 
 const ATM = /* glsl */`

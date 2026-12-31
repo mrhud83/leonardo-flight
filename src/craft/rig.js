@@ -66,7 +66,7 @@ const LE_X = [0.78, 0.98, 1.23, 1.50, 1.77, 2.04, 2.30, 2.56];
 export const RIB_COUNT = 8;
 // clothEnd: the cloth hem sits at this fraction of the rib; the rest of the rib is a bare point.
 export const CLOTH_WING = { nu: 24, nv: 14, ribCols: [0, 3, 6, 9, 13, 16, 20, 23], clothEnd: 0.875 };
-const CAMBER = [0.045, 0.060, 0.080, 0.092, 0.090, 0.078, 0.055, 0.0];
+const CAMBER = [0.045, 0.060, 0.076, 0.084, 0.078, 0.058, 0.032, 0.0];
 const camberShape = v => { const m = 0.42; return v < m ? 1 - ((m - v) / m) ** 1.7 : 1 - ((v - m) / (1 - m)) ** 2; };   // 0 at the ends, 1 at v = 0.42; leaves the front spar flat
 
 const leRefCurve = curve(LE_REF);
@@ -269,7 +269,7 @@ export const FRAME = {
 // grooved wheels of the drive ropes: a pair on a cross axle behind the root poles, a pair beside the pilot's waist (from the desert-back render)
   wheels: { x: 0.205, upper: { y: 0.370, z: -0.262, radius: 0.046 }, lower: { y: -0.010, z: 0.110, radius: 0.050 }, groove: 0.009, width: 0.026, rope: 0.0060 }
 };
-export const STIRRUPS = { bar: 0.17, ropeLength: 1.05, R: [0.108, -0.438, 1.104], L: [-0.108, -0.438, 1.104], stroke: 0.18 };   // foot bar centres at mid stroke; stroke along z
+export const STIRRUPS = { bar: 0.17, ropeLength: 1.05, R: [0.108, -0.438, 1.104], L: [-0.108, -0.438, 1.104], stroke: 0.156, strokeZ: 0.07 };   // foot bar centres at mid stroke; the feet tread up and down (stroke, y) with a little travel along z
 
 /* ------------------------------------------------------------------ pilot: 1.75 m wooden figure, prone, face forward */
 export const PILOT = {
@@ -317,7 +317,7 @@ export const MASS = {
 };
 export const AERO = {
   wingArea: WING_AREA, tailArea: TAIL.area, tailArmZ: 1.15, span: SPAN, aspect: SPAN * SPAN / (2 * WING_AREA + 0.5),
-  aerodynamicCentreZ: sum(s => s.area * s.qcZ) / WING_AREA, camber: 0.08, strokeHz: [0.55, 1.1], groundPoint: -0.50
+  aerodynamicCentreZ: sum(s => s.area * s.qcZ) / WING_AREA, camber: 0.08, strokeHz: [0.55, 1.1], groundPoint: -0.57
 };
 
 export const RIG = {

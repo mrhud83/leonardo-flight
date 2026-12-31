@@ -23,6 +23,7 @@ export function hash3(a, b, c) {
   let h = (Math.imul(a, 0x9E3779B1) ^ Math.imul(b + 0x7F4A7C15, 0x85EBCA6B) ^ Math.imul(c + 0x165667B1, 0xC2B2AE35)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D) >>> 0; h = Math.imul(h ^ (h >>> 12), 0x297A2D39) >>> 0; return (h ^ (h >>> 15)) >>> 0;
 }
+const mixN = (a, b, t) => a + (b - a) * t;
 export const h01 = (h, byte) => ((h >>> (byte * 8)) & 255) / 255;
 
 export function bayCount(L, style) { const s = STYLES[style]; return s.pitch > 0 && L >= s.w + 1.1 ? Math.max(1, Math.floor((L - 0.6) / s.pitch + 0.5)) : 0; }
@@ -47,12 +48,15 @@ export function opening(wall, bay, floor) {
     if (s.gkind === 1 && h01(h, 0) < 0.55) return { kind: 'shop', x: cx, y: 0, w: Math.min(2.1, p - 0.7), h: Math.min(fh - 0.4, 2.75), arch: h01(h, 1) < 0.5 ? 1 : 0, shutter: 0, lit: h01(h, 3), tone: h01(h, 2) };
     if (s.gkind === 2) return { kind: 'vent', x: cx, y: Math.max(1.6, fh - 1.75), w: Math.min(1.0, s.w), h: 0.95, arch: 0, shutter: 0, lit: h01(h, 3), tone: h01(h, 2) };
   }
-  if (h01(h, 0) < s.blank) return null;
+  const old = s.arch === 0, k = hash3(seed, bay, floor + 64), own = h01(hash3(seed, 912, 7), 1);        // houses grew piece by piece: windows of different size, not quite in line, some walled up
+  if (h01(h, 0) < s.blank + (old ? 0.24 * own : 0)) return null;
   let wh = s.h, y = fy + s.sill; if (floor === F - 1 && F > 2) wh *= 0.72;
   const room = fh - s.sill - 0.4; if (room < wh) { const cut = wh - room; y -= Math.min(cut * 0.5, s.sill * 0.4); wh = Math.min(wh, fy + fh - 0.35 - y); }
+  if (old) { wh *= mixN(0.72, 1.03, h01(k, 3)); y += (h01(k, 1) - 0.35) * 0.20; }
   if (wh < 0.45) return null;
+  const ww = Math.min(s.w, p - 0.5) * (old ? mixN(0.74, 1.08, h01(k, 2)) : 1), dx = old ? (h01(k, 0) - 0.5) * Math.min(0.9, (p - ww) * 0.45) : 0;
   const r = h01(h, 1), shutter = r > s.shut ? 0 : r < s.shut * 0.55 ? 1 : r < s.shut * 0.7 ? 2 : 3;
-  return { kind: 'window', x: cx, y, w: Math.min(s.w, p - 0.5), h: wh, arch: s.arch, shutter, lit: h01(h, 3), tone: h01(h, 2) };
+  return { kind: 'window', x: cx + dx, y, w: ww, h: wh, arch: s.arch, shutter, lit: h01(h, 3), tone: h01(h, 2) };
 }
 export function facadeLayout(wall) {
   const out = [], n = bayCount(wall.L, wall.style);
@@ -80,9 +84,10 @@ Opening facadeAt(vec2 uv, float L, float H, int F, uint seed, int style){
     if(bay==door){ o.kind=2.0; o.lit=0.0; o.arch=C.y; o.rect=vec4(cx,0.0,min(C.y>0.5?1.9:1.25,p-0.7),min(fh-0.45,C.y>0.5?3.3:2.45)); return o; }
     if(C.z>0.5&&C.z<1.5&&fByte(h,0)<0.55){ o.kind=3.0; o.arch=fByte(h,1)<0.5?1.0:0.0; o.rect=vec4(cx,0.0,min(2.1,p-0.7),min(fh-0.4,2.75)); return o; }
     if(C.z>1.5){ o.kind=4.0; o.rect=vec4(cx,max(1.6,fh-1.75),min(1.0,A.y),0.95); return o; } }
-  if(fByte(h,0)<B.w) return o;
+  bool old=C.y<0.5; uint k=fHash(seed,uint(bay),uint(fl)+64u); if(fByte(h,0)<B.w+(old?0.24*fByte(fHash(seed,912u,7u),1):0.0)) return o;
   float wh=A.z, y=fy+A.w; if(fl==F-1&&F>2) wh*=0.72; float room=fh-A.w-0.4;
   if(room<wh){ y-=min((wh-room)*0.5,A.w*0.4); wh=min(wh,fy+fh-0.35-y); }
-  if(wh<0.45) return o;
-  float r=fByte(h,1); o.shutter=r>C.x?0.0:(r<C.x*0.55?1.0:(r<C.x*0.7?2.0:3.0)); o.kind=1.0; o.arch=C.y; o.rect=vec4(cx,y,min(A.y,p-0.5),wh); return o; }
+  if(old){ wh*=mix(0.72,1.03,fByte(k,3)); y+=(fByte(k,1)-0.35)*0.20; } if(wh<0.45) return o;
+  float ww=min(A.y,p-0.5)*(old?mix(0.74,1.08,fByte(k,2)):1.0), dx=old?(fByte(k,0)-0.5)*min(0.9,(p-ww)*0.45):0.0;
+  float r=fByte(h,1); o.shutter=r>C.x?0.0:(r<C.x*0.55?1.0:(r<C.x*0.7?2.0:3.0)); o.kind=1.0; o.arch=C.y; o.rect=vec4(cx+dx,y,ww,wh); return o; }
 `;

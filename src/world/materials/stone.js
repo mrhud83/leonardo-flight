@@ -105,7 +105,7 @@ ${masonryGLSL}
 ${weatherGLSL}
 ${d.lily ? LILY_GLSL : ''}
 // light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
-vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.42,0.34,0.24)*albedo*(0.13*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
+vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.42,0.34,0.24)*albedo*(0.09*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
 void main(){
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP);${d.trans ? ' if(!gl_FrontFacing) N=-N;' : ''} vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5), dist=distance(cameraPosition,vP); vec2 p=vT; mat3 M=frameOf(N,vP,vT);
   Surface s=nibSurface(vP,N,cameraPosition); vec2 wp=abs(N.y)>0.6?vP.xz:vec2(dot(vP.xz,vec2(M[0].x,M[0].z)),vP.y); vec4 m1=mask(wp${d.ground ? '' : '+vI*3.7'},${d.ground ? '19.0' : '13.0'}), m2=mask(rot2(wp,0.7),4.7); float sun=1.0, ao=vC.a;

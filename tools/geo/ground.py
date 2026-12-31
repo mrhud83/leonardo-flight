@@ -75,7 +75,7 @@ def skyvis(H, cell, naz, steps):
 
 
 def main(city):
-    from terrain import River, WEIR_SN, WEIR_SR, POOL_UP, POOL_MID, POOL_LOW
+    from terrain import noise as terr_noise, River, WEIR_SN, WEIR_SR, POOL_UP, POOL_MID, POOL_LOW
     T = Terrain(city); D = pickle.load(open(f'{WORK}/{city}_plan.pkl', 'rb')); R = River(city); river, ring, core = D['river'], D['ring'], D['core']; P = D['plots']
     st, tr, tt = (f'{ROOT}/data/{city}/{k}' for k in ('streets', 'terrain', 'trees')); [os.makedirs(k, exist_ok=True) for k in (st, tt)]
     LC = load(city, 'land_cover'); LU = load(city, 'land_use'); SG = load(city, 'segment'); forest_g = [r['g'] for r in LC if r.get('subtype') == 'forest']; meta = {}
@@ -97,7 +97,7 @@ def main(city):
         if town:
             # inside the walls: kitchen gardens, orchards and vines of the convents behind the houses
             a = np.array(cv.im); m = Canvas(x0, z0, size, cell); m.poly(ring, 1); inside = m.arr() > 0; g1, e1, _ = fields(X * 1.35 + 7000, Z * 1.35 - 9000, np.full_like(h, 50), np.zeros_like(h), gz * 0, np.zeros(h.shape, bool)); r = hsh(np.floor(X / 64), np.floor(Z / 57), 77)
-            garden = np.select([g1 == GREEN, g1 == PLOUGH, g1 == VINE, g1 == GARDEN], [GARDEN, GARDEN, VINE, GRASS], GRASS); garden = np.where(e1 < 1.9, EARTH, garden); garden = np.where((sl > .10) & (garden == GARDEN), OLIVE, garden); a = np.where(inside, garden, a).astype(np.uint8); cv.im = Image.fromarray(a); cv.d = ImageDraw.Draw(cv.im)
+            garden = np.select([g1 == GREEN, g1 == PLOUGH, g1 == VINE, g1 == GARDEN], [GARDEN, GARDEN, VINE, GRASS], GRASS); ek = hsh(np.floor(X / 41), np.floor(Z / 37), 78); garden = np.where((e1 < 1.6 + 1.2 * terr_noise(X, Z, 19, 34)), np.where(ek < .55, GRASS, LITTER), garden); garden = np.where((e1 < .9) & (ek > .8), EARTH, garden); garden = np.where((sl > .10) & (garden == GARDEN), OLIVE, garden); a = np.where(inside, garden, a).astype(np.uint8); cv.im = Image.fromarray(a); cv.d = ImageDraw.Draw(cv.im)
         cv.poly(ring.exterior.buffer(9), EARTH); cv.poly(ring.buffer(26).difference(ring.buffer(9)), GRASS)                                                # wall lane, ditch
         if town:
             cv.poly(core, EARTH)
@@ -120,10 +120,14 @@ def main(city):
             for p in P:
                 if p['kind'] in ('farm', 'villa', 'barn'): cv.poly(p['g'].buffer(7), EARTH)
         if cell < 10:
-            cv.poly(river.buffer(16).difference(core.difference(river.buffer(1.5))) if town else river.buffer(16), BANK)
+            cv.poly(river.buffer(19).difference(unary_union([p['g'] for p in P if p['g'].distance(river) < 24]).buffer(3.5).difference(river.buffer(1.5))) if town else river.buffer(16), BANK)
             for m_ in mugnone(city): cv.poly(m_.buffer(8), BANK)
             for x, z, rr in QUARRY: cv.poly(Point(x, z).buffer(rr), ROCK)
-        a = np.array(cv.im); return a, h, sl, ang, (X, Z)
+        a = np.array(cv.im)
+        if cell < 2:
+            yy = slice(int(-800 - z0), int(1300 - z0)); xx = slice(int(-1450 - x0), int(1300 - x0)); s_ = a[yy, xx]; Xs, Zs = X[yy, xx], Z[yy, xx]; wet = Canvas(x0, z0, size, cell); wet.poly(river.buffer(1.5), 1); wet = wet.arr()[yy, xx] > 0; nz_ = lambda w, k: terr_noise(Xs, Zs, w, k)
+            bank = (s_ == BANK) & ~wet; v = nz_(26, 31) + .5 * nz_(8, 32); s_[bank & (v > .35)] = GRASS; s_[bank & (v < -.38)] = SAND; s_[bank & (np.abs(nz_(34, 33)) < .05)] = EARTH          # last: worn paths down to the water
+        return a, h, sl, ang, (X, Z)
 
     def save(n, a, box_): z = gzip.compress(np.diff(a.astype(np.uint8), axis=1, prepend=0).astype(np.uint8).tobytes(), 9, mtime=0); open(f'{st}/{n}.bin', 'wb').write(z); meta[n] = dict(w=a.shape[1], h=a.shape[0], box=box_, bytes=len(z)); print(n, a.shape, len(z), np.bincount(a.ravel(), minlength=16) if n[:5] == 'class' else '', flush=True)
     A = {}
@@ -145,7 +149,7 @@ def h01c(c): return float(hsh(np.array([c[0] * 2]), np.array([c[1] * 2]))[0])
 # squares, from today's plan (all of these existed) and what the views of 1470-1584 show on the ground
 PIAZZE = {}
 PIAZZA_POLYS = [(FLAG, [(-150, -75), (95, -75), (130, -20), (110, 60), (-10, 62), (-150, 40)]), (BRICK, [(-75, 372), (45, 365), (62, 452), (-20, 470), (-70, 440)]), (EARTH, [(190, 460), (345, 505), (330, 585), (180, 545)]), (EARTH, [(-505, -145), (-425, -120), (-430, 20), (-500, 30)])]
-from terrain import QUARRIES
+from terrain import QUARRIES, noise as hill_noise
 QUARRY = [(q[0], q[1], q[2] * 1.25) for q in QUARRIES]
 
 
@@ -183,12 +187,14 @@ def water(city, R, river, T, out, D):
         F = np.array([t for i in range(n - 1) for t in ((b0 + i, b0 + i + 1, b0 + n + i), (b0 + i + 1, b0 + n + i + 1, b0 + n + i))]); vv = np.vstack(V); cr = np.cross(vv[F[0, 1], :3] - vv[F[0, 0], :3], vv[F[0, 2], :3] - vv[F[0, 0], :3]); I.append(F if cr[1] > 0 else F[:, ::-1])
     v = np.vstack(V).astype('<f4'); f = np.vstack(I).astype('<u4'); z = gzip.compress(np.array([len(v), len(f)], '<u4').tobytes() + v.T.tobytes() + f.tobytes(), 9, mtime=0); open(f'{out}/water.bin', 'wb').write(z); print('water', len(v), 'triangles', len(f), len(z))
     # quays and river walls between the walls of the city: stone face from the water to the street, street strip behind it
+    s_len = lambda c, a, b: np.hypot(*np.diff(c[a:b], axis=0).T).sum() if b - a > 1 else 0
+    house_t = shapely.STRtree([p['g'] for p in D['plots']]); hs_near = lambda pts: np.array([len(house_t.query(q, 'dwithin', 9)) > 0 for q in pts])        # walls only where houses stand on the river; elsewhere an open bank
     town = box(-1215, -400, 985, 1200); Q = []; F = []; ext = river.exterior
     ln = ext.intersection(town); ln = linemerge(ln) if ln.geom_type != 'LineString' else ln; b0 = 0
     for l in (ln.geoms if hasattr(ln, 'geoms') else [ln]):
         if l.length < 120: continue
         c = shapely.get_coordinates(l.simplify(.8).segmentize(9)); d = np.gradient(c, axis=0); d /= np.hypot(*d.T)[:, None]; nn = np.column_stack([-d[:, 1], d[:, 0]]); inside = shapely.contains(river, shapely.points(c + nn * 3)); nn *= np.where(inside, -1, 1)[:, None]                    # nn points inland
-        lv, _ = R.level(c[:, 0], c[:, 1]); far_ = T(*(c + nn * 13).T); top = np.maximum(far_, lv + 1.6); top = gaussian_filter(top, 2.); bx = shapely.distance(core_union(D), shapely.points(c + nn * 12)) < 6; s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))]); n = len(c)
+        lv, _ = R.level(c[:, 0], c[:, 1]); far_ = T(*(c + nn * 13).T); top = np.maximum(far_, lv + 1.6); top = gaussian_filter(top, 2.); bx = hs_near(shapely.points(c + nn * 3)); bx = np.convolve(np.pad(bx.astype(float), 1, mode='edge'), [1, 1, 1], 'valid') > 1.5; on_ = np.flatnonzero(np.diff(np.concatenate([[0], bx.astype(int), [0]]))); [bx.__setitem__(slice(a_, b_), False) for a_, b_ in zip(on_[::2], on_[1::2]) if s_len(c, a_, b_) < 45]; s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))]); n = len(c)
         rows = [(c - nn * .5, lv - 1.8, 0), (c, top, 0), (c, top, 1), (c + nn * 4.5, top + .02, 1), (c + nn * 13.5, far_ + .05, 1)]
         for q, y, k in rows: Q.append(np.column_stack([q[:, 0], y, q[:, 1], s, (y - lv) if k == 0 else np.hypot(*(q - c).T), np.full(n, k)]))
         for a, b in ((0, 1), (2, 3), (3, 4)):
@@ -231,20 +237,24 @@ def trees(city, T, A, P, D, river, out):
                 cxx, cz = (bi + .5) * D_, (bj + .5) * D_
                 if np.hypot(cxx, cz) > reach + 300: continue
                 for a in {float(ANG(bi, bj, pl)) for pl in (0, 1)}:
-                    x = cxx + u * math.cos(a) - v * math.sin(a); z = cz + u * math.sin(a) + v * math.cos(a); di, dj = district(x, z); ok = (di == bi) & (dj == bj); x, z = x[ok], z[ok]; ok = np.abs(ang(x, z) - a) < 1e-4; px.append(np.column_stack([x[ok], z[ok], np.full(ok.sum(), a)]))
+                    x = cxx + u * math.cos(a) - v * math.sin(a); z = cz + u * math.sin(a) + v * math.cos(a); di, dj = district(x, z); ok = (di == bi) & (dj == bj); x, z = x[ok], z[ok]; V_ = np.round(v[ok] / row); ok = np.abs(ang(x, z) - a) < 1e-4; px.append(np.column_stack([x[ok], z[ok], np.full(ok.sum(), a), hsh(bi, bj, V_[ok], 41)]))
         return np.vstack(px)
     B = shapely.STRtree([p['g'] for p in P]); ringw = D['ring'].exterior.buffer(9); shapely.prepare(ringw)
     # olives, 6.8 m apart
     p = rows(6.8, 7.2, 4600); p[:, :2] += rng.normal(0, .7, (len(p), 2)); k = cls(p[:, 0], p[:, 1]); d = np.hypot(p[:, 0], p[:, 1]); ok = (k == OLIVE) & (rng.random(len(p)) < np.where(d < 3000, .86, .55)); put(p[ok, 0], p[ok, 1], OL, rng.uniform(.75, 1.25, ok.sum()))
     # maples with vines between them, rows 11 m apart with wheat or grass between
-    p = rows(5.6, 11., 3000); k = cls(p[:, 0], p[:, 1]); ok = (k == VINE) & (rng.random(len(p)) < .93); put(p[ok, 0], p[ok, 1], VM, rng.uniform(.8, 1.15, ok.sum()), (p[ok, 2] / (2 * np.pi)) % 1)
+    p = rows(5.6, 11., 3000); nz_ = lambda x, z, w, k: hill_noise(x, z, w, k); thin = nz_(p[:, 0], p[:, 1], 150, 51); gap = nz_(p[:, 0], p[:, 1], 24, 52); p[:, :2] += np.column_stack([nz_(p[:, 0], p[:, 1], 31, 53), nz_(p[:, 0], p[:, 1], 31, 54)]) * 1.3; k = cls(p[:, 0], p[:, 1])
+    ok = (k == VINE) & (p[:, 3] < .66 + .3 * thin) & (gap > -.45) & (rng.random(len(p)) < .9); put(p[ok, 0], p[ok, 1], VM, rng.uniform(.62, 1.2, ok.sum()), (p[ok, 2] / (2 * np.pi)) % 1)          # rows missing, gaps, bends: no two plots alike
     # orchards and kitchen gardens inside and near the walls
-    x, z = lattice(7.5, 2700, 1.3); k = cls(x, z); r = rng.random(len(x)); ok = ((k == GARDEN) & (r < .20)) | ((k == GRASS) & (r < .16)); put(x[ok], z[ok], np.where(rng.random(ok.sum()) < .3, FB, FG), rng.uniform(.7, 1.2, ok.sum()))
+    x, z = lattice(5.2, 2700, 2.0); k = cls(x, z); r = rng.random(len(x)); g_ = np.clip(nz_(x, z, 38, 55) + .5 * nz_(x, z, 13, 56) + .1, 0, 1); ok = ((k == GARDEN) & (r < .30 * g_)) | ((k == GRASS) & (r < .24 * g_)); bl = nz_(x, z, 60, 57) > .45          # orchards in groups, blossom only in some of them
+    put(x[ok], z[ok], np.where(bl[ok] & (rng.random(ok.sum()) < .5), FB, rng.choice([FG, FG, OL, SH, OK], ok.sum())), rng.uniform(.42, 1.15, ok.sum()) ** 1.0)
     # field trees and hedges on the baulks, woods on the hills
     x, z = lattice(13, 7000, 5.5); k = cls(x, z); r = rng.random(len(x)); d = np.hypot(x, z); y = T(x, z); ok = (k == GRASS) & (r < .16) & (d > 1500); put(x[ok], z[ok], rng.choice([OK, FG, PO, SH, SH], ok.sum()), rng.uniform(.55, 1.05, ok.sum()))
     x, z = lattice(8.5, 6200, 2.6); k = cls(x, z); d = np.hypot(x, z); dc = np.hypot(x - 3890, z + 3230); ok = (k == LITTER) & (d < 6000) & (rng.random(len(x)) < np.where(dc < 900, .18, .86)); put(x[ok], z[ok], rng.choice([OK, OK, HO, HO, SH, CY], ok.sum(), p=[.3, .2, .25, .1, .1, .05]), rng.uniform(.6, 1.15, ok.sum()))
     # far woods as clumps
     a, h = A['class_far'][0], A['class_far'][1]; i, j = np.nonzero(a == LITTER); x = -30720 + (j + .5) * 30 + rng.uniform(-14, 14, len(i)); z = -30720 + (i + .5) * 30 + rng.uniform(-14, 14, len(i)); d = np.hypot(x, z); ok = (d > 5900) & (d < 17500) & (rng.random(len(x)) < np.clip(1.3 - d / 22000, .3, 1)); put(x[ok], z[ok], CL, rng.uniform(.8, 1.35, ok.sum()))
+    # scrub, reeds and young willows on the open banks inside the walls
+    x, z = lattice(3.4, 1700, 1.6); k = cls(x, z); w = shapely.points(x, z); g_ = nz_(x, z, 21, 58) + .4 * nz_(x, z, 7, 59); ok = np.isin(k, (BANK, GRASS)) & (g_ > .12) & (rng.random(len(x)) < .34) & shapely.dwithin(river, w, 17) & ~shapely.dwithin(river, w, 1.); put(x[ok], z[ok], rng.choice([SH, SH, SH, WI], ok.sum()), rng.uniform(.18, .55, ok.sum()))
     # poplars and willows along the river and the Mugnone
     for g, st, o, lo in ((river.buffer(11).exterior, 9, 9, 0), (mugnone(city)[0].buffer(7).exterior, 11, 9, 0)):
         n = int(g.length / st); q = shapely.get_coordinates(g.interpolate(np.arange(n) * st)); q += rng.normal(0, 5, q.shape); w = shapely.points(q); ok = ~shapely.contains(river.buffer(3), w) & (rng.random(n) < .42) & (shapely.distance(D['core'], w) > 12); put(q[ok, 0], q[ok, 1], rng.choice([PO, WI, WI, SH], ok.sum()), rng.uniform(.6, 1.15, ok.sum()))

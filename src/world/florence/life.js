@@ -1,9 +1,12 @@
 // 14 April 1505, seen close: people, market, cloth works, boats, building sites, birds, smoke. Every motion comes from the passed time.
 import * as THREE from 'three';
 import { createKit } from './kit.js';
+import { createBanks } from './banks.js';
 
 const PEOPLE = /^p_/, POOL = 41.8;
-const VIEW = { stall: [90, 700], stall_big: [90, 700], barrels: [60, 350], wood: [60, 350], cart: [90, 700], mule: [70, 450], tenter: [120, 1800], hang: [90, 900], tiratoio: [260, Infinity], washline: [80, 700], boat: [120, 1600], boat_sand: [120, 1600], scaffold: [160, 2500], crane: [160, 2500], shrine: [50, 250], dovizia: [200, 1500], well: [60, 350], beccherie: [180, 1500] };
+// how far off each kind is drawn as its own model (metres); farther away the light copy laid down once by kit.settle() stands for it
+const NEAR = { stall: 90, stall_big: 90, barrels: 60, wood: 60, cart: 90, mule: 70, tenter: 110, hang: 80, washline: 70, scaffold: 150, crane: 150, shrine: 50, dovizia: 200, well: 60, rack: 70, boat_up: 90, vat: 60, dryline: 90, reed: 28, steps: 90, raft: 60 };
+const RIVER = /^(boat|boat_sand|boat_line)$/;
 const h = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
 export async function createLife(ctx) {
@@ -15,13 +18,17 @@ export async function createLife(ctx) {
   for (const [kind, rows] of Object.entries(D.inst)) {
     const person = PEOPLE.test(kind), items = [];
     rows.forEach((r, i) => {
-      if (person && h(i * 3.1 + kind.length) > thin) return; const [x, z, ry, s, cr, cg, cb, y] = r, water = kind.startsWith('boat'), g = water ? 0 : at(x, z);
+      if (person && h(i * 3.1 + kind.length) > thin) return; const [x, z, ry, s, cr, cg, cb, y] = r, water = RIVER.test(kind), g = water ? 0 : at(x, z);
       const inRiver = y !== undefined && !/^(hang|washline|shrine)$/.test(kind), Y = inRiver ? POOL + y : g + (y ?? 0);
       const m = new THREE.Matrix4().compose(new THREE.Vector3(x, Y, z), q.setFromAxisAngle(up, ry), new THREE.Vector3(s, s, s)), it = { m, c: new THREE.Color().setRGB(cr, cg, cb), base: m.clone(), i }; items.push(it); if (water) boats.push(it);
     });
-    const [near, far] = person ? [45, 520] : VIEW[kind] ?? [80, 500];
-    kit.add(kind, items, { near, far, dye: person || /^(stall|stall_big|tenter|hang)$/.test(kind) ? ['cloth_awning'] : [], swap: person || /^(tenter|hang|tiratoio|washline)$/.test(kind) ? dyed : {}, prep: /^(hang|washline)$/.test(kind) ? (g, p) => swing(g, p) : person || /^(tenter|tiratoio)$/.test(kind) ? (g, p) => swing(g, p, 'still') : undefined });
+    const dye = person || /^(stall|stall_big|tenter|hang|rack)$/.test(kind) ? ['cloth_awning'] : [], film = quality === 'cine' ? 60 : 14, swap = person || /^(tenter|hang|tiratoio|washline|rack)$/.test(kind) ? dyed : {}, prep = /^(hang|washline)$/.test(kind) ? (g, p) => swing(g, p) : person || /^(tenter|tiratoio|rack)$/.test(kind) ? (g, p) => swing(g, p, 'still') : undefined;
+    if (RIVER.test(kind)) kit.add(kind, items, { tiers: [['', 110], ['_far', 1700]] });
+    else if (kind === 'tiratoio' || kind === 'beccherie') kit.add(kind, items, { tiers: [['', 90], ['_mid', 420], ['_far', Infinity]], shadow: 1e9 });
+    else { const n = person ? 42 : NEAR[kind] ?? 80; kit.add(kind, items, { tiers: [['@', film], ['', n], ...(person ? [['_far', 110]] : [])], lay: person ? '_dot' : '_far', dye, swap, prep }); }
   }
+  const shore = createBanks({ base, mats, heightAt: at, group }).catch((e) => console.warn('shore', e));
+  const laid = kit.settle({ low: 600, medium: 800 }[quality] ?? 1000);
   // birds: flocks turning over the squares, wings beating; position is a pure function of the time
   const loader = ctx.loader, flocks = [];
   for (const [kind, list] of Object.entries(D.birds)) {
@@ -37,12 +44,12 @@ export async function createLife(ctx) {
   }
   // smoke from a few chimneys and the dyers' vats: soft plumes that lean with the air
   let smoke = null; if (engine?.litShader && !['low'].includes(quality)) {
-    const src = []; for (let i = 0; i < 46; i++) { const a = h(i) * 6.283, r = 140 + 850 * Math.sqrt(h(i + 50)), x = -60 + Math.cos(a) * r, z = 120 + Math.sin(a) * r * 0.8; src.push([x, at(x, z) + 12 + 5 * h(i + 90), z, 0.5 + h(i + 130)]); } const N = 14, n = src.length * N, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    const src = []; for (let i = 0; i < 170; i++) { const a = h(i) * 6.283, r = 90 + 900 * Math.pow(h(i + 50.5), 0.62), x = -60 + Math.cos(a) * r, z = 120 + Math.sin(a) * r * 0.8; src.push([x, at(x, z) + 12 + 5 * h(i + 90.5), z, 0.45 + 1.15 * h(i + 130.5) ** 2]); } const N = 12, n = src.length * N, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const A = new Float32Array(n * 4), B = new Float32Array(n * 2); src.forEach((s, i) => { for (let j = 0; j < N; j++) { A.set(s, (i * N + j) * 4); B.set([j / N, h(i * 31 + j)], (i * N + j) * 2); } }); g.setAttribute('aSrc', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('aAge', new THREE.InstancedBufferAttribute(B, 2)); g.instanceCount = n;
     const mat = engine.litShader({ name: 'smoke', glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uSmokeT: { value: 0 }, uSmokeW: { value: new THREE.Vector2(1.6, 0.5) } },
       vertexShader: `#include <common>\n#include <logdepthbuf_pars_vertex>\nin vec4 aSrc; in vec2 aAge; out vec2 vQ; out float vA; out float vS; out vec3 vP; uniform float uSmokeT; uniform vec2 uSmokeW;
 void main(){ float a=fract(aAge.x+uSmokeT/34.0), s=aAge.y; vec3 c=aSrc.xyz; float rise=11.0*pow(a,0.62)*(0.7+0.5*aSrc.w); c.y+=rise; c.xz+=uSmokeW*34.0*a*a*(0.6+0.4*aSrc.w)*0.6+vec2(sin(a*7.0+s*6.0+aSrc.x),cos(a*6.0+s*5.0))*a*1.3; float r=0.35+a*3.6*(0.7+0.5*s);
- vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), U=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); float k=s*6.28+a*1.5; vec2 q=mat2(cos(k),sin(k),-sin(k),cos(k))*position.xy; vP=c+(R*q.x+U*q.y)*r; vQ=position.xy; vS=s*37.0+aSrc.x; vA=smoothstep(0.0,0.05,a)*pow(1.0-a,1.6)*0.30*aSrc.w; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0);\n#include <logdepthbuf_vertex>\n}`,
+ vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), U=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); float k=s*6.28+a*1.5; vec2 q=mat2(cos(k),sin(k),-sin(k),cos(k))*position.xy; vP=c+(R*q.x+U*q.y)*r; vQ=position.xy; vS=s*37.0+aSrc.x; vA=smoothstep(0.0,0.05,a)*pow(1.0-a,1.6)*0.40*aSrc.w; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0);\n#include <logdepthbuf_vertex>\n}`,
       fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\n#include <nib_pars>\nin vec2 vQ; in float vA; in float vS; in vec3 vP; out vec4 outColor; void main(){\n#include <logdepthbuf_fragment>\n float d=dot(vQ,vQ); if(d>1.0) discard; float n=nibVN(vQ*1.7+vS)*0.6+nibVN(vQ*3.9+vS*2.0)*0.4; float a=vA*(1.0-d)*(1.0-d)*smoothstep(0.18,0.75,n+0.25); vec3 V=normalize(cameraPosition-vP); float mu=dot(-V,uKeyDir); vec3 c=vec3(0.62,0.64,0.68)*(nibIrradiance(vec3(0.0,1.0,0.0))/6.2832+uKeyE*(0.6*nibHG(mu,0.55)+0.4/12.566)*nibCloudShadow(vP)); outColor=vec4(min(nibAerial(c,vP,cameraPosition),vec3(2000.0)),a); }` });
     smoke = new THREE.Mesh(g, mat); smoke.frustumCulled = false; smoke.renderOrder = 2e6; smoke.castShadow = false; group.add(smoke);
   }
@@ -61,5 +68,5 @@ void main(){ float a=fract(aAge.x+uSmokeT/34.0), s=aAge.y; vec3 c=aSrc.xyz; floa
   }
   pose(0);
   const boatSets = kit.flocks.filter((f) => f.part.startsWith('boat'));
-  return { group, update(dt, camera, t = now + dt) { pose(t); for (const f of boatSets) f.dirty = true; kit.update(camera); }, setTime(t) { pose(t); }, settled: kit.settled, setWind(x, z) { smoke?.material.uniforms.uSmokeW.value.set(x, z); } };
+  return { group, update(dt, camera, t = now + dt) { pose(t); for (const f of boatSets) f.dirty = true; kit.update(camera); if (camera) { camera.getWorldPosition(P); for (const f of flocks) { const seen = f.list.some((l) => Math.hypot(l[0] - P.x, l[1] - P.z) < (f.kind === 'swift' ? 450 : 650)); for (const o of [f.body, f.left, f.right]) o.visible = seen; } } }, setTime(t) { pose(t); }, settled: async () => { await laid; await shore; await kit.settled(); }, async dressed() { if (smoke) smoke.castShadow = false; for (const m of (await shore)?.meshes ?? []) m.castShadow = false; }, setWind(x, z) { smoke?.material.uniforms.uSmokeW.value.set(x, z); } };
 }

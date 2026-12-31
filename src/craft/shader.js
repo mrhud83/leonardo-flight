@@ -43,7 +43,7 @@ void cTail(inout vec3 p, inout vec3 n, inout vec3 t){
 }
 `;
 export const SOLID_VERT_PARS = /* glsl */`
-attribute vec4 aA; attribute vec4 aT; attribute vec4 aC; varying vec4 vCT; varying vec2 vCU; varying vec4 vCC;
+attribute vec4 aA; attribute vec4 aT; attribute vec4 aC; varying vec4 vCT; varying vec2 vCU; varying vec4 vCC; varying vec3 vCP;
 ${COMMON}
 vec3 cPos, cNor, cTan;
 void cMove(vec3 p, vec3 n, vec3 t){
@@ -61,15 +61,31 @@ void cMove(vec3 p, vec3 n, vec3 t){
   }
   cPos = p; cNor = n; cTan = t;
 }`;
-export const SOLID_VERT_NORMAL = `cMove(position, normal, aT.xyz / 127.0); objectNormal = cNor; vCT = vec4(mat3(modelMatrix) * cTan, aT.w); vCU = uv; vCC = aC;`;
+export const SOLID_VERT_NORMAL = `cMove(position, normal, aT.xyz / 127.0); objectNormal = cNor; vCT = vec4(mat3(modelMatrix) * cTan, aT.w); vCU = uv; vCC = aC; vCP = vec3(aA.z, aA.w, aA.x * 8.0 - 1.0);`;
 export const SOLID_VERT = `transformed = cPos;`;
 export const SOLID_FRAG_PARS = /* glsl */`
-precision highp sampler2DArray; uniform sampler2DArray uTexA, uTexN; uniform vec4 uCraftK; varying vec4 vCT; varying vec2 vCU; varying vec4 vCC;
+precision highp sampler2DArray; uniform sampler2DArray uTexA, uTexN; uniform vec4 uCraftK; varying vec4 vCT; varying vec2 vCU; varying vec4 vCC; varying vec3 vCP;
 #ifdef CRAFT_CINE
 #define CRAFT_PILOT_ROUGH (M.b * 0.85 + 0.12)
 #else
 #define CRAFT_PILOT_ROUGH (M.b * 0.6 + 0.32)
 #endif`;
+// the sculpted pilot: three projections in the space of each part, blended by its own normal. vCU = (across, along the grain), vCP = (depth, normal across, sign of the depth normal), metres
+export const PILOT_SURFACE = /* glsl */`
+{ float L = floor(vCT.w + 0.5); bool wood = L < 2.0; vec3 G = normalize(vCT.xyz); float nt = dot(s.N, G), nx = vCP.y, sy = vCP.z < 0.0 ? -1.0 : 1.0, sx = nx < 0.0 ? -1.0 : 1.0;
+  vec3 w = vec3(max(1.0 - nx * nx - nt * nt, 0.0), nx * nx, nt * nt * (wood ? 0.85 : 1.0)); w *= w; w *= w; w /= max(w.x + w.y + w.z, 1e-5); vec2 k = wood ? vec2(2.0, 1.0) : vec2(2.5);
+  vec2 ua = vCU * k, ub = vec2(vCP.x, vCU.y + 0.31) * k + 0.23, uc = vec2(vCU.x, vCP.x * (wood ? 0.30 : 1.0)) * k + 0.61;
+  vec4 A = texture(uTexA, vec3(ua, L)) * w.x + texture(uTexA, vec3(ub, L)) * w.y + texture(uTexA, vec3(uc, L)) * w.z, Ma = texture(uTexN, vec3(ua, L)), Mb = texture(uTexN, vec3(ub, L)), Mc = texture(uTexN, vec3(uc, L)), M = Ma * w.x + Mb * w.y + Mc * w.z;
+  vec2 qa = (Ma.xy * 2.0 - 1.0) * w.x, qb = (Mb.xy * 2.0 - 1.0) * w.y; 
+  #ifdef CRAFT_CINE
+  { vec2 f = wood ? vec2(3.0, 4.0) : vec2(3.3); vec4 A2 = texture(uTexA, vec3(ua * f + 0.37, L)) * w.x + texture(uTexA, vec3(ub * f + 0.37, L)) * w.y + texture(uTexA, vec3(uc * f + 0.37, L)) * w.z, N2a = texture(uTexN, vec3(ua * f + 0.37, L)), N2b = texture(uTexN, vec3(ub * f + 0.37, L));
+    float g = dot(A2.rgb, vec3(0.3, 0.5, 0.2)) / max(dot(textureLod(uTexA, vec3(ua * f, L), 7.0).rgb, vec3(0.3, 0.5, 0.2)), 1e-3); A.rgb *= mix(1.0, clamp(g, 0.35, 1.8), wood ? 0.28 : 0.40); qa += (N2a.xy * 2.0 - 1.0) * w.x * 0.45; qb += (N2b.xy * 2.0 - 1.0) * w.y * 0.45; }
+  #endif
+  vec3 B = normalize(G - s.N * nt + 1e-5), T = cross(s.N, B); vec2 q = vec2(qa.x * sy - qb.x * sx, qa.y + qb.y) * uCraftK.x * (wood ? 1.0 : 0.8);
+  if (!wood) { float l = dot(A.rgb, vec3(0.3, 0.55, 0.15)); A.rgb = mix(vec3(l), A.rgb, 0.30) * 0.42; }
+  s.albedo = A.rgb * vCC.rgb * 2.0; float cav = M.a; s.ao = vCC.a * mix(1.0, cav, 0.6); s.albedo *= mix(1.0, cav, 0.45) * mix(0.62, 1.0, vCC.a);
+  s.rough = wood ? clamp(M.b * 0.55 + 0.38, 0.3, 1.0) : clamp(M.b * 0.70 + 0.06 + 0.25 * (vCC.r - 0.5), 0.26, 0.9); s.spec = wood ? 0.040 : 0.050;
+  s.N = normalize(s.N * sqrt(max(1.0 - dot(q, q), 0.05)) + T * q.x + B * q.y); }`;
 export const SOLID_SURFACE = /* glsl */`
 { float L = floor(vCT.w + 0.5); vec4 A = texture(uTexA, vec3(vCU, L)), M = texture(uTexN, vec3(vCU, L));
   if (L == 1.0) A.rgb = mix(vec3(0.350, 0.240, 0.155), A.rgb * vec3(1.05, 1.16, 1.30), 0.50);           // the figure's wood is a quiet, sanded pale timber

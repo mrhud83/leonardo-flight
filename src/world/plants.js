@@ -10,33 +10,40 @@ const Q = { low: [0, 0, 0], medium: [60, 110, 350], high: [110, 240, 900], ultra
 const FACE = /* glsl */`
 uniform vec4 uGale; uniform vec3 uEye; uniform float uNear;
 float tH(float n){ return fract(sin(n*12.9898)*43758.5453); }
+// no two trees alike: width and height by the tree's own number. A vine keeps its size, its garland must reach the next tree
+vec2 own(float r, float k){ return k>6.5&&k<7.5?vec2(1.0):vec2(mix(0.72,1.24,tH(r*17.0+1.0)),mix(0.76,1.22,tH(r*17.0+1.0)*0.55+tH(r*31.0+2.0)*0.45)); }
+float tV(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); vec4 a=vec4(0.0,1.0,57.0,58.0)+dot(i,vec3(1.0,57.0,113.0)), b=a+113.0; vec4 u=fract(sin(mod(a,6283.0))*4375.85), v=fract(sin(mod(b,6283.0))*4375.85), w=mix(u,v,f.z); vec2 q=mix(w.xy,w.zw,f.y); return mix(q.x,q.y,f.x); }
+// leaves as they are out of doors: duller and browner than the scans
+vec3 calm(vec3 c, float r, float k){ float l=dot(c,vec3(0.21,0.72,0.07)); vec3 t=k==0.0?vec3(1.02,1.0,0.80):k==1.0||k==8.0||k==11.0?vec3(0.90,1.0,0.62):vec3(1.04,1.0,0.50); return mix(c,l*t,0.42)*mix(vec3(0.60,0.68,0.70),vec3(1.02,0.90,0.80),r)*mix(0.80,1.05,tH(r*53.0)); }
 // share of the mesh in the cross-over: 1 near, 0 far
 float nearShare(vec3 p){ return uNear<1.0?0.0:1.0-smoothstep(uNear*0.80,uNear*0.97,distance(p,uEye)); }
 `;
+const CALM = 'float tH(float n){ return fract(sin(n*12.9898)*43758.5453); }\n' + FACE.slice(FACE.indexOf('vec3 calm('), FACE.indexOf('// share of the mesh'));
 const NEAR_VERT = /* glsl */`
 in vec4 iPos; in vec4 iDat; in vec3 tint; ${FACE}
-out vec3 vP; out vec3 vN; out vec2 vT; out vec3 vC; out float vK; out float vY; flat out float vS;
-void main(){ float c=iDat.x, s=iDat.y; vec3 p=position*iPos.w; vec3 w=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c), n=vec3(normal.x*c-normal.z*s,normal.y,normal.x*s+normal.z*c); vS=iDat.z;
+out vec3 vP; out vec3 vN; out vec2 vT; out vec3 vC; out float vK; out float vY; flat out float vS; flat out float vR; out float vD;
+void main(){ float c=iDat.x, s=iDat.y; vec2 oz=own(iDat.w,iDat.z); vec3 p=position*iPos.w*oz.xyx; { float lump=tV(position*vec3(1.1,1.4,1.1)+iDat.w*37.0)-0.5, rr=length(position.xz); if(iDat.z!=7.0) p*=1.0+lump*0.46*smoothstep(0.25,1.2,rr); } vec3 w=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c), n=vec3(normal.x*c-normal.z*s,normal.y,normal.x*s+normal.z*c); vS=iDat.z; vR=iDat.w; vD=length(position.xz)*0.55+position.y*0.16;
   // the whole tree leans and swings, branches move against each other, leaves tremble
   float t=uGale.w, v=length(uGale.xy)+uGale.z, r=iDat.w*6.2832, hgt=max(p.y,0.0); vec2 d=uGale.xy/max(length(uGale.xy),0.1); float stiff=vS==1.0?0.7:vS==7.0?0.25:1.0; vec2 cr=iPos.xz*0.05;
   float swing=(0.45+0.55*sin(t*(1.1-0.02*min(hgt,12.0))+r+dot(cr,d)))*v*0.0011*hgt*hgt/(1.0+hgt*0.09)*stiff; float limb=sin(t*2.1+w.x*0.9+w.z*1.1+r)*0.6+sin(t*3.3+w.y*1.3+r*2.0)*0.4; float rad=length(p.xz);
   w.xz+=d*swing; w+=(vec3(d.x,0.0,d.y)*0.6+n*0.5)*limb*0.010*v*min(rad+0.2,3.0)*stiff;
 #ifdef LEAF
   w+=n*sin(t*7.7+dot(position,vec3(5.1,3.7,4.3))+uv.x*23.0)*0.006*min(v,8.0)*iPos.w;
-  vC=tint*(255.0/42.0);
+  vC=tint*(255.0/42.0)*mix(0.55,1.12,smoothstep(0.25,0.75,tV(position*1.9+iDat.w*11.0)));
 #else
   vC=vec3(1.0);
 #endif
   w+=iPos.xyz; vP=w; vN=n; vT=uv; vY=p.y; vK=nearShare(iPos.xyz); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); }`;
 const LEAF_FRAG = /* glsl */`
 #include <nib_pars>
-in vec3 vP; in vec3 vN; in vec2 vT; in vec3 vC; in float vK; in float vY; flat in float vS; layout(location=0) out vec4 outColor; uniform sampler2D tTwig; uniform sampler2D tTwigN;
+in vec3 vP; in vec3 vN; in vec2 vT; in vec3 vC; in float vK; in float vY; flat in float vS; flat in float vR; in float vD; layout(location=0) out vec4 outColor; uniform sampler2D tTwig; uniform sampler2D tTwigN;
+${CALM}
 void main(){ if(NIB_NOISE>=vK) discard; vec2 g=vec2(dFdx(vT.x),dFdy(vT.x)); float lod=max(length(dFdx(vT)),length(dFdy(vT)))*1024.0; vec4 a=texture(tTwig,vT); float cut=mix(0.42,0.36,clamp(log2(max(lod,1.0))*0.33,0.0,1.0)); if(a.a<cut) discard;
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP), F=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(F,V)<0.0) F=-F; vec3 q=texture(tTwigN,vT).xyz*2.0-1.0;
   vec3 dp1=dFdx(vP), dp2=dFdy(vP); vec2 du1=dFdx(vT), du2=dFdy(vT); float det=du1.x*du2.y-du2.x*du1.y; vec3 T=normalize((dp1*du2.y-dp2*du1.y)*(det<0.0?-1.0:1.0)+1e-9), B=normalize((dp2*du1.x-dp1*du2.x)*(det<0.0?-1.0:1.0)+1e-9);
   Surface s=nibSurface(vP,N,cameraPosition); vec3 L=normalize(F*max(q.z,0.3)+T*q.x-B*q.y); s.N=normalize(N*1.05+L*0.75); s.Ng=N;                      // crown shape first, single leaves second
-  bool pet=vS==2.0; s.albedo=a.rgb*vC; s.trans=s.albedo*(pet?vec3(0.75,0.72,0.70):vS==1.0||vS==8.0||vS==11.0?vec3(0.30,0.36,0.14):vS==0.0?vec3(0.45,0.50,0.28):vec3(0.95,1.10,0.38)); s.rough=vS==0.0||vS==11.0?0.46:0.60; s.spec=0.035; s.shadowSoft=0.02;
-  s.ao=clamp(0.42+0.40*dot(N,vec3(0.0,1.0,0.0))*0.5+0.30*smoothstep(0.0,1.6,vY)+0.12*dot(N,V),0.25,1.0); outColor=litSurface(s,cameraPosition); }`;
+  bool pet=vS==2.0; s.albedo=pet?a.rgb*vC*mix(vec3(0.42,0.36,0.30),vec3(0.80,0.73,0.70),smoothstep(0.3,1.1,vD)):calm(a.rgb*vC,vR,vS); s.trans=s.albedo*(pet?vec3(0.42,0.38,0.35):vS==1.0||vS==8.0||vS==11.0?vec3(0.30,0.36,0.14):vS==0.0?vec3(0.45,0.50,0.28):vec3(0.72,0.80,0.30)); s.rough=vS==0.0||vS==11.0?0.46:0.60; s.spec=0.035; s.shadowSoft=0.02;
+  s.ao=clamp(mix(0.30,1.0,smoothstep(0.15,1.5,vD))*(0.42+0.40*dot(N,vec3(0.0,1.0,0.0))*0.5+0.30*smoothstep(0.0,1.6,vY)+0.12*dot(N,V)),0.12,1.0); outColor=litSurface(s,cameraPosition); }`;
 const BARK_FRAG = /* glsl */`
 #include <nib_pars>
 in vec3 vP; in vec3 vN; in vec2 vT; in vec3 vC; in float vK; in float vY; flat in float vS; layout(location=0) out vec4 outColor;
@@ -47,28 +54,31 @@ void main(){ if(NIB_NOISE>=vK) discard; vec3 N=normalize(vN); vec4 g=vec4(dFdx(v
 const FAR_VERT = /* glsl */`
 in vec4 iPos; in vec4 iDat; uniform vec4 uKind[12]; ${FACE}
 out vec3 vP; out vec2 vQ; out vec3 vF; flat out vec4 vD; flat out vec2 vH; out float vK; flat out vec3 vX; flat out vec3 vY; flat out vec3 vO;
-void main(){ int k=int(iDat.z+0.5); float hf=uKind[k].x*iPos.w, hh=uKind[k].y*iPos.w; vec3 o=iPos.xyz+vec3(0.0,hh*0.5,0.0);
+void main(){ int k=int(iDat.z+0.5); vec2 oz=own(iDat.w,iDat.z); float hf=uKind[k].x*iPos.w*oz.x, hh=uKind[k].y*iPos.w*oz.y, st=oz.y/oz.x; vec3 o=iPos.xyz+vec3(0.0,hh*0.5,0.0);
 #ifdef SHADOW
   vec3 f=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
 #else
   vec3 f=normalize(cameraPosition-o);
 #endif
-  vec3 x=cross(vec3(0.0,1.0,0.0),f); float l=length(x); x=l>0.02?x/l:vec3(iDat.x,0.0,iDat.y); vec3 y=cross(f,x); vec2 q=position.xy; vec3 w=o+(x*q.x+y*q.y)*hf; float t=uGale.w, v=length(uGale.xy)+uGale.z, up=max(w.y-iPos.y,0.0); vec2 d=uGale.xy/max(length(uGale.xy),0.1);
+  vec3 x=cross(vec3(0.0,1.0,0.0),f); float l=length(x); x=l>0.02?x/l:vec3(iDat.x,0.0,iDat.y); vec3 y=cross(f,x); vec2 q=position.xy; vec3 w=o+(x*q.x+y*q.y*st)*hf; float t=uGale.w, v=length(uGale.xy)+uGale.z, up=max(w.y-iPos.y,0.0); vec2 d=uGale.xy/max(length(uGale.xy),0.1);
   if(k!=10) w.xz+=d*(0.45+0.55*sin(t*(1.1-0.02*min(up,12.0))+iDat.w*6.2832+dot(iPos.xz*0.05,d)))*v*0.0011*up*up/(1.0+up*0.09)*(k==1?0.7:k==7?0.25:1.0);
   vK=nearShare(iPos.xyz); if(k==10) vK=0.0; vP=w; vQ=q; vF=f; vD=iDat; vH=vec2(hf,hh); vX=x; vY=y; vO=o; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); if(vK>=1.0) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
 const FAR_PICK = /* glsl */`
 in vec3 vP; in vec2 vQ; in vec3 vF; flat in vec4 vD; flat in vec2 vH; in float vK; flat in vec3 vX; flat in vec3 vY; flat in vec3 vO; uniform sampler2D tFar; uniform sampler2D tFarN;
+float f2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); vec4 a=fract(sin(mod(vec4(0.0,1.0,57.0,58.0)+dot(i,vec2(1.0,57.0)),6283.0))*4375.85); vec2 q=mix(a.xy,a.zw,f.y); return mix(q.x,q.y,f.x); }
 // which photograph: turn 0..7 and height 0..1, the choice between neighbours made by a random number so that they melt together
 vec4 pick(float r1, float r2, out float a, out float e){ vec3 f=vF; vec2 l=vec2(f.x*vD.x+f.z*vD.y,-f.x*vD.y+f.z*vD.x); float t=atan(l.x,l.y)/0.7853982; float b=floor(t+smoothstep(0.25,0.75,r1)); float el=asin(clamp(f.y,-1.0,1.0))*57.29578; float h=step(r2,clamp((el-20.0)/22.0,0.0,1.0)); b=mod(b,8.0); a=b*0.7853982; e=h>0.5?0.8726646:0.2094395; 
-  vec2 uv=vec2(vQ.x,-vQ.y)*0.5+0.5; float px=max(length(dFdx(vQ)),length(dFdy(vQ)))*64.0, m=min(log2(max(px,1.0)),4.0), pad=0.5*exp2(m)/128.0; uv=clamp(uv,pad,1.0-pad); return vec4((vec2(b+h*8.0,floor(vD.z+0.5))+uv)/vec2(16.0,12.0),m,px); }`;
+  vec2 bend=vD.z==7.0||vD.z==1.0?vec2(0.0):(vec2(f2(vQ*2.6+vD.w*71.0),f2(vQ*2.6+vD.w*71.0+19.0))-0.5)*0.26*smoothstep(-0.75,-0.25,vQ.y);      // the same photograph, another outline on every tree
+  vec2 uv=clamp(vec2(vQ.x+bend.x,-vQ.y-bend.y),-0.999,0.999)*0.5+0.5; float px=max(length(dFdx(vQ)),length(dFdy(vQ)))*64.0, m=min(log2(max(px,1.0)),4.0), pad=0.5*exp2(m)/128.0; uv=clamp(uv,pad,1.0-pad); return vec4((vec2(b+h*8.0,floor(vD.z+0.5))+uv)/vec2(16.0,12.0),m,px); }`;
 const FAR_FRAG = /* glsl */`
 #include <nib_pars>
 layout(location=0) out vec4 outColor; ${FAR_PICK}
-void main(){ float n=NIB_NOISE; if(n<vK) discard; float a,e; vec4 q=pick(fract(n*7.13+vD.w),fract(n*13.7+vD.w*3.1),a,e); vec4 c=textureLod(tFar,q.xy,q.z); float need=mix(0.42,0.12+0.5*fract(n*3.77+0.31),smoothstep(1.0,4.0,q.w)); if(c.a<need) discard;
+${CALM}
+void main(){ float n=NIB_NOISE; if(n<vK) discard; float a,e; vec4 q=pick(fract(n*7.13+vD.w),fract(n*13.7+vD.w*3.1),a,e); vec4 c=textureLod(tFar,q.xy,q.z); float need=mix(0.42,0.12+0.5*fract(n*3.77+0.31),smoothstep(1.0,4.0,q.w)); float gap=f2(vQ*7.5+vD.w*133.0), clmp=f2(vQ*3.4+vD.w*57.0); need+=0.34*smoothstep(0.55,0.95,gap)*smoothstep(-0.6,0.0,vQ.y); if(c.a<need) discard;
   vec3 m=textureLod(tFarN,q.xy,q.z).xyz*2.0-1.0; float ca=cos(a), sa=sin(a), ce=cos(e), se=sin(e); vec3 f=vec3(sa*ce,se,ca*ce), x=vec3(ca,0.0,-sa), y=cross(f,x), k=normalize(x*m.x+y*m.y+f*m.z+1e-5), N=vec3(k.x*vD.x-k.z*vD.y,k.y,k.x*vD.y+k.z*vD.x);
-  int sp=int(vD.z+0.5); vec3 V=normalize(cameraPosition-vP), P=vP+N*vH.x*0.30+V*vH.x*0.15; Surface s=nibSurface(vP,N,cameraPosition); s.P=P; s.Ng=N; float r=vD.w; vec3 tone=mix(vec3(0.84,0.88,0.90),vec3(1.16,1.10,1.0),r);
-  s.albedo=c.rgb*tone; s.trans=s.albedo*(sp==2?vec3(0.7):sp==1||sp==8||sp==11?vec3(0.26,0.32,0.13):sp==0?vec3(0.40,0.45,0.25):vec3(0.80,0.95,0.34)); s.rough=0.72; s.spec=0.03; s.shadowSoft=0.02; float up=clamp((vP.y-vO.y)/vH.y+0.5,0.0,1.0);
-  s.ao=clamp(mix(0.45,1.0,up)*(0.78+0.22*N.y),0.25,1.0); outColor=litSurface(s,cameraPosition); }`;
+  int sp=int(vD.z+0.5); vec3 V=normalize(cameraPosition-vP), P=vP+N*vH.x*0.30+V*vH.x*0.15; Surface s=nibSurface(vP,N,cameraPosition); s.P=P; s.Ng=N; float r=vD.w; 
+  s.albedo=sp==2?c.rgb*mix(vec3(0.34,0.30,0.24),vec3(0.80,0.73,0.70),smoothstep(0.25,0.70,clmp)):calm(c.rgb,r,vD.z)*mix(0.62,1.14,smoothstep(0.25,0.75,clmp)); s.trans=s.albedo*(sp==2?vec3(0.40):sp==1||sp==8||sp==11?vec3(0.26,0.32,0.13):sp==0?vec3(0.40,0.45,0.25):vec3(0.62,0.70,0.27)); s.rough=0.72; s.spec=0.03; s.shadowSoft=0.02; float up=clamp((vP.y-vO.y)/vH.y+0.5,0.0,1.0);
+  s.ao=clamp(mix(0.30,1.0,up)*(0.70+0.30*N.y)*mix(0.50,1.0,smoothstep(0.2,0.6,clmp)),0.12,1.0); outColor=litSurface(s,cameraPosition); }`;
 const NEAR_CAST = /* glsl */`in vec2 vT; in float vK; uniform sampler2D tTwig; layout(location=0) out vec4 o; void main(){ if(vK<0.5) discard;
 #ifdef LEAF
   if(texture(tTwig,vT).a<0.35) discard;

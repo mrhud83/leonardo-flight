@@ -25,6 +25,8 @@ LINED = ["Via San Gallo", "Via Guelfa", "Via Faenza", "Via della Scala", "Via Pa
 HALF = {"Via San Zanobi": .45, "Via Santa Reparata": .5, "Via delle Casine": .5, "Via Panicale": .6, "Via della Scala": .75, "Via il Prato": .7, "Via della Chiesa": .7, "Via degli Alfani": .9}    # share of the frontage built
 MODERN = re.compile(r"stazione|sinagoga|tempio maggiore|biblioteca nazionale|poste|banca d'italia|cassa di risparmio|forte di belvedere|galleria degli uffizi|loggia reale|kaffeehaus|limonaia|teatro|cinema|garage|parcheggio|mercato centrale|mercato del porcellino|loggia del pesce|cappella dei principi|sagrestia|palazzo degli affari|dei congressi|evangelica|valdese|russa|hotel|supermercato|scuola|liceo|universit|istituto|borsa|rinascente|palazzo delle due fontane", re.I)
 OLD = re.compile(r"chiesa|basilica|cattedrale|campanile|santa maria del fiore|convento|monastero|ospedale|spedale|ospizio|oratorio|battistero|torre |badia|abbazia|villa |certosa|pieve|eremo|castello|cenacolo|palazzo", re.I)
+# large palaces that stood by 1505; other large 'palazzi' are later mergers of older houses and go back to plots
+PAL_OLD = re.compile(r"medici|pitti|strozzi|rucellai|gondi|antinori|pazzi|spini|feroni|davanzati|canigiani|busini|bardi|capponi|horne|corsi|vecchio|bargello|podest|giudici|parte guelfa|arte della|tornabuoni|minerbetti|gianfigliazzi|alberti|albizi|altoviti|portinari|pucci|taddei|cocchi|lenzi|dell'antella|guadagni|bartolini|castellani|granaio|abbondanza|seminario|accademia|arcivescovile|san firenze", re.I)
 SURV = re.compile(r"vecchietti|arte della lana|torre |davanzati|orsanmichele|catellini|parte guelfa|santa maria maggiore|sassetti|giudici e notai|strozzi", re.I)
 CHURCH = re.compile(r"chiesa|basilica|cattedrale|campanile|battistero|santa maria del fiore|oratorio|badia|pieve|abbazia|cappella", re.I)
 CONVENT = re.compile(r"convento|monastero|ospedale|spedale|ospizio|certosa|eremo|cenacolo", re.I)
@@ -132,7 +134,9 @@ def main():
     used = []
     for r, p, why in keep:
         n = r['name'] or ''; kind = 'church' if CHURCH.search(n) and p.area > 90 else 'tower' if re.search(r'\btorre\b', n, re.I) and p.area < 190 else 'convent' if CONVENT.search(n) else 'palazzo' if (re.search('palazzo', n, re.I) and p.area > 260 or p.area > 750 and len(p.interiors)) else 'house'
-        if kind == 'house' and p.area > 520 and not p.interiors:                                   # large modern single blocks (post 1944, 19th century): split back into plots
+        if (354 - 60 < p.centroid.x < 354 + 60 and abs(p.centroid.y + 54) < 60 and p.area > 6000) or 'Accademia' in n: kind = 'convent'                 # hospitals of Santa Maria Nuova and San Matteo
+        if (kind == 'house' and p.area > 340) or (kind == 'palazzo' and (not n or not PAL_OLD.search(n)) and p.area > 620):      # merged since: back to narrow houses round courts
+            ls, cs = lots(clean(p) or p, 9.4, 15.5, .92); [add(q, 'house', 'split', r['id']) for q in ls]; courts += cs; used.append(p); continue
             ls, cs = lots(clean(p) or p, 7.5, 15, .85); [add(q, 'house', 'split', r['id']) for q in ls]; courts += cs; used.append(p); continue
         add(p, kind, 'osm', r['id'], n or None, floors=r['num_floors'], height=r['height']); used.append(p)
     taken = unary_union(used).buffer(.05)

@@ -66,6 +66,19 @@ export function patchMaterial(mat, opts = {}, uniforms) {
   mat.needsUpdate = true; uniforms.materials.add(new WeakRef(mat)); return mat;
 }
 
+// twin that writes where each point of the machine stood in the last frame: the material's own vertex program, run with the new pose and with the old one.
+// A pose lives in float DataTextures read with texelFetch(name, ...); was(tex) gives the copy from the last frame.
+export function motionMaterialFor(mat, uniforms, M, was) {
+  if (mat.userData.nibMotion !== undefined) return mat.userData.nibMotion; const o = mat.userData.nib; if (!o || o.litShader || !o.machine) return (mat.userData.nibMotion = null);
+  let pars = o.vertexPars || ''; const U = { ...uniforms.shared, ...(o.uniforms || {}), ...M }, then = [];
+  for (const k in o.uniforms || {}) { const t = o.uniforms[k].value; if (!t || !t.isDataTexture || !new RegExp('texelFetch\\(\\s*' + k + '\\b').test(pars)) continue; U[k + 'Was'] = was(t); then.push(k); pars = pars.replace(new RegExp('texelFetch\\(\\s*' + k + '\\s*,((?:[^()]|\\([^()]*\\))*)\\)', 'g'), `(nibThen ? texelFetch(${k}Was,$1) : texelFetch(${k},$1))`); }
+  const body = `{ vec3 objectNormal = normal, transformed = position;\n${o.vertexNormal || ''}\n${o.vertex || ''}\n${o.thin ? THIN : ''}`;
+  const m = new THREE.ShaderMaterial({ name: 'motion', side: THREE.DoubleSide, toneMapped: false, fog: false, uniforms: U, defines: { ...(o.defines || {}), ...(o.thin ? { NIB_THIN: (+o.thin).toFixed(5) } : {}) },
+    vertexShader: `#include <common>\n#include <logdepthbuf_pars_vertex>\nbool nibThen = false; uniform float uPixelTan; ${then.map((k) => `uniform highp sampler2D ${k}Was;`).join(' ')}\nuniform mat4 uMotNow; uniform mat4 uMotThen; varying vec4 vNow; varying vec4 vThen;\n${pars}\nvoid main(){ ${body} vNow = uMotNow * vec4(transformed, 1.0); gl_Position = projectionMatrix * vNow; }\n#include <logdepthbuf_vertex>\n nibThen = true; ${body} vThen = uMotThen * vec4(transformed, 1.0); } }`,
+    fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec4 vNow; varying vec4 vThen; void main(){\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(vThen.xy / max(-vThen.z, 1e-3) - vNow.xy / max(-vNow.z, 1e-3), 1.0, 1.0); }` });
+  return (mat.userData.nibMotion = m);
+}
+
 function vertexCode(v, opts, varyings) {
   if (varyings) v = v.replace('void main() {', 'varying vec3 vNibW;\nuniform float uPixelTan;\n' + (opts.vertexPars || '') + '\nvoid main() {');
   else v = v.replace('void main() {', (opts.vertexPars || '') + '\nvoid main() {');

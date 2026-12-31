@@ -167,16 +167,56 @@ def tiratoio(m):
     rng=np.random.default_rng(8); D=[(1.0,.2,.13),(.95,.27,.2),(.16,.24,.55),(.2,.33,.68),(1.1,.85,.2),(1.15,1.08,.92),(1.1,1.05,.95),(.35,.5,.2),(.5,.16,.3)]
     for s in(-1,1):
         for y in(8.1,11.7,15.3):
-            x=-L/2+.6
+            x=-L/2+.6; dye=6; run=0      # one dye lot hangs together; most of the cloth is still the white of the wool
             while x<L/2-1.6:
-                if rng.random()<.72: 
-                    w=rng.uniform(1.1,1.5); h=rng.uniform(2.6,3.2); G=np.array([[(x+w*u,y-.2-h*v,s*(W/2+.12)+.08*np.sin(u*6+v*2+x)*v) for u in np.linspace(0,1,6 if m.near else 2)] for v in np.linspace(0,1,5 if m.near else 2)]); m.grid(CL,G,tint=np.array(D[rng.integers(9)])*.62,flip=s>0)
-                x+=1.75
+                if run<=0: run=rng.integers(4,10); dye=rng.choice([5,6,6,6,5,0,2,4,8]); gap=rng.random()<.22
+                run-=1
+                if not gap: 
+                    w=rng.uniform(1.1,1.5); h=rng.uniform(2.6,3.2); G=np.array([[(x+w*u,y-.2-h*v,s*(W/2+.12)+.08*np.sin(u*6+v*2+x)*v) for u in np.linspace(0,1,6 if m.near else 2)] for v in np.linspace(0,1,5 if m.near else 2)]); m.grid(CL,G,tint=np.array(D[dye])*rng.uniform(.56,.66),flip=s>0)
+                x+=1.62 if run else 2.4
     gable(m,-L/2,L/2,-W/2,W/2,H,2.8,1.4,ends=None)
 def washline(m):
     m.tube('rope',[(x,-.35*np.sin(pi*(x+3)/6),0) for x in np.linspace(-3,3,9)],.012,4); rng=np.random.default_rng(4); x=-2.6
     while x<2.3:
         w=rng.uniform(.5,1.1); h=rng.uniform(.6,1.4); G=np.array([[(x+w*u,-.35*np.sin(pi*(x+w*u+3)/6)-h*v,.05*np.sin(u*7+v*2)*v) for u in np.linspace(0,1,6 if m.near else 2)] for v in np.linspace(0,1,4 if m.near else 2)]); m.grid(CL,G,tint=(1.2,1.17,1.1) if rng.random()<.75 else (.8,.45,.35)); x+=w+.12
+def dryline(m):
+    """washing on a long line between poles, in gardens, on the banks and on open ground"""
+    for x in(-5,0,5): m.tube('wood_dark',[(x,-.3,0),(x+.05,2.5,0)],.045,5)
+    rng=np.random.default_rng(14); m.tube('rope',[(x,2.4-.22*np.sin(pi*((x+5)%5)/5),0) for x in np.linspace(-5,5,11)],.012,3); x=-4.8
+    while x<4.3:
+        w=rng.uniform(.7,1.7); h=rng.uniform(.8,1.7); y=2.4-.22*np.sin(pi*((x+w/2+5)%5)/5); G=np.array([[(x+w*u,y-h*v,.07*np.sin(u*6+v*2+x)*v) for u in np.linspace(0,1,6 if m.near else 2)] for v in np.linspace(0,1,4 if m.near else 2)]); c=(1.22,1.19,1.12) if rng.random()<.86 else (.70,.45,.36); m.grid(CL,G,tint=c); x+=w+rng.uniform(.08,.4)
+def rack(m):
+    """tanners' and dyers' frame on the bank: hides or skeins over poles"""
+    for x in(-2.6,0,2.6): [m.tube('wood_dark',[(x+s*.05,-.4,s*.8),(x,2.1,0)],.05,5) for s in(-1,1)]
+    m.tube('wood_dark',[(-2.9,2.1,0),(2.9,2.1,0)],.05,5); rng=np.random.default_rng(3); x=-2.6
+    while x<2.3:
+        w=rng.uniform(.6,.95); h=rng.uniform(1.0,1.5); [m.grid(CL,np.array([[(x+w*u,2.14-h*v,s*(.05+.38*v)+.04*np.sin(u*5+x)) for u in np.linspace(0,1,4 if m.near else 2)] for v in np.linspace(0,1,4 if m.near else 2)]),flip=s>0,tint=np.ones(3)*rng.uniform(.7,1.05)) for s in(-1,1)]; x+=w+.12
+def vat(m):
+    """dyers' tubs with their stirring poles"""
+    for k,(x,z,r) in enumerate(((0,0,.75),(1.7,.5,.6),(-1.5,.7,.55),(.6,-1.6,.6))):
+        m.push(T(x,0,z)); m.lathe('wood_shutter_brown',[(r*.92,-.2),(r,.0),(r*1.04,.8),(r*.97,.8),(r*.95,.66)],12 if m.near else 7,tint=(1.1,.95,.8)); m.lathe('rope',[(r*.96,.68),(0,.68)],10 if m.near else 7,tint=[(.25,.3,.8),(1.0,.25,.16),(1.2,.95,.3),(.4,.34,.3)][k],smooth=False); m.tube('wood_dark',[(r*.3,.4,0),(r*1.2,2.0,.4)],.03,4) if k<2 else None; m.pop()
+def boat_up(m):
+    """a river boat hauled up on the mud, leaning, with its pole and a mooring stake"""
+    with m.push(T(0,.28,0),RZ(.045),RX(.16)): boat(m)
+    m.tube('wood_dark',[(4.6,-.5,1.1),(4.7,1.1,1.05)],.07,5); m.tube('rope',[(3.9,.8,.1),(4.7,.7,1.05)],.02,4)
+def reed(m):
+    """tuft of reeds, sedge and dock at the water's edge"""
+    rng=np.random.default_rng(9)
+    for i in range(16 if m.near else 4):
+        a=rng.uniform(0,6.283); r=rng.uniform(.05,.75); h=rng.uniform(.7,1.7)*(1.1-.4*r); w=.05 if m.near else .2; x,z=r*np.cos(a),r*np.sin(a); d=np.array([np.cos(a+1.57),np.sin(a+1.57)])*w; l=.35*h; q=np.array([np.cos(a),np.sin(a)])*l; t=np.array([1.0,1.05,.7])*rng.uniform(.8,1.5) if rng.random()<.7 else np.array([2.6,1.9,1.9])
+        P=[(x-d[0],-.15,z-d[1]),(x+d[0],-.15,z+d[1]),(x+d[0]*.8+q[0]*.4,h*.6,z+d[1]*.8+q[1]*.4),(x-d[0]*.8+q[0]*.4,h*.6,z-d[1]*.8+q[1]*.4),(x+q[0],h,z+q[1])]; F=[[0,1,2],[0,2,3],[3,2,4]]; m.add('grass',P,F+[f[::-1] for f in F],tint=t)
+def steps(m):
+    """stone stair from the street down to the water, +z to the river, 5 m down over 9 m"""
+    n=26 if m.near else 9
+    for i in range(n): z0=i*9/n; y=-(i+1)*5/n; m.box(PF,-1.7,y-1.4,z0,1.7,y,z0+9/n,tint=np.ones(3)*(.88+.2*((i*7)%5)/5))
+    for s in(-1,1): m.push(T(s*1.95,0,0)); m.add(PF,*wedge(.25,9,5)); m.pop()
+def wedge(w,L,H,up=.55):
+    P=[(-w,up,0),(w,up,0),(w,up-H,L),(-w,up-H,L),(-w,-2,0),(w,-2,0),(w,-H-2,L),(-w,-H-2,L)]; return P,[[0,3,2],[0,2,1],[4,5,6],[4,6,7],[0,4,7],[0,7,3],[1,2,6],[1,6,5],[3,7,6],[3,6,2],[0,1,5],[0,5,4]]
+def raft(m):
+    """timber floated down from the Casentino, lying at the bank"""
+    rng=np.random.default_rng(2)
+    for i in range(9): m.tube('wood_shutter_brown',[(-5.5+rng.uniform(-.4,.4),.05,(i-4)*.36),(5.2+rng.uniform(-.5,.5),.08,(i-4)*.36+rng.uniform(-.1,.1))],rng.uniform(.13,.19),7 if m.near else 4,tint=np.array([1.5,1.3,1.1])*rng.uniform(.7,1.1),caps=True)
+    for x in(-3.6,3.4): m.tube('wood_dark',[(x,.25,-1.7),(x,.25,1.7)],.07,5)
 # ------------------------------------------------------------------------------ river, sites, shrines
 def boat(m,sand=False):
     """navicello of the Arno: flat, high at both ends, tarred"""
@@ -233,6 +273,7 @@ def bird(m,w=.62,L=.32,c=(.5,.55,.62)):
     m.tube('wood_dark',[(0,0,-L*.6),(0,0,-L*.1),(0,.01,L*.3),(0,.015,L*.5)],[L*.05,L*.17,L*.14,L*.03],6,tint=np.array(c)*4)
     for s in(-1,1): m.add('wood_dark',[(0,.01,-.05),(0,.01,.06),(s*w*.25,.02,.1),(s*w*.5,.01,-.03),(s*w*.25,.02,-.03)],[[0,1,2],[0,2,4],[4,2,3]] if s<0 else [[2,1,0],[4,2,0],[3,2,4]],tint=np.array(c)*4); m.add('wood_dark',[(0,.009,-.05),(0,.009,.06),(s*w*.25,.019,.1),(s*w*.5,.009,-.03),(s*w*.25,.019,-.03)],[[0,1,2],[0,2,4],[4,2,3]] if s>0 else [[2,1,0],[4,2,0],[3,2,4]],tint=np.array(c)*3)
 KIT=dict(curtain=(curtain,1),wtower=(wtower,1),wgate=(wgate,1),stall=(lambda m:stall(m,1),0),stall_big=(lambda m:stall(m,2,True),0),barrels=(barrels,0),wood=(wood,0),cart=(cart,0),mule=(mule,0),tenter=(tenter,0),hang=(hang,0),tiratoio=(tiratoio,1),washline=(washline,0),boat=(boat,0),boat_sand=(lambda m:boat(m,True),0),scaffold=(scaffold,0),crane=(crane,0),shrine=(shrine,0),dovizia=(dovizia,0),well=(well,0),beccherie=(beccherie,0),
+    dryline=(dryline,0),rack=(rack,0),vat=(vat,0),boat_up=(boat_up,0),reed=(reed,0),steps=(steps,1),raft=(raft,0),
     pigeon=(bird,0),swift=(lambda m:bird(m,.42,.17,(.12,.11,.11)),0),**{k:((lambda m,v=v:person(m,*v)),0) for k,v in PEOPLE.items()})
 if __name__=='__main__':
     D0=OUT+'/kit'; os.makedirs(D0,exist_ok=True); IX=D0+'/kit.json'; J=json.load(open(IX)) if os.path.exists(IX) else {}; todo=sys.argv[1:] or list(KIT); tot=0
