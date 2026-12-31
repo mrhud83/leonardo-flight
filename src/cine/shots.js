@@ -4,8 +4,8 @@ const HERO = { duomo: [0, 0, 190], signoria: [-10, 420, 150], vecchio: [-240, 56
 export default {
   // from the south, keeping pace: the machine crosses low in the frame and the whole dome slides behind it
   dome: { take: 'duomo', from: 8, seconds: 8, place: 'florence', time: 'golden', mount: 'world', fstop: 8, hand: .8, hero: [HERO.duomo],
-    keys: [[0, 58, 91, 124, 29, 0, .1, -.42], [4, 20, 87, 121, 30, 0, 0, -.44], [8, -20, 84, 116, 32, 0, -.1, -.46]],
-    tall: { keys: [[0, 62, 91, 122, 38, 0, 0, -.34], [4, 24, 87, 120, 39, 0, 0, -.36], [8, -16, 84, 116, 41, 0, 0, -.38]] } },
+    keys: [[0, 69, 95, 96, 27, 0, .06, -.4], [4, 27, 89, 95, 28, 0, 0, -.42], [8, -19, 88, 92, 29, 0, -.06, -.44]],
+    tall: { keys: [[0, 70, 95, 98, 36, 0, 0, -.34], [4, 28, 89, 97, 37, 0, 0, -.36], [8, -18, 88, 94, 38, 0, 0, -.38]] } },
   // clamped to the left spar, looking back along the cloth at the pilot
   spar: { take: 'arno', from: 4, seconds: 6, place: 'florence', time: 'golden', mount: 'craft', aim: [0, .1, .2], fstop: 4, hand: .5, hero: [HERO.vecchio],
     keys: [[0, -3.9, .9, -2.2, 18, 0, .1, 0], [6, -3.7, .8, -2, 20, 0, .06, 0]],

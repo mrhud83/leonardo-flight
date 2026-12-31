@@ -38,5 +38,5 @@ try {
     }
     fs.rmSync(lut, { force: true }); console.log(tag, 'done in', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
   }
-} finally { await b.close(); srv.closeAllConnections?.(); srv.close(); }
+} finally { await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]); srv.closeAllConnections?.(); srv.close(); }
 process.exit(process.exitCode ?? 0);
