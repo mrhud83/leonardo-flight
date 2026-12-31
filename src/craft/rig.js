@@ -56,17 +56,18 @@ const toRest = p => {
 };
 
 // Reference-pose control points, right wing.
-const LE_REF = [v3(0.74, 0.185, -0.415), v3(0.86, 0.190, -0.55), v3(1.05, 0.215, -0.665), v3(1.40, 0.250, -0.80), v3(1.80, 0.235, -0.94), v3(2.25, 0.160, -1.07), v3(2.65, 0.060, -1.15)];
-const TIP_REF = [v3(2.65, 0.060, -1.15), v3(3.03, 0.010, -0.82), v3(3.32, -0.030, -0.40), v3(3.55, -0.035, 0.10)];
-const TE_REF = [v3(0.66, 0.175, -0.05), v3(1.00, 0.165, 0.12), v3(1.45, 0.150, 0.34), v3(1.90, 0.115, 0.50), v3(2.30, 0.070, 0.57), v3(2.68, 0.025, 0.52), v3(3.05, -0.010, 0.34), v3(3.55, -0.035, 0.10)];
-const LE_X = [0.78, 0.97, 1.22, 1.50, 1.78, 2.07, 2.36, 2.65];
+// Fitted to four of the owner's renders at once (2 to 7 px): the front spar runs almost straight to a sharp tip.
+const LE_REF = [v3(0.74, 0.185, -0.415), v3(0.86, 0.194, -0.485), v3(1.05, 0.208, -0.570), v3(1.40, 0.212, -0.740), v3(1.80, 0.172, -0.930), v3(2.20, 0.133, -1.090), v3(2.56, 0.098, -1.225)];
+const TIP_REF = [v3(2.56, 0.098, -1.225), v3(2.93, 0.040, -0.830), v3(3.28, 0.000, -0.400), v3(3.48, -0.026, 0.080)];
+const TE_REF = [v3(0.66, 0.190, -0.05), v3(1.00, 0.160, 0.12), v3(1.50, 0.115, 0.32), v3(2.02, 0.040, 0.48), v3(2.46, -0.015, 0.55), v3(2.78, -0.030, 0.45), v3(3.10, -0.032, 0.27), v3(3.48, -0.026, 0.08)];
+const LE_X = [0.78, 0.98, 1.23, 1.50, 1.77, 2.04, 2.30, 2.56];
 
 /* ---- ribs: 7 slender ribs plus the tip pole = 8 lines. Each is one column of the cloth grid. */
 export const RIB_COUNT = 8;
 // clothEnd: the cloth hem sits at this fraction of the rib; the rest of the rib is a bare point.
 export const CLOTH_WING = { nu: 24, nv: 14, ribCols: [0, 3, 6, 9, 13, 16, 20, 23], clothEnd: 0.875 };
 const CAMBER = [0.045, 0.060, 0.080, 0.092, 0.090, 0.078, 0.055, 0.0];
-const camberShape = v => { const m = 0.34; return v < m ? 1 - ((m - v) / m) ** 2 : 1 - ((v - m) / (1 - m)) ** 2; };   // 0 at the ends, 1 at v = 0.34
+const camberShape = v => { const m = 0.42; return v < m ? 1 - ((m - v) / m) ** 1.7 : 1 - ((v - m) / (1 - m)) ** 2; };   // 0 at the ends, 1 at v = 0.42; leaves the front spar flat
 
 const leRefCurve = curve(LE_REF);
 const tipRefCurve = curve(TIP_REF);
@@ -117,10 +118,10 @@ export function wingSurface(gu, v, side = 1) {
   return [r[0] * side, r[1], r[2]];
 }
 const LE_T = LE_X.map(x => leRefCurve.solve(0, x)); LE_T[7] = 1;
-/** v of a cloth row at a column (the hem is cut in scallops between the ribs). */
+/** v of a cloth row at a column (continuous edge with a slight outward belly between the ribs). */
 export function clothRowV(gu, row) {
   const C = CLOTH_WING.ribCols; let i = 0; while (i < C.length - 2 && gu > C[i + 1]) i++;
-  const t = (gu - C[i]) / (C[i + 1] - C[i]), hem = CLOTH_WING.clothEnd - 0.034 * Math.sin(Math.PI * t), f = row / (CLOTH_WING.nv - 1);
+  const t = (gu - C[i]) / (C[i + 1] - C[i]), hem = CLOTH_WING.clothEnd + 0.010 * Math.sin(Math.PI * t), f = row / (CLOTH_WING.nv - 1);
   return hem * (0.85 * f + 0.15 * f * f);   // rows a little denser at the leading edge
 }
 /** Rest cloth grid of a wing. Float32Array(nu*nv*3), index = (row*nu + col)*3; col 0 = root rib .. 23 = tip pole, row 0 = leading spar .. 13 = hem. */
@@ -138,21 +139,28 @@ export function wingClothPins() {
 export const CLOTH = { density: 0.42 /* kg/m2, sized linen */, thickness: 0.0011, stretchWarp: 9000, stretchWeft: 6500 /* N/m */, shear: 900, bend: 0.0009, porosity: 0.03, slack: 1.012 };
 
 /* ------------------------------------------------------------------ tail */
+// Two ridge poles come down from the top of the bow and meet a centre rib at apexZ; the two rails spread all the way.
+// So the cloth is a tent at the bow and opens into a flat fan with three ribs (rail, centre, rail) at the back.
 export const TAIL = {
-  hinge: [0, -0.10, 0.20], length: 2.12, bowZ: 0.19,
-  top: [v3(0.080, 0.105, 0.20), v3(0.074, 0.075, 0.70), v3(0.055, 0.020, 1.30), v3(0.030, -0.055, 1.85), v3(0.010, -0.115, 2.32)],     // right one of the two ridge poles
-  low: [v3(0.170, -0.110, 0.20), v3(0.235, -0.120, 0.70), v3(0.240, -0.135, 1.25), v3(0.150, -0.140, 1.80), v3(0.030, -0.130, 2.27)],  // right lower rail
-  bow: { halfWidth: 0.185, topY: 0.150, footY: -0.290, radius: 0.017 },
-  radius: [0.018, 0.011], crossRibZ: [0.62, 1.10, 1.58], area: 0.78
+  hinge: [0, -0.10, 0.20], length: 1.80, bowZ: 0.19, apexZ: 1.50, endZ: 1.975,
+  top: [v3(0.125, 0.100, 0.20), v3(0.092, 0.018, 0.63), v3(0.058, -0.070, 1.08), v3(0.022, -0.160, 1.50)],                 // right one of the two ridge poles
+  low: [v3(0.180, -0.082, 0.20), v3(0.232, -0.116, 0.70), v3(0.296, -0.158, 1.25), v3(0.352, -0.196, 1.65), v3(0.405, -0.232, 2.025)],  // right rail
+  centre: [v3(0, -0.166, 1.42), v3(0, -0.205, 1.70), v3(0, -0.250, 1.985)],                                                 // centre rib of the fan
+  crossBow: [v3(0.290, -0.172, 1.19), v3(0.160, -0.140, 1.05), v3(0, -0.108, 0.985), v3(-0.160, -0.140, 1.05), v3(-0.290, -0.172, 1.19)],   // bent bar strapped to both rails
+  bow: { halfWidth: 0.180, topY: 0.150, footY: -0.150, radius: 0.017 },
+  radius: [0.018, 0.012], area: 0
 };
 export const CLOTH_TAIL = { nu: 9, nv: 16 };
-export const tailTopCurve = curve(TAIL.top), tailLowCurve = curve(TAIL.low);
-/** cu 0..8 across: 0 = left lower rail, 3 = left ridge pole, 5 = right ridge pole, 8 = right lower rail; t 0..1 bow -> tip */
+export const tailTopCurve = curve(TAIL.top), tailLowCurve = curve(TAIL.low), tailCentreCurve = curve(TAIL.centre), tailBowCurve = curve(TAIL.crossBow);
+const atZ = c => { const n = 48, z0 = c.pts[0][2], z1 = c.pts[c.pts.length - 1][2], T = Array.from({ length: n + 1 }, (_, i) => c.at(c.solve(2, lerp(z0, z1, i / n)))); return z => { const f = Math.min(Math.max((z - z0) / (z1 - z0), 0), 1) * n, i = Math.min(Math.floor(f), n - 1); return [0, 1, 2].map(k => k === 2 ? z : lerp(T[i][k], T[i + 1][k], f - i)); }; };
+const topZ = atZ(tailTopCurve), lowZ = atZ(tailLowCurve), cenZ = atZ(tailCentreCurve);
+/** cu 0..8 across: 0 = left rail, 3 = left ridge pole, 4 = middle (centre rib behind the apex), 5 = right ridge pole, 8 = right rail; t 0..1 bow -> trailing edge */
 export function tailSurface(cu, t) {
-  const tt = t * 0.985, a = tailTopCurve.at(tt), b = tailLowCurve.at(tt), s = cu < 4 ? -1 : 1, d = Math.abs(cu - 4);
-  if (d <= 1) return [s * a[0] * d, a[1] + 0.012 * (1 - d * d) * (1 - t), a[2]];
-  const k = (d - 1) / 3, bulge = Math.sin(Math.PI * k) * 0.030 * (1 - 0.6 * t);
-  return [s * (lerp(a[0], b[0], k) + bulge), lerp(a[1], b[1], k) + bulge * 0.5, lerp(a[2], b[2], k)];
+  const s = cu < 4 ? -1 : 1, d = Math.abs(cu - 4), z = 0.20 + (TAIL.endZ - 0.20 - 0.045 * (1 - d / 4)) * t, b = lowZ(z), fan = z > TAIL.apexZ;
+  const w = Math.min(Math.max((z - 1.30) / 0.20, 0), 1), c = cenZ(Math.max(z, 1.42)), a = fan ? [0.022 + 0.05 * (z - TAIL.apexZ), c[1], z] : topZ(z);
+  if (d <= 1) return [s * a[0] * d, lerp(a[1] - 0.006 * (1 - d * d) * Math.min(t * 6, 1), c[1], w * (1 - d * d)), z];
+  const k = (d - 1) / 3, sink = -0.010 * Math.sin(Math.PI * k) * Math.min(t * 5, 1);                       // drawn taut, a little sunken between the poles
+  return [s * (lerp(a[0], b[0], k) + sink * (1 - w)), lerp(a[1], b[1], k) + sink * (0.5 + 0.5 * w), z];
 }
 /** index = (row*9 + col)*3, row 0 = bow .. 15 = tip */
 export function tailClothRest() {
@@ -162,9 +170,10 @@ export function tailClothRest() {
 }
 export function tailClothPins() {
   const { nu, nv } = CLOTH_TAIL, a = new Float32Array(nu * nv);
-  for (let r = 0; r < nv; r++) for (let c = 0; c < nu; c++) a[r * nu + c] = (c === 0 || c === 3 || c === 5 || c === 8 || r === 0 || r === nv - 1) ? 1 : 0;
+  for (let r = 0; r < nv; r++) for (let c = 0; c < nu; c++) { const fan = 0.20 + 1.75 * r / (nv - 1) > TAIL.apexZ; a[r * nu + c] = (c === 0 || c === 8 || r === 0 || (fan ? c === 4 : c === 3 || c === 5)) ? 1 : 0; }
   return a;
 }
+{ const n = 60; let A = 0; for (let i = 0; i < n; i++) { const p = tailSurface(8, (i + .5) / n); A += 2 * p[0] * (TAIL.endZ - 0.20) / n; } TAIL.area = A; }      // planform of the cloth
 /** Rotate a rest tail point by craftState.tail {pitch, yaw}; bends progressively, so the bow stays put. */
 export function deformTail(p, tail, out = [0, 0, 0]) {
   const h = TAIL.hinge, w = Math.min(Math.max((p[2] - 0.22) / 0.5, 0), 1), k = w * w * (3 - 2 * w);
@@ -257,18 +266,19 @@ export const FRAME = {
   hoop: { z: -0.385, halfWidth: 0.180, topY: 0.185, footY: -0.150, band: 0.042, thick: 0.007 },
   centreStirrup: { z: [-0.52, -0.28], y: 0.29 },
   hangers: { x: 0.205, topY: -0.24, bottomY: -0.415, z: 0.02 },                // the two hanging pegs with rollers under the board
-  wheels: { x: 0.215, y: -0.03, z: 0.12, radius: 0.075, teeth: 14, pinion: { y: -0.135, radius: 0.034, teeth: 7 } }
+// grooved wheels of the drive ropes: a pair on a cross axle behind the root poles, a pair beside the pilot's waist (from the desert-back render)
+  wheels: { x: 0.205, upper: { y: 0.370, z: -0.262, radius: 0.046 }, lower: { y: -0.010, z: 0.110, radius: 0.050 }, groove: 0.009, width: 0.026, rope: 0.0060 }
 };
-export const STIRRUPS = { bar: 0.17, ropeLength: 1.05, R: [0.112, -0.333, 1.074], L: [-0.112, -0.333, 1.074], stroke: 0.18 };   // foot bar centres at mid stroke; stroke along z
+export const STIRRUPS = { bar: 0.17, ropeLength: 1.05, R: [0.108, -0.438, 1.104], L: [-0.108, -0.438, 1.104], stroke: 0.18 };   // foot bar centres at mid stroke; stroke along z
 
 /* ------------------------------------------------------------------ pilot: 1.75 m wooden figure, prone, face forward */
 export const PILOT = {
   height: 1.75, mass: 66,
   joints: {                                                                      // rest pose, right side; mirror x for the left
     pelvis: [0, -0.040, 0.235], waist: [0, -0.030, 0.135], chest: [0, -0.025, -0.060], neck: [0, 0.015, -0.225], head: [0, 0.035, -0.310], headCentre: [0, 0.015, -0.385],
-    shoulder: [0.180, 0.000, -0.130], elbow: [0.375, -0.120, 0.020], wrist: [0.335, -0.165, -0.270], hip: [0.092, -0.065, 0.275], knee: [0.130, -0.280, 0.655], ankle: [0.112, -0.225, 1.030]
+    shoulder: [0.205, 0.004, -0.135], elbow: [0.395, -0.120, 0.000], wrist: [0.335, -0.165, -0.270], hip: [0.092, -0.065, 0.275], knee: [0.120, -0.330, 0.630], ankle: [0.108, -0.330, 1.060]
   },
-  lengths: { upperArm: 0.275, foreArm: 0.262, hand: 0.17, thigh: 0.440, shin: 0.430, foot: 0.235, headHeight: 0.245 },
+  lengths: { upperArm: 0.264, foreArm: 0.280, hand: 0.17, thigh: 0.445, shin: 0.4302, foot: 0.235, headHeight: 0.245 },
   shift: { lateral: 0.10, fore: 0.09 }                                           // metres of torso travel at pilot.lateral / fore = 1 (+x right, fore = towards -z)
 };
 
@@ -278,10 +288,9 @@ const leAt = x => leadingCurve.at(leRefCurve.solve(0, x));
 export const CORDS = [0.80, 0.99, 1.38, 1.72, 2.05, 2.34, 2.62].map((x, i) => ({       // taut guide cords, spar peg to rib end
   id: 'cord' + i, from: { on: 'wing', p: leAt(x) }, to: { on: 'rib', rib: i, v: 0.975 }, radius: 0.0032
 }));
-export const DRIVE_ROPES = [
-  { id: 'hand', from: { on: 'wing', p: [0.50, 0.170, -0.40] }, to: { on: 'body', p: [0.485, -0.175, -0.345] }, radius: 0.0055 },
-  { id: 'foot', from: { on: 'body', p: [0.205, -0.405, 0.02] }, to: { on: 'stirrup' }, radius: 0.0060 }
-];
+// One rope per wing: tied round the inner butt of that wing's root pole, over the upper wheel, round the lower wheel, down to the hanging peg.
+// When the wing beats down its butt rises and draws the peg up. Paths are in machine.js.
+export const DRIVE_ROPES = [{ id: 'drive', from: { on: 'butt', x: 0.205 }, over: ['upper', 'lower'], to: { on: 'hanger' }, radius: 0.0060 }];
 
 /* ------------------------------------------------------------------ sockets */
 export const SOCKETS = {
@@ -308,7 +317,7 @@ export const MASS = {
 };
 export const AERO = {
   wingArea: WING_AREA, tailArea: TAIL.area, tailArmZ: 1.15, span: SPAN, aspect: SPAN * SPAN / (2 * WING_AREA + 0.5),
-  aerodynamicCentreZ: sum(s => s.area * s.qcZ) / WING_AREA, camber: 0.08, strokeHz: [0.55, 1.1], groundPoint: -0.43
+  aerodynamicCentreZ: sum(s => s.area * s.qcZ) / WING_AREA, camber: 0.08, strokeHz: [0.55, 1.1], groundPoint: -0.50
 };
 
 export const RIG = {

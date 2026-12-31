@@ -504,4 +504,4 @@ def write_glb(path,groups,extras):
     J=dict(asset=dict(version='2.0',generator='nibbio tools/florence'),scene=0,scenes=[dict(nodes=list(range(len(nodes))),extras=extras)],nodes=nodes,meshes=meshes,materials=mats,accessors=acc,bufferViews=views,buffers=[dict(byteLength=off)])
     j=json.dumps(J,separators=(',',':')).encode(); j+=b' '*((4-len(j)%4)%4); b=b''.join(bufs)
     raw=path+'.raw.glb'; open(raw,'wb').write(struct.pack('<III',0x46546C67,2,20+len(j)+8+len(b))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(b),0x004E4942)+b)
-    subprocess.run(['node',RAW+'/npm/node_modules/gltfpack/cli.js','-i',raw,'-o',path,'-cc','-kn','-km','-ke','-vp',str(TIGHT['p']),'-vtf','-vn',str(TIGHT['n']),'-vc','8'],check=True,stdout=subprocess.DEVNULL); os.remove(raw); return tris
+    subprocess.run(['node',RAW+'/npm/node_modules/gltfpack/cli.js','-i',raw,'-o',path,'-cc','-kn','-km','-ke','-kv','-vp',str(TIGHT['p']),'-vtf','-vn',str(TIGHT['n']),'-vc','8'],check=True,stdout=subprocess.DEVNULL); os.remove(raw); return tris

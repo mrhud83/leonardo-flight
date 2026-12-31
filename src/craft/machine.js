@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import * as RIG from './rig.js';
 import { V, clamp, mix, smooth, noise } from './geo.js';
-import { buildSolids, clothGeometry, BONE, ROPE, POLES, REST_LIMB, solveLimb, upright, rowOfV } from './parts.js';
+import { buildSolids, clothGeometry, BONE, ROPE, POLES, REST_LIMB, solveLimb, upright, drivePath, rowOfV } from './parts.js';
 import * as SH from './shader.js';
 import { loadTextures } from './textures.js';
 const { ROW } = SH, { PILOT, FRAME, SPARS, CLOTH_WING, CORDS, HINGE, deformWing, deformTail, prepareWing } = RIG, J = PILOT.joints, TAU = Math.PI * 2, W = ROW.width;
@@ -11,7 +11,7 @@ const DIV = { low: 2, medium: 3, high: 5, ultra: 6, cine: 24 };
 
 /* --- small 3x4 matrices: [r00 r01 r02 tx, r10 ...] */
 const basis = (z, pole) => { const Z = V.norm(z), X = V.norm(V.cross(pole, Z)), Y = V.cross(Z, X); return [X, Y, Z]; };                          // columns
-const fromTo = (A, a, B, b) => { const m = new Array(12); for (let r = 0; r < 3; r++) { for (let c = 0; c < 3; c++) m[r * 4 + c] = B[0][r] * A[0][c] + B[1][r] * A[1][c] + B[2][r] * A[2][c]; m[r * 4 + 3] = b[r] - (m[r * 4] * a[0] + m[r * 4 + 1] * a[1] + m[r * 4 + 2] * a[2]); } return m; };
+const fromTo = (A, a, B, b, k = 1) => { const m = new Array(12); for (let r = 0; r < 3; r++) { for (let c = 0; c < 3; c++) m[r * 4 + c] = B[0][r] * A[0][c] + B[1][r] * A[1][c] + k * B[2][r] * A[2][c]; m[r * 4 + 3] = b[r] - (m[r * 4] * a[0] + m[r * 4 + 1] * a[1] + m[r * 4 + 2] * a[2]); } return m; };
 const rotYXZ = (y, x, z) => { const cy = Math.cos(y), sy = Math.sin(y), cx = Math.cos(x), sx = Math.sin(x), cz = Math.cos(z), sz = Math.sin(z); return [[cy * cz + sy * sx * sz, cx * sz, -sy * cz + cy * sx * sz], [-cy * sz + sy * sx * cz, cx * cz, sy * sz + cy * sx * cz], [sy * cx, -sx, cy * cx]]; };   // columns
 const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], about = (R, a, b) => fromTo(I3, a, R, b), apply = (m, p) => [m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3], m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7], m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]];
 const mir = (p, s) => [p[0] * s, p[1], p[2]];
@@ -48,8 +48,8 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
   /* ---- rest frames of the limbs */
   const limbs = [1, -1].map(s => { const sh = mir(J.shoulder, s), el = mir(REST_LIMB.elbow, s), wr = mir(J.wrist, s), hip = mir(J.hip, s), kn = mir(REST_LIMB.knee, s), an = mir(J.ankle, s), pe = mir(POLES.elbow, s), pk = mir(POLES.knee, s); return { s, sh, el, wr, hip, kn, an, pe, pk, B: [basis(V.sub(el, sh), pe), basis(V.sub(wr, el), pe), basis(V.sub(kn, hip), pk), basis(V.sub(an, kn), pk)], up: upright(s) }; });
   const qi = new THREE.Quaternion(), dn = new THREE.Vector3(), Lp = PILOT.lengths, cb = [0, FRAME.crossbar.y, FRAME.crossbar.z], zr = { R: SPARS.root.z.R, L: SPARS.root.z.L }, drum = [0, 0], peg = CORDS.map(c => c.from.p), ribRow = rowOfV(.975);
-  const eye = s => { const u = (x => x)((.50 - .32) / .30), z = zr[s > 0 ? 'R' : 'L']; return [s * .5, SPARS.root.y - .057, mix(z, -.41, .35)]; };
-  let last = REFERENCE_POSE; const ropeLen0 = {};
+  const drive = [1, -1].map(drivePath), Wh = FRAME.wheels;
+  let last = REFERENCE_POSE;
   const place = (id, A, B, sag, sway) => { put(id, ROW.ropeA, A[0], A[1], A[2], sag); put(id, ROW.ropeB, B[0], B[1], B[2], sway); };
 
   function setPose(st) {
@@ -70,19 +70,19 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
     const leg = (p.legPhase || 0) * TAU;
     for (let k = 0; k < 2; k++) {
       const L = limbs[k], s = L.s, X = k ? 'L' : 'R', Dk = D[X];
-      // drum and hands: the cord from the root pole turns the drum, the hand rocks with it
-      const dc = [s * FRAME.drums.x, cb[1], cb[2]], eA = deformWing(eye(s), Dk, s, []), eB = deformWing([s * .5, SPARS.root.y - .055, zr[k ? 'R' : 'L']], D[k ? 'R' : 'L'], -s, []), hA = [dc[0] - s * .008, dc[1] + .012, dc[2] - s * .036], hB = [dc[0] + s * .008, dc[1] + .012, dc[2] + s * .036], len = V.len(V.sub(eA, hA)); ropeLen0[X] ??= V.len(V.sub(eye(s), hA)); const turn = (len - ropeLen0[X]) / .036; bone(BONE.drum[k], about(rotYXZ(0, s * turn, 0), dc, dc));
+      // hands: the bar rocks a little with the stroke
+      const dc = [s * FRAME.drums.x, cb[1], cb[2]], turn = clamp(Dk.flap, -.6, .7) * 1.2; bone(BONE.drum[k], about(rotYXZ(0, s * turn * .4, 0), dc, dc));
       const rock = clamp(turn * .16 * s + .16 * Math.sin(leg + (k ? Math.PI : 0)), -.35, .35), cR = Math.cos(rock), sR = Math.sin(rock), mH = about(rotYXZ(0, rock, 0), cb, cb); bone(BONE.hand[k], mH);
       const sh = apply(mChe, L.sh), wr = apply(mH, L.wr), el = solveLimb(sh, wr, Lp.upperArm, Lp.foreArm, L.pe); bone(BONE.upperArm[k], fromTo(L.B[0], L.sh, basis(V.sub(el, sh), L.pe), sh)); bone(BONE.foreArm[k], fromTo(L.B[1], L.el, basis(V.sub(wr, el), L.pe), el));
       // legs: opposed pedalling along the stirrup ropes
       const q = Math.cos(leg + (k ? Math.PI : 0)), an = [L.an[0] + sx * .35, L.an[1] + .012 * Math.sin(leg + (k ? Math.PI : 0)), L.an[2] + .088 * q + Pv[2] * .9 - .012 * Math.abs(lat)], hip = apply(mPel, L.hip), kn = solveLimb(hip, an, Lp.thigh, Lp.shin, L.pk);
       bone(BONE.thigh[k], fromTo(L.B[2], L.hip, basis(V.sub(kn, hip), L.pk), hip)); bone(BONE.shin[k], fromTo(L.B[3], L.kn, basis(V.sub(an, kn), L.pk), kn)); const mF = about(rotYXZ(0, -.16 * q, 0), L.an, an); bone(BONE.foot[k], mF);
-      // post: hangs from the pole, slides through its ring on the bar
-      const u = L.up, top = deformWing(u.top, Dk, s, []), d0 = V.sub(u.guide, u.top), d1 = V.sub(u.guide, top); bone(BONE.upright[k], fromTo(basis(d0, [0, 0, 1]), u.top, basis(d1, [0, 0, 1]), top));
-      // foot rope over the hanging roller turns the wheel train
-      const bar = apply(mF, [L.an[0] + s * .066, L.an[1] - .108, L.an[2] + .056]), ro = [s * FRAME.hangers.x, FRAME.hangers.bottomY - .013, FRAME.hangers.z + .010], tr = .088 * q; place(ROPE.foot[k], ro, bar, .012 + .05 * (1 - (st.ropes?.tension ?? 1)) * (1 - q) + .010 * (1 - q), 0);
-      const Wh = FRAME.wheels, wa = tr / Wh.radius * 1.6; for (const [id, c0, a] of [[BONE.wheel[k], [s * Wh.x, Wh.y, Wh.z], wa], [BONE.pinion[k], [s * Wh.x, Wh.pinion.y, Wh.z], -wa * Wh.teeth / Wh.pinion.teeth], [BONE.roller[k], [s * FRAME.hangers.x, FRAME.hangers.bottomY, FRAME.hangers.z + .008], tr / .0165]]) bone(id, about(rotYXZ(0, a, 0), c0, c0));
-      const ten = clamp(st.ropes?.[X] ?? st.ropes?.tension ?? 1, 0, 1); place(ROPE.hand[k], eA, hA, .004 + .05 * (1 - ten), 0); place(ROPE.lift[k], eB, hB, .006 + .04 * (1 - ten), 0);
+      // post: its foot stays in the bar, its head follows the pole (the few centimetres of travel are taken along the wood)
+      const u = L.up, top = deformWing(u.top, Dk, s, []), d0 = V.sub(u.top, u.guide), d1 = V.sub(top, u.guide); bone(BONE.upright[k], fromTo(basis(d0, [0, 0, 1]), u.guide, basis(d1, [0, 0, 1]), u.guide, V.len(d1) / V.len(d0)));
+      // drive rope on this side belongs to the other wing: its butt crosses over here. Butt up = wing down = the hanging peg goes down.
+      const q0 = drive[k], O = D[k ? 'R' : 'L'], zb = zr[k ? 'R' : 'L'], tie = deformWing([q0.x, SPARS.root.y + SPARS.root.radius + .004, zb + .006], O, -s, []), rise = clamp(tie[1] - SPARS.root.y - SPARS.root.radius - .004, -.11, .11), ten = clamp(st.ropes?.[k ? 'R' : 'L'] ?? st.ropes?.tension ?? 1, 0, 1);
+      place(ROPE.butt[k], tie, q0.upperArc[0], .003 + .02 * (1 - ten), 0); const end = q0.lowerArc[q0.lowerArc.length - 1], hang = [q0.x, FRAME.hangers.topY + .082 - rise * .8, FRAME.hangers.z]; place(ROPE.hang[k], end, hang, .002, 0);
+      for (const [id, c0, a] of [[BONE.wheel[k], [s * Wh.x, Wh.upper.y, Wh.upper.z], -rise / Wh.upper.radius], [BONE.lower[k], [s * Wh.x, Wh.lower.y, Wh.lower.z], rise / Wh.lower.radius]]) bone(id, about(rotYXZ(0, a, 0), c0, c0)); bone(BONE.roller[k], about(I3, [0, 0, 0], [0, -rise * .8, 0]));
       // guide cords
       const row0 = k ? ROW.L : ROW.R; for (let i = 0; i < CORDS.length; i++) { const P = peg[i], A = deformWing([P[0] * s, P[1] - .046, P[2]], Dk, s, []), B = ribPoint(row0, ribCols[i], ribRow, .019, s); place(ROPE.cord[k][i], A, B, .006 + .03 * (1 - ten), .003 * noise(t * 2.1 + i * 3.3, k * 7) * (st.demo || st.airspeed > 2 ? 1 : 0)); }
     }

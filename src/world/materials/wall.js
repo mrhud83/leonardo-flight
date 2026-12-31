@@ -123,6 +123,11 @@ void main(){
       }
       c=mix(c,ic,ins); n=normalize(mix(n,in_,ins)); rough=mix(rough,ir,ins); sun=mix(sun,isun,ins); ao=mix(ao,iao,ins); em*=ins; }
   }
-  s.albedo=max(c,vec3(0.004)); s.N=normalize(M*n); s.rough=clamp(rough,0.1,1.0); s.ao=ao; s.sunVis=sun; s.spec=spec; float shut=1.0-smoothstep(0.0,1.0,vT.y/max(high,7.0)); s.emissive=em+streetLight(s.albedo,shut*ao); s.ao*=1.0-0.48*shut;
+  s.albedo=max(c,vec3(0.004)); s.N=normalize(M*n); s.rough=clamp(rough,0.1,1.0); s.ao=ao; s.sunVis=sun; s.spec=spec; 
+#ifdef CITY_VIS
+  s.emissive=em+streetLight(s.albedo,(1.0-cityVis(vP,normalize(vN)))*ao);            // the city's own map of open sky; tiles.js narrows s.ao by it
+#else
+  float shut=1.0-smoothstep(0.0,1.0,vT.y/max(high,7.0)); s.emissive=em+streetLight(s.albedo,shut*ao); s.ao*=1.0-0.48*shut;
+#endif
   outColor=litSurface(s,cameraPosition);
 }`;

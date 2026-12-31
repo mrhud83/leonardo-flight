@@ -1,10 +1,10 @@
 // Nibbio craft: every part of the machine, built once at start-up from the rig. All shapes are original.
 import { Builder, V, LAYER, MODE, rng, noise, resample, spline, table, smoothTable, smooth, mix, clamp } from './geo.js';
 import * as RIG from './rig.js';
-const { FRAME, SPARS, RIBS, CLOTH_WING, TAIL, PILOT, CORDS, HINGE, leadingCurve, midCurve, tipCurve, tailTopCurve, tailLowCurve, wingSurface } = RIG;
+const { FRAME, SPARS, RIBS, CLOTH_WING, TAIL, PILOT, CORDS, HINGE, leadingCurve, midCurve, tipCurve, tailTopCurve, tailLowCurve, tailCentreCurve, tailBowCurve, wingSurface } = RIG;
 
-export const BONE = { body: 0, pelvis: 1, waist: 2, chest: 3, neck: 4, head: 5, upperArm: [6, 7], foreArm: [8, 9], hand: [10, 11], thigh: [12, 13], shin: [14, 15], foot: [16, 17], upright: [18, 19], drum: [20, 21], wheel: [22, 23], pinion: [24, 25], roller: [26, 27], count: 28 };
-export const ROPE = { cord: [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13]], hand: [14, 15], foot: [16, 17], lift: [18, 19], count: 20 };
+export const BONE = { body: 0, pelvis: 1, waist: 2, chest: 3, neck: 4, head: 5, upperArm: [6, 7], foreArm: [8, 9], hand: [10, 11], thigh: [12, 13], shin: [14, 15], foot: [16, 17], upright: [18, 19], drum: [20, 21], wheel: [22, 23], lower: [24, 25], roller: [26, 27], count: 28 };
+export const ROPE = { cord: [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13]], butt: [14, 15], hang: [16, 17], count: 18 };
 export const rowOfV = (v, hem = CLOTH_WING.clothEnd) => (-.85 + Math.sqrt(.7225 + .6 * v / hem)) / .3 * (CLOTH_WING.nv - 1);
 const tone = (r, k = .2) => { const a = 1 + (r() - .5) * k, w = 1 + (r() - .5) * k * .35; return [a * w, a, a / w]; }, tint = (t, k) => t.map(x => x * k);
 const RUST = [.98, .80, .74], DARK = [.52, .50, .50], PALE = [.92, .92, .92], CUT = [2.0, 1.95, 1.95], OLD = [.78, .76, .72];
@@ -19,27 +19,21 @@ function frame(b, lite) {
   }
   for (const [x, w] of [[-.071, .062], [.003, .070], [.073, .060]]) { b.tint = tone(R, .4); b.plank([x, top - .022, B.frontZ + B.frontBlock - .004], [x + (R() - .5) * .006, top - .024, B.backZ - R() * .02], [1, 0, 0], w, .020, { edge: .004, bow: -.003 }); }
   b.tint = OLD; for (const z of [-.18, .02, .17]) b.plank([-.165 - (z === .02 ? .062 : 0), top - th - .011, z], [.165 + (z === .02 ? .062 : 0), top - th - .012, z + .004], [0, 0, 1], .042, .024, { edge: .004 });
-  // staples along the front edge of the block, as in the renders
-  b.layer = LAYER.iron; b.tint = [.8, .7, .6];
-  if (!lite) for (let i = 0; i < 12; i++) { const x = -.142 + i * .0258 + (R() - .5) * .004, y = top - .018, z = B.frontZ; b.pole([[x - .011, y - .010, z + .004], [x - .010, y - .010, z - .0018], [x + .010, y + .009, z - .0018], [x + .011, y + .009, z + .004]], .0013, { rough: .4, knots: 0, m: 5, step: .006 }); }
+  // short iron staples driven in along the front edge, sunk and dull, leaning like "/"
+  b.layer = LAYER.iron; b.tint = [.62, .60, .55];
+  if (!lite) for (let i = 0; i < 12; i++) { const x = -.142 + i * .0258 + (R() - .5) * .004, y = top - .018, z = B.frontZ, q = R() * .003; b.pole([[x + .011, y - .010, z + .004], [x + .0095, y - .009, z + .0002], [x - .0095 - q, y + .008, z + .0002], [x - .011 - q, y + .009, z + .004]], .0008, { rough: .5, knots: 0, m: 5, step: .006 }); }
   // the hand bar
   b.layer = LAYER.timber; b.tint = [1.18, 1.12, 1.02];
   b.pole([[-cb.halfLength, cb.y, cb.z], [-.2, cb.y - .002, cb.z], [.2, cb.y + .001, cb.z], [cb.halfLength, cb.y, cb.z]], cb.radius, { m: 18, knots: 3, rough: .7, endTint: CUT });
   for (const s of [1, -1]) {
     b.set({ index: 0, layer: LAYER.timber, tint: [1.3, 1.25, 1.15] });
     b.dowel([s * .528, cb.y, cb.z], [.08, 1, .05 * s], .105, .0085); b.dowel([s * .436, cb.y, cb.z], [-.05, 1, .1], .10, .0085);
-    b.layer = LAYER.iron; b.tint = RUST; for (const x of [.516, .448]) { const c = [s * x, cb.y, cb.z]; b.lathe(V.mad(c, [1, 0, 0], -.0018), [1, 0, 0], [[0, .040], [.0008, .0425], [.0030, .0425], [.0038, .040]], { m: 20, sec: (i, a) => 1 + .012 * noise(a * 4, x * 50) }); }
     // forged side straps from the rear of the board out to the bar
-    const p = [[s * .168, top - .050, B.backZ + .026], [s * .172, top - .050, B.backZ - .02], [s * .235, top - .052, .06], [s * .375, top - .055, -.20], [s * .420, top - .055, -.296], [s * .425, top - .055, -.330]];
+    const p = [[s * .168, top - .050, B.backZ + .026], [s * .172, top - .050, B.backZ - .02], [s * .235, top - .052, .06], [s * .375, top - .055, -.20], [s * .420, top - .055, -.296], [s * .422, top - .055, -.322]];
     b.tint = [1.05, .92, .9]; b.band(spline(p, 30), [0, 1, 0], .052, .0065, { rough: .7 });
     b.band([[s * .165, top - .05, B.backZ + .034], [s * .05, top - .05, B.backZ + .037], [s * .0, top - .05, B.backZ + .037]], [0, 1, 0], .050, .0055, { rough: 1.6 });
     for (const [x, z] of [[.1745, .19], [.1745, .16], [.19, .125]]) for (const dy of [-.014, .013]) b.nail([s * x, top - .05 + dy, z], [s, 0, 0], .0052);
-    b.band(spline([[s * .420, top - .055, -.312], [s * .423, top - .023, -.322], [s * .425, top - .026, cb.z - .012], [s * .425, top - .055, cb.z - .034], [s * .425, top - .083, cb.z - .010], [s * .423, top - .088, -.318], [s * .420, top - .078, -.30]], 22), [1, 0, 0], .024, .0045);
-    // cord ball that ties bar, strap and post, with its loose tail
-    b.layer = LAYER.rope; b.tint = [.80, .78, .74];
-    const fx = x => ({ c: [s * x, cb.y, cb.z], X: [0, 1, 0], Y: [0, 0, 1], T: [1, 0, 0] });
-    b.lash(fx, () => [[0, 0, .028], [0, s > 0 ? .050 : -.050, .021]], .226, .264, .0038, { turns: 5, tail: .05 });
-    b.layer = LAYER.leather; b.tint = [.5, .5, .5]; { const q = Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283185; return [s * .399, cb.y + Math.cos(a) * .0285, cb.z + Math.sin(a) * .0285]; }); b.band(q, [1, 0, 0], .030, .004, { closed: true, raw: true, rough: 1 }); }
+    b.band([[s * .4215, top - .055, cb.z + .030], [s * .4235, top - .055, cb.z], [s * .4225, top - .055, cb.z - .036]], [0, 1, 0], .062, .0060, { rough: .8 });      // flattened end of the strap, the bar goes through it
   }
   hoop(b, lite); saddle(b, lite); hangers(b, lite); bow(b, lite); wheels(b, lite);
 }
@@ -57,48 +51,57 @@ function hoop(b) {
   }
 }
 function saddle(b) {
-  const S = FRAME.centreStirrup, zf = SPARS.root.z.L, zr = SPARS.root.z.R, y = SPARS.root.y; b.set({ mode: 0, index: 0, layer: LAYER.timber, tint: [.9, .86, .8], ao: 1 });
-  b.plank([0, y + .078, S.z[0] - .02], [.002, y + .083, S.z[1] + .05], [1, 0, 0], .060, .052, { edge: .008 });                                  // ridge block over both poles
-  b.tint = [.8, .76, .7]; b.plank([0, y - .068, S.z[0] + .035], [0, y - .068, S.z[1] + .03], [1, 0, 0], .052, .040, { edge: .008 });              // under block, carries the hoop
-  b.plank([0, y - .092, FRAME.hoop.z - .016], [0, y - .038, FRAME.hoop.z - .016], [1, 0, 0], .046, .030, { edge: .005 });
-  for (const [z, w] of [[zf, .052], [zr, .046]]) {                                                                                             // bent wooden stirrups, one for each pole
-    const r = .0475, p = [[0, y + .112, z - r * .98], [0, y + .06, z - r], [0, y + .01, z - r], [0, y - .024, z - r * .82], [0, y - r * .93, z - r * .3], [0, y - r * .93, z + r * .3], [0, y - .024, z + r * .82], [0, y + .01, z + r], [0, y + .06, z + r], [0, y + .112, z + r * .98]];
-    b.tint = [1.05, 1, .92]; b.band(spline(p, 40), [1, 0, 0], w, .013, { rough: 2.2, step: .012 });
-    b.layer = LAYER.timber; b.tint = [1.25, 1.2, 1.1];
-  }
-  b.dowel([.002, y + .098, (zf + zr) / 2 - .03], [0, .02, 1], .30, .0165, { m: 16, knots: 1 });
-  for (const z of [S.z[0] - .062, S.z[1] + .034]) b.dowel([.002, y + .098, z], [.12, 1, 0], .078, .0075);
-  b.tint = [1.1, 1.0, .9]; b.dowel([0, y + .030, zf - .052], [1, .04, 0], .076, .008);
-  b.layer = LAYER.iron; b.tint = RUST; b.eye([.045, y - .088, FRAME.hoop.z + .02], [1, -.4, 0], [0, 0, 1]); b.eye([-.047, y - .088, FRAME.hoop.z - .03], [-1, -.5, 0], [0, 0, 1]);
-  const f = s => ({ c: [0, y + .02, FRAME.hoop.z + .038 + s], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1] }); b.set({ layer: LAYER.rope, tint: [.72, .70, .66] }); b.lash(f, () => [[-.018, .062, .012], [.018, .062, .012], [-.016, -.085, .010], [.016, -.085, .010]], -.012, .014, .0040, { turns: 4, tail: .12 });
+  // chunky block that rides on both root poles, with one thick round pin through its head and the axle of the upper rope wheels behind
+  const S = FRAME.centreStirrup, zf = SPARS.root.z.L, zr = SPARS.root.z.R, y = SPARS.root.y, Wh = FRAME.wheels, U = Wh.upper; b.set({ mode: 0, index: 0, layer: LAYER.timber, tint: [.84, .82, .74], ao: 1 });
+  b.plank([0, y + .086, zf - .062], [.001, y + .088, zr + .055], [1, 0, 0], .086, .094, { edge: .010, rough: 1.4 });
+  b.plank([.001, y + .148, zf - .050], [.001, y + .147, zf + .050], [1, 0, 0], .078, .046, { edge: .012, rough: 1.5 });
+  b.tint = [.76, .73, .66]; b.plank([0, y - .068, S.z[0] + .035], [0, y - .068, S.z[1] + .03], [1, 0, 0], .058, .044, { edge: .008 });              // under block, carries the hoop
+  b.plank([0, y - .092, FRAME.hoop.z - .016], [0, y - .038, FRAME.hoop.z - .016], [1, 0, 0], .050, .032, { edge: .005 });
+  for (const [z, w] of [[zf, .062], [zr, .056]]) { const r = .0475, p = [[0, y + .070, z - r * .98], [0, y + .01, z - r], [0, y - .024, z - r * .82], [0, y - r * .93, z - r * .3], [0, y - r * .93, z + r * .3], [0, y - .024, z + r * .82], [0, y + .01, z + r], [0, y + .070, z + r * .98]]; b.tint = [.80, .77, .68]; b.band(spline(p, 40), [1, 0, 0], w, .013, { rough: 2.2, step: .012 }); }   // bent wooden stirrups
+  b.layer = LAYER.timber; b.tint = [.95, .92, .82]; b.dowel([.002, y + .147, zf - .034], [0, .02, 1], .135, .0225, { m: 18, knots: 0, endTint: CUT }); b.dowel([.002, y + .150, zf - .078], [.10, 1, 0], .088, .0068);
+  b.tint = [.72, .69, .62]; for (const q of [1, -1]) b.plank([q * .052, y + .060, U.z], [q * .050, U.y + .032, U.z], [0, 0, 1], .046, .020, { edge: .005 }); b.dowel([0, U.y, U.z], [1, .006, 0], .500, .0115, { m: 14, knots: 1, rough: .7 });
+  b.layer = LAYER.iron; b.tint = [.8, .72, .66]; b.eye([.045, y - .088, FRAME.hoop.z + .02], [1, -.4, 0], [0, 0, 1], .008, .0022);
 }
 function hangers(b) {
+  // the two hanging pegs: they slide in lugs beside the board and rise and fall with the beat
   const H = FRAME.hangers; for (const s of [1, -1]) {
-    b.set({ mode: 0, index: 0, layer: LAYER.timber, tint: [.95, .9, .82], ao: 1 }); b.pole([[s * H.x, H.topY + .035, H.z + .004], [s * (H.x - .002), -.33, H.z + .005], [s * H.x, H.bottomY - .016, H.z + .008]], .0115, { m: 11, rough: .8, knots: 1 });
-    b.set({ index: BONE.roller[s > 0 ? 0 : 1], layer: LAYER.timber, tint: [1.25, 1.2, 1.15] }); const c = [s * H.x, H.bottomY, H.z + .008]; for (const k of [1, -1]) b.lathe(V.mad(c, [1, 0, 0], k * .012), [k, 0, 0], [[0, .0095], [.003, .0105], [.008, .0085], [.013, .0105], [.0165, .0165], [.0185, .0168]], { m: 18, loft: { cap: [true, true], endTint: [1.9, 1.8, 1.75], bevel: .0015 } });
-    b.layer = LAYER.iron; b.tint = [.8, .75, .7]; b.pole([[s * H.x - .033, H.bottomY, H.z + .008], [s * H.x + .033, H.bottomY, H.z + .008]], .0038, { m: 8, rough: .4, knots: 0 });
+    b.set({ mode: 0, index: BONE.roller[s > 0 ? 0 : 1], layer: LAYER.timber, tint: [.86, .83, .74], ao: 1 }); b.pole([[s * H.x, H.topY + .070, H.z], [s * (H.x - .001), -.33, H.z + .001], [s * H.x, H.bottomY - .016, H.z]], .0115, { m: 12, rough: .8, knots: 1 });
+    b.tint = [1.12, 1.08, 1.0]; const c = [s * H.x, H.bottomY, H.z]; for (const k of [1, -1]) b.lathe(V.mad(c, [1, 0, 0], k * .012), [k, 0, 0], [[0, .0095], [.003, .0105], [.008, .0085], [.013, .0105], [.0165, .0165], [.0185, .0168]], { m: 18, loft: { cap: [true, true], endTint: [1.9, 1.8, 1.75], bevel: .0015 } });
+    b.layer = LAYER.iron; b.tint = [.7, .68, .64]; b.pole([[s * H.x - .033, H.bottomY, H.z], [s * H.x + .033, H.bottomY, H.z]], .0038, { m: 8, rough: .4, knots: 0 });
+    b.eye([s * H.x, H.topY + .068, H.z], [0, 1, 0], [1, 0, 0], .0075, .0022);
   }
 }
 function bow(b) {
-  const T = TAIL, W = T.bow; b.set({ mode: 0, index: 0, layer: LAYER.timber, tint: [.86, .82, .75], ao: 1 });
-  const p = [[-.150, W.footY, .186], [-.160, -.20, .186], [-W.halfWidth, -.09, .187], [-W.halfWidth, .0, .188], [-W.halfWidth * .86, .085, .19], [-W.halfWidth * .48, .137, .19], [0, W.topY, .19]], q = [...p, ...p.slice(0, -1).reverse().map(a => [-a[0], a[1], a[2]])];
-  b.band(spline(q, 80), [0, 0, 1], .036, .019, { rough: 1.2, step: .025 }); b.tint = [.8, .76, .7]; const q2 = q.slice(2, -2).map(a => [a[0] * 1.02, a[1] + .004, .252]); b.band(spline(q2, 60), [0, 0, 1], .026, .015, { rough: 1.2, step: .025 });
-  b.tint = [1.1, 1.04, .95]; b.dowel([0, -.105, .222], [1, .01, 0], .46, .0125, { m: 13, knots: 2, rough: .9 });
-  for (const s of [1, -1]) { b.set({ layer: LAYER.timber, tint: [1.1, 1.05, .95] }); b.dowel([s * .083, .128, .222], [0, .02, 1], .12, .014, { m: 13 }); b.dowel([s * .174, -.045, .220], [0, .0, 1], .105, .0085);
-    b.set({ layer: LAYER.rope, tint: [.66, .62, .55] }); b.lash(k => ({ c: [s * .176, -.105, .19 + k], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1] }), () => [[0, 0, .022]], -.012, .062, .0042, { turns: 6, tail: .08 });
-    b.lash(k => ({ c: [s * .083, .115, .182 + k], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1] }), () => [[0, .012, .015], [0, -.012, .018]], 0, .062, .0036, { turns: 7, tail: .06 });
-    // rope served round the bow, as on the barn machine
-    const arc = spline(q, 200), i0 = s > 0 ? 128 : 26, i1 = s > 0 ? 174 : 72; b.lash(k => { const i = Math.round(clamp(k, 0, 1) * (i1 - i0)) + i0, t = V.norm(V.sub(arc[i + 1], arc[i - 1])); return { c: arc[i], X: [0, 0, 1], Y: V.norm(V.cross(t, [0, 0, 1])), T: t }; }, () => [[-.012, 0, .0105], [.012, 0, .0105]], 0, 1, .0026, { turns: 13, tail: .04 });
-    b.set({ layer: LAYER.iron, tint: RUST }); for (const y of [-.245, -.268]) b.nail([s * .162, y, .20], [s, 0, 0], .005); }
+  // front of the tail: a clean open hoop, a square block with a round pin on each shoulder, two short posts down to the board
+  const T = TAIL, W = T.bow, w = W.halfWidth, z = T.bowZ; b.set({ mode: 0, index: 0, layer: LAYER.timber, tint: [.80, .78, .70], ao: 1 });
+  const p = [[-w * .985, -.115, z], [-w, -.050, z], [-w * .985, .015, z], [-w * .87, .075, z], [-w * .62, .122, z], [-w * .32, .145, z], [0, W.topY, z]], q = [...p, ...p.slice(0, -1).reverse().map(a => [-a[0], a[1], a[2]])];
+  b.band(spline(q, 90), [0, 0, 1], .054, .010, { rough: 1.0, step: .02 });
+  for (const s of [1, -1]) {
+    b.set({ layer: LAYER.timber, tint: [.70, .68, .61] }); const c = [s * T.top[0][0], T.top[0][1] + .016, z + .012]; b.plank([c[0], c[1], c[2] - .040], [c[0], c[1] - .008, c[2] + .044], [1, .35 * -s, 0], .050, .048, { edge: .006, rough: 1.2 });
+    b.tint = [.92, .90, .80]; b.dowel([c[0], c[1] + .002, c[2] - .052], [0, .02, 1], .074, .0155, { m: 16, endTint: CUT }); b.dowel([c[0] + s * .004, c[1] + .002, c[2] + .010], [s * .5, 1, 0], .068, .0055);
+    b.tint = [.72, .70, .62]; b.plank([s * .176, -.052, z + .016], [s * .160, -.196, z + .014], [0, 0, 1], .046, .034, { edge: .005, rough: 1.2 });
+    b.tint = [.92, .90, .80]; b.dowel([s * .180, -.084, z + .016], [1, 0, 0], .066, .0085); b.dowel([s * .164, -.166, z + .014], [1, 0, 0], .056, .0065); }
+}
+/** The drive rope of one wing: where it leaves and meets the grooved wheels. s = side of the wheels; the rope belongs to the opposite wing, whose root pole crosses over. */
+export function drivePath(s) {
+  const W = FRAME.wheels, x = s * W.x, U = W.upper, Lw = W.lower, ru = U.radius - .004, rl = Lw.radius - .004, arc = (c, r, a0, a1, n) => Array.from({ length: n }, (_, i) => { const a = mix(a0, a1, i / (n - 1)); return [x, c.y + Math.sin(a) * r, c.z + Math.cos(a) * r]; });
+  // angle 0 = aft, 90 deg = up. In at the front of the upper wheel, over the top, down to the aft side of the lower wheel, round below it and off towards the hanging peg
+  const d = [Lw.y - U.y, Lw.z - U.z], a = Math.atan2(d[0], d[1]) + Math.acos((ru - rl) / Math.hypot(...d)), h = [FRAME.hangers.topY + .082 - Lw.y, FRAME.hangers.z - Lw.z], off = Math.atan2(h[0], h[1]) + Math.acos(rl / Math.hypot(...h));
+  return { x, upperArc: arc(U, ru, Math.PI * .97, a, 20), lowerArc: arc(Lw, rl, a, off > a ? off - 2 * Math.PI : off, 24) };
 }
 function wheels(b, lite) {
-  const Wh = FRAME.wheels, P = Wh.pinion; for (const s of [1, -1]) { const k = s > 0 ? 0 : 1, x = s * Wh.x, gear = (c, rad, teeth, w) => b.lathe(V.mad(c, [1, 0, 0], -w / 2), [1, 0, 0], [[0, rad * .97], [.002, rad], [w - .002, rad], [w, rad * .97]], { m: 1, loft: { angles: Array.from({ length: teeth * 6 + 1 }, (_, i) => { const t = Math.floor(i / 6), u = [0, .16, .22, .58, .64, .99][i % 6]; return (t + u) / teeth * 6.283185; }), m: teeth * 6 }, sec: (i, a) => { const u = ((a / 6.283185 * teeth) % 1 + 1) % 1; return (u > .19 && u < .61 ? 1 : .845) * (1 + .012 * noise(a * 9, rad * 100)); } });
-    b.set({ mode: 0, index: 0, layer: LAYER.timber, tint: [.84, .8, .73], ao: 1 }); b.plank([x - s * .035, -.15, Wh.z], [x - s * .035, .02, Wh.z], [0, 0, 1], .046, .018, { edge: .004 }); b.dowel([x - s * .012, Wh.y, Wh.z], [1, 0, 0], .085, .0085); b.dowel([x - s * .012, P.y, Wh.z], [1, 0, 0], .085, .0075);
-    b.set({ index: BONE.wheel[k], tint: [1.3, .92, .74] }); gear([x, Wh.y, Wh.z], Wh.radius, Wh.teeth, .021); b.tint = [1.1, .85, .7]; if (!lite) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; b.nail([x + s * .0105, Wh.y + Math.cos(a) * .045, Wh.z + Math.sin(a) * .045], [s, 0, 0], .0042); }
-    b.lathe([x + s * .010, Wh.y, Wh.z], [s, 0, 0], [[0, .030], [.003, .031], [.007, .024], [.014, .023], [.018, .030], [.022, .029]], { m: 18 });
-    b.set({ index: BONE.pinion[k], tint: [1.35, .95, .76] }); gear([x, P.y, Wh.z], P.radius, P.teeth, .026);
-    b.set({ index: BONE.drum[k], layer: LAYER.timber, tint: [1.1, 1, .88] }); const c = [s * FRAME.drums.x, FRAME.crossbar.y, FRAME.crossbar.z]; b.lathe(V.mad(c, [1, 0, 0], -.030), [1, 0, 0], [[0, .0385], [.004, .0405], [.009, .0385], [.012, .0315], [.048, .0315], [.051, .0385], [.056, .0405], [.060, .0385]], { m: 24 });
-    b.set({ layer: LAYER.rope, tint: PALE }); b.lash(u => ({ c: V.mad(c, [1, 0, 0], u), X: [0, 1, 0], Y: [0, 0, 1], T: [1, 0, 0] }), () => [[0, 0, .0315]], -.017, .017, .0050, { turns: 3, tail: 0 }); }
+  const Wh = FRAME.wheels, U = Wh.upper, Lw = Wh.lower, w = Wh.width, g = Wh.groove; for (const s of [1, -1]) { const k = s > 0 ? 0 : 1, x = s * Wh.x, P = drivePath(s);
+    const sheave = (id, c, r) => { b.set({ mode: 0, index: id, layer: LAYER.timber, tint: [.98, .92, .80], ao: 1 }); b.lathe([x - w / 2, c.y, c.z], [1, 0, 0], [[0, r * .30], [.0004, r * .36], [.002, r * .40], [.0045, r * .72], [.0025, r * .80], [.0025, r * .97], [.004, r], [w / 2 - .0055, r * .995], [w / 2 - .003, r - g * .8], [w / 2, r - g], [w / 2 + .003, r - g * .8], [w / 2 + .0055, r * .995], [w - .004, r], [w - .0025, r * .97], [w - .0025, r * .80], [w - .0045, r * .72], [w - .002, r * .40], [w - .0004, r * .36], [w, r * .30]], { m: 34, bevel: .001, sec: (i, a) => 1 + .010 * noise(a * 2.2, x * 40 + r * 99) });
+      for (const q of [0, 2.1, 4.2]) b.dowel([x, c.y + Math.cos(q) * r * .56, c.z + Math.sin(q) * r * .56], [1, 0, 0], w * 1.02, .0042); };
+    sheave(BONE.wheel[k], U, U.radius); sheave(BONE.lower[k], Lw, Lw.radius);
+    // cheeks of the lower wheel stand on the edge of the board
+    b.set({ index: 0, layer: LAYER.timber, tint: [.78, .75, .67] }); for (const q of [1, -1]) b.plank([x + q * .024 - s * .004 * q, -.212, Lw.z + .004], [x + q * .022, Lw.y + .030, Lw.z], [0, 0, 1], .040, .012, { edge: .004 }); b.plank([s * .150, -.222, Lw.z], [s * .240, -.223, Lw.z + .002], [0, 0, 1], .050, .026, { edge: .005 });
+    b.tint = [.95, .9, .8]; b.dowel([x, Lw.y, Lw.z], [1, 0, 0], .082, .0085); b.dowel([s * .250, U.y, U.z], [.05, 1, .1], .040, .0045);
+    // the rope where it lies in the grooves, and the straight run between the wheels
+    b.set({ layer: LAYER.rope, tint: [.92, .86, .76] }); b.rope([...P.upperArc, ...P.lowerArc], Wh.rope, { cap: [false, false], hairs: 200 });
+    // hand drum: two plain turned flanges and a waist, pegged through
+    b.set({ index: BONE.drum[k], layer: LAYER.timber, tint: [.88, .85, .74] }); const c = [s * FRAME.drums.x, FRAME.crossbar.y, FRAME.crossbar.z]; b.lathe(V.mad(c, [1, 0, 0], -.032), [1, 0, 0], [[0, .036], [.0015, .0395], [.0050, .0410], [.0125, .0405], [.0155, .0375], [.0185, .0325], [.030, .0305], [.044, .0325], [.0480, .0380], [.0510, .0408], [.0580, .0412], [.0625, .0395], [.064, .036]], { m: 28, sec: (i, a) => 1 + .012 * noise(a * 2.4, s * 3 + i * .3) });
+  }
 }
 
 /* ------------------------------------------------------------------ uprights */
@@ -106,45 +109,39 @@ function uprights(b) {
   b.tag = 'uprights'; for (const s of [1, -1]) { const k = s > 0 ? 0 : 1, zp = SPARS.root.z[s > 0 ? 'R' : 'L'], y = SPARS.root.y, U = upright(s); b.set({ mode: 0, index: BONE.upright[k], layer: LAYER.timber, tint: [1.06, 1, .9], ao: 1 });
     b.pole([U.top, V.lerp(U.top, U.end, .3).map((v, i) => v + [.003, 0, -.002][i]), V.lerp(U.top, U.end, .7).map((v, i) => v + [-.003, 0, .003][i]), U.end], [.0215, .0225, .021, .020], { m: 16, knots: 3 });
     // iron fork that takes the pole
-    b.layer = LAYER.iron; b.tint = [.98, .72, .66]; const r = .0465, arc = []; for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + (i / 24 - .5) * 2 * 2.25; arc.push([s * .305, y + Math.sin(a) * r, zp + Math.cos(a) * r]); } b.band(arc, [1, 0, 0], .030, .0052, { rough: 1.8 });
+    b.layer = LAYER.iron; b.tint = [.78, .66, .60]; const r = .0465, arc = []; for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + (i / 24 - .5) * 2 * 2.25; arc.push([s * .305, y + Math.sin(a) * r, zp + Math.cos(a) * r]); } b.band(arc, [1, 0, 0], .030, .0052, { rough: 1.8 });
     const D = V.norm(V.sub(U.end, U.top)); b.pole([V.mad(U.top, D, -.012), V.mad(U.top, D, .052)], .0262, { rough: .25, knots: 0, m: 16, bevel: .002 }); for (const a of [0, 2.1, 4.2]) b.nail(V.add(V.mad(U.top, D, .030), [0, 0, 0].map((_, i) => [Math.cos(a), 0, Math.sin(a)][i] * .0262)), [Math.cos(a), 0, Math.sin(a)], .0048); }
 }
-export function upright(s) { const zp = SPARS.root.z[s > 0 ? 'R' : 'L'], g = [s * .245, FRAME.crossbar.y, FRAME.crossbar.z + (s > 0 ? .050 : -.050)], top = [s * .305, SPARS.root.y - .048, zp], d = V.norm(V.sub(g, top)); return { top, guide: g, end: V.mad(g, d, .085) }; }
+export function upright(s) { const zp = SPARS.root.z[s > 0 ? 'R' : 'L'], g = [s * .245, FRAME.crossbar.y, FRAME.crossbar.z + (s > 0 ? .050 : -.050)], top = [s * .305, SPARS.root.y - .048, zp], d = V.norm(V.sub(g, top)); return { top, guide: g, end: V.mad(g, d, .036) }; }
 
 /* ------------------------------------------------------------------ wings */
 function wing(b, s, lite) {
   const k = s > 0 ? 0 : 1, M = p => [p[0] * s, p[1], p[2]], R = b.rnd, zr = SPARS.root.z[k ? 'L' : 'R'], y = SPARS.root.y; b.tag = 'wing poles';
   const W = o => b.set({ mode: MODE.wing, index: k, layer: LAYER.timber, tint: [1, 1, 1], ao: 1, ...o });
   // --- root pole running on as the leading spar, with its kink at the lashing
-  W({ tint: [1.18, 1.16, 1.12] }); const root = [[-.62, y, zr], [-.3, y + .001, zr], [0, y, zr], [.32, y, zr], [.50, y - .001, mix(zr, -.41, .35)], [.62, y - .010, -.408]], le = SPARS.leading.pts.slice(0), path = spline([...root, ...le], 240).map(M);
+  W({ tint: [.92, .90, .80] }); const root = [[-.62, y, zr], [-.3, y + .001, zr], [0, y, zr], [.32, y, zr], [.50, y - .001, mix(zr, -.41, .35)], [.62, y - .010, -.408]], le = SPARS.leading.pts.slice(0), path = spline([...root, ...le], 240).map(M);
   const LP = resample(path, .02), Lr = LP.L, rr = t => { const p = LP[Math.round(t * (LP.length - 1))], x = p[0] * s; return x < .6 ? SPARS.root.radius : table(SPARS.leading.radius, clamp(leadingCurve.solve(0, Math.max(x, le[0][0])), 0, 1)); };
   b.pole(LP, t => rr(t) * (t > .985 ? .8 : 1), { m: 22, knots: 9, endTint: [1.7, 1.6, 1.5], rough: 1.15, bevel: .004 });
-  W({ tint: [1.08, 1.05, 1.0] }); const mp = Array.from({ length: 60 }, (_, i) => M(midCurve.at(i / 59))), mrad = t => table(SPARS.mid.radius, t); b.pole(mp, mrad, { m: 20, knots: 7, endTint: [1.6, 1.5, 1.4], rough: 1.2, bevel: .004 });
+  W({ tint: [.80, .78, .69] }); const mp = Array.from({ length: 60 }, (_, i) => M(midCurve.at(i / 59))), mrad = t => table(SPARS.mid.radius, t); b.pole(mp, mrad, { m: 20, knots: 7, endTint: [1.6, 1.5, 1.4], rough: 1.2, bevel: .004 });
   const leT = x => leadingCurve.solve(0, x), LE = t => { const a = leadingCurve.at(clamp(t - .004, 0, 1)), c = leadingCurve.at(clamp(t + .004, 0, 1)), p = leadingCurve.at(t), T = V.norm(M(V.sub(c, a))); return { c: M(p), T }; };
   const about = (P, T, up = [0, 1, 0]) => { const Y = V.norm(V.mad(up, T, -V.dot(up, T))); return { c: P, X: V.cross(Y, T), Y, T }; };
-  // --- iron collars on the roots
-  W({ layer: LAYER.iron, tint: [1.02, .72, .66] }); b.tag = 'wing iron';
-  for (const x of [.405, .585]) { const p = LP.reduce((a, q) => Math.abs(q[0] * s - x) < Math.abs(a[0] * s - x) ? q : a), c = Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283185; return [p[0], p[1] + Math.cos(a) * .0445, p[2] + Math.sin(a) * .0445]; }); b.band(c, [1, 0, 0], .030, .0045, { closed: true, raw: true, rough: 1.5 }); for (const a of [.6, 2.4, 4.4]) b.nail([p[0], p[1] + Math.cos(a) * .046, p[2] + Math.sin(a) * .046], [0, Math.cos(a), Math.sin(a)], .0052); }
-  b.eye([s * .50, y - .042, mix(zr, -.41, .35)], [0, -1, 0], [1, 0, 0], .013, .0032); b.eye([s * .19, y - .042, zr], [0, -1, 0], [1, 0, 0], .010, .0026); b.eye([s * -.5, y - .042, zr], [0, -1, 0], [1, 0, 0], .012, .0028);
+  // --- leather bands round the root pole, pinned
+  b.tag = 'wing iron'; for (const [x, w] of [[.335, .034], [.560, .030]]) { W({ layer: LAYER.leather, tint: [.72, .60, .52] }); const p = LP.reduce((a, q) => Math.abs(q[0] * s - x) < Math.abs(a[0] * s - x) ? q : a), c = Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283185; return [p[0], p[1] + Math.cos(a) * .0432, p[2] + Math.sin(a) * .0432]; }); b.band(c, [1, .05, 0], w, .0042, { closed: true, raw: true, rough: 1.5 }); b.layer = LAYER.iron; b.tint = [.75, .7, .66]; for (const a of [.6, 2.4, 4.4]) b.nail([p[0], p[1] + Math.cos(a) * .0445, p[2] + Math.sin(a) * .0445], [0, Math.cos(a), Math.sin(a)], .0042); }
+  b.set({ layer: LAYER.iron, tint: [.85, .78, .72] }); b.eye([s * .50, y - .0375, mix(zr, -.41, .35)], [0, -1, 0], [1, 0, 0], .0075, .0022); b.eye([s * .19, y - .0375, zr], [0, -1, 0], [1, 0, 0], .0065, .0020); b.eye([s * -.5, y - .0375, zr], [0, -1, 0], [1, 0, 0], .0070, .0020);
+  // --- rope of the drive tied round the inner butt
+  W({ layer: LAYER.rope, tint: [.92, .86, .76] }); b.lash(u => ({ c: [-s * FRAME.wheels.x + u, y, zr], X: [0, 1, 0], Y: [0, 0, 1], T: [1, 0, 0] }), () => [[0, 0, SPARS.root.radius + .001]], -.011, .011, .0052, { turns: 2, tail: .05 });
   // --- the great lashing where root pole, leading spar and mid spar meet; wedges and pale pegs
   b.tag = 'lashings'; W({ tint: [1.0, .92, .82] }); const jy = (q, x) => { const P = q === 'l' ? leadingCurve.at(leT(clamp(x, .745, 2))) : midCurve.at(midCurve.solve(0, clamp(x, midCurve.pts[0][0] + .001, 2))); if (q === 'l' && x < .745) return [x, mix(.195, .185, (x - .62) / .12), -.41]; return P; };
   b.plank(M([.640, .232, -.412]), M([.800, .228, -.470]), [0, .1, 1], .048, .024, { edge: .008, shape: null });
   b.tint = [1.2, 1.15, 1.05]; b.dowel(M([.648, .196, -.40]), [.05 * s, -.10, 1], .150, .0145, { m: 14 }); b.dowel(M([.905, .178, -.52]), [.4 * s, .7, 1], .125, .013, { m: 14 }); b.dowel(M([.690, .250, -.415]), [.3 * s, 1, -.3], .06, .011, { m: 13 });
   const jf = x => ({ c: M([x, jy('l', x)[1], jy('l', x)[2]]), X: [0, 1, 0], Y: [0, 0, s], T: [s, 0, 0] }), jc = x => { const l = jy('l', x), m = jy('m', x); return [[0, 0, .041], [m[1] - l[1], (m[2] - l[2]) * s, .036], [.045, (-.44 - l[2]) * s, .012]]; };
-  W({ layer: LAYER.rope, tint: [1.12, 1.08, 1.05] }); b.lash(jf, jc, .700, .765, .0062, { turns: 5, tail: .055 }); b.tint = [1.05, 1.0, .95]; b.lash(x => jf(x), x => jc(x).map(c => [c[0], c[1], c[2] + .0112]), .712, .748, .0058, { turns: 3, tail: .07 });
-  // --- rib crossings: a thin cross-binding at both spars
+  W({ layer: LAYER.rope, tint: [1.12, 1.08, 1.05] }); b.lash(jf, jc, .692, .737, .0044, { turns: 5, tail: .045 }); b.tint = [1.05, 1.0, .95]; b.lash(jf, jc, .752, .797, .0044, { turns: 5, tail: .06 });
+  // --- rib crossings: a few turns of thin dark cord at the mid spar only, the front spar stays bare wood
   for (let i = 1; i < RIBS.length; i++) {
     const m = SPARS.mid.pts[i + 1], q = midCurve.solve(0, m[0]), a = midCurve.at(q - .01), c = midCurve.at(q + .01), T = V.norm(M(V.sub(c, a))), r = table(SPARS.mid.radius, q), f = about(M(m), T);
-    W({ layer: LAYER.rope, tint: tone(R, .3).map(x => x * .48) }); b.lash(u => ({ ...f, c: V.mad(f.c, T, u) }), () => [[0, 0, r + .001], [0, r + .013, .012]], -.015, .013, .0030, { turns: lite ? 4 : 5, tail: lite ? 0 : .045 }); b.lash(u => ({ ...f, c: V.mad(f.c, T, u) }), () => [[0, 0, r + .005], [0, r + .013, .015]], .016, -.016, .0030, { turns: 2, tail: lite ? 0 : .035, reverse: 1 });
-    if (i < RIBS.length - 1) { const t = leT(leadingCurve.pts.length ? RIBS[i].pts[0][0] : 0), L = LE(t), rl = table(SPARS.leading.radius, t), g = about(L.c, L.T); b.tint = tone(R, .3).map(x => x * .46); b.lash(u => ({ ...g, c: V.mad(L.c, L.T, u) }), () => [[0, 0, rl + .001], [s * .012, rl * .3, rl * .8]], -.012, .014, .0030, { turns: 4, tail: lite ? 0 : .05 }); }
+    W({ layer: LAYER.rope, tint: tone(R, .3).map(x => x * .55) }); b.lash(u => ({ ...f, c: V.mad(f.c, T, u) }), () => [[0, 0, r + .0005], [0, r + .011, .012]], -.006, .006, .0020, { turns: 3, tail: lite ? 0 : .03 });
   }
-  { const t = .985, L = LE(t), g = about(L.c, L.T); W({ layer: LAYER.rope, tint: [.95, .9, .84] }); b.lash(u => ({ ...g, c: V.mad(L.c, L.T, u) }), () => [[0, 0, .022]], -.05, .010, .0032, { turns: 9, tail: .06 }); }
-  // --- red-brown strap battens under the skin, spar to spar (barn picture)
-  b.tag = 'wing iron'; for (const i of [2, 4, 5]) { const col = RIBS[i].col, v1 = .40, n = Math.round(16 * Math.sqrt(b.D)) + 3, rings = []; b.set({ mode: MODE.skin, index: k, layer: LAYER.leather, tint: [1.35, 1.0, .82], ao: .95 }); const L = RIBS[i].length * (v1 - .05);
-      const pts = Array.from({ length: n }, (_, j) => [0, 0, j / (n - 1) * L]), drop = j => { const v = mix(.05, v1, j / (n - 1)); return -.034 - .050 * Math.exp(-(((v - .30) / .09) ** 2)); };
-      const S = [[.0165, -.0015], [.0165, .0015], [-.0165, .0015], [-.0165, -.0015]], sec = []; for (let q = 0; q < 4; q++) { const a = S[q], c = S[(q + 1) % 4]; sec.push(a, V2(a, c, .08), V2(a, c, .5), V2(a, c, .92)); } sec.push(sec[0]);
-      b.loft(pts.map((c, j) => ({ c: [.026 * s, drop(j), c[2]], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1], sub: [0, 0, c[2]], a: col, b: rowOfV(mix(.05, v1, j / (n - 1))) })), (j, th, q) => { const p = sec[q]; return [p[0] + .001 * noise(j * .7, i * 7 + q * .2), p[1]]; }, { angles: sec.map((_, j) => j / (sec.length - 1) * 6.283), cap: [true, true], bevel: .0004 });
-      for (const v of [.065, .10, .37]) { b.layer = LAYER.iron; b.tint = [1.4, 1.35, 1.3]; const j = (v - .05) / (v1 - .05) * (n - 1); nailSkin(b, col, rowOfV(v), [.026 * s, drop(j) - .0015, 0]); b.layer = LAYER.leather; } }
+  { const t = .985, L = LE(t), g = about(L.c, L.T); W({ layer: LAYER.rope, tint: [.95, .9, .84] }); b.lash(u => ({ ...g, c: V.mad(L.c, L.T, u) }), () => [[0, 0, .0185]], -.020, .012, .0026, { turns: 5, tail: .05 }); }
   ribs(b, s, k, lite); lacing(b, s, k, lite, LE);
 }
 const V2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -158,15 +155,15 @@ function ribs(b, s, k, lite) {
     b.loft(rings, (i, th) => { const v = rings[i].v, q = rad(v) * (1 + .10 * noise(v * 16, Math.cos(th) * 1.4 + sd, Math.sin(th) * 1.4) + .04 * Math.cos(5 * th + sd)); return [Math.cos(th) * q, Math.sin(th) * q]; }, { m: b.sides(10), cap: [true, true], bevel: r1 * .35, endTint: [2.6, 2.6, 2.6] });
     // whip stitching along the whole laced length
     b.tag = 'stitches'; const pitch = r.isTipPole ? .040 : .036, len = r.length * CLOTH_WING.clothEnd, N = Math.floor(len / pitch), step = lite ? 2 : 1;
-    for (let i = 1; i < N; i += step) { const v = i * pitch / r.length; if (R() < .02) continue; stitch(b, r.col, rowOfV(v), rad(v), s, tone(R, .3).map(x => x * .86), lite, R() < .05); }
+    for (let i = 1; i < N; i += step) { const v = i * pitch / r.length; if (R() < .02) continue; stitch(b, r.col, rowOfV(v), rad(v), s, tone(R, .3).map((x, a) => x * [1.16, 1.02, .82][a]), lite, R() < .04); }
     b.tag = 'ribs';
     // toggle and cord end near the bare point
     { const v = .975, q = rad(v); b.set({ layer: LAYER.rope, tint: [.95, .92, .88] }); const ring = () => ({ a: r.col, b: rowOfV(v) }); if (!r.isTipPole) { b.lash(u => ({ c: [0, -(q + .0012), u], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1] }), () => [[0, 0, q]], -.009, .008, .0026, { turns: 4, tail: .035, rope: { ring }, down: [0, -1, .4] });
         b.set({ layer: LAYER.timber, tint: [1.5, 1.4, 1.25] }); b.lathe([-.015, -(2 * q + .010), 0], [1, 0, .1], [[0, .0040], [.003, .0058], [.013, .0046], [.017, .0046], [.027, .0058], [.030, .0040]], { m: 12, ring: ring(), loft: { cap: [true, true], endTint: CUT } }); } }
   }
-  // rolled hem along the scalloped edge
-  b.tag = 'hem'; const C = CLOTH_WING, n = Math.round(110 * Math.sqrt(b.D)), P = Array.from({ length: n }, (_, i) => wingSurface(23 * i / (n - 1), RIG.clothRowV(23 * i / (n - 1), 13), s)); let z = 0; const T = [s, 0, 0], X = s > 0 ? [0, 1, 0] : [0, 0, 1], Y = s > 0 ? [0, 0, 1] : [0, 1, 0];
-  b.set({ mode: MODE.skin, index: k, layer: LAYER.linen, tint: [.98, .88, .72], ao: 1 }); b.loft(P.map((p, i) => { if (i) z += V.len(V.sub(p, P[i - 1])); return { c: V.mul(T, z), X, Y, T, sub: V.mul(T, z), s: z, a: 23 * i / (n - 1), b: 13 }; }), (i, th) => { const w = 1 + .25 * noise(i * .6, 4), a = Math.cos(th), c = Math.sin(th), h = .0026 * w, d = .0062 * w; return s > 0 ? [a * h, c * d - .003] : [a * d - .003, c * h]; }, { m: b.sides(8), cap: [true, true], bevel: .0005 });
+  // raw cut edge: no hem, only loose threads that have come out of the weave
+  b.tag = 'hem'; const n = Math.round((lite ? 60 : 420) * Math.sqrt(b.D)); b.set({ mode: MODE.skin, index: k, layer: LAYER.linen, ao: 1 });
+  for (let i = 0; i < n; i++) { const g = R() * 23, L = .004 + .014 * R() * R() + (R() < .06 ? .02 : 0), dx = (R() - .5) * 1.4, w = R() * 6, q = .00042 + R() * .0003; b.tint = tone(R, .2).map((x, a) => x * [1.0, .92, .78][a]); const p = [0, .35, .7, 1].map(t => [L * dx * t * t + .0016 * Math.sin(w + t * 4), -.004 * t * t * R(), -.003 + L * t]); b.loft(b.frames(p).map(f => ({ ...f, a: g, b: 12.98 })), (j, th) => { const e = q * (1 - .5 * j / 3); return [Math.cos(th) * e, Math.sin(th) * e]; }, { m: 3, cap: [false, false] }); }
 }
 function stitch(b, col, row, r, s, tn, lite, loose) {
   const R = b.rnd, w = .0175 + (R() - .5) * .004, d = .0095 + (R() - .5) * .005, y = .0018, cr = .0021; b.set({ layer: LAYER.rope, tint: tn, ao: 1 }); const h = 2 * r + .0035, ring = () => ({ a: col, b: row });
@@ -175,24 +172,29 @@ function stitch(b, col, row, r, s, tn, lite, loose) {
   if (lite) { b.pole(spline(p, 9), cr, { raw: true, rough: 0, knots: 0, m: 4, cap: [false, false], ring }); return; } b.rope(spline(p, Math.round(12 * Math.sqrt(b.D))), cr, { raw: true, m: b.D > 4 ? 16 : b.sides(4.4), cap: [false, false], ring, noHair: true });
 }
 function lacing(b, s, k, lite, LE) {
-  const R = b.rnd; b.tag = 'stitches'; const pitch = lite ? .12 : .064, L = leadingCurve.length, N = Math.floor(L * .97 / pitch);
-  for (let i = 2; i < N; i++) { const t = i * pitch / L, f = LE(t), r = table(SPARS.leading.radius, t) + .0022, T = f.T, U = V.norm(V.mad([0, 1, 0], T, -T[1])), F = V.norm(V.mad([0, 0, 1], T, -T[2])), Z = V.norm(V.sub(F, V.mul(U, V.dot(F, U)))); b.set({ mode: MODE.wing, index: k, layer: LAYER.rope, tint: tone(R, .3).map(x => x * .42), ao: 1 });
-    const n = lite ? 8 : 14, sk = .018 + R() * .010, pts = []; for (let j = 0; j <= n; j++) { const a = mix(-.75, 5.55, j / n), l = mix(-sk, sk, j / n), q = j === 0 || j === n ? 1.25 : 1; pts.push(V.mad(V.mad(V.mad(f.c, U, Math.cos(a) * r * q), Z, -Math.sin(a) * r * q), T, l)); } if (lite) b.pole(pts, .0018, { raw: true, rough: 0, knots: 0, m: 4, cap: [false, false] }); else b.rope(pts, .0018, { raw: true, m: b.D > 4 ? 16 : b.sides(4.4), cap: [false, false], noHair: true }); }
+  // small stitches along the back edge of the front spar; they catch the edge of the cloth and a groove in the wood
+  const R = b.rnd; b.tag = 'stitches'; const pitch = lite ? .10 : .034, L = leadingCurve.length, N = Math.floor(L * .97 / pitch);
+  for (let i = 2; i < N; i++) { if (R() < .03) continue; const t = i * pitch / L, f = LE(t), r = table(SPARS.leading.radius, t) + .0010, T = f.T, U = V.norm(V.mad([0, 1, 0], T, -T[1])), F = V.norm(V.mad([0, 0, 1], T, -T[2])), Z = V.norm(V.sub(F, V.mul(U, V.dot(F, U)))); b.set({ mode: MODE.wing, index: k, layer: LAYER.rope, tint: tone(R, .3).map((x, a) => x * [1.14, 1.0, .80][a]), ao: 1 });
+    const n = lite ? 4 : 8, sk = .0055 + R() * .004, pts = []; for (let j = 0; j <= n; j++) { const a = mix(.10, 1.62 + R() * .06, j / n), q = j === 0 ? .93 : j === n ? 1.0 : 1 + .05 * Math.sin(Math.PI * j / n); pts.push(V.mad(V.mad(V.mad(f.c, U, Math.cos(a) * r * q), Z, Math.sin(a) * r * q + (j === n ? .010 : 0)), T, mix(-sk, sk, j / n))); }
+    if (lite) b.pole(pts, .0016, { raw: true, rough: 0, knots: 0, m: 4, cap: [false, false] }); else b.rope(spline(pts, Math.round(9 * Math.sqrt(b.D))), .0016, { raw: true, m: b.D > 4 ? 16 : b.sides(4.4), cap: [false, false], noHair: true }); }
   // guide cord pegs on the spar
   for (const c of CORDS) { const p = c.from.p, q = [p[0] * s, p[1], p[2]], t = clamp(leadingCurve.solve(0, p[0]), .01, .99), r = table(SPARS.leading.radius, t); b.set({ mode: MODE.wing, index: k, layer: LAYER.timber, tint: [1.3, 1.2, 1.05] }); b.dowel([q[0], q[1] - r - .004, q[2]], [.25 * s, 1, .35], .034, .0068, { m: 11 }); b.set({ layer: LAYER.rope, tint: PALE }); b.lash(u => ({ c: [q[0], q[1] - r - .010 + u, q[2]], X: [1, 0, 0], Y: [0, 0, -1], T: [0, 1, 0] }), () => [[0, 0, .0068]], -.004, .004, .0030, { turns: 3, tail: lite ? 0 : .03 }); }
 }
 
 /* ------------------------------------------------------------------ tail */
 function tail(b, lite) {
-  const R = b.rnd; b.tag = 'tail'; const S = o => b.set({ mode: MODE.tail, index: 0, layer: LAYER.timber, tint: [.62, .59, .55], ao: 1, ...o });
-  const poles = []; for (const s of [1, -1]) for (const [c, rr] of [[tailTopCurve, 0], [tailLowCurve, 1]]) { const p = Array.from({ length: 70 }, (_, i) => { const q = c.at(i / 69); return [q[0] * s, q[1] - (rr ? .004 : .012), q[2]]; }); p[0][2] -= .030; S({ tint: tone(R, .2).map(x => x * .62) }); b.pole(p, t => mix(TAIL.radius[0], TAIL.radius[1], t), { m: 13, knots: 5, endTint: CUT }); poles.push({ c, s, rr }); }
-  for (const z of TAIL.crossRibZ) { const t = tailTopCurve.solve(2, z), a = tailTopCurve.at(t), u = tailLowCurve.at(tailLowCurve.solve(2, z)); S({ tint: [.6, .57, .52] }); const p = [[-u[0] * .97, u[1] + .002, u[2]], [-(a[0] + (u[0] - a[0]) * .55), mix(a[1], u[1], .42) - .010, z], [-a[0], a[1] - .032, z], [0, a[1] - .028, z], [a[0], a[1] - .032, z], [a[0] + (u[0] - a[0]) * .55, mix(a[1], u[1], .42) - .010, z], [u[0] * .97, u[1] + .002, u[2]]]; b.pole(spline(p, 40), .0085, { m: 10, knots: 2 });
-    for (const s of [1, -1]) { S({ layer: LAYER.rope, tint: [.8, .76, .7] }); b.lash(k => ({ c: [s * u[0], u[1], u[2] + k], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1] }), () => [[0, -.004, .0165], [0, .012, .010]], -.010, .012, .0028, { turns: 5, tail: .05 }); } }
-  // cross bar across the feet of the boat, as in the side render
-  { const u = tailLowCurve.at(tailLowCurve.solve(2, .86)); S({ tint: [.7, .66, .6] }); b.pole([[-u[0] - .035, u[1] - .022, .86], [0, u[1] - .028, .865], [u[0] + .035, u[1] - .022, .86]], .011, { m: 11, knots: 2, endTint: CUT }); }
-  b.tag = 'stitches'; for (const { c, s, rr } of poles) { const L = c.length, pitch = lite ? .10 : .052, N = Math.floor(L * .96 / pitch); for (let i = 1; i < N; i++) { const t = i * pitch / L, p = c.at(t), a = c.at(t - .01), d = c.at(t + .01), T = V.norm([(d[0] - a[0]) * s, d[1] - a[1], d[2] - a[2]]), r = mix(TAIL.radius[0], TAIL.radius[1], t) + .0028, C = [p[0] * s, p[1] - (rr ? .004 : .012), p[2]], U = V.norm(V.mad([0, 1, 0], T, -T[1])), X = V.cross(U, T), sk = .012 + R() * .006, n = lite ? 7 : 11, pts = [];
-      for (let j = 0; j <= n; j++) { const an = j / n * 6.283, w = (j === 0 || j === n) ? 1.2 : 1; pts.push(V.mad(V.mad(V.mad(C, U, Math.cos(an) * r * w), X, Math.sin(an) * r * w), T, mix(-sk, sk, j / n))); } S({ layer: LAYER.rope, tint: tone(R, .3).map(x => x * .9) }); if (lite) b.pole(pts, .0023, { raw: true, rough: 0, knots: 0, m: 4, cap: [false, false] }); else b.rope(pts, .0023, { raw: true, m: b.D > 4 ? 16 : b.sides(4.4), cap: [false, false], noHair: true }); } }
-  b.tag = 'tail'; S({ layer: LAYER.rope, tint: PALE }); const e = tailTopCurve.at(.965); b.lash(k => ({ c: [0, e[1] - .013, e[2] + k], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1] }), () => [[.012, 0, .013], [-.012, 0, .013], [.034, -.012, .010], [-.034, -.012, .010]], -.035, .030, .0038, { turns: 8, tail: .16 });
+  const R = b.rnd; b.tag = 'tail'; const S = o => b.set({ mode: MODE.tail, index: 0, layer: LAYER.timber, tint: [.62, .60, .54], ao: 1, ...o }), poles = [], nP = 80;
+  // ridge poles and rails lie outside the cloth, dark and bare, so the pale stitches read
+  for (const s of [1, -1]) for (const [c, rr] of [[tailTopCurve, 0], [tailLowCurve, 1]]) { const off = rr ? [.010, -.003] : [.004, .012], p = Array.from({ length: nP }, (_, i) => { const q = c.at(i / (nP - 1)); return [(q[0] + off[0]) * s, q[1] + off[1], q[2]]; }); S({ tint: tone(R, .15).map(x => x * .60) }); b.pole(p, t => mix(TAIL.radius[0], TAIL.radius[1], t), { m: 14, knots: 5, endTint: CUT, rough: 1.2 }); poles.push({ c, s, rr, off, R: TAIL.radius, t1: rr ? .955 : .97 }); }
+  { const c = tailCentreCurve, p = Array.from({ length: 40 }, (_, i) => { const q = c.at(i / 39); return [0, q[1] - .0125, q[2]]; }); p[0][2] -= .02; S({ tint: [.58, .55, .49] }); b.pole(p, t => mix(.0115, .0085, t), { m: 12, knots: 2, endTint: CUT }); }
+  // bent bar under the cloth, strapped to both rails
+  S({ tint: [.52, .50, .45] }); b.pole(Array.from({ length: 50 }, (_, i) => { const q = tailBowCurve.at(i / 49); return [q[0], q[1] - .016, q[2]]; }), t => .0125 + .003 * Math.sin(Math.PI * t), { m: 13, knots: 2, endTint: CUT });
+  for (const s of [1, -1]) { const t = tailLowCurve.solve(2, 1.20), q = tailLowCurve.at(t), T = V.norm(V.sub(tailLowCurve.at(t + .02), tailLowCurve.at(t - .02))), Tm = [T[0] * s, T[1], T[2]], c = [(q[0] + .004) * s, q[1] - .010, q[2]], Y = V.norm(V.mad([0, 1, 0], Tm, -Tm[1])), X = V.cross(Y, Tm); S({ layer: LAYER.leather, tint: [1.15, .92, .66] }); b.band(Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283185; return V.mad(V.mad(c, X, Math.cos(a) * .0260), Y, Math.sin(a) * .0290); }), Tm, .024, .0032, { closed: true, raw: true, rough: 1.4 }); }
+  { const q = tailTopCurve.at(.965); S({ layer: LAYER.leather, tint: [.80, .66, .52] }); b.band(Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283185; return [Math.cos(a) * .048, q[1] + .004 + Math.sin(a) * .029, q[2]]; }), [0, -.2, 1], .034, .0034, { closed: true, raw: true, rough: 1.5 }); }
+  // long pale slanting stitches, evenly spaced: out of the cloth, over the pole, back into the cloth
+  b.tag = 'stitches'; const st = (C, U, X, T, r, sk, a0, a1, th) => { const n = lite ? 6 : 12, pts = []; for (let j = 0; j <= n; j++) { const an = mix(a0, a1, j / n), e = j === 0 || j === n ? .96 : 1.02; pts.push(V.mad(V.mad(V.mad(C, U, Math.cos(an) * r * e), X, Math.sin(an) * r * e), T, mix(-sk, sk, j / n))); } S({ layer: LAYER.rope, tint: tone(R, .16).map((x, a) => x * [1.36, 1.22, 1.0][a]) }); if (lite) b.pole(pts, .0026, { raw: true, rough: 0, knots: 0, m: 4, cap: [false, false] }); else b.rope(spline(pts, Math.round(15 * Math.sqrt(b.D))), .0025, { raw: true, m: b.D > 4 ? 16 : b.sides(5), cap: [false, false], noHair: true }); };
+  for (const { c, s, rr, off, R: rad, t1 } of poles) { const L = c.length, pitch = lite ? .13 : .067, N = Math.floor(L * t1 / pitch); for (let i = 1; i <= N; i++) { const t = (i - .4) * pitch / L, p = c.at(t), a = c.at(Math.max(t - .01, 0)), d = c.at(Math.min(t + .01, 1)), T = V.norm([(d[0] - a[0]) * s, d[1] - a[1], d[2] - a[2]]), r = mix(rad[0], rad[1], t) + .0024, C = [(p[0] + off[0]) * s, p[1] + off[1], p[2]], U = V.norm(V.mad([0, 1, 0], T, -T[1])), X = V.mul(V.norm(V.cross(U, T)), V.cross(U, T)[0] * s > 0 ? 1 : -1); st(C, U, X, T, r, .017 + R() * .004, rr ? -1.0 : -2.1, rr ? 3.9 : 2.5); } }
+  { const c = tailCentreCurve, pitch = lite ? .11 : .062, N = Math.floor((c.length - .05) / pitch); for (let i = 1; i <= N; i++) { const t = i * pitch / c.length, p = c.at(t), T = V.norm(V.sub(c.at(t + .01), c.at(t - .01))), U = V.norm(V.mad([0, 1, 0], T, -T[1])); st([0, p[1] - .010, p[2]], U, [1, 0, 0], T, .0150, .012, 0, 6.283); } }
 }
 
 /* ------------------------------------------------------------------ moving ropes: position comes from the two ends */
@@ -200,7 +202,7 @@ function ropes(b, lite) {
   b.tag = 'ropes'; const line = (id, L, r, tn, pitch, n, m) => { b.set({ mode: MODE.rope, index: id, layer: LAYER.rope, tint: tn, ao: 1 }); const pts = Array.from({ length: n }, (_, i) => [0, 0, L * i / (n - 1)]); pts.L = L; const fr = pts.map((c, i) => ({ c, X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1], sub: c, s: c[2], a: i / (n - 1) })); const lob = b.D > 4 ? .24 : 0; b.loft(fr, (i, th) => { const phi = th - 2 * Math.PI * pts[i][2] / pitch, k = (1 - lob) + lob * Math.pow(Math.abs(Math.cos(1.5 * phi)), .62), rr = r * 1.06 * k * (1 + .05 * noise(i * .4, id)); return [Math.cos(th) * rr, Math.sin(th) * rr]; }, { m, twist: pitch, r, cap: [true, true], bevel: r * .3, shade: b.D < 4 ? null : (i, th) => { const phi = th - 2 * Math.PI * pts[i][2] / pitch; return .55 + .45 * Math.pow(Math.abs(Math.cos(1.5 * phi)), .5); } }); };
   for (const k of [0, 1]) {
     CORDS.forEach((c, i) => { const p = c.from.p, e = RIBS[i].pts[12], L = V.len(V.sub(p, e)); line(ROPE.cord[k][i], L, lite ? .0034 : c.radius, [1.38, 1.24, 1.08], .024, b.D > 4 ? Math.round(L / .024 * 12) : lite ? 10 : Math.round(26 * Math.sqrt(b.D)), lite ? 4 : b.D > 4 ? 18 : b.sides(5)); });
-    line(ROPE.hand[k], .37, .0044, [.98, .94, .88], .038, b.D > 4 ? 120 : 12, b.D > 4 ? 24 : b.sides(7)); line(ROPE.lift[k], .37, .0044, [.9, .86, .8], .034, b.D > 4 ? 100 : 12, b.D > 4 ? 24 : b.sides(7)); line(ROPE.foot[k], 1.05, .0042, [.98, .94, .88], .038, b.D > 4 ? 320 : 26, b.D > 4 ? 24 : b.sides(7));
+line(ROPE.butt[k], .17, FRAME.wheels.rope, [.92, .86, .76], .043, b.D > 4 ? 70 : 8, b.D > 4 ? 24 : b.sides(8)); line(ROPE.hang[k], .16, FRAME.wheels.rope, [.92, .86, .76], .043, b.D > 4 ? 70 : 8, b.D > 4 ? 24 : b.sides(8));
   }
 }
 
@@ -282,7 +284,7 @@ export const stirrupAt = an => [an[0], an[1] - .108 + .0, an[2] + .052];
 export function clothGeometry(THREE, which, div) {                                // which 0 right, 1 left, 2 tail
   const isT = which === 2, s = which === 1 ? -1 : 1, nu = isT ? 9 : 24, nv = isT ? 16 : 14, U = (nu - 1) * div, W = (nv - 1) * div, P = [], C = [], A = [], I = [];
   for (let j = 0; j <= W; j++) for (let i = 0; i <= U; i++) {
-    const g = i / div, r = j / div; let lift = 0, uv, wv;
+    const g = i / div; let r = j / div, lift = 0, uv, wv; if (!isT && j === W) r -= .10 * Math.max(0, .35 + noise(g * 5.3, which * 9) + .6 * noise(g * 17, which * 9 + 4)); if (isT && j === W) r -= .06 * Math.max(0, .35 + noise(g * 9, 31));
     if (!isT) { const v = RIG.clothRowV(g, r), p = wingSurface(g, v, 1), t = clamp(leadingCurve.solve(0, clamp(p[0], .745, 2.767)), 0, 1), q = wingSurface(g, 0, 1), dist = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); lift = (table(SPARS.leading.radius, t) + .0025) * (1 - smooth(0, .085, dist)); const x = (p[0] - .55) / 2.85, y = (p[2] + .80) / 1.78125; uv = [x, y]; wv = [p[0] / .27, p[2] / .27 + which * .37]; }
     else { const t = r / (nv - 1), p = RIG.tailSurface(g, t); let q = RIG.tailSurface(4, t), a = 0; const m = Math.max(1, Math.round(Math.abs(g - 4) * 3)), d = g - 4; for (let k = 1; k <= m; k++) { const e = RIG.tailSurface(4 + d * k / m, t); a += Math.hypot(e[0] - q[0], e[1] - q[1], e[2] - q[2]); q = e; } a *= Math.sign(d); uv = [(p[2] - .15) / 2.25, .5 + a / 1.40625]; wv = [a / .27, p[2] / .27]; lift = .004 + .012 * (Math.exp(-(((g - 3) / .5) ** 2)) + Math.exp(-(((g - 5) / .5) ** 2))) * 0; }
     P.push(g, r, 0); C.push(uv[0], uv[1]); A.push(wv[0], wv[1], which, lift);

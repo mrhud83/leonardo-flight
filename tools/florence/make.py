@@ -15,7 +15,7 @@ def make(name,lods):
         D=merged(m); 
         for k in D: D[k]=subdivide(D[k],{0:r.get('sub',3.4),1:14,-1:r.get('csub',1.3)}[lod])
         bake(D,{0:40,1:32,-1:56}[lod],ground=r.get('ground',0.0)); weather(D,1.0)
-        import lib; lib.TIGHT.update(dict(p=15,n=8,c=4) if lod>=0 else dict(p=16,n=10,c=1))
+        import lib; lib.TIGHT.update(dict(p=15,n=8,c=4,uv=200) if lod>=0 else dict(p=16,n=10,c=1,uv=1000))
         sub='cine/' if l=='cine' else ''; fn=f'{sub}{name}{"" if l!="far" else "_far"}.glb'; os.makedirs(OUT+'/'+sub,exist_ok=True)
         nt=write_glb(OUT+'/'+fn,[(name,D)],dict(origin=e['origin'],replaces=e['replaces'],lod=lod)); b=os.path.getsize(OUT+'/'+fn)
         e['files'][l]=fn; e['tris'][l]=nt; e['bytes'][l]=b; P=np.vstack([a[0] for a in D.values()]); e['box']=[[round(float(v),1) for v in P.min(0)],[round(float(v),1) for v in P.max(0)]]

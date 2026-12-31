@@ -37,8 +37,8 @@ def build(m):
         U=[-hw,0,hw]; m.grid('paving_flag',np.array([[(p[0]+n[0]*u,g_(p[0]+n[0]*u,p[1]+n[1]*u)+.12,p[1]+n[1]*u) for u in U] for p,n in zip(q,nr)]))
     if m.near:
         for i in range(2,len(q)-2,2):
-            f=wallframe(q[i]+nr[i]*-hw if False else q[i]-nr[i]*hw,q[i]+nr[i]*hw,g_(*q[i])+.02)
-            with m.push(f): m.box('stone_serena',0,-.15,-.16,2*hw,.135,.16,skip='kb',tint=.8+.3*((i*7)%5)/5)
+            pl,pr=q[i]-nr[i]*hw,q[i]+nr[i]*hw; yl,yr=g_(*pl),g_(*pr)
+            with m.push(wallframe(pl,pr,0)): m.extrude('stone_serena',Polygon([(0,yl-.15),(2*hw,yr-.15),(2*hw,yr+.17),(0,yl+.17)]),-.17,.17,smooth=False,tint=.8+.3*((i*7)%5)/5)
     # houses and garden walls on both sides
     rng=np.random.default_rng(1505); L=s[-1]; HOUSES.clear(); plot=[]
     for side in(-1,1):

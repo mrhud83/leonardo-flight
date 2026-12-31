@@ -55,7 +55,11 @@ void main(){
   G a=ground(c0,p,g,fw,dist,m1,m2,N); if(c1!=c0&&w>0.02){ G b=ground(c1,p,g,fw,dist,m1,m2,N); float k=smoothstep(0.42,0.58,w+(b.h-a.h)*0.25); a.c=mix(a.c,b.c,k); a.n=normalize(mix(a.n,b.n,k)); a.r=mix(a.r,b.r,k); }
   float slope=1.0-N.y; if(slope>0.12&&c0!=2&&c0!=3&&c0!=4){ Tex r=surf2(L_STONE_HEWN,vec2(p.x+p.y*0.3,vP.y),vec4(dFdx(vec2(p.x+p.y*0.3,vP.y)),dFdy(vec2(p.x+p.y*0.3,vP.y))),m2.r,1.3,0.7); float k=smoothstep(0.22,0.42,slope+(m2.r-0.5)*0.16); a.c=mix(a.c,vec3(0.26,0.225,0.165)*pat(L_STONE_HEWN,r,0.9),k); a.n=normalize(mix(a.n,r.n,k)); }
   Surface s=nibSurface(vP,N,cameraPosition); vec3 T=normalize(vec3(1.0,0.0,0.0)-N*N.x), B=cross(N,T); s.N=normalize(T*a.n.x-B*a.n.y*-1.0+N*a.n.z); s.albedo=max(a.c,vec3(0.004)); s.rough=clamp(a.r,0.3,1.0); s.spec=0.03; s.ao=mix(1.0,0.65+0.35*a.h,1.0-smoothstep(0.03,0.15,fw));
+#ifdef CITY_VIS
+  s.emissive=streetLight(s.albedo,1.4*(1.0-cityVis(vP,vec3(0.0,1.0,0.0))));
+#else
   if(c0>1&&c0<5){ s.ao*=0.62; s.emissive=streetLight(s.albedo,1.0); }
+#endif
   outColor=litSurface(s,cameraPosition);
 }`;
 export function groundUniforms() { const t = new THREE.DataTexture(new Uint8Array([1]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return { uClass: { value: t }, uClassBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uClassOn: { value: 0 }, uClassDefault: { value: 1 } }; }

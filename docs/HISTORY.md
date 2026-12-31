@@ -7,16 +7,16 @@ Status marks: [S] confirmed from a source read for this project. [V] from genera
 write that source into docs/FLORENCE.md, or change it. Never invent a detail and call it historical; plausible fill is fine if it is labelled as fill.
 
 ## Standing in 1505
-- Duomo: the old, partial lower front with its statues, bare masonry above; dome with lantern and gilded ball; the drum still bare rough masonry on every side, the outer gallery not begun. [V]
+- Duomo: the old, partial lower front with its statues, bare masonry above; dome with lantern and gilded ball; the drum still bare rough masonry on every side, the outer gallery not begun (competition 1507, one side built 1512 to 1515). [S]
 - Giotto's bell tower and the Baptistery, both complete, marble darker and dirtier than after modern cleaning. [V]
-- Palazzo della Signoria (Palazzo Vecchio) with the raised speaking platform (ringhiera) along its front; Michelangelo's David beside the door, new since 1504 [S: 1504, in front of the palace]; the Marzocco lion; the great council hall block behind, where Leonardo is painting the Battle of Anghiari this year. Donatello's Judith is in public display at the palace, position to be checked. [V]
+- Palazzo della Signoria (Palazzo Vecchio) with the raised speaking platform (ringhiera) along its front; Michelangelo's David beside the door, new since 1504 [S: 1504, in front of the palace]; the Marzocco lion; the great council hall block behind, where Leonardo is painting the Battle of Anghiari this year. Donatello's Judith gave up her place at the door to David in 1504 and stood in the courtyard until 1506, so she is not seen from the square. [S]
 - The Loggia with open arches and no sculpture crowd inside; no terrace on its roof [S: terrace 1583].
 - San Pier Scheraggio church and small houses where the Uffizi will stand. [V]
 - Ponte Vecchio with butchers and other food trades, not goldsmiths; no corridor above. Ponte alle Grazie with little houses and chapels on its piers; the medieval Ponte Santa Trinita and Ponte alla Carraia. [V]
 - Mercato Vecchio, the crowded old market quarter with its column and Donatello's figure of Plenty, narrow lanes and tower stumps, where today's Piazza della Repubblica is. Its 19th century street grid must be replaced by the old lanes. [V]
-- Santa Croce and San Lorenzo with bare stone fronts; Santa Maria Novella with Alberti's finished marble front; Santo Spirito with its bell tower just begun; Orsanmichele, Bargello, Badia spire, Santissima Annunziata, the Innocenti loggia with its blue and white roundels. [V]
-- Palazzo Medici with its corner loggia still open; Palazzo Strozzi tall but unfinished, with scaffolding and its cornice only partly built; Palazzo Pitti only seven bays wide, no garden behind, just slope and vines. [V]
-- San Miniato: bell tower state in 1505 to be settled (Leonardo was asked about it about 1500). San Salvatore al Monte newly finished. [V]
+- Santa Croce (its first bell tower, over the choir end, still standing: it fell in 1512 [S]) and San Lorenzo with bare stone fronts; Santa Maria Novella with Alberti's finished marble front; Santo Spirito with its bell tower just begun; Orsanmichele, Bargello, Badia spire, Santissima Annunziata, the Innocenti loggia with its blue and white roundels. [V]
+- Palazzo Medici with its corner loggia still open; Palazzo Strozzi tall but unfinished, with scaffolding and its cornice only partly built; Palazzo Pitti only seven bays wide [S], no garden behind, just slope and vines. Rest [V]
+- San Miniato has no bell tower: it fell in 1499 and the new one was begun in 1523. [S] Leonardo was consulted about 1500 [S, one tourism page]. San Salvatore al Monte newly finished. [V]
 - The full ring of city walls with tall gates and towers, and large orchards, vegetable plots and convent gardens inside it. [V]
 - Large timber wool-drying sheds (tiratoi) near the river, dyers' vats, fulling and grain mills, weirs, sand diggers, washing places, flat boats. [V]
 - Monte Ceceri: open grey sandstone quarries, stonecutters' huts, sparse trees, not today's dense wood. [V]
