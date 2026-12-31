@@ -16,3 +16,11 @@ Frames cost 1 to 3 s each at half size with 6 to 8 sub-frames, so there is a lot
 8. **Machine:** trailing edges still look strongly scalloped in the beat (climb); the drive ropes and wood are too yellow; stripes on the cloth (dome close-up, first try).
 9. **Motion blur** shows separate steps at 6 sub-frames. Films use 24 to 32.
 10. **Terrace sky** is grey-green and empty; it should be warmer towards the sun and deeper blue above.
+
+## Second look: closer dome shot, and the climb at 3840x2024 with 16 sub-frames
+- The recorder makes both files: ProRes 4444 12-bit master and graded H.264, 24 fps, 3840x2024.
+- The climb frame is the best so far: cloth lit through by the low sun, bent spars, soft wing blur, no visible steps at 16 sub-frames.
+- **Dome base:** the unfinished brick band is good, but stone stubs look like loose boxes and the marble panels are still flat lines.
+- **Cloud over the dome:** grey side is a smooth smear; needs detail. Birds read as dark specks; fewer, and with wing shape.
+- **Low plain towers and houses behind the Bargello** (climb) have blank walls and no roof detail.
+- **Bargello wall blocks** too large and too even.
