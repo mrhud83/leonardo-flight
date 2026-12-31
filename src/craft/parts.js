@@ -172,8 +172,9 @@ function ribs(b, s, k, lite) {
     for (let i = 0; i < n; i++) { const v = mix(v0, cut, i / (n - 1)), z = v * r.length; rings.push({ c: [.0025 * noise(v * 7, sd), -(rad(v) + .0042) + .0015 * noise(v * 6, sd + 9), z], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1], sub: [0, 0, z], s: z, a: r.col, b: rowOfV(v), v, ao: mix(.72, 1, smooth(.80, .92, v)) }); }
     b.loft(rings, (i, th) => { const v = rings[i].v, q = rad(v) * (1 + .10 * noise(v * 16, Math.cos(th) * 1.4 + sd, Math.sin(th) * 1.4) + .04 * Math.cos(5 * th + sd)); return [Math.cos(th) * q, Math.sin(th) * q]; }, { m: b.sides(10), cap: [true, true], bevel: r1 * .35, endTint: [2.6, 2.6, 2.6] });
     // whip stitching along the whole laced length
-    b.tag = 'stitches'; const pitch = r.isTipPole ? .040 : .036, len = r.length * CLOTH_WING.clothEnd, N = Math.floor(len / pitch), step = lite || r.isTipPole ? 2 : 1;
-    for (let i = 1; i < N; i += step) { const v = (i + stitchShift(i, RIBS.indexOf(r), k)) * pitch / r.length; if (R() < .02) continue; stitch(b, r.col, rowOfV(v), rad(v), s, tone(R, .3).map((x, a) => x * [1.16, 1.02, .82][a]), lite, R() < .04 && !r.isTipPole, r.isTipPole); }
+    b.tag = 'stitches'; const pitch = r.isTipPole ? .040 : .036, len = r.length * CLOTH_WING.clothEnd, N = Math.floor(len / pitch), edge = r.isTipPole ? 1 : r === RIBS[0] ? -1 : 0, step = lite || r.isTipPole ? 2 : 1;          // edge: the cloth ends at this pole, on its outer (1) or inner (-1) side
+   
+    for (let i = 1; i < N; i += step) { const v = (i + stitchShift(i, RIBS.indexOf(r), k)) * pitch / r.length; if (R() < .02) continue; stitch(b, r.col, rowOfV(v), rad(v), s, tone(R, .3).map((x, a) => x * [1.16, 1.02, .82][a]), lite, R() < .04 && !edge, edge); }
     b.tag = 'ribs';
     // toggle and cord end near the bare point
     { const v = .975, q = rad(v); b.set({ layer: LAYER.rope, tint: [.95, .92, .88] }); const ring = () => ({ a: r.col, b: rowOfV(v) }); if (!r.isTipPole) { b.lash(u => ({ c: [0, -(q + .0012), u], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1] }), () => [[0, 0, q]], -.009, .008, .0026, { turns: 4, tail: .035, rope: { ring }, down: [0, -1, .4] });
@@ -186,7 +187,7 @@ function ribs(b, s, k, lite) {
 function stitch(b, col, row, r, s, tn, lite, loose, tip) {
   const R = b.rnd, w = .0175 + (R() - .5) * .006, d = .0095 + (R() - .5) * .009, y = tip ? .0012 : .0034, up = tip ? .0008 : .0030, cr = tip ? .0014 : .0021; b.set({ layer: LAYER.rope, tint: tn, ao: 1 }); const h = 2 * r + .0065, ring = () => ({ a: col, b: row });
   const p = [[-w, y, -d], [-r * 1.55, -r * .45, -d * .75], [-r * .95, -h * .86, -d * .4], [0, -h - .001, 0], [r * .95, -h * .86, d * .4], [r * 1.55, -r * .45, d * .75], [w, y, d], [w * .45, y + up, d * .55], [-w * .45, y + up, -d * .5], [-w, y, -d]];
-  if (tip) for (const q of p) if (q[0] * s > r * .9) { q[0] = s * (r + .0030 + .0006 * R()); q[1] = Math.min(q[1], -r * .25); }          // at the last pole the thread hugs the outside, there is no cloth beyond it
+  if (tip) for (const q of p) if (q[0] * s * tip > r * .9) { q[0] = s * tip * (r + .0030 + .0006 * R()); q[1] = Math.min(q[1], -r * .25); }          // the thread hugs the pole where there is no cloth beyond it
   if (loose) { p.length = 7; p.push([w + .004, y + .006, d + .004], [w + .012, y + .007, d + .013]); }
   if (lite) { b.pole(spline(p, 9), cr, { raw: true, rough: 0, knots: 0, m: 4, cap: [false, false], ring }); return; } b.rope(spline(p, Math.round(12 * Math.sqrt(b.D))), cr, { raw: true, m: b.D > 4 ? 16 : b.sides(4.4), cap: [false, false], ring, noHair: true });
 }

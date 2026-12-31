@@ -45,9 +45,9 @@ void main(){ if(vClip>0.0) discard; vec3 N=normalize(vN); vec4 g=vec4(dFdx(vT),d
   if(part==0){ ao=mix(0.70,0.28,smoothstep(0.30,0.75,s))*mix(0.75,1.0,smoothstep(1.02,0.86,vT.y)*0.0+1.0); panDirt(col,nd,moss,ao,vT,p+vec2(0.15,0.0)+vec2(vT.x*0.06,0.0),vec4(dFdx(p),dFdy(p)),h,gg,tone,mm,mb,1.0); }
   else { ao=mix(1.0,0.5,s*s*s)*mix(0.60,1.0,smoothstep(0.0,0.09,1.01-vT.y)); moss=smoothstep(0.80,0.92,mm.g*0.55+mb.r*0.45+tone.north*0.14)*smoothstep(0.2,0.7,s+0.2)*0.55; }
   if(part==3){ vec2 pm=vP.xz*1.0+vP.yy*vec2(0.6,0.8); Tex gm=surf(L_PLASTER_B,pm*1.7,vec4(dFdx(pm),dFdy(pm))*1.7); col=vec3(0.262,0.205,0.140)*pat(L_PLASTER_B,gm,1.0)*(0.45+0.85*gm.h)*mix(0.72,1.05,mb.r); nd=gm.n.xy*1.3; moss*=1.3; ao=mix(1.0,0.60,s)*(0.5+0.5*gm.h); } if(vW>1.5){ ao*=0.18; col=vec3(0.17,0.105,0.07); moss=0.0; } else if(vW>0.5){ col=mix(vec3(0.225,0.130,0.084),col,0.35)*(0.75+0.5*mm.b); ao*=0.8; moss*=0.4; }
-  if(part!=3){ col*=tileTint(h,gg)*tone.tint; col=aged(col,tone,0.72+0.75*mm.r*fByte(gg,1)); } float detail=1.0-smoothstep(0.001,0.006,max(length(dFdx(vP)),length(dFdy(vP))));
-  Tex f=surf(L_LICHEN,p*3.1+float(h&31u),vec4(dFdx(p),dFdy(p))*3.1); col=mix(col,mix(vec3(0.074,0.070,0.036),vec3(0.140,0.128,0.072),mm.b)*(0.6+0.8*f.h),moss*0.8*smoothstep(0.35,0.75,moss*0.5+f.h*0.7));
-  float lm=smoothstep(0.56,0.80,mb.g*0.55+mm.r*0.40+tone.age*0.18-0.06)*(1.0-tone.fresh); col=mix(col,f.c*vec3(1.12,1.05,0.98),lm*0.6*smoothstep(0.35,0.62,f.h)*step(vW,0.5)*(part==3?0.35:1.0));
+  if(part!=3){ if(part!=0) col*=tileTint(h,gg); col*=tone.tint*sootCloud(mm,mb,9.0); col=aged(col,tone,0.72+0.75*mm.r*fByte(gg,1)); } float detail=1.0-smoothstep(0.001,0.006,max(length(dFdx(vP)),length(dFdy(vP))));
+  Tex f=surf(L_LICHEN,p*3.1+float(h&31u),vec4(dFdx(p),dFdy(p))*3.1); col=mix(col,mossBrown(mm.b)*(0.6+0.8*f.h),moss*0.7*smoothstep(0.35,0.75,moss*0.5+f.h*0.7));
+  float lm=smoothstep(0.56,0.80,mb.g*0.55+mm.r*0.40+tone.age*0.18-0.06)*(1.0-tone.fresh); col=mix(col,f.c*vec3(1.05,0.84,0.86),lm*0.42*smoothstep(0.35,0.62,f.h)*step(vW,0.5)*(part==3?0.35:1.0));
   Tex grain=surf(L_STONE_FINE,p*2.7+float(h&15u),vec4(dFdx(p),dFdy(p))*2.7); col*=mix(1.0,0.72+0.56*grain.h,0.5*detail); 
   if(!gl_FrontFacing) N=-N; Surface S=nibSurface(vP,N,cameraPosition); S.N=normalize(N+(vX*(nd.x+grain.n.x*0.35*detail)+vY*(nd.y+grain.n.y*0.35*detail))*0.9); S.albedo=max(col,vec3(0.004)); S.rough=clamp(rr*0.35+0.58,0.5,1.0); S.spec=0.035; S.ao=ao; outColor=litSurface(S,cameraPosition); }`;
 

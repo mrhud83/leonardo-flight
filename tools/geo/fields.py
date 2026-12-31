@@ -62,10 +62,11 @@ class Lines:
 
 def slopes(T, A, D, river, hr, put, cls, hsh, district, noise, classes, SPEC, rng, houses, out):
     """walls, rows and brush of the hills. Returns the raster of terraced cells (4 m, class_mid)"""
-    GRASS, EARTH, GREEN, PLOUGH, VINE, OLIVE, STUBBLE, GARDEN, LITTER = classes; OL, CY, SH, VM, OK, HO, FG = SPEC; a, h, sl, ang, (X, Z), edge = A['class_mid']; w = np.s_[620:3480, 620:3560]; a, X, Z = a[w], X[w], Z[w]; x0, z0 = X[0, 0], Z[0, 0]
+    GRASS, EARTH, GREEN, PLOUGH, VINE, OLIVE, STUBBLE, GARDEN, LITTER = classes; OL, CY, SH, VM, OK, HO, FG, FB = SPEC; a, h, sl, ang, (X, Z), edge = A['class_mid']; w = np.s_[620:3480, 620:3560]; a, X, Z = a[w], X[w], Z[w]; x0, z0 = X[0, 0], Z[0, 0]
     hs = gaussian_filter(h, 3.5)[w]; gz, gx = np.gradient(hs, 4.); s = np.hypot(gx, gz); bi, bj = district(X, Z); f, k = terrace(hs, bi, bj, hsh)
     ring = D['ring']; far = np.hypot(X, Z) > 1050; flat = np.isin(a, (OLIVE, VINE, GARDEN, GREEN, PLOUGH, STUBBLE, GRASS)); dist = hsh(bi, bj, 93); want = np.where(np.isin(a, (STUBBLE, GRASS)), .34, .70); patch = .5 + .5 * noise(X, Z, 130, 94) * 1.3
     ter = flat & far & (s > .085) & (s < .5) & (hs > 58) & (hs < 420) & (dist * .45 + patch * .55 < want) & ((np.hypot(X, Z) < 3900 + 400 * noise(X, Z, 700, 131)) | (np.hypot(X - 3890, Z + 3230) < 1700 + 300 * noise(X, Z, 500, 132)))
+    hull = ring.buffer(24); shapely.prepare(hull); inside = lambda x, z: shapely.contains_xy(hull, x.ravel(), z.ravel()).reshape(x.shape)
     L = Lines(); npt = 0; tot = 0.; at = lambda R, c: map_coordinates(R, [(c[:, 1] - z0) / 4, (c[:, 0] - x0) / 4], order=1, mode='nearest'); near_ = lambda R, c: R[np.clip(((c[:, 1] - z0) / 4 + .5).astype(int), 0, R.shape[0] - 1), np.clip(((c[:, 0] - x0) / 4 + .5).astype(int), 0, R.shape[1] - 1)]
     olive = []; brush = []
     for q in range(4):
@@ -107,8 +108,17 @@ def slopes(T, A, D, river, hr, put, cls, hsh, district, noise, classes, SPEC, rn
             for r in np.split(np.arange(len(c)), np.flatnonzero(np.diff(keep.astype(int)) != 0) + 1):
                 if len(r) > 2 and keep[r[0]]: L.add(1, e[r][::sg], hw[r][::sg], int(rng.integers(256)))
             t = np.cumsum(rng.exponential(2.0, int(ln / 2.) + 3)); t = t[t < ln]; S_ = np.linspace(0, ln, len(c)); x, z = (np.interp(t, S_, e[:, i] + n[:, i] * sg * .9) for i in (0, 1)); ok = noise(x, z, 40, 113) + .5 * noise(x, z, 9, 114) > .16; brush.append(np.column_stack([x, z, rng.uniform(.2, .62, len(t))])[ok])
+    # yards of the farms near the town: a low wall round part of them
+    for p in houses:
+        o = p['g'].centroid
+        if p['kind'] != 'farm' or p['src'] not in ('hill', 'podere') or np.hypot(o.x, o.y) > 3600 or rng.random() < .35: continue
+        c, ln = resample(shapely.get_coordinates(p['g'].convex_hull.buffer(rng.uniform(7, 11), join_style=2).exterior), 4.); t0 = rng.uniform(0, .5); r = np.arange(int(len(c) * t0), int(len(c) * min(1, t0 + rng.uniform(.4, .75))))
+        if len(r) > 3: L.add(1, c[r], 1.25 + .2 * noise(c[r][:, 0], c[r][:, 1], 9, 117), int(rng.integers(256)))
+    if D.get('orti'):
+        from orti import plant
+        plant(L, D, D['orti'], put, brush, noise, SPEC, rng, resample, side)
     # hedges on field borders, thick in places and gone in others; a tree left standing now and then
-    edge = edge[w]; i, j = np.nonzero((edge < 2.6) & (np.hypot(X, Z) < 5200) & (np.hypot(X, Z) > 1150) & (a != LITTER) & (a != EARTH)); x, z = X[i, j] + rng.uniform(-2, 2, len(i)), Z[i, j] + rng.uniform(-2, 2, len(i)); g_ = noise(x, z, 85, 115) + .45 * noise(x, z, 14, 116); ok = (g_ > .30) & (rng.random(len(x)) < .62); brush.append(np.column_stack([x, z, rng.uniform(.25, .72, len(x))])[ok]); t = ok & (rng.random(len(x)) < .045); put(x[t], z[t], rng.choice([OK, OK, FG, HO], t.sum()), rng.uniform(.45, .95, t.sum()))
+    edge = edge[w]; i, j = np.nonzero((edge < 2.6) & (np.hypot(X, Z) < 5200) & ~inside(X, Z) & (a != LITTER) & (a != EARTH)); x, z = X[i, j] + rng.uniform(-2, 2, len(i)), Z[i, j] + rng.uniform(-2, 2, len(i)); g_ = noise(x, z, 85, 115) + .45 * noise(x, z, 14, 116); nr = np.hypot(x, z) < 2900; ok = (g_ > np.where(nr, .02, .30)) & (rng.random(len(x)) < .62); brush.append(np.column_stack([x, z, rng.uniform(.25, .72, len(x))])[ok]); t = ok & (rng.random(len(x)) < np.where(nr, .10, .045)); put(x[t], z[t], rng.choice([OK, OK, FG, HO], t.sum()), rng.uniform(.45, .95, t.sum()))
     O = np.vstack(olive); put(O[:, 0], O[:, 1], OL, O[:, 2], None, O[:, 3]); B = np.vstack(brush); put(B[:, 0], B[:, 1], SH, B[:, 2])
     # cypress avenues from villa, convent and hill church to the lane that serves it
     TR = shapely.STRtree(hr); nav = 0

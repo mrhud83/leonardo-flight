@@ -10,6 +10,7 @@ import { TILE_VERT, TILE_FRAG, buildRoofTiles } from './materials/rooftiles.js';
 import { buildFacades, buildFacade } from './materials/kit.js';
 import { WALL_VERT, WALL_FRAG } from './materials/wall.js';
 import { ROOF_VERT, ROOF_FRAG, roofSunTable } from './materials/roof.js';
+import { FLAT_NAMES, FLAT_VERT, FLAT_FRAG } from './materials/flat.js';
 
 const STEPS = { low: [0, 0, 0], medium: [9, 0, 0], high: [14, 8, 10], ultra: [18, 10, 14], cine: [40, 20, 32] };
 export function createCityMaterials({ engine, quality = engine.quality, city = 'florence', base, onProgress } = {}) {
@@ -34,6 +35,7 @@ export function createCityMaterials({ engine, quality = engine.quality, city = '
   // material by name from CONTRACT.md. o.instanced only changes nothing visible: three sets the instancing defines itself
   M.get = (name) => {
     if (name === 'roof_coppo' || name === 'roof_embrice' || name === 'roof_pantile_new') return M.roofFlat(name);
+    if (FLAT_NAMES.includes(name)) { if (!cache.has(name)) cache.set(name, make({ name, vertexShader: FLAT_VERT, fragmentShader: FLAT_FRAG, vertexColors: true, defines: name === 'tile_flat_field' ? { FLAT_FIELD: 1 } : {} })); return cache.get(name); }
     if (name.startsWith('foliage')) return M.foliage ? M.foliage(name) : M.get('grass');
     if (name === 'water') return M.water;
     if (!NAMED[name]) throw new Error('unknown surface ' + name);

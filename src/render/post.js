@@ -131,7 +131,7 @@ void main(){
     m1 /= 9.0; vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, vec3(0.0))); float speed = length((pv - vUv) * uOutSize.xy); float g = mix(1.35, 0.9, nibSat(speed / 12.0));
     vec3 h = ycc(tm(cubic(pv))), cy = ycc(cur), lo = min(m1 - sd * g, cy), hi = max(m1 + sd * g, cy);
     vec3 e = 0.5 * (hi - lo) + 1e-5, mid = 0.5 * (hi + lo), dv = h - mid, au = abs(dv / e); float mm = max(au.x, max(au.y, au.z)); if (mm > 1.0) h = mid + dv / mm;
-    float k = mix(1.0 - uKeep, 0.16, nibSat(speed / 60.0)); k *= mix(0.45, 1.0, nibSat(best)); k = max(k, smoothstep(0.02, 0.35, abs(texture(uHist, pv).a - mach)) * 0.92);      // the machine has just left (or covered) this point: the past is of no use
+    float k = mix(1.0 - uKeep, 0.16, nibSat(speed / 60.0)); k *= mix(0.45, 1.0, nibSat(best)); vec2 hp = 1.0 / uOutSize.xy; float h0 = texture(uHist, pv).a, h1 = texture(uHist, pv + hp).a, h2 = texture(uHist, pv - hp).a, h3 = texture(uHist, pv + vec2(hp.x, -hp.y)).a, h4 = texture(uHist, pv + vec2(-hp.x, hp.y)).a; float off = mach > 0.5 ? 1.0 - max(h0, max(max(h1, h2), max(h3, h4))) : min(h0, min(min(h1, h2), min(h3, h4))); k = max(k, smoothstep(0.3, 0.8, off) * 0.92);      // the machine has just left (or covered) this point: the past is of no use
     cur = unycc(mix(h, cy, k));
   }
 #endif
@@ -147,7 +147,7 @@ void main(){
   vec4 c0 = texture(uTex, vUv); vec3 sum = c0.rgb; float z0 = zAt(vUv), n = nibIGN(gl_FragCoord.xy + uFrameJit.xy);
 #ifdef DOF
   { float r0 = coc(z0), R = abs(r0), nearest = max(-r0, 0.0), turn = n * 6.2832; bool front = r0 < -1.0;
-    for (int i = 0; i < 12; i++) { vec2 k = nibVogel(i, 12, turn) * uDof.w / uOutSize.xy; nearest = max(nearest, -coc(zAt(vUv + k))); }                // something nearer and out of focus may spill over here
+    for (int i = 0; i < 24; i++) { vec2 k = nibVogel(i, 24, turn) * uDof.w / uOutSize.xy; nearest = max(nearest, -coc(zAt(vUv + k))); }                // something nearer and out of focus may spill over here
     if (nearest > 1.0) R = max(R, nearest);
     if (R > 0.35) {
       // two layers: what stands out of focus in front spreads its light over its whole circle, and lets as much of the scene behind show through as its circle leaves free
@@ -206,14 +206,16 @@ void main(){ float s = 0.0, w = 0.0, hi = 0.0, hw = 0.0; for (int j = 0; j < 14;
 
 export const finalFrag = UTIL + /* glsl */`
 uniform sampler2D uTex; uniform sampler2D uBloom; uniform sampler2D uExpo; uniform vec4 uOutSize; uniform vec4 uFilm;   // bloom, grain, vignette, fringe
-uniform vec4 uGrade; uniform vec3 uWB; uniform vec4 uManual; uniform float uSeed; uniform float uSharp; uniform vec3 uShadeTint; uniform float uFade; uniform vec4 uShake; uniform float uHalo; uniform sampler2D uHaloTex;
+uniform vec4 uGrade; uniform vec3 uWB; uniform vec4 uManual; uniform float uSeed; uniform float uSharp; uniform vec3 uShadeTint; uniform float uShadeSat; uniform float uFade; uniform vec4 uShake; uniform float uHalo; uniform sampler2D uHaloTex;
 // uGrade: contrast, saturation, half-way point, white; uManual: exposure (0 = metered), flat, flip
+float press(float x){ return x > 1.5 ? 1.5 + 1.5 * log(x / 1.5) : x; }      // stops over the middle are pressed together, so a sunlit wall keeps its drawing when the shade is exposed
+float curve(float x){ x = pow(press(max(x, 1e-7)), uGrade.x); return uGrade.w * x / (x + uGrade.z); }
 vec3 film(vec3 v){
   const mat3 A = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
   const mat3 B = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
-  // inset primaries (so bright colours drift to white as film does), an S curve through middle grey with a long gentle shoulder, then back out
-  v = max(A * v, vec3(1e-7)); v = mix(v, 0.9 + 0.9 * log(max(v, vec3(0.9)) / 0.9), step(vec3(0.9), v));      // stops over the middle are pressed together, so a sunlit wall keeps its drawing when the shade is exposed
-  v = pow(v, vec3(uGrade.x)); v = uGrade.w * v / (v + uGrade.z); v = B * v; return max(mix(vec3(nibLum(v)), v, uGrade.y), vec3(0.0));
+  // lit parts: inset primaries, so bright colours drift to white as film does. Shade: the curve works on brightness alone and lets colour fade; a curve on each channel would double the colour of everything dark
+  v = max(v, vec3(0.0)); float y0 = max(nibLum(v), 1e-7), y = curve(y0); vec3 a = A * v; a = B * vec3(curve(a.r), curve(a.g), curve(a.b));
+  vec3 c = mix(y * mix(vec3(1.0), v / y0, uShadeSat) * uShadeTint, a, smoothstep(0.015, 0.10, y)); return max(mix(vec3(nibLum(c)), c, uGrade.y), vec3(0.0));
 }
 float cct(float x){ return x <= 0.0078125 ? 10.5402377416545 * x + 0.0729055341958355 : (log2(x) + 9.72) / 17.52; }
 vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
@@ -230,12 +232,15 @@ void main(){
     c *= sh / (1.0 - sh) / max(k, 1e-6); }
   c = mix(c, texture(uBloom, uv).rgb, uFilm.x) * e;
   if (uHalo > 0.0) c += max(texture(uHaloTex, uv).rgb * e - c - 0.6, vec3(0.0)) * vec3(0.060, 0.016, 0.004) * uHalo;      // light that went through the film, came back from its base and glowed red round the brightest edges
-  if (uManual.y > 0.5) { c *= uWB; c *= 1.0 - 0.10 * r2; outColor = vec4(cct(c.r), cct(c.g), cct(c.b), 1.0); return; }
+  if (uManual.y > 0.5) { c *= uWB * (1.0 - 0.10 * r2); float l = max(nibLum(c), 1e-7); c = mix(vec3(l) * uShadeTint, c, mix(uShadeSat * 0.7, 1.0, smoothstep(0.025, 0.21, l))) * (press(l) / l);      // the same two things for the recording: calm shade, held highlights
+    outColor = vec4(cct(c.r), cct(c.g), cct(c.b), 1.0); return; }
   c *= uWB; c *= 1.0 - uFilm.z * r2 * (0.35 + 0.65 * r2);
-  c = film(c); float l = nibLum(c);
-  c = mix(c * uShadeTint, c, smoothstep(0.0, 0.35, l)); c = srgb(clamp(c, 0.0, 1.0));
+  c = film(c); float l;
+  c = srgb(clamp(c, 0.0, 1.0));
   float g = gr(gl_FragCoord.xy) * 0.5 + gr(floor(gl_FragCoord.xy * 0.5) + 91.0) * 0.5; l = nibLum(c); c += g * uFilm.y * (0.25 + 1.6 * l * (1.0 - l)) * (1.0 - 0.6 * l);
   if (uManual.z < 0.5) c += (nibHash(gl_FragCoord.xy + 3.7 + uSeed) - 0.5) / 255.0;
   outColor = vec4(clamp(c * uFade, 0.0, 1.0), 1.0);
 }`;
-export const addFrag = /* glsl */`uniform sampler2D uTex; uniform sampler2D uSum; uniform vec2 uK; void main(){ vec4 a = texelFetch(uTex, ivec2(gl_FragCoord.xy), 0) * uK.x; outColor = uK.y > 0.0 ? a + texelFetch(uSum, ivec2(gl_FragCoord.xy), 0) : a; }`;
+// the moments of one film frame. A bright sky behind a dark edge counts a little less, or the steps of the edge would stay (uK.x: weight by exposure; below 0: the end, divide by what was counted)
+export const addFrag = /* glsl */`uniform sampler2D uTex; uniform sampler2D uSum; uniform vec2 uK; void main(){ vec4 a = texelFetch(uTex, ivec2(gl_FragCoord.xy), 0); if (uK.x < 0.0) { outColor = vec4(a.rgb / max(a.a, 1e-6), 0.0); return; }
+  float w = max(1.0 / (1.0 + 0.25 * uK.x * max(max(a.r, a.g), a.b)), 0.2); a = vec4(a.rgb * w, w); outColor = uK.y > 0.0 ? a + texelFetch(uSum, ivec2(gl_FragCoord.xy), 0) : a; }`;

@@ -222,7 +222,7 @@ def main(city):
 def reed(p, y, lev):
     n = rng.integers(14, 46); V, N, U, C, F = [], [], [], [], []
     for _ in range(n):
-        a, r = rng.uniform(0, 6.28), abs(rng.normal(0, .28)); b = np.array([p[0] + math.cos(a) * r, y - .06, p[1] + math.sin(a) * r]); h = rng.uniform(.5, 1.7); w = rng.uniform(.008, .02); bend = rng.normal(0, .22, 2) + .16; t = rng.uniform(0, 3.14); s = np.array([math.cos(t), 0, math.sin(t)]) * w; dry = rng.random() < .45; col = np.array([1.75, 1.45, 1.25] if dry else [.95, 1.12, .8]) * rng.uniform(.7, 1.15); k = len(V)
+        a, r = rng.uniform(0, 6.28), abs(rng.normal(0, .28)); b = np.array([p[0] + math.cos(a) * r, y - .06, p[1] + math.sin(a) * r]); h = rng.uniform(.5, 1.7); w = rng.uniform(.008, .02); bend = rng.normal(0, .22, 2) + .16; t = rng.uniform(0, 3.14); s = np.array([math.cos(t), 0, math.sin(t)]) * w; dry = rng.random() < .45; col = np.array([.80, .68, .55] if dry else [.52, .60, .42]) * rng.uniform(.7, 1.15); k = len(V)
         for q in (0, .5, 1): m = b + np.array([bend[0] * h * q * q, h * q, bend[1] * h * q * q]); V += [m - s * (1.05 - q), m + s * (1.05 - q)]; N += [(0, .75, .66)] * 2; U += [(0, q * h), (w * 2, q * h)]; C += [(*(col * (.55 + .45 * q)), 1.)] * 2
         for q in (0, 2): F += [(k + q, k + q + 1, k + q + 3), (k + q, k + q + 3, k + q + 2), (k + q, k + q + 3, k + q + 1), (k + q, k + q + 2, k + q + 3)]
     emit(REED, V, N, U, C, F)

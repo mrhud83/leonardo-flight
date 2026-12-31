@@ -1,5 +1,5 @@
 """Plants of the hills, three shapes a kind and more: sprigs of CC0 plant scans (Poly Haven) -> leaf cards -> trees grown limb by limb -> far views of the same meshes.
-Uses the scan reader and the rasteriser of tools/geo/trees_bake.py. Outputs data/plants/{twigs_c,twigs_n,far_c,far_n}.webp, plants.bin, plants.json.   usage: nice python3 tools/art/bake_plants.py [cards|mesh|all]"""
+Uses the scan reader and the rasteriser of tools/geo/trees_bake.py. Outputs data/plants/{twigs_c,twigs_n,far_c,far_n}.webp, plants.bin, plants.json.   usage: nice python3 tools/art/bake_plants.py [cards|meadow|mesh|all]"""
 import json, os, sys, math, gzip
 import numpy as np
 from PIL import Image
@@ -11,7 +11,7 @@ CN, one, unit = 512, np.ones((1, 1), np.float32), lambda v: v / (np.linalg.norm(
 # ---- cards. A card is 1 x 1, foot at the bottom middle, tip up. `sprig` lays whole scanned sprigs on it, `cut` takes the end of a branch of a scanned tree.
 def rot(ax, a): ax = np.asarray(ax, float) / np.linalg.norm(ax); K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]]); return np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K
 class Card:
-    def __init__(s): s.ss = 3; s.b = T.frame(CN, s.ss); s.m = CN * s.ss
+    def __init__(s, n=CN, ss=3): s.ss = ss; s.b = T.frame(n, ss); s.m = n * ss
     def draw(s, P, N, U, I, tex, al, tint=(1, 1, 1), cut=.01):
         zb, col, nor, cov = s.b; Q = np.column_stack([(P[:, 0] + .5) * s.m, (1 - P[:, 1]) * s.m, P[:, 2]]).astype(np.float64); N = N.astype(np.float32).copy(); N[N[:, 2] < 0] *= -1; T.raster(Q, N, U.astype(np.float32), I.astype(np.int64), tex, al, np.tile(np.array([tint], np.float32), (len(P), 1)), zb, col, nor, cov, cut)
     def sprig(s, S, foot, ang, L, roll, tilt=0., tint=(1, 1, 1), z=0.):
@@ -178,6 +178,31 @@ def grow(n, shape):
     for p, nn, u, i in bark: q[0].append(p); q[1].append(nn); q[2].append(u); q[3].append(i + o); o += len(p)
     return leaf, [np.concatenate(v) for v in q] if bark else None
 
+# ---- meadow: eight strips of turf, 1 m wide and half a metre high, seen from the side, put together from scanned grasses and herbs
+def meadow():
+    keep, T.PH = T.PH, '/home/user/data/surface/ph'; rng = np.random.default_rng(1505); C2 = 1024; bark = np.full((1, 1, 3), 1., np.float32); A = np.zeros((4 * C2 // 2, 2 * C2, 3)); NN = np.zeros_like(A); AL = np.zeros(A.shape[:2])
+    def all_(n, lo=.04): S = {}; [S.setdefault(m['mesh'], []).append(m) for m in T.load(n)]; out = []; [out.append(G) for G in S.values() if max(m['p'][:, 1].max() for m in G) > lo]; return out
+    def raw(G):
+        for m in G: m['q'] = m['p'] - (np.mean(m['p'][:, 0]) * .5, 0, np.mean(m['p'][:, 2]) * .5); lum = m['c'].max(2).astype(np.float32); m['al'] = lum if (lum < .004).mean() > .03 else one
+        return G
+    g1, g2, be, da, ce, ne, we = ([raw(G) for G in all_(n, lo)] for n, lo in (('grass_medium_01', .10), ('grass_medium_02', .1), ('grass_bermuda_01', .09), ('dandelion_01', .04), ('celandine_01', .05), ('nettle_plant', .1), ('weed_plant_02', .03)))
+    def strip(k, what, blooms=()):
+        C = Card(C2, 3)
+        for S, n, sc, tint, var in what:
+            for i in range(n): x = rng.uniform(-.44, .44); z = rng.uniform(-.25, .25); C.sprig(S[rng.integers(len(S))], (x, .015 + (.25 - z) * .05), rng.normal(0, .12), sc * rng.uniform(.65, 1.2) * (1 - .5 * abs(x) ** 2), rng.random() * 6.28, .16, np.array(tint) * rng.uniform(1 - var, 1 + var) * (1 + rng.normal(0, .06, 3)), z)
+        for n, rad, col, hi in blooms:
+            for i in range(n): x = rng.uniform(-.40, .40); y = hi * rng.uniform(.55, 1.1); b = rng.normal(0, .04); C.stem([(x - b, .01, .2), (x - b * .4, y * .5, .22), (x, y, .24)], [.0022, .0018, .0014], bark, (.09, .13, .04)); flower(C, x, y, rad * rng.uniform(.8, 1.2), rng, col, 6)
+        a, b, c = C.done(); y, x = (k // 2) * C2 // 2, (k % 2) * C2; h = C2 // 2; A[y:y + h, x:x + C2] = a[h:]; NN[y:y + h, x:x + C2] = b[h:]; AL[y:y + h, x:x + C2] = c[h:]; print('strip', k, 'cover %.2f' % c[h:].mean(), 'mean', a[h:][c[h:] > .5].mean(0).round(3), flush=True)
+    G, Y = (1, 1, 1), (1.45, 1.24, .98)
+    strip(0, [(g1, 34, 1.15, G, .25), (g2, 14, .9, G, .25), (we, 6, 1., G, .2)], [(2, .010, (.58, .42, .03), .13), (4, .007, (.70, .70, .66), .10)])          # grazed turf with dandelion and daisy
+    strip(1, [(g2, 40, 1.45, G, .28), (g1, 22, 1.5, (1.1, 1.05, .9), .25), (be, 16, 1.9, (1.5, 1.3, .9), .2)])                                              # grass left standing
+    strip(2, [(g2, 24, 1.2, G, .25), (g1, 24, 1.3, G, .25), (da, 5, 1.2, G, .2)], [(2, .017, (.42, .030, .014), .27), (5, .010, (.70, .69, .62), .22), (4, .008, (.24, .10, .42), .22)])   # poppy, ox-eye, vetch
+    strip(3, [(g2, 30, 1.35, Y, .25), (be, 34, 2.2, Y, .25), (g1, 12, 1.1, (1.5, 1.3, .9), .3)])                                                            # last year's dry stalks
+    strip(4, [(g1[2:6] or g1, 60, 1.35, (.85, 1.05, .9), .2)])                                                                                               # young wheat
+    strip(5, [(ne, 26, 2.1, G, .25), (we, 10, 1.6, G, .25), (g2, 12, 1.2, G, .25)])                                                                         # nettles and docks at the foot of walls
+    strip(6, [(ce, 20, 1.3, G, .25), (g1, 14, .9, G, .25)], [(4, .010, (.66, .50, .03), .12), (4, .011, (.20, .16, .50), .15)])        # celandine, periwinkle
+    strip(7, [(ce, 14, 1.7, (.8, .85, .8), .3), (ne, 9, 1.5, (.9, .9, .85), .3), (be, 14, 1.8, Y, .25), (g2, 8, 1.1, G, .3)]); T.PH = keep; T.save('meadow', A, NN, AL)
+
 FN, VIEWS = 128, [(a, e) for e in (12, 50) for a in range(8)]
 def far(M):
     A = np.zeros((len(M) * FN, 16 * FN, 3)); NN = np.zeros_like(A); AL = np.zeros(A.shape[:2]); z = np.load(WORK); sheet, sa = z['A'].astype(np.float32), z['a'].astype(np.float32); bt = np.full((1, 1, 3), 1., np.float32); info = []
@@ -193,6 +218,8 @@ def far(M):
 
 if __name__ == '__main__':
     what = sys.argv[1] if len(sys.argv) > 1 else 'all'
+    if what in ('meadow', 'all'): meadow()
+    if what == 'meadow': sys.exit()
     if what != 'mesh': cards()
     if what == 'cards': sys.exit()
     z = np.load(WORK); MEAN = []

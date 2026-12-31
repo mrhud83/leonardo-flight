@@ -67,14 +67,14 @@ def fields_(x, z, h, sl, north, forest, strips, cell):
     u, v = x * np.cos(a) + z * np.sin(a), -x * np.sin(a) + z * np.cos(a); w = np.where(plain, 38 + 26 * hsh(bi, bj, 5), 30 + 34 * hsh(bi, bj, 6)); l = np.where(plain, 130 + 90 * hsh(bi, bj, 7), 70 + 70 * hsh(bi, bj, 8))
     j = np.floor(v / w); uu = u + l * hsh(j, bi, bj, 9); i = np.floor(uu / l); r = hsh(i, j, bi, bj, 10); ev = np.minimum(v - j * w, (j + 1) * w - v); eu = np.minimum(uu - i * l, (i + 1) * l - uu); edge = np.where(hsh(j, i, bi, bj, 65) < .42, np.minimum(ev, eu), 9.)              # fewer than half of the plots are edged by a baulk
     pick = lambda t: np.select([r < c for c, _ in t], [k for _, k in t], GRASS)
-    lo = pick([(.40, GREEN), (.52, PLOUGH), (.80, VINE), (.86, GARDEN), (.93, STUBBLE), (1.1, GRASS)]); hi = pick([(.42, OLIVE), (.62, VINE), (.74, GREEN), (.80, PLOUGH), (.88, LITTER), (1.1, GRASS)])
+    lo = pick([(.40, GREEN), (.52, PLOUGH), (.80, VINE), (.86, GARDEN), (.93, STUBBLE), (1.1, GRASS)]); hi = pick([(.46, OLIVE), (.59, VINE), (.67, GREEN), (.70, PLOUGH), (.91, LITTER), (1.1, GRASS)])
     if strips:                                                                              # the plain: corn in narrow strips, every second to fourth border a line of maples with vines strung between them
         m = np.floor(v / ROWV); m = np.where(v < bound(m, bi, bj), m - 1, np.where(v >= bound(m + 1, bi, bj), m + 1, m)); off = np.abs(v - (bound(m, bi, bj) + bound(m + 1, bi, bj)) / 2); k = 2 + np.floor(hsh(bi, bj, j, 61) * 3); hung = ((m + np.floor(hsh(bi, bj, j, 62) * 9)) % k == 0) & (off < max(2.1, cell * .62)); s = hsh(m, i, bi, bj, 63); arable = (lo == GREEN) | (lo == PLOUGH) | (lo == VINE) | (lo == GARDEN)
         lo = np.where(arable, np.select([hung, s < .46, s < .74, s < .86], [VINE, GREEN, PLOUGH, GARDEN], STUBBLE), lo)
-    st = np.where(north > .12, .30, .44); big = hsh(bi, bj, 12); top = np.where(north > .05, 300, 400) + 90 * (big - .5); up = np.where(big * .6 + r * .4 < .30 + .16 * (north > 0), LITTER, np.where(r < .7, STUBBLE, GRASS))
+    st = np.where(north > .12, .30, .44); big = hsh(bi, bj, 12); top = np.where(north > .05, 300, 400) + 90 * (big - .5); up = np.where(big * .6 + r * .4 < .52 + .18 * (north > 0), LITTER, np.where(r < .82, GRASS, STUBBLE))
     from fields import terrace
-    tn = np.floor(terrace(h, bi, bj, hsh)[0]); s_ = hsh(tn, i, bi, bj, 66); sown = ~plain & (sl > .085) & np.isin(hi, (GREEN, PLOUGH, GARDEN, STUBBLE)); hi = np.where(sown, np.select([s_ < .40, s_ < .64, s_ < .78, s_ < .90], [GREEN, PLOUGH, GARDEN, STUBBLE], VINE), hi)          # on the slopes each terrace has its own crop
-    c = np.where(plain, lo, np.where((sl > st) | (h > top), up, hi)); c = np.where(forest & (h > 170) & (big < np.where(north > 0, .50, .22)), LITTER, c); c = np.where((h > 640) & ~forest, np.where(r < .5, STUBBLE, GRASS), c)
+    tn = np.floor(terrace(h, bi, bj, hsh)[0]); s_ = hsh(tn, i, bi, bj, 66); sown = ~plain & (sl > .085) & np.isin(hi, (GREEN, PLOUGH, GARDEN, STUBBLE)); hi = np.where(sown, np.select([s_ < .46, s_ < .60, s_ < .78, s_ < .82], [GREEN, PLOUGH, GARDEN, STUBBLE], VINE), hi)          # on the slopes each terrace has its own crop
+    c = np.where(plain, lo, np.where((sl > st) | (h > top), up, hi)); c = np.where(forest & (h > 170) & (big < np.where(north > 0, .86, .66)), LITTER, c); c = np.where((h > 640) & ~forest, np.where(r < .15, STUBBLE, GRASS), c)
     return c.astype(np.uint8), edge.astype(np.float32), a.astype(np.float32)
 
 
@@ -109,6 +109,9 @@ def main(city):
         if np.nanmin(y) > 88 and not g.intersects(rb) and h01c(c[0]) < .8: hr.append(g)
     lanes = [r['g'] for r in SG if r.get('class') in ('residential', 'pedestrian', 'unclassified', 'tertiary', 'secondary', 'living_street', 'primary') and r['g'].intersects(ring) and not re.search('viale', r['name'] or '', re.I)]
     bset = shapely.STRtree([p['g'] for p in P])
+    from orti import gardens
+    from plan_florence import lots
+    D['orti'] = gardens(D, [Point(x, z).buffer(r_) for (x, z, r_), k in PIAZZE.items()] + [Polygon(p[1]) for p in PIAZZA_POLYS] + [r['g'].buffer(5.5) for r in SG if re.search('cavour|laura|colonna|capponi|la marmora', r['name'] or '', re.I) and r['g'].intersects(ring)], lots, (GRASS, EARTH, GREEN, VINE, OLIVE, GARDEN)) if city == 'florence' else []
 
     def build(x0, z0, size, cell, town):
         cv = Canvas(x0, z0, size, cell); X, Z = cv.grid(); h = T(X.ravel(), Z.ravel()).reshape(X.shape); h = np.where(np.isnan(h), 60, h); hs = gaussian_filter(h, max(1., 14 / cell)); gz, gx = np.gradient(hs, cell); sl = np.hypot(gx, gz)
@@ -126,6 +129,7 @@ def main(city):
             garden = np.select([g1 == GREEN, g1 == PLOUGH, g1 == VINE, g1 == GARDEN], [GARDEN, GARDEN, VINE, GRASS], GRASS); ek = hsh(np.floor(X / 41), np.floor(Z / 37), 78); garden = np.where((e1 < 1.6 + 1.2 * terr_noise(X, Z, 19, 34)), np.where(ek < .55, GRASS, LITTER), garden); garden = np.where((e1 < .9) & (ek > .8), EARTH, garden); garden = np.where((sl > .10) & (garden == GARDEN), OLIVE, garden); a = np.where(inside, garden, a).astype(np.uint8); cv.im = Image.fromarray(a); cv.d = ImageDraw.Draw(cv.im)
         cv.poly(ring.exterior.buffer(9), EARTH); cv.poly(ring.buffer(26).difference(ring.buffer(9)), GRASS)                                                # wall lane, ditch
         if town:
+            for q_ in D['orti']: cv.poly(q_['g'], EARTH); cv.poly(q_['g'].buffer(-.5), q_['cls'])
             cv.poly(core, EARTH)
             cb = core.buffer(14); shapely.prepare(cb)
             for g in lanes:
@@ -252,14 +256,14 @@ def trees(city, T, A, P, D, river, out, hr, tr):
     B = shapely.STRtree([p['g'] for p in P]); ringw = D['ring'].exterior.buffer(9); shapely.prepare(ringw)
     # terraces, lanes, hedges, avenues
     from fields import slopes
-    ter = slopes(T, A, D, river, hr, put, cls, hsh, district, hill_noise, (GRASS, EARTH, GREEN, PLOUGH, VINE, OLIVE, STUBBLE, GARDEN, LITTER), (OL, CY, SH, VM, OK, HO, FG), rng, P, tr); stepped = lambda x, z: ter[np.clip(((z + 8192) / 4).astype(int), 0, 4095), np.clip(((x + 8192) / 4).astype(int), 0, 4095)]
+    ter = slopes(T, A, D, river, hr, put, cls, hsh, district, hill_noise, (GRASS, EARTH, GREEN, PLOUGH, VINE, OLIVE, STUBBLE, GARDEN, LITTER), (OL, CY, SH, VM, OK, HO, FG, FB), rng, P, tr); stepped = lambda x, z: ter[np.clip(((z + 8192) / 4).astype(int), 0, 4095), np.clip(((x + 8192) / 4).astype(int), 0, 4095)]
     # olives on gentle ground, about 6.8 m apart, in groves with gaps
     p = rows(6.8, 7.2, 4600); p[:, :2] += rng.normal(0, .7, (len(p), 2)); k = cls(p[:, 0], p[:, 1]); d = np.hypot(p[:, 0], p[:, 1]); gr = hill_noise(p[:, 0], p[:, 1], 75, 120) + .5 * hill_noise(p[:, 0], p[:, 1], 19, 121); ok = (k == OLIVE) & ~stepped(p[:, 0], p[:, 1]) & (gr > -.28) & (rng.random(len(p)) < .9); put(p[ok, 0], p[ok, 1], OL, (.95 + .3 * hill_noise(p[ok, 0], p[ok, 1], 140, 122)) * np.exp(rng.normal(0, .16, ok.sum())))
     # maples with vines between them, rows 11 m apart with wheat or grass between
     p = rows(5.6, ROWV, 3000); along = rng.normal(0, 1.0, len(p)); p[:, 0] += along * np.cos(p[:, 2]); p[:, 1] += along * np.sin(p[:, 2]); nz_ = lambda x, z, w, k: hill_noise(x, z, w, k); thin = nz_(p[:, 0], p[:, 1], 150, 51); gap = nz_(p[:, 0], p[:, 1], 24, 52); k = cls(p[:, 0], p[:, 1]); p[:, :2] += np.column_stack([nz_(p[:, 0], p[:, 1], 31, 53), nz_(p[:, 0], p[:, 1], 31, 54)]) * .7
     ok = (k == VINE) & ~stepped(p[:, 0], p[:, 1]) & (gap > -.62 + .1 * thin) & (rng.random(len(p)) < .9); put(p[ok, 0], p[ok, 1], VM, rng.uniform(.62, 1.2, ok.sum()), (p[ok, 2] / (2 * np.pi)) % 1)          # rows missing, gaps, bends: no two plots alike
     # orchards and kitchen gardens inside and near the walls
-    x, z = lattice(5.2, 2700, 2.0); k = cls(x, z); r = rng.random(len(x)); g_ = np.clip(nz_(x, z, 38, 55) + .5 * nz_(x, z, 13, 56) + .1, 0, 1); ok = ((k == GARDEN) & (r < .30 * g_)) | ((k == GRASS) & (r < .24 * g_)); bl = nz_(x, z, 60, 57) > .45          # orchards in groups, blossom only in some of them
+    x, z = lattice(5.2, 2700, 2.0); k = cls(x, z); r = rng.random(len(x)); g_ = np.clip(nz_(x, z, 38, 55) + .5 * nz_(x, z, 13, 56) + .1, 0, 1); in_ = shapely.contains_xy(D['ring'], x, z) & bool(D.get('orti')); ok = ~in_ & (((k == GARDEN) & (r < .30 * g_)) | ((k == GRASS) & (r < .24 * g_))); bl = nz_(x, z, 60, 57) > .45          # orchards in groups, blossom only in some of them
     put(x[ok], z[ok], np.where(bl[ok] & (rng.random(ok.sum()) < .5), FB, rng.choice([FG, FG, OL, SH, OK], ok.sum())), rng.uniform(.42, 1.15, ok.sum()) ** 1.0)
     # field trees and hedges on the baulks, woods on the hills
     x, z = lattice(13, 7000, 5.5); k = cls(x, z); r = rng.random(len(x)); d = np.hypot(x, z); y = T(x, z); cl = nz_(x, z, 70, 123) + .5 * nz_(x, z, 22, 124); ok = (k == GRASS) & (r < np.clip(cl - .15, 0, 1) * .9) & (d > 1500); put(x[ok], z[ok], rng.choice([OK, FG, PO, SH, SH], ok.sum()), rng.uniform(.55, 1.05, ok.sum()))

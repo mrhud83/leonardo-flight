@@ -107,11 +107,21 @@ function roofCell(B, r, C, detail, over, verge) {
       for (let i = 1; i < m - 1; i++) b.idx(base, base + i + 1, base + i); }                  // counter clockwise from above: x right, z down flips the order
     if (B.wantPlanes && !f.flat && detail === 0) B.planes.push({ cx: r.cx, cz: r.cz, pts: P.map((p) => [p.x, y + r.H + r.pitch * dist(e, p.x, p.z), p.z]), uv, seed: r.seed, kind: 0, age: age / 255, eave: e.t === EAVE });
   }
-  if (detail === 0 && r.pitch > 0) for (let i = 0; i < hull.length; i++) {                   // boards under the eaves and the edge board
+  // ridge and hips: a raised row of tiles, half of it on each face
+  if (detail < 2 && r.pitch > 0 && over > 0.2) for (const f of faces) { if (f.flat) continue; const e = C[f.e], P = f.poly, b = B.roof, ex = e.x + e.dx * e.L, ez = e.z + e.dz * e.L; let qx = 0, qz = 0; for (const p of P) { qx += p.x / P.length; qz += p.z / P.length; }
+    for (let i = 0; i < P.length; i++) { if (P[i].l < 100) continue; const a = P[i], c = P[(i + 1) % P.length], dx = c.x - a.x, dz = c.z - a.z, L = Math.hypot(dx, dz); if (L < 0.5) continue; let mx = -dz / L, mz = dx / L; if ((qx - a.x) * mx + (qz - a.z) * mz < 0) { mx = -mx; mz = -mz; }
+      const w = 0.15, n = B.sub ? Math.max(1, Math.round(L / 1.6)) : 1, Y = (x, z) => y + r.H + r.pitch * dist(e, x, z), top = 0.085; let hx = mx * top, hz = mz * top, hy = w; const l = Math.hypot(hx, hy, hz); hx /= l; hy /= l; hz /= l; const base = b.n; b.room(2 * n + 2);
+      for (let s = 0; s <= n; s++) for (let k = 0; k < 2; k++) { const x = a.x + dx * s / n + mx * w * k, z = a.z + dz * s / n + mz * w * k, v = vert(B, b, x, Y(x, z) + (k ? 0.012 : top), z, hx, hy, hz, -((x - ex) * e.dx + (z - ez) * e.dz), (dist(e, x, z) + off[f.e]) * Math.sqrt(1 + r.pitch * r.pitch)); b.d.aRoof[v * 4] = lo; b.d.aRoof[v * 4 + 1] = hi; b.d.aRoof[v * 4 + 2] = 0; b.d.aRoof[v * 4 + 3] = age; b.d.aEdge[v * 4] = k * w; b.d.aEdge[v * 4 + 1] = b.d.aEdge[v * 4 + 2] = b.d.aEdge[v * 4 + 3] = 60; }
+      const flip = dx * mz - dz * mx > 0; for (let s = 0; s < n; s++) { const o = base + 2 * s; if (flip) b.idx(o, o + 1, o + 3, o, o + 3, o + 2); else b.idx(o, o + 3, o + 1, o, o + 2, o + 3); } } }
+  if (detail < 2 && r.pitch > 0) for (let i = 0; i < hull.length; i++) {                   // boards under the eaves and the edge board
     const l = hull[i].l, e = C[l]; if (l < 0 || !e || !(e.t === EAVE || e.t === GABLE)) continue; const a = hull[i], c = hull[(i + 1) % hull.length], th = 0.13, ha = y + r.H - th + (e.t === EAVE ? -r.pitch * over : cellHeight(r, C, a.x, a.z) - r.H), hc = y + r.H - th + (e.t === EAVE ? -r.pitch * over : cellHeight(r, C, c.x, c.z) - r.H);
     const o = off[l] + 0.02, ia = [a.x + e.mx * o, a.z + e.mz * o], ic = [c.x + e.mx * o, c.z + e.mz * o], len = Math.hypot(c.x - a.x, c.z - a.z), t = 0.55 + 0.5 * rnd(r.seed, 33); if (len < 0.05) continue;
     const up = e.t === EAVE ? r.pitch * o : 0; woodPoly(B, [[a.x, ha, a.z, 0, 0], [ia[0], ha + up, ia[1], 0, o], [ic[0], hc + up, ic[1], len, o], [c.x, hc, c.z, len, 0]].reverse(), e.mx * r.pitch / k, -1 / k, e.mz * r.pitch / k, t, 0.55);
     woodPoly(B, [[c.x, hc, c.z, 0, 0], [a.x, ha, a.z, len, 0], [a.x, ha + th, a.z, len, th], [c.x, hc + th, c.z, 0, th]], -e.mx, 0, -e.mz, t * 1.1, 0.95);
+    if (B.rafters && e.t === EAVE && over > 0.3) {                                         // rafter ends under the overhang
+      const m = Math.max(1, Math.round(len / (0.52 + 0.12 * rnd(r.seed, 34)))), ux = (c.x - a.x) / len, uz = (c.z - a.z) / len, w = 0.045 + 0.015 * rnd(r.seed, 35), d = 0.11 + 0.03 * rnd(r.seed, 36), q = off[l] - 0.05, nx = -e.mx, nz = -e.mz;
+      for (let s = 0; s < m; s++) { const g = len * (s + 0.5 + 0.22 * (rnd(r.seed + s, 131) - 0.5)) / m, x = a.x + ux * g - nx * 0.05, z = a.z + uz * g - nz * 0.05, h0 = ha + r.pitch * 0.05, h1 = h0 + r.pitch * q, T = t * (0.75 + 0.5 * rnd(r.seed + s, 132)), R = (k, o, v) => [x + ux * k - nx * o, (o ? h1 : h0) + v, z + uz * k - nz * o, k + o, v];
+        woodPoly(B, [R(w, 0, -d), R(-w, 0, -d), R(-w, 0, 0), R(w, 0, 0)], nx, 0, nz, T * 1.1, 0.8); woodPoly(B, [R(w, q, -d), R(w, 0, -d), R(w, 0, 0), R(w, q, 0)], ux, 0, uz, T, 0.5); woodPoly(B, [R(-w, 0, -d), R(-w, q, -d), R(-w, q, 0), R(-w, 0, 0)], -ux, 0, -uz, T, 0.5); woodPoly(B, [R(-w, 0, -d), R(w, 0, -d), R(w, q, -d), R(-w, q, -d)], 0, -1, 0, T * 0.8, 0.4); } }
   }
 }
 // upright triangles and strips between the eaves level and the roof along gable, party and cut edges
@@ -184,8 +194,8 @@ export function addBuilding(B, r, detail) {
   if (kind === 'loggia') { const c = r.cells[0]; for (const p of c) box(B, p.x + (mx - p.x) * 0.05, p.z + (mz - p.z) * 0.05, ax, az, 0.35, 0.35, y - 0.5, y + r.H, r.seed, 7, false); return; }
   const lived = kind === 'house' || kind === 'palazzo' || kind === 'farm' || kind === 'villa' || kind === 'convent';
   // altana: a small covered loggia riding on the roof
-  const alt = (kind === 'house' && r.F > 1 && ba > 42 && rnd(r.seed, 41) < 0.085) || (kind === 'palazzo' && rnd(r.seed, 41) < 0.16);
-  if (alt) { const hx = 1.9 + 1.3 * rnd(r.seed, 42), hz = 1.5 + 0.7 * rnd(r.seed, 43), ry = cellHeight(r, best, mx, mz), h0 = r.H - 0.2, top = ry + 2.35; box(B, mx, mz, ax, az, hx, hz, y + h0, y + ry + 0.75, r.seed, r.pal, true);
+  const alt = (kind === 'house' && r.F > 1 && ba > 42 && rnd(r.seed, 41) < 0.12) || (kind === 'palazzo' && rnd(r.seed, 41) < 0.16);
+  if (alt) { const hx = 1.7 + 2.3 * rnd(r.seed, 42) ** 1.5, hz = 1.5 + 0.9 * rnd(r.seed, 43), ry = cellHeight(r, best, mx, mz), h0 = r.H - 0.2, top = ry + 2.35; box(B, mx, mz, ax, az, hx, hz, y + h0, y + ry + 0.75, r.seed, r.pal, true);
     if (far) box(B, mx, mz, ax, az, hx * 0.96, hz * 0.96, y + ry + 0.7, y + top, r.seed, 3, false);
     else { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1]]) { const a1 = a * (hx - 0.17), b1 = b * (hz - 0.17); box(B, mx + ax * a1 - az * b1, mz + az * a1 + ax * b1, ax, az, 0.16, 0.16, y + ry + 0.7, y + top, r.seed, r.pal, false); } }
     const q = mini(r, mx, mz, ax, az, hx, hz, top, 0.34); roofCell(B, q, q.cells[0], detail, 0.5, 0); }
@@ -195,8 +205,8 @@ export function addBuilding(B, r, detail) {
     chimney(B, r, x, z, ax, az, s, y + ry, h, rnd(r.seed, 69 + i) < 0.4 ? 12 : r.pal, detail, i); }
   if (detail === 0 && r.pitch > 0 && !r.flat) trimmings(B, r, best, ba, lived);
 }
-export function buildBatch(recs, detail, ox, oy, oz, { drop, dropAt, facades = false, planes = false, sub = 0 } = {}) {
-  const B = newBatch(ox, oy, oz); B.wantFacades = facades; B.wantPlanes = planes; B.sub = sub; let n = 0;
+export function buildBatch(recs, detail, ox, oy, oz, { drop, dropAt, facades = false, planes = false, rafters = false, sub = 0 } = {}) {
+  const B = newBatch(ox, oy, oz); B.wantFacades = facades; B.wantPlanes = planes; B.rafters = rafters; B.sub = sub; let n = 0;
   for (const r of recs) { if ((r.id && drop && drop.has(r.id)) || (dropAt && dropAt(r.cx, r.cz))) continue; addBuilding(B, r, detail); n++; }
   return { count: n, roof: B.roof.done(), wall: B.wall.done(), wood: B.wood.done(), facades: B.facades, planes: B.planes };
 }

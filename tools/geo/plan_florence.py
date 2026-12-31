@@ -211,19 +211,6 @@ def main():
                     a = np.array((gx, gz)) + u * d + n * sd * 4.2; q = Polygon([a, a + u * w, a + u * w + n * sd * rnd.uniform(6, 13), a + n * sd * rnd.uniform(6, 13)])
                     if not river.buffer(12).intersects(q) and not wallclear.intersects(q): add(q, 'house', 'borgo')
             d += w + (rnd.uniform(2, 8) if rnd.random() < .25 else 0)
-    # deep plots: a house on the street and, behind it, a lower wing along one side of a light well
-    old_ = plots; G_ = shapely.STRtree([q['g'] for q in old_]); plots = []; wells = 0
-    for i, q in enumerate(old_):
-        g = q['g']; o = obb(g) if q['kind'] == 'house' and len(g.interiors) == 0 and q['src'] in ('osm', 'split', 'infill', 'mercato', 'street fill') and 55 < g.area < 330 else None
-        if o is None or o[2] < 11.5 or o[3] > 13 or rnd.random() < .16: plots.append(q); continue
-        c, u, la, lb = o; e = [len([j for j in G_.query(Point(*(c + u * s * (la / 2 + 1.4))), 'dwithin', .7) if j != i]) for s in (1, -1)]; s = 1 if e[0] < e[1] else -1 if e[1] < e[0] else rnd.choice((1, -1)); n = np.array((-u[1], u[0])); d = rnd.uniform(6.2, 9.8) if la < 19 else rnd.uniform(8, 12.5); P0 = c + u * s * (la / 2 - d)
-        h_ = lambda a0, a1, b0, b1: Polygon([c + u * s * x + n * y for x, y in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))]); skew = rnd.normal(0, .02); cutx = la / 2 - d; front = g.intersection(h_(cutx, la, -lb, lb)); back = g.intersection(h_(-la, cutx, -lb, lb)); r = rnd.random()
-        if r < .58 and lb > 4.6: sd_ = rnd.choice((-1, 1)); k = rnd.uniform(.42, .68); lim = sd_ * (lb / 2 - lb * k); back = back.intersection(h_(-la, cutx, *sorted((lim, sd_ * lb)))); wells += 1
-        front, back = clean(front), clean(back)
-        if front is None or front.area < 26: plots.append(q); continue
-        plots.append({**q, 'g': front})
-        if back is not None and back.area > 12: plots.append({**q, 'g': back, 'wing': True, 'floors': None})
-    print('light wells', wells, 'houses', len(old_), '->', len(plots))
     # no overlaps: later sources give way
     g = np.array([p['g'] for p in plots]); tr = shapely.STRtree(g); drop = set(); rank = {'osm': 0, 'split': 0, 'mercato': 1, 'uffizi': 1, 'infill': 2, 'street fill': 3, 'hill': 0, 'podere': 4, 'borgo': 4}
     for i, j in tr.query(g, predicate='intersects').T:
@@ -231,6 +218,11 @@ def main():
         a = shapely.intersection(g[i], g[j]).area
         if a > .3 * min(g[i].area, g[j].area): drop.add(j if (rank[plots[i]['src']], -g[i].area) <= (rank[plots[j]['src']], -g[j].area) else i)
     plots = [p for i, p in enumerate(plots) if i not in drop]
+    # closed blocks: one front line, eaves from house to house, courts and wings behind (massing.py)
+    from massing import rebuild
+    MAINS = re.compile(r"calzaiuoli|via roma|calimala|por santa maria|del corso|albizi|proconsolo|speziali|strozzi|tornabuoni|maggio|guicciardini|san (?:j|i)acopo|camicia|cavour|martelli|cerretani|panzani|dei servi|porta rossa|delle terme|santi apostoli|vigna nuova|parione|oriuolo|dei neri|dei benci|dei greci|anguillara|condotta|dei cerchi|dei pucci|ginori|san lorenzo|ognissanti|san gallo|santo spirito|bardi|romana|san frediano|serragli", re.I)
+    open_ = unary_union([lane_g, uf_lane, market] + [g.buffer(3.0 if MAINS.search(n) else 1.5 if re.match(r'vicolo|chiasso|volta|corte', n, re.I) else 2.0) for n, gs in by.items() for g in gs if ring.intersects(g)])
+    mains = unary_union([g for n, gs in by.items() if MAINS.search(n) for g in gs if ring.intersects(g)]); plots, more = rebuild(plots, ring, open_, mains, Point(-155, 150), lots, rnd); courts += more
     # the Mercato in detail (Ricci, Cento vedute, plates LXX to LXXVI): tower of the Amieri between the market and their square, hall of the linen guild by Sant'Andrea
     for nm, kind, bx, H0 in (('Torre degli Amieri', 'tower', (-198, 157, -189.6, 165.4), 26.), ('Residenza dei Linaioli', 'palazzo', (-187, 199, -176, 208.5), 11.5)):
         g = box(*bx); plots = [q for q in plots if q['g'].intersection(g).area < .5 * q['g'].area]

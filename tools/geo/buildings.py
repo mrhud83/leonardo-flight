@@ -8,6 +8,7 @@ from shapely.ops import unary_union, split
 from shapely import affinity
 from scipy.ndimage import map_coordinates
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from massing import street_roof
 from geo_io import polys
 WORK = '/home/user/data/geo/work'; ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 TILE = 256.0
@@ -104,8 +105,19 @@ class Terrain:
         return r
 
 
+def cell_info(q, EXT, F, free_edges, tol=.15):
+    c = ring_ccw(shapely.get_coordinates(q.exterior)[:-1]); L = np.hypot(*(np.roll(c, -1, 0) - c).T); c = c[L > .04]; m, u, la, lb = obb(q); e = []
+    for a, b in zip(c, np.roll(c, -1, 0)):
+        M = Point((a + b) / 2); t = 'cut'
+        if EXT.distance(M) < tol: t = 'party'
+        if F is not None and free_edges[F.nearest(M)].distance(M) < tol: t = 'free'
+        e.append(t)
+    return [q, c, e, m, u, la, lb]
+
+
 # storeys by kind and place. centre distance is measured from the Mercato Vecchio, where the houses stood tallest. Method and sources: docs/GEO.md
 def height(p, core, ring, mid):
+    if p.get('F0'): return p['F0'], p['H0']
     if p.get('H0'): return (1 if p['src'] == 'gate' else {'tower': 5, 'palazzo': 2}.get(p['kind'], 1 + (p['H0'] > 6.2))), p['H0']
     g = p['g']; c = g.centroid; k = p['kind']; a = g.area; sd = (round(c.x * 4), round(c.y * 4)); u, v, w = h01(*sd, 1), h01(*sd, 2), h01(*sd, 3); d = c.distance(mid)
     inc = core.contains(c); fh = 2.6 + 1.5 * u
@@ -138,7 +150,7 @@ def main(city):
     inside = [i for i, p in enumerate(P) if p['kind'] != 'arch' and p['src'] != 'gate' and ring.buffer(5).contains(p['g'].centroid)]; g0 = [P[i]['g'] for i in inside]
     for i, q in zip(inside, simplify_cover(g0, .75)): P[i]['g'] = q
     for p in P:
-        if p['g'].area > 9 and not p.get('H0'): p['g'] = p['g'].simplify(.12)
+        if p['g'].area > 9 and (p.get('F0') or not p.get('H0')): p['g'] = p['g'].simplify(.12)
     P = [p for p in P if p['g'].geom_type == 'Polygon' and (p['g'].area > 9 or p['kind'] == 'arch' or p['src'] == 'gate')]
     # broad blocks without a mapped court: every deep house and convent had one, for light and rain water (labelled fill)
     nc = 0
@@ -188,18 +200,20 @@ def main(city):
             rings.append(np.array(pts))
         if not rings: continue
         # roof cells
-        sd = (round(cen[i, 0] * 4), round(cen[i, 1] * 4)); k = p['kind']; pit = math.tan(math.radians(13 + 12 * h01(*sd, 9) ** 1.2 if k in ('house', 'farm') else 15.5 + 5 * h01(*sd, 9))); flat = k == 'tower' and (p['src'] == 'gate' or not p.get('roofed') and h01(*sd, 4) < .5); cells = []
+        sd = (round(cen[i, 0] * 4), round(cen[i, 1] * 4)); k = p['kind']; pit = math.tan(math.radians(13 + 12 * h01(*sd, 9) ** 1.2 if k in ('house', 'farm') else 15.5 + 5 * h01(*sd, 9))); pit = p.get('pit', pit); flat = k == 'tower' and (p['src'] == 'gate' or not p.get('roofed') and h01(*sd, 4) < .5); cells = []
         parts = decompose(Polygon(shapely.get_coordinates(g.exterior), [shapely.get_coordinates(h) for h in g.interiors])); parts = [r for q in parts for r in ranges(q, 23 if k == 'church' else 11. if k in ('palazzo', 'convent') else 14.5)]; parts = [shapely.geometry.polygon.orient(q.simplify(.05)) for q in parts if q.area > .8]
         F = shapely.STRtree(free_edges) if free_edges else None; EXT = g.boundary
         info = []
         for q in parts:
-            c = ring_ccw(shapely.get_coordinates(q.exterior)[:-1]); L = np.hypot(*(np.roll(c, -1, 0) - c).T); c = c[L > .04]; m, u, la, lb = obb(q); e = []
-            for a, b in zip(c, np.roll(c, -1, 0)):
-                M = Point((a + b) / 2); t = 'cut'
-                if EXT.distance(M) < .15: t = 'party'
-                if F is not None and free_edges[F.nearest(M)].distance(M) < .15: t = 'free'
-                e.append(t)
-            info.append([q, c, e, m, u, la, lb])
+            info.append(cell_info(q, EXT, F, free_edges))
+        if 'u' in p:                                                                              # street house: ridge along the street
+            hull = g.convex_hull
+            if not g.interiors and hull.area < g.area * 1.07: info = [cell_info(shapely.geometry.polygon.orient(hull.simplify(.15)), EXT, F, free_edges, .9)]
+            for q, c, e, *_ in info:
+                ty = [{'E': EAVE, 'G': GABLE, 'P': PARTY, 'V': GUTTER}[t] for t in street_roof(p, c, [t == 'free' for t in e], None)]
+                if not any(t in (EAVE, GUTTER) for t in ty): ty[int(np.argmin(((c + np.roll(c, -1, 0)) / 2) @ np.array(p['n'])))] = GUTTER
+                cells.append((c, ty)); cells_n += 1
+            info = []
         for q, c, e, m, u, la, lb in info:
             n = len(c); dv = np.roll(c, -1, 0) - c; L = np.hypot(*dv.T); al = np.abs(dv @ u) / np.maximum(L, 1e-6); side = al > .7; ty = [PARTY] * n; fr = [t == 'free' for t in e]
             fl = [j for j in range(n) if fr[j] and side[j] and L[j] > 1]; fs = [j for j in range(n) if fr[j] and not side[j] and L[j] > 1]; rt = h01(*sd, 15); hip = h01(*sd, 5) < (.24 if k == 'house' else .5 if k in ('palazzo', 'villa', 'convent') else .12); ext = None

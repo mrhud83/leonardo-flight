@@ -54,7 +54,7 @@ def head_maps(spec, seed):
     c = np.tile(tone(spec), (len(P), 1)); mel = np.zeros(len(P)); hb = np.zeros(len(P))
     # blood: cheeks, nose, ears, chin, round the eyes, knuckles of the brow
     hb += (.55 * g(Pw, (.43, 6.92, 1.25), (.24, .22, .5)) + .62 * g(Pw, (0, 6.93, 1.65), (.17, .15, .35)) + .3 * g(Pw, (.13, 6.85, 1.5), (.09, .09, .3)) + .22 * g(Pw, (0, 6.33, 1.5), (.2, .13, .4)) + .10 * g(Pw, (0, 7.7, 1.5), (.5, .2, .5))) * (.5 + ru) + .55 * ear * (.6 + .6 * ru)
-    hb += .27 * (n2 * .7 + n3 * .6) * (.5 + ru) + .20 * n1 + (.12 + .14 * male) * lid + .25 * g(Pw, (.17, 7.24, 1.35), (.06, .06, .3)) + .10 * g(Pw, (0, 5.9, .9), (.6, .35, .9))
+    hb += .20 * (n2 * .7 + n3 * .6) * (.5 + ru) + .20 * n1 + (.12 + .14 * male) * lid + .25 * g(Pw, (.17, 7.24, 1.35), (.06, .06, .3)) + .10 * g(Pw, (0, 5.9, .9), (.6, .35, .9))
     cap = cells(P + np.stack([n3, n2, n1], 1) * .03, 9, seed=seed + 3); vein = np.exp(-((cap[:, 1] - cap[:, 0]) / .06) ** 2); hb += vein * (g(Pw, (.42, 6.95, 1.25), (.17, .13, .4)) + g(Pw, (.09, 6.88, 1.55), (.1, .1, .3))) * (.10 + .42 * old) * (.3 + ru)
     # sun: brow, cheekbones, nose, back of the neck; less under the chin and on the lids
     N = A.N; mel += .20 * spec.get('tan', .4) * (sm(-.2, .7, N[:, 1]) + sm(.3, 1, N[:, 2]) * .4 - .3) - .22 * sm(6.35, 6.05, P[:, 1]) * sm(.2, -.6, N[:, 1]) + .13 * n1 + .11 * n2 + .08 * n3
@@ -69,7 +69,7 @@ def head_maps(spec, seed):
             if rng.random() < .06: continue
             q = np.asarray(xy, float) * [e, 1]; L_ = np.abs(q[-1] - q[0]).max(); q = q + rng.normal(0, .010, q.shape); pt, t = on(q, max(30, int(L_ * 160)), .005, rng)
             if len(pt) < 4: continue
-            d, i = cKDTree(pt).query(A.P, distance_upper_bound=wide * .06); m = np.isfinite(d); d = d[m] * 100; ta = np.sin(np.pi * np.clip(t[np.minimum(i[m], len(t) - 1)] * .92 + .04, 0, 1)) ** .6; w = wide * (.75 + .3 * n2[m]); a = jj(deep) * k * ta; h[m] -= (a * np.exp(-(d / w) ** 2 * 2.5) - a * .35 * np.exp(-((d - 1.5 * w) / w) ** 2)) * 1e-3; dk[m] += a / max(deep, .1) * k * np.exp(-(d / (w * .7)) ** 2) * soft * .22
+            d, i = cKDTree(pt).query(A.P, distance_upper_bound=wide * .06); m = np.isfinite(d); d = d[m] * 100; ta = np.sin(np.pi * np.clip(t[np.minimum(i[m], len(t) - 1)] * .92 + .04, 0, 1)) ** .6; w = wide * (.75 + .3 * n2[m]); a = jj(deep) * k * ta; h[m] -= (a * np.exp(-(d / w) ** 2 * 2.5) - a * .35 * np.exp(-((d - 1.5 * w) / w) ** 2)) * 1e-3; dk[m] += a / max(deep, .1) * k * np.exp(-(d / (w * .7)) ** 2) * soft * .36
     for i, y in enumerate((7.60, 7.69, 7.79, 7.90)): crease([(-.42 + .04 * i, y - .035), (-.2, y + .012), (0, y - .012), (.2, y + .012), (.42 - .03 * i, y - .035)], .42, 1.25, 33 + 3 * i, False)
     crease([(.075, 7.36), (.065, 7.44), (.085, 7.53)], .45, 1.0, 33); crease([(.05, 7.24), (0, 7.255), (-.05, 7.24)], .4, 1., 42, False)
     for i, (y0, y1, x1) in enumerate(((7.30, 7.40, .66), (7.27, 7.31, .68), (7.25, 7.23, .67), (7.225, 7.15, .64), (7.20, 7.08, .60))): crease([(.475, y0), (.55, (y0 + y1) / 2), (x1, y1)], .34, .8, 32 + 3 * (i % 3))

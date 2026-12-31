@@ -219,8 +219,8 @@ for i in range(2600):
     put('reed',x+nx*o+rng.normal(0,1.6)*-nz,z+nz*o+rng.normal(0,1.6)*nx,rng.uniform(0,6.28),rng.uniform(.45,1.15))
 pass      # the banks are the city engineer's
 # several versions of each kind: which one stands where is drawn by lot, never the same twice in a row
-import linens
-for k,(f_,n) in linens.VERS.items():
+import linens,goods
+for k,(f_,n) in (linens.VERS|goods.VERS).items():
     rows=L.pop(k,[]); last=-1
     for r in sorted(rows): i=int(rng.choice([j for j in range(n) if j!=last])); last=i; L.setdefault(f'{k}{i or ""}',[]).append(r)
 # people: placed once and then kept (the character artist works on these rows); only those the new shore would drown or wall in are moved landward

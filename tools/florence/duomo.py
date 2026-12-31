@@ -110,61 +110,8 @@ def statue(m,x,y,z,h=2.0,mat='marble_aged',seed=0,ry=0,seated=False):
             for s in(-1,1):
                 el=(s*.33,1.02+.05*rng.random(),.08); ha=(s*(.1+.12*rng.random()),1.05+.2*rng.random(),.27); m.tube(mat,[(s*.19,1.36,0),(s*.28,1.22,.02),el,((el[0]+ha[0])/2,(el[1]+ha[1])/2,.2),ha],[.075,.075,.065,.055,.04],7)
 # ------------------------------------------------------------------------------------------------------ dome
-def shell(phi_n,r_out):  # outer corner profile: concentric with the inner pointed fifth
-    R=OFF+r_out; return R
 def dome(m):
-    R=OFF+CR*.965; rs=CR*.965          # the shell starts a little behind the drum cornice
-    rt=6.1; hy=lambda r: np.sqrt(np.maximum(R*R-(OFF+r)**2,0)); a1=np.arccos((OFF+rt)/R)
-    TOP=SP+hy(rt)
-    n=170 if m.cine else 92 if m.near else 9; nu=60 if m.cine else 22 if m.near else 1
-    # tile courses: each course is a strip that overhangs the one below by a tile thickness
-    aa=np.linspace(0,a1,n+1); r=R*np.cos(aa)-OFF; y=SP+R*np.sin(aa); lip=.035 if m.near else 0
-    nr=np.c_[np.cos(aa),np.sin(aa)]
-    rng=np.random.default_rng(1420)
-    # putlog and light holes in the vele (three rows, documented on every face)
-    for i in range(8):
-        A,B=corner(i-1,1.0),corner(i,1.0); ur=np.array([(A+B)[0],(A+B)[1]]); L=np.linalg.norm(A-B)
-        base=rng.normal(0,.05); P=[];UV=[];C=[];F_=[];c=0
-        u=np.linspace(0,1,nu+1)
-        for j in range(n):
-            lo=(r[j]+lip*nr[j,0]*1.0,y[j]+lip*nr[j,1]) ; hi=(r[j+1],y[j+1])
-            wob=(rng.normal(0,.012,nu+1) if m.near else np.zeros(nu+1)); wob[0]=wob[-1]=0
-            bl=A[None]*(1-u)[:,None]+B[None]*u[:,None]; p0=bl*(lo[0]+wob)[:,None]; p1=bl*hi[0]
-            P+=[np.c_[p0[:,0],np.full(nu+1,lo[1])+wob*.5,p0[:,1]],np.c_[p1[:,0],np.full(nu+1,hi[1]),p1[:,1]]]
-            s0,s1=R*aa[j],R*aa[j+1]; UV+=[np.c_[(u-.5)*L*r[j],np.full(nu+1,s0)],np.c_[(u-.5)*L*r[j+1],np.full(nu+1,s1)]]
-            t=1+base+rng.normal(0,.05)+(rng.normal(0,.06,nu+1) if m.near else 0); C+=[np.repeat(np.broadcast_to(t,(nu+1,))[:,None],3,1)*[1.04,.98,.94]]*2
-            k=np.arange(nu)+c; F_+=[np.c_[k,k+1,k+nu+2],np.c_[k,k+nu+2,k+nu+1]]; c+=2*(nu+1)
-            if m.near and j: # riser under the lip
-                P+=[np.c_[(bl*r[j])[:,0],np.full(nu+1,y[j]),(bl*r[j])[:,1]],P[-2]]; UV+=[np.c_[(u-.5)*L*r[j],np.full(nu+1,s0-.03)],np.c_[(u-.5)*L*r[j],np.full(nu+1,s0)]]; C+=[C[-1]*.7]*2; F_+=[np.c_[k*0+np.arange(nu)+c,np.arange(nu)+c+1,np.arange(nu)+c+nu+2],np.c_[np.arange(nu)+c,np.arange(nu)+c+nu+2,np.arange(nu)+c+nu+1]]; c+=2*(nu+1)
-        P=np.vstack(P);UV=np.vstack(UV);C=np.vstack(C);F_=np.vstack(F_); m.add('roof_embrice',P,F_,UV=UV,tint=C)
-        # cover tiles (coppi) running up the slope, as low half rounds, in cine: they give the dome its fine vertical grain at 3 m
-        if m.cine:
-            pit=.62
-            for q in np.arange(-int(L*r[0]/2/pit),int(L*r[0]/2/pit)+1):
-                off=q*pit; ok=np.where(L*r/2-.9>abs(off))[0];
-                if len(ok)<3: continue
-                e=(B-A)/L; mid=(A+B)/2; ks=np.arange(0,ok[-1]+1); c0=mid[None]*r[ks][:,None]+e*off; th=np.linspace(0,pi,5); w=.085
-                nn=nr[ks]; G=np.stack([np.c_[c0[:,0]+e[0]*w*np.cos(t)+ur[0]/np.linalg.norm(ur)*nn[:,0]*w*1.0*np.sin(t),y[ks]+nn[:,1]*w*np.sin(t),c0[:,1]+e[1]*w*np.cos(t)+ur[1]/np.linalg.norm(ur)*nn[:,0]*w*np.sin(t)] for t in th],1)
-                m.grid('roof_embrice',G,tint=rng.uniform(.85,1.1,(len(ks),1,1))*np.ones((1,5,3)),flip=True)
-        if m.near:   # little framed windows between the shells: rows at three heights
-            for ring_,(fr,cnt) in enumerate(((.16,3),(.40,3),(.64,1))):
-                aq=a1*fr; rq=R*np.cos(aq)-OFF; yq=SP+R*np.sin(aq); fl=rq*np.cos(pi/8);
-                for c_ in range(cnt):
-                    ox=(c_-(cnt-1)/2)*(L*rq*.25)
-                    with m.push(RY(i*pi/4),T(ox,yq,fl)):
-                        m.extrude(WM,sbox(-.36,-.25,.36,.62).difference(circle(0,.2,.22,14)),-.5,.2,smooth=True); m.poly('glass_dark',circle(0,.2,.23,14),-.05); m.box('roof_embrice',-.44,.62,-.5,.44,.70,.3)
-    # eight white ribs, tapering from 2.0 m to 1.1 m, stepped with a rounded crest
-    N_=60 if m.near else 9; ab=np.linspace(-.005,a1+.01,N_+1); rr=R*np.cos(ab)-OFF; yy=SP+R*np.sin(ab)
-    for i in range(8):
-        d=corner(i,1.0); e=np.array([d[1],-d[0]]); t=np.linspace(0,1,N_+1); w=2.05*(1-t)+1.15*t; h=1.15*(1-t)+.85*t
-        pr=[(-1,-.5),(-1,.25),(-.80,.45),(-.72,.72),(-.52,.92),(0,1.0),(.52,.92),(.72,.72),(.80,.45),(1,.25),(1,-.5)] if m.near else [(-1,-.4),(-.8,.9),(.8,.9),(1,-.4)]
-        G=[]
-        for a,b in pr:
-            q=rr+np.cos(ab)*b*h; G.append(np.c_[d[0]*q+e[0]*a*w/2,yy+np.sin(ab)*b*h,d[1]*q+e[1]*a*w/2])
-        G=np.array(G); m.grid(WM,G.transpose(1,0,2),smooth=False,flip=(np.cross(G[1,0]-G[0,0],G[0,1]-G[0,0])@np.array([-e[0],0,-e[1]]))<0)
-        # foot block of the rib on the drum cornice
-        with m.push(RY(pi/8+i*pi/4),T(0,SP,rr[0])): m.box(WM,-1.35,-.9,-1.6,1.35,.55,.9); m.box(WM,-1.5,.55,-1.4,1.5,.75,1.02)
-    return TOP,rt
+    import cupola; return cupola.main_dome(m,F2,CR,SP,OFF,corner)
 def ladder(*a): pass
 def lantern(m,y0,rt):
     """marble lantern: platform, eight buttresses with volutes and shell niches, eight tall windows, fluted cone, gilt ball and cross; 22 m"""
@@ -244,16 +191,27 @@ def drum(m,y0,y1):
                 m.box(WM,x-(0 if x==0 else 1.05),y0,0,x+(1.05 if x==0 else 0),yr,.26,skip='kb')
                 if m.near:
                     for k in range(4): q=y0+.6+k*(yr-y0-1)/4; m.box(GM,x+(.2 if x==0 else -.85),q,.26,x+(.85 if x==0 else -.2),q+(yr-y0-1)/4-.35,.275,skip='kb')
-            # rough zone: courses of stone and brick with putlog holes and projecting toothing stones
-            rng=np.random.default_rng(i); m.box('stone_pietraforte',0,yr+.12,-1.5,s,y1-.9,-.35,skip='kb',tint=(.84,.80,.76))
+            # rough zone, never faced: brown rubble and brick, a row of beam holes over jutting stones, toothed brick piers at the corners, a last course of broken tiles over the marble
+            import cupola; rng=np.random.default_rng(i); RB=cupola.rough_block; yt=y1-.42
             if m.near:
-                for y in (yr+.7,yr+2.95):          # putlog holes in two rows
-                    for q in range(8): x=1.3+q*(s-2.6)/7+rng.uniform(-.15,.15); m.box('glass_dark',x-.11,y,-.36,x+.11,y+.24,-.345,skip='kb')
-                for q in range(70 if m.cine else 22):   # stones left proud to bond a facing that never came
-                    x=rng.uniform(.4,s-1.0); y=yr+.35+rng.integers(0,12)*.27; 
-                    if y<y1-1.5: m.box('stone_pietraforte',x,y,-.36,x+rng.uniform(.25,.6),y+.2,-.35+rng.uniform(.03,.14),tint=rng.uniform(.85,1.1),skip='k')
-                for q in range(9): x=1.2+q*(s-2.4)/8; m.box('stone_pietraforte',x-.2,yr+1.9,-.36,x+.2,yr+2.3,.42,tint=.95,skip='k')   # projecting beam stones (morse)
-            m.box('brick_medieval',0,y1-1.25,-2.2,s,y1-.55,-.12,skip='b'); m.box('stone_pietraforte',-.05,y1-.55,-2.6,s+.05,y1+.02,.12)
+                nb=10; xs=[2.9+q*(s-5.8)/(nb-1)+rng.uniform(-.12,.12) for q in range(nb)]; yb=yr+2.35
+                hol=[dict(g=sbox(x-.24,yb+rng.uniform(-.04,.04),x+.24,yb+rng.uniform(.42,.56)),depth=.7,back='interior') for x in xs]+[dict(g=sbox(x-.09,y,x+.09,y+.2),depth=.5,back='interior') for y in(yr+1.1,yr+3.9) for x in np.arange(1.9,s-1.6,2.05)+rng.uniform(-.2,.2)]
+                with m.push(T(0,0,-.35)): wall(m,'stone_rubble',sbox(0,yr+.12,s,yt),hol,tint=(.80,.76,.70))
+                for x in xs: RB(m,'stone_pietraforte',x-.27,yb-.34,-.5,x+.27,yb-.03,-.35+rng.uniform(.16,.34),rng,.025,tint=rng.uniform(.8,1.05),skip='k')
+                y=yb-.95; x=1.7
+                while x<s-1.8: w=rng.uniform(.5,1.1); RB(m,'stone_pietraforte',x,y+rng.normal(0,.03),-.5,min(x+w-.02,s-1.7),y+.17,-.35+rng.uniform(.04,.15),rng,.018,tint=rng.uniform(.75,1.05),skip='k'); x+=w      # string of thin stones
+                for q in range(120 if m.cine else 24):
+                    x=rng.uniform(1.9,s-2.6); y=yr+.35+rng.integers(0,int((yt-yr-.9)/.27))*.27; RB(m,('stone_pietraforte','brick_medieval','stone_rubble')[rng.integers(3)],x,y,-.5,x+rng.uniform(.2,.6),y+rng.uniform(.10,.22),-.35+rng.uniform(.015,.11),rng,.015,tint=rng.uniform(.75,1.1),skip='k')
+                for sd in(0,1):      # the piers, toothed for a facing that never came
+                    y=yr+.12
+                    while y<yt-.05:
+                        h=rng.uniform(.20,.34); w=1.42+rng.uniform(-.05,.05)+(.22 if rng.random()<.45 else 0); x0,x1=(-.35,w) if sd==0 else (s-w,s+.35); RB(m,'brick_medieval' if rng.random()<.72 else 'stone_pietraforte',x0,y,-.6,x1,min(y+h+.004,yt+.05),.10+rng.uniform(-.035,.05),rng,.012,tint=rng.uniform(.62,.92)*np.array([1.,1.,.96]),skip='k'); y+=h
+                x=.2
+                while x<s-.2:        # broken roof tiles and mortar that keep the rain off the head of the marble
+                    w=rng.uniform(.18,.42); 
+                    if rng.random()<.86: RB(m,('roof_embrice','brick_medieval','stone_pietraforte')[rng.integers(3)],x,yr+.10,-.5,x+w-.01,yr+.28+rng.uniform(-.03,.05),.20+rng.uniform(-.14,.10),rng,.015,tint=rng.uniform(.45,.95),skip='k',drop=.09)
+                    x+=w
+            else: m.box('stone_rubble',0,yr+.12,-1.5,s,yt,-.35,skip='kb',tint=(1.02,.93,.82)); m.box('brick_medieval',-.1,yr+.12,-1.5,1.4,yt,.10,skip='kb'); m.box('brick_medieval',s-1.4,yr+.12,-1.5,s+.1,yt,.10,skip='kb')
 # ------------------------------------------------------------------------------------------------------ tribunes
 def octa(cx,cz,ap,ang,sides): pass
 YC=23.4; YR=28.6; YT=34.3     # chapel wall top, wall behind the chapel roof, tribune half-dome springing
@@ -458,6 +416,8 @@ def niche(m,x,y,z,w,h):
         m.box(WM,-w/2-.35,-.35,0,w/2+.35,0,.75); a=pointed(0,h*.1,w,h*.82,1,8)
         g=Polygon([(-w/2-.28,h*.68),(w/2+.28,h*.68),(0,h*1.38)]).difference(a); m.extrude(WM,g,.0,.6,smooth=False); m.poly(GM,a.intersection(sbox(-9,0,9,h*.68)),.02)
         with m.push(T(0,h*1.36,.35)): m.lathe(WM,[(.06,0),(.14,.18),(0,.42)],6)
+def build_t(m):
+    y0=YC+18.0-1.2; drum(m,y0,SP); T_,rt=dome(m); lantern(m,T_,rt)
 def build(m):
     y0=YC+18.0-1.2
     body(m);

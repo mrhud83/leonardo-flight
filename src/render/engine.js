@@ -14,10 +14,10 @@ import * as G from './post.js';
 
 export const QUALITY = {
   low:    { mp: 1.3, dpr: 1.5, scale: 1.0, min: 0.6, msaa: 4, taa: false, ao: false, taps: 4, pcss: false, dof: 0, blur: 6, wide: 1.0, mips: 5, dyn: true },
-  medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.6, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 8, nearOnly: true, blur: 8, wide: 1.05, mips: 6, dyn: true },
-  high:   { mp: 5.6, dpr: 2, scale: 1.0, min: 0.6, msaa: 2, taa: true, ao: true, taps: 7, pcss: true, dof: 16, blur: 12, wide: 1.2, mips: 6, dyn: true },
-  ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.6, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 28, blur: 16, wide: 1.35, mips: 7, dyn: true },
-  cine:   { mp: 40, dpr: 2, scale: 1.0, min: 1, msaa: 4, taa: true, ao: true, taps: 16, pcss: true, dof: 48, blur: 16, wide: 1.7, mips: 8, dyn: false, film: true, bounce: 24, gi: 160 },
+  medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.6, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 20, nearOnly: true, blur: 8, wide: 1.05, mips: 6, dyn: true },
+  high:   { mp: 5.6, dpr: 2, scale: 1.0, min: 0.6, msaa: 2, taa: true, ao: true, taps: 7, pcss: true, dof: 36, blur: 12, wide: 1.2, mips: 6, dyn: true },
+  ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.6, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 44, blur: 16, wide: 1.35, mips: 7, dyn: true },
+  cine:   { mp: 40, dpr: 2, scale: 1.0, min: 1, msaa: 4, taa: true, ao: true, taps: 16, pcss: true, dof: 56, blur: 16, wide: 1.7, mips: 8, dyn: false, film: true, bounce: 24, gi: 160 },
 };
 const FAR = 60000, V2 = THREE.Vector2, V3 = THREE.Vector3, V4 = THREE.Vector4, M4 = THREE.Matrix4;
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -59,7 +59,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   const P = {
     uDepth: u(null), uDepthP: u(new V4(near, FAR, reversed ? 1 : 2, 0)), uLensO: u(lensO), uLensB: u(lensB), uCur: u(null), uCurSize: u(new V4()), uOutSize: u(new V4()), uJit: u(new V2()), uEx: u(0.1), uAO: u(null), uAOk: u(0), uSharpK: u(3.2),
     uHist: u(null), uReproj: u(new M4()), uReprojM: u(new M4()), uKeep: u(0), uFrameJit: shared.uFrameJit, uDof: u(new V4(10, 0, 1, 12)), uBlur: u(new V2(0, 40)), uMotion: u(null), uTile: u(null), uVel: u(null), uBounce: u(null), uHalo: u(0), uHaloTex: u(null), uCamWorld: u(new M4()), uTex: u(null), uTexel: u(new V2()), uFirst: u(0), uPrev: u(null), uMix: u(new V4(0.5, 1, 1, 0)), uRad: u(1.6),
-    uPrevE: u(null), uExpo: u(null), uMeter: u(new V4(1, 0, 0, 0)), uRate: u(new V2(1, 1)), uBloom: u(null), uFilm: u(new V4(0.03, 0.02, 0.25, 1)), uGrade: u(new V4(1.50, 1.12, 0.41, 1.02)), uWB: u(new V3(1, 1, 1)), uManual: u(new V4()), uSeed: u(0), uSharp: u(0.25), uShadeTint: u(new V3(0.985, 1.0, 1.02)), uFade: u(1), uShake: u(new V4()),
+    uPrevE: u(null), uExpo: u(null), uMeter: u(new V4(1, 0, 0, 0)), uRate: u(new V2(1, 1)), uBloom: u(null), uFilm: u(new V4(0.03, 0.02, 0.25, 1)), uGrade: u(new V4(1.50, 1.0, 0.41, 1.02)), uWB: u(new V3(1, 1, 1)), uManual: u(new V4()), uSeed: u(0), uSharp: u(0.25), uShadeTint: u(new V3(1, 1, 1)), uShadeSat: u(0.6), uFade: u(1), uShake: u(new V4()),
     uSum: u(null), uK: u(new V2(1, 0)),
   };
   E.post = P;
@@ -246,7 +246,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
 
   // ---- from linear light to a picture. target null = the canvas
   function develop(src, dt, target) {
-    const F = film, flat = !!F?.flat, s = E.sky, p = s.preset, noBloom = q.bloom === false, bl = noBloom ? 0 : F ? (F.bloom ?? (flat ? 0 : 0.35)) * 0.11 : wide ? 0.045 : 0.032;
+    const F = film, flat = !!F?.flat, s = E.sky, p = s.preset, noBloom = q.bloom === false, bl = noBloom ? 0 : F ? (F.bloom ?? (flat ? 0 : 0.35)) * 0.04 : wide ? 0.016 : 0.012;
     timed('bloom', () => {
       if (bl <= 0 && (noBloom || F?.exposureEV !== undefined)) return;
       const nom = E.nominalExposure(); let from = src; for (let i = 0; i < T.bloom.length; i++) { P.uTex.value = from.texture; P.uTexel.value.set(1 / from.width, 1 / from.height); P.uFirst.value = i === 0 ? 260 / nom : 0; runPass(renderer, mDown, T.bloom[i]); from = T.bloom[i]; }
@@ -261,7 +261,8 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     finish();
     function finish() {
     const con = 1.50 * (p.con ?? 1); P.uGrade.value.x = con; P.uGrade.value.z = 0.41 * Math.pow(0.3, con - 1.50);      // hard sun, hard film: the curve turns about the middle of the picture
-    const w = kelvin(p.wb), d = kelvin(6500), g = w.map((x, i) => d[i] / x), l = 0.2126 * g[0] + 0.7152 * (g[1] *= p.tint ?? 1) + 0.0722 * g[2]; if (flat) { const t = p.tint ?? 1, n = 0.2848 + 0.7152 * t; P.uWB.value.set(1 / n, t / n, 1 / n); } else P.uWB.value.set(g[0] / l, g[1] / l, g[2] / l);      // the grade that follows does the rest
+    const w = kelvin(p.wb), d = kelvin(6500), g = w.map((x, i) => d[i] / x), l = 0.2126 * g[0] + 0.7152 * (g[1] *= p.tint ?? 1) + 0.0722 * (g[2] *= p.blue ?? 1); P.uWB.value.set(g[0] / l, g[1] / l, g[2] / l);      // the camera's white balance, for the flat recording too
+    const toe = p.toe ?? 0; P.uShadeTint.value.set(1 + 0.05 * toe, 1, 1 - 0.17 * toe); P.uGrade.value.y = p.sat ?? 1; P.uShadeSat.value = p.shade ?? 0.6;
     P.uFilm.value.set(bl, F ? (F.grain ?? 0) * 0.06 : 0.013, F ? F.vignette ?? 0.18 : wide ? 0.30 : 0.18, F ? (F.lens === 'gopro' ? 1 : 0.25) : wide ? 1.0 : 0.3); P.uManual.value.y = flat ? 1 : 0; P.uManual.value.z = target ? 1 : 0;
     P.uSharp.value = flat ? 0 : q.taa ? 0.6 : 0.25; P.uSeed.value = still || F ? (E.frame % 97) / 97 : (E.frame * 0.618034) % 1; P.uFade.value = E.fade; if (F) P.uSeed.value = ((E.shotFrame ?? 0) * 0.618034) % 1;
     P.uShake.value.set(wide && !F ? E.vibration.x / outW : 0, wide && !F ? E.vibration.y / outH : 0, E.vibrationHz * 0.02 * 6.283, E.time * E.vibrationHz * 6.283);
@@ -275,13 +276,13 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     if (!outW) E.resize(); if (!T.sum) { const o = { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }; T.sum = [makeRT(outW, outH, o), makeRT(outW, outH, o)]; T.avg = makeRT(outW, outH, { type: floatLinear ? THREE.FloatType : THREE.HalfFloatType }); T.read = makeRT(outW, outH, o); }
     accum = { n: 0, i: 0, samples }; E.shotFrame = (E.shotFrame ?? -1) + 1;
   };
-  E.accumAdd = () => { if (!accum) throw new Error('accumBegin first'); const t = T.sum[1 - accum.i]; P.uTex.value = T.out.texture; P.uSum.value = T.sum[accum.i].texture; P.uK.value.set(1, accum.n ? 1 : 0); runPass(renderer, mAdd, t); accum.i = 1 - accum.i; accum.n++; renderer.setRenderTarget(null); };
+  E.accumAdd = () => { if (!accum) throw new Error('accumBegin first'); const t = T.sum[1 - accum.i]; P.uTex.value = T.out.texture; P.uSum.value = T.sum[accum.i].texture; P.uK.value.set(E.nominalExposure() * Math.pow(2, (film?.exposureEV ?? 0) + E.sky.preset.ev), accum.n ? 1 : 0); runPass(renderer, mAdd, t); accum.i = 1 - accum.i; accum.n++; renderer.setRenderTarget(null); };
   async function pixels(src, dt) {
     develop(src, dt, T.read); const w = outW, h = outH, f = new Float32Array(w * h * 4); await renderer.readRenderTargetPixelsAsync(T.read, 0, 0, w, h, f);
     const data = new Uint16Array(w * h * 4); for (let i = 0; i < f.length; i++) { const x = f[i]; data[i] = x <= 0 ? 0 : x >= 1 ? 65535 : x * 65535 + 0.5; } return { data, width: w, height: h };
   }
   // -> { data: Uint16Array RGBA, width, height }, top-left first. flat: ACEScct curve on linear sRGB primaries, exposure applied
-  E.accumRead = async () => { if (!accum || !accum.n) throw new Error('nothing accumulated'); const n = accum.n; P.uTex.value = T.sum[accum.i].texture; P.uK.value.set(1 / n, 0); runPass(renderer, mAdd, T.avg); accum = null; keep = false; const r = await pixels(T.avg, 0); develop(T.avg, 0, null); renderer.setRenderTarget(null); return r; };
+  E.accumRead = async () => { if (!accum || !accum.n) throw new Error('nothing accumulated'); P.uTex.value = T.sum[accum.i].texture; P.uK.value.set(-1, 0); runPass(renderer, mAdd, T.avg); accum = null; keep = false; const r = await pixels(T.avg, 0); develop(T.avg, 0, null); renderer.setRenderTarget(null); return r; };
   E.readFrame = async () => { if (!T.read) T.read = makeRT(outW, outH, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); return pixels(T.out, 0); };
 
   // what the meter reads now: {exposure, average, peak} (slow, for checks)

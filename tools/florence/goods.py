@@ -193,7 +193,7 @@ def mule(v):
     def f(m):
         rng=R_(980+v); ox(m,v%3,mule=True); blanket=[MADDER,WOOL[1],WOOL[2],WOAD][v%4]; a=np.linspace(-1,1,17 if m.near else 5); zs=np.linspace(-.52,.30,8 if m.near else 3)
         def top(w): G=np.array([np.c_[(.29+w)*np.sin(b_:=a*1.95)*np.where(abs(a)>.75,1.04,1),1.12+(.29+w)*np.cos(b_)-.10*np.maximum(0,abs(a)-.7)+.008*np.sin(a*19+z*7),np.full(len(a),z)+.02*np.sin(a*5)] for z in zs]); return G
-        m.grid(CL,top(.018),tint=np.array(blanket)*1.05,flip=True); m.grid(GR,top(.05)[2:6 if m.near else 9,4:13 if m.near else 9],tint=(1.0,.85,.68),flip=True)
+        m.grid(CL,top(.018),tint=np.array(blanket)*1.05,flip=True); m.grid(GR,(top(.05)[2:6,4:13] if m.near else top(.05)[:,1:4]),tint=(1.0,.85,.68),flip=True)
         for z in(-.36,.12): m.tube(GR,[(-.20,1.36,z),(0,1.60,z),(.20,1.36,z)],.022,5,tint=(1.05,.9,.7))
         m.tube('rope',[(.30*np.sin(b_)*1.05,1.10+.33*np.cos(b_),-.12) for b_ in np.linspace(0,2*pi,19)],.014,5)
         for s in(-1,1):

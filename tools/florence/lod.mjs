@@ -74,11 +74,12 @@ function dot(kind, names) {
   if (kind === 'p_porter') lathe(wd, [[0, 1.66], [.31, 1.88], [0, 2.12]], [.62, .55, .42], 0, 0, .8); if (kind === 'p_basket') lathe(wd, [[0, 1.76], [.28, 1.95], [0, 2.0]], [.55, .42, .28], 0, 0, 1);
   return { n: P.length / 3, P: Float32Array.from(P), A: Float32Array.from(A), I: Uint32Array.from(I), err: 0.1 };
 }
-const KITMID = { curtain: [900, .04], wtower: [2400, .05], wgate: [4500, .06], wcorner: [9000, .05], tiratoio: [4500, .06], beccherie: [1800, .05] }, KITFAR = { tiratoio: 700, scaffold: 420, crane: 420, cart: 260, mule: 170, barrels: 90, dovizia: 420, shrine: 60, boat: 240, boat_sand: 280, washline: 60, tenter: 60, well: 90, vat: 120, steps: 110, raft: 60, boat_up: 220, dryline: 64, rack: 60, curtain: 46, wgate: 1200, wcorner: 1500 };
+const KITMID = { curtain: [900, .04], wtower: [2400, .05], wgate: [4500, .06], wcorner: [9000, .05], tiratoio: [4500, .06], beccherie: [1800, .05] }, KITFAR = { tiratoio: 700, scaffold: 420, crane: 420, cart: 260, mule: 170, barrels: 90, dovizia: 420, shrine: 60, boat: 240, boat_sand: 280, washline: 60, tenter: 60, well: 90, vat: 120, steps: 110, raft: 60, boat_up: 220, dryline: 64, rack: 60, curtain: 46, wgate: 1200, wcorner: 1500, stall: 300, stall_big: 360, wood: 90 },
+  KITNEAR = { stall: 2600, stall_big: 3200, cart: 3200, mule: 1500, barrels: 900, wood: 1300, boat: 1800, boat_sand: 1500, boat_up: 1600 };      // live play; films take the glb itself close to the lens
 function kit(names) {
   const J = JSON.parse(fs.readFileSync(DIR + 'kit/kit.json')), out = {}, say = [];
   for (const k of Object.keys(J)) {
-    if (k === 'pigeon' || k === 'swift') continue; const near = join(readGlb(`${DIR}kit/${k}.glb`), names); out[k] = pack(near); const far = join(readGlb(`${DIR}kit/${k}_far.glb`), names), f = KITFAR[k] && far.I.length / 3 > KITFAR[k] ? reduce(far, names, KITFAR[k], .05, { weightN: .2 }) : far; out[k + '_far'] = pack(f);
+    if (k === 'pigeon' || k === 'swift') continue; const kind = k.replace(/\d$/, ''), full = join(readGlb(`${DIR}kit/${k}.glb`), names), near = KITNEAR[kind] && full.I.length / 3 > KITNEAR[kind] ? reduce(full, names, KITNEAR[kind], .03, { weightN: .25 }) : full; out[k] = pack(near); const far = join(readGlb(`${DIR}kit/${k}_far.glb`), names), f = KITFAR[kind] && far.I.length / 3 > KITFAR[kind] ? reduce(far, names, KITFAR[kind], .05, { weightN: .2 }) : far; out[k + '_far'] = pack(f);
     if (KITMID[k]) out[k + '_mid'] = pack(reduce(near, names, KITMID[k][0], KITMID[k][1], { weightN: .25 })); if (k.startsWith('p_')) out[k + '_dot'] = pack(dot(k, names)); say.push(`${k} ${near.I.length / 3}/${out[k + '_mid'] ? out[k + '_mid'].head.i / 3 + '/' : ''}${f.I.length / 3}${out[k + '_dot'] ? '/' + out[k + '_dot'].head.i / 3 : ''}`);
   }
   console.log(say.join('  ')); console.log('kit.bin', (writeSet(DIR + 'kit.bin', out) / 1e6).toFixed(2), 'MB');

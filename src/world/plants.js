@@ -4,6 +4,7 @@
 // rows: Float32Array of [x, y, z, scale, turn, species], one call per ground square; every call is one culled batch.
 import * as THREE from 'three';
 import { surfGLSL } from './materials/surf.glsl.js';
+import { createMeadow } from './materials/meadow.js';
 
 // mesh radius in metres, most trees drawn as meshes, radius of far trees that cast shadows
 const Q = { low: [0, 0, 0], medium: [60, 110, 350], high: [110, 240, 900], ultra: [220, 900, 1800], cine: [520, 9000, 5000] };
@@ -39,7 +40,8 @@ const LEAF_FRAG = /* glsl */`
 #include <nib_pars>
 in vec3 vP; in vec3 vN; in vec2 vT; in vec3 vC; in float vK; in float vY; flat in float vS; flat in float vR; in float vD; layout(location=0) out vec4 outColor; uniform sampler2D tTwig; uniform sampler2D tTwigN;
 ${CALM}
-void main(){ if(NIB_NOISE>=vK) discard; vec2 g=vec2(dFdx(vT.x),dFdy(vT.x)); float lod=max(length(dFdx(vT)),length(dFdy(vT)))*1024.0; vec4 a=texture(tTwig,vT); float cut=mix(0.42,0.36,clamp(log2(max(lod,1.0))*0.33,0.0,1.0)); if(a.a<cut) discard;
+void main(){ if(NIB_NOISE>=vK) discard; vec2 g=vec2(dFdx(vT.x),dFdy(vT.x)); float lod=max(length(dFdx(vT)),length(dFdy(vT)))*2048.0; vec4 a=texture(tTwig,vT); float cut=mix(0.42,0.10+0.80*fract(NIB_NOISE*5.17+vR+vT.x*3.0),smoothstep(0.8,3.0,log2(max(lod,1.0))));      // leaves smaller than a pixel let part of the light through, they do not close to a sheet
+  if(a.a<cut) discard;
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP), F=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(F,V)<0.0) F=-F; vec3 q=texture(tTwigN,vT).xyz*2.0-1.0;
   vec3 dp1=dFdx(vP), dp2=dFdy(vP); vec2 du1=dFdx(vT), du2=dFdy(vT); float det=du1.x*du2.y-du2.x*du1.y; vec3 T=normalize((dp1*du2.y-dp2*du1.y)*(det<0.0?-1.0:1.0)+1e-9), B=normalize((dp2*du1.x-dp1*du2.x)*(det<0.0?-1.0:1.0)+1e-9);
   Surface s=nibSurface(vP,N,cameraPosition); vec3 L=normalize(F*max(q.z,0.3)+T*q.x-B*q.y); s.N=normalize(N*1.05+L*0.75); s.Ng=N;                      // crown shape first, single leaves second
@@ -137,12 +139,14 @@ export function createPlants({ engine, mats = null, base = './', quality = engin
   }
   const eye = new THREE.Vector3();
   P.update = (camera, dt = 0) => {
-    clock += dt; U.uGale.value.w = clock; camera.getWorldPosition(eye); U.uEye.value.copy(eye); const jump = scan.distanceTo(eye) > 60; if (meshes && (dirty || scan.distanceTo(eye) > 6)) { gather(eye); scan.copy(eye); }
+    clock += dt; U.uGale.value.w = clock; camera.getWorldPosition(eye); U.uEye.value.copy(eye); P.grass?.update(eye, quality === 'cine' || !dt); const jump = scan.distanceTo(eye) > 60; if (meshes && (dirty || scan.distanceTo(eye) > 6)) { gather(eye); scan.copy(eye); }
     if (meshes) { const now = U.uNear.value; if (goal < now) U.uNear.value = Math.max(goal, jump || quality === 'cine' ? goal : now - Math.max(40 * dt, 0)); else U.uNear.value = jump || dirty || quality === 'cine' || !dt ? goal : Math.min(goal, now + 12 * dt); if (goal < now - 12) U.uNear.value = goal; P.stats.radius = U.uNear.value; }
     for (const C of blocks.values()) { if (C.stale > 0 && (--C.stale === 0 || !dt)) { C.stale = 0; pack(C); } if (!C.mesh) continue; const whole = C.box.distanceToPoint(eye) > Math.max(3500, SH); C.mesh.visible = whole;
       for (const G of C.blocks) { const d = G.box.distanceToPoint(eye), one = !whole && d > 250; G.mesh.visible = one; G.mesh.castShadow = one && SH > 0 && d < SH; for (const b of G.list) { b.mesh.visible = !whole && !one; b.mesh.castShadow = b.mesh.visible && SH > 0 && b.box.distanceToPoint(eye) < SH; } } } dirty = false;
   };
+  // standing grass and herbs round the camera. groundAt: height of the ground as drawn (terraces included), classAt: class of the ground
+  P.meadow = ({ groundAt, classAt }) => { P.grass = createMeadow({ engine, uniforms: U, base, quality, heightAt: groundAt, classAt }); group.add(P.grass.group); return P.grass.ready; };
   P.setTime = (t) => { clock = t; U.uGale.value.w = t; }; P.setWind = (x, z, gust = 0) => U.uGale.value.set(x, z, gust, clock);
-  P.dispose = () => { for (const C of blocks.values()) drop(C); blocks.clear(); batches.length = 0; meshes?.forEach((M) => M?.parts.forEach((m) => m.geometry.dispose())); for (const k of ['tTwig', 'tTwigN', 'tFar', 'tFarN']) U[k].value.dispose(); [leaf, far, bark].forEach((m) => { if (m) { m.userData.depthMaterial.dispose(); m.dispose(); } }); };
+  P.dispose = () => { P.grass?.dispose(); for (const C of blocks.values()) drop(C); blocks.clear(); batches.length = 0; meshes?.forEach((M) => M?.parts.forEach((m) => m.geometry.dispose())); for (const k of ['tTwig', 'tTwigN', 'tFar', 'tFarN']) U[k].value.dispose(); [leaf, far, bark].forEach((m) => { if (m) { m.userData.depthMaterial.dispose(); m.dispose(); } }); };
   return P;
 }

@@ -58,8 +58,8 @@ vec3 nibAirTr = vec3(1.0);         // set by nibAerial: the share of the surface
 // the two layers near the ground: basin haze, then mist
 float nibVN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(nibHash(i), nibHash(i + vec2(1.0, 0.0)), f.x), mix(nibHash(i + vec2(0.0, 1.0)), nibHash(i + 1.0), f.x), f.y); }
 vec3 nibLowAir(vec3 col, float y0, float y1, float l, vec3 v, vec2 at){
-  float mu = dot(v, uKeyDir), yl = min(y0, y1);
-  if (uBasin.x > 0.0) { vec3 sunE = uKeyE * nibSunLow(max(yl, uBasin.y) + 0.35 * uBasin.z), t = exp(-l * uBasin.x * NIB_ANG * nibSlab(y0 - uBasin.y, y1 - uBasin.y, uBasin.z)); nibAirTr *= t; col = col * t + (uMistCol + sunE * (0.86 * nibHG(mu, 0.74) + 0.012)) * 0.93 * (1.0 - t); }
+  float mu = dot(v, uKeyDir), yl = min(y0, y1), lb = l * l / (l + 700.0);      // the valley's haze gathers in the distance; houses near by keep their blacks
+  if (uBasin.x > 0.0) { vec3 sunE = uKeyE * nibSunLow(max(yl, uBasin.y) + 0.35 * uBasin.z), t = exp(-lb * uBasin.x * NIB_ANG * nibSlab(y0 - uBasin.y, y1 - uBasin.y, uBasin.z)); nibAirTr *= t; col = col * t + (uMistCol + sunE * (0.86 * nibHG(mu, 0.74) + 0.012)) * 0.93 * (1.0 - t); }
   if (uMist.x > 0.0) { vec3 sunM = uKeyE * nibSunLow(max(yl, uMist.y) + 0.4 * uMist.z); float bank = 0.25 + 1.9 * smoothstep(0.25, 0.8, nibVN(at * 0.0021) * 0.65 + nibVN(at.yx * 0.0062 + 7.0) * 0.35);      // it lies in banks
     float t = exp(-l * uMist.x * bank * nibSlab(y0 - uMist.y, y1 - uMist.y, uMist.z)); col = mix((uMistCol + sunM * (nibHG(mu, 0.70) * uMist.w + 0.02)) * 0.98, col, t); }
   return col;
@@ -287,7 +287,7 @@ vec3 nibShade(Surface s, out float ambientShare){
     amb += far * (s.trans / NIB_PI) * aoc; }
   // sunlit walls and paving opposite throw their warm light into closed-in places: strongest on walls that face away from the sun and on undersides
   vec2 Lh = uKeyDir.xz / max(length(uKeyDir.xz), 1e-3); float opp = nibSat(-dot(s.N.xz, Lh)) * length(uKeyDir.xz) * 0.55 + nibSat(0.35 - 0.65 * s.N.y) * max(uKeyDir.y, 0.0) * 0.5;
-  opp *= 1.0 - known;
+  opp *= 0.4 * (1.0 - known);
 #ifdef NIB_MACHINE
   opp *= 0.15;                                                                                       // up in the air no wall stands opposite; the light from below is in the sky's own map
 #endif

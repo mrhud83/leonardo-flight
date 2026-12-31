@@ -178,6 +178,8 @@ class Mesh:
         ref=np.array([0,1.,0]) if abs(d[:,1]).mean()<0.8 and abs(d[:,1]).max()<.98 else np.eye(3)[int(np.argmin(abs(d).max(0)))]; u=np.cross(d,ref); u/=np.maximum(np.linalg.norm(u,axis=1),1e-9)[:,None]; w=np.cross(d,u)
         th=np.linspace(0,2*pi,seg+1); r=np.broadcast_to(r,(len(pts),)); 
         G=pts[:,None]+r[:,None,None]*(u[:,None]*np.cos(th)[None,:,None]+w[:,None]*np.sin(th)[None,:,None]); s.grid(mat,G,tint=tint)
+        if caps:
+            for g,fl in((G[0],-1),(G[-1],1)): s.add(mat,g[:-1],[[0,k,k+1][::fl] for k in range(1,seg-1)],tint=tint)
 def area2(c): c=np.asarray(c); x,y=c[:,0],c[:,1]; return 0.5*np.sum(x*np.roll(y,-1)-np.roll(x,-1)*y)
 def tri(q):
     import mapbox_earcut as E
@@ -672,7 +674,7 @@ def weather(D,strength=1.0,base=0.0):
         runs=vnoise(P*[1,.07,1],1.6,11)*.65+vnoise(P*[1,.05,1],.55,12)*.35; runs=np.clip((runs-.45)*2.2,0,1)*(1-up)
         if k.startswith('marble') : grime=grime*1.35+up*.32+runs*.20*strength; warm=np.array([1.0,.95,.86]); C=C*np.array([.90,.885,.85])
         elif k.startswith(('stone','brick','wall')): grime=grime+up*.1+runs*.14*strength; warm=np.array([1.,.97,.92])
-        elif k.startswith('roof'): grime=grime*.8; v=1+(big-.5)*.34*strength; warm=np.array([1.,.96,.9]); foot=foot*0
+        elif k.startswith(('roof','tile_flat')): grime=grime*.8; v=1+(big-.5)*.34*strength; warm=np.array([1.,.96,.9]); foot=foot*0
         else: grime=grime*.4; warm=np.ones(3); foot=foot*0
         g=(v*(1-np.clip(grime,0,.8))*(1-foot))[:,None]; mix=np.clip(grime+foot,0,1)[:,None]; a[3]=np.clip(C*g*(1-mix+mix*warm),0,2)
     return D

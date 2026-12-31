@@ -1,7 +1,8 @@
 // The sky's brightness in every direction, the sun and the low air for each time of day, read from the running renderer, so that baked and live light agree.
-// usage: PLAYWRIGHT=... node tools/light/sky.mjs <out dir> [url of dev-render.html]
-import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
-const [out = '/tmp/light', url = 'http://localhost:8101/dev-render.html'] = process.argv.slice(2), pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
+// usage: PLAYWRIGHT=<path of the playwright package> node tools/light/sky.mjs <out dir> [url of dev-render.html]     without url it serves the project itself
+import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+let [out = '/tmp/light', url] = process.argv.slice(2), srv = null; const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
+if (!url) { const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm' }; srv = http.createServer((q, r) => { const f = path.join(root, path.normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname))); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': types[path.extname(f)] ?? 'application/octet-stream' }); r.end(d); }); }); await new Promise((k) => srv.listen(0, '127.0.0.1', k)); url = `http://127.0.0.1:${srv.address().port}/dev-render.html`; }
 const mac = process.platform === 'darwin', b = await pw.chromium.launch(mac ? { channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : { headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
   const p = await b.newPage({ viewport: { width: 320, height: 180 } }); p.setDefaultTimeout(0); p.on('pageerror', (e) => console.log('page error', e.message)); await p.goto(url + '?view=chase&q=high'); await p.waitForFunction(() => window.__ready);
@@ -15,4 +16,4 @@ try {
   for (const [n, s] of L) { const a = Buffer.alloc(68); a.write(n, 0, 'latin1'); [...s.dir, ...s.key, ...s.basin, ...s.mist, 0].forEach((v, i) => a.writeFloatLE(v, 16 + i * 4)); parts.push(a, Buffer.from(Float32Array.from(s.rgb).buffer));
     let e = [0, 0, 0]; for (let j = r.H / 2; j < r.H; j++) for (let i = 0; i < r.W; i++) { const el = ((j + .5) / r.H - .5) * Math.PI, w = Math.cos(el) * Math.sin(el) * (Math.PI / r.H) * (2 * Math.PI / r.W); for (let k = 0; k < 3; k++) e[k] += s.rgb[(j * r.W + i) * 3 + k] * w; } console.log(n, 'sun', s.dir.map((v) => v.toFixed(2)).join(' '), 'power', s.key.map((v) => v.toFixed(2)).join(' '), 'sky on flat ground', e.map((v) => v.toFixed(3)).join(' '), 'live formula', s.up.map((v) => v.toFixed(3)).join(' ')); }
   fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'sky.bin'), Buffer.concat(parts));
-} finally { await b.close(); }
+} finally { await b.close(); srv?.close(); srv?.closeAllConnections?.(); }
