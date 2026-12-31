@@ -25,7 +25,8 @@ export function createPilot({ T, trim, state, env, M, heightAt, hit }) {
     s.side += (clamp(side, -1, 1) - s.side) * (1 - exp(-dt / 0.35)); s.danger += (max(need, wall) - s.danger) * (1 - exp(-dt / 0.35)); s.up += (max(need, wall * 0.8) - s.up) * (1 - exp(-dt / 0.6));
   }
 
-  function update(dt, i) {
+  function update(dt, i, front = null) {
+    s.ride = front?.hold ?? 0; s.lean = front?.lean ?? 0;             // a front at the edge of the city: the pilot gives way and swings round with it
     const k = 1 - exp(-dt / 0.08); s.roll += (clamp(i.roll || 0, -1, 1) - s.roll) * k; s.pitch += (clamp(i.pitch || 0, -1, 1) - s.pitch) * k; s.yaw += (clamp(i.yaw || 0, -1, 1) - s.yaw) * k; look(dt);
     const want = clamp(+(i.flap || 0), 0, 1), hard = want > 0 ? clamp(+(i.hard || 0), 0, 1) : 0; c.flap = want > 0.05 ? 1 : 0;
     // stamina: hard work tires the pilot over ~25 s, steady beating does not
@@ -39,7 +40,7 @@ export function createPilot({ T, trim, state, env, M, heightAt, hit }) {
     const a = opts.stability, V = max(5, state.airspeed), bank = Math.atan2(-R[3], R[4]), pitch = Math.asin(clamp(-R[5], -1, 1)), rollRate = -om[2], pitchRate = om[0], yawRate = -om[1];
     let l = 0, lat = s.roll, fore = -s.pitch, ty = s.yaw;                       // raw: stick straight to the cradle and ropes
     if (a > 0) {
-      const roll = clamp(s.roll + s.side * 1.2 * opts.avoid, -1, 1), qf = clamp((trim.V / V) ** 2, 0.35, 1.6);
+      const roll = clamp(mix(s.roll, s.lean / opts.maxBank, s.ride || 0) + s.side * 1.2 * opts.avoid, -1, 1), qf = clamp((trim.V / V) ** 2, 0.35, 1.6);
       s.bankT += clamp(roll * opts.maxBank - s.bankT, -h * 4, h * 4); const eb = clamp(s.bankT - bank, -1, 1); s.iR = clamp(s.iR + h * eb * 0.7 * ss(0.3, 0.08, abs(eb)), -0.4, 0.4);
       l = clamp((3.0 * eb - 0.9 * rollRate + s.iR) * qf, -1, 1);
       // pitch: hold an attitude; the stick trades it for speed; slow flight and stall lower the nose by themselves

@@ -25,6 +25,8 @@ export const FLORENCE = {
     { x: 3810, z: -3040, w: 3.8, r: 105 }, { x: 4060, z: -2960, w: 3.2, r: 85 }, { x: 3390, z: -2760, w: 3.6, r: 115 }, { x: 2830, z: -2300, w: 3.6, r: 120 }, { x: 2200, z: -1760, w: 3.6, r: 125 }, { x: 1590, z: -1260, w: 3.6, r: 125 }, { x: 980, z: -760, w: 3.4, r: 120 },
     { x: 470, z: -190, w: 2.6, r: 85 }, { x: -480, z: -60, w: 2.6, r: 85 }, { x: 120, z: 520, w: 2.4, r: 75 }, { x: 620, z: 420, w: 2.4, r: 80 }
   ],
+  // free flight: the city with its walls, gates and first fields, and the way in from Monte Ceceri. Beyond, a gust turns you round (edge.js)
+  bounds: { rounds: [[0, 150, 2350, 2150]], roads: [[0, 0, 3850, -3150, 850]] },
   obstacles: [ // x, z, radius, height above ground: dome, bell tower, tower of the Signoria
     { x: 77, z: -2, r: 27, h: 116 }, { x: -24, z: 28, r: 8, h: 85 }, { x: 8, z: 400, r: 6, h: 93 }
   ]
@@ -92,7 +94,7 @@ export function createWind({ heightAt = () => 0, surfaceAt = null, sun = null, s
     for (let i = 0; i < NM; i++) { const m = K[i], q = cos(m[0] * px + m[1] * y + m[2] * pz + m[6] + m[7] * t); a += m[3] * q; b += m[4] * q; c += m[5] * q; }
     out.x = u + a * sg; out.y = v + b * sg; out.z = w + c * sg; return out;
   }
-  windField.setSun = setSun; windField.setWind = setWind; windField.tuning = T; windField.thermals = named; windField.core = core; windField.gustAt = gustAt; windField.obstacles = obs; windField.breeze = (h = 15) => { const U = T.speed * clamp(log((h + T.roughness) / T.roughness) / log((100 + T.roughness) / T.roughness), 0, 1.35); return [dirX * U, dirZ * U]; };      // mean wind x, z at a height above ground: what smoke, trees, cloth and water should follow
+  windField.setSun = setSun; windField.setWind = setWind; windField.tuning = T; windField.thermals = named; windField.core = core; windField.gustAt = gustAt; windField.obstacles = obs; windField.bounds = preset.bounds ?? null; windField.breeze = (h = 15) => { const U = T.speed * clamp(log((h + T.roughness) / T.roughness) / log((100 + T.roughness) / T.roughness), 0, 1.35); return [dirX * U, dirZ * U]; };      // mean wind x, z at a height above ground: what smoke, trees, cloth and water should follow
   windField.reset = () => { src.clear(); for (const q of named) q.y = undefined; for (const o of obs) o.y0 = null; };
   return windField;
 }

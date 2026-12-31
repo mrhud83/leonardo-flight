@@ -11,11 +11,11 @@ export default {
     keys: [[0, -3.9, .9, -2.2, 18, 0, .1, 0], [6, -3.7, .8, -2, 20, 0, .06, 0]],
     tall: { keys: [[0, -3, 1, -2.4, 16, 0, 0, 0], [6, -2.8, .9, -2.2, 17, 0, 0, 0]] } },
   // camera plane over the roofs, falling in behind as it dives
-  dive: { take: 'dive', from: 3, seconds: 9, place: 'florence', time: 'morning', fstop: 8, ev: .7, hand: 1.4, hero: [HERO.duomo, HERO.signoria],
+  dive: { take: 'dive', from: 3, seconds: 9, birds: [[5, 'swift', -1, 10]], place: 'florence', time: 'morning', fstop: 8, ev: .7, hand: 1.4, hero: [HERO.duomo, HERO.signoria],
     keys: [[0, 16, 3, 10, 32, 3, -.2, 0], [4, 7, 4, 17, 28, -4, -.05, .1], [9, -3, 2.2, 13, 24, -6, .1, .1]],
     tall: { keys: [[0, 11, 3, 13, 22, 3, 0, 0], [4, 5, 4, 18, 20, -4, 0, .15], [9, -2, 2.2, 14, 18, -6, 0, .15]] } },
   // the slow heavy climb over Santa Croce at first light: past the beating wings to the dome half a mile away
-  climb: { take: 'climb', from: 2, seconds: 8, place: 'florence', time: 'dawn', fstop: 8, hand: 1.4, hero: [HERO.croce, HERO.duomo],
+  climb: { take: 'climb', from: 2, seconds: 8, birds: [[4.5, 'jackdaw', 1, 14]], place: 'florence', time: 'dawn', fstop: 8, hand: 1.4, hero: [HERO.croce, HERO.duomo],
     keys: [[0, 17, .6, 21, 62, 0, .12, .1], [8, 15, -1.4, 18, 58, 1, .04, .16]],
     tall: { keys: [[0, 15, .6, 19, 60, 0, 0, .12], [8, 13.5, -1.6, 16.5, 56, 1, 0, .18]] } },
   // the owner's terrace picture: Giotto's tower, dome and Palazzo Vecchio in one long-lens frame, the machine crossing in front
@@ -28,7 +28,8 @@ export default {
     tall: { keys: [[0, -263.6, 56.2, 636, 44, 0, 0, 0, -196, 61, 500], [8, -262.8, 56.9, 633, 48, 0, 0, 0, -194, 63, 500]] } },
   // the two views of the flight itself. First: the wooden pilot's own eyes, his hands on the bar, looking ahead, down at his hands (they come into focus, the city goes soft), left, right along the wing, and ahead again
   eyes: { take: 'climb', from: 2, seconds: 24, place: 'florence', time: 'golden', view: 'gopro', hero: [HERO.croce, HERO.duomo],
+    birds: [[2.6, 'dove', 1, 15], [12.6, 'swift', -1, 9], [20.6, 'swallow', 1, 10]],      // [second, kind, side, metres]: who comes past
     look: [[0, 0, 0], [3, 0, 0], [6, 0, -62], [8, 0, -62], [12, 58, -6], [13, 58, -6], [20, -66, -12], [21, -66, -12], [24, -20, -4]] },
   // second: straight behind and overhead, the whole machine under the camera
-  overhead: { take: 'arno', from: 4, seconds: 12, place: 'florence', time: 'golden', view: 'chase', fstop: 8, hero: [HERO.vecchio] },
+  overhead: { take: 'arno', from: 4, seconds: 12, place: 'florence', time: 'golden', view: 'chase', fstop: 8, birds: [[4, 'dove', -1, 16], [9, 'swift', 1, 9]], hero: [HERO.vecchio] },
 };

@@ -76,3 +76,9 @@ Cameras follow exact or time-based smoothing, so they lag no more than at a high
 
 ## Using it
 `createFlight({ rig, heightAt, windField, hit, sunDir })`, `step(dt, input)`, `reset(spawn)`, `setAssist(bool)`, `record()`, `stop()`, `play(take, t)`. Leave `windField` out and one is made from `heightAt`. `windField.core(windField.thermals[i], y)` gives the middle of a thermal, a good place for circling birds.
+
+## The end of the city
+
+`src/flight/edge.js`. Free flight covers the city with its walls and first fields (an ellipse of 2.35 by 2.15 km round the centre) and a broad corridor, 850 m to each side, from Monte Ceceri. Within 340 m of the edge the air grows uneven when you fly outwards. At the edge a front comes: up to 2.3 m/s of headwind-like push towards the city, rising air, and a difference of a few metres a second between the two wing tips. The outer wing lifts, the wood bends, and the pilot leans with it instead of against it until the machine looks at the city again. These numbers are tuned for feel, not measured from weather.
+Whoever keeps flying at the edge meets longer, softer pushes. The live flight switches it on (`edge: true`); recorded takes never need it.
+Test: `node tools/flight/edge.mjs` flies 32 times at the edge with four kinds of pilot (hands off, stubborn, steering against the gust, following the edge). Farthest beyond the edge 192 m; hands off, the turn takes 7 to 8 s, at most 39 degrees of bank, 26 degrees of roll a second, 1.5 g.

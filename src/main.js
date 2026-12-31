@@ -39,7 +39,7 @@ async function build(keep) {
   const world = createWorld({ engine, sky, city: S.city, quality: S.quality, onProgress: progress }), machine = createMachine({ engine, quality: S.quality });
   await Promise.all([world.ready, machine.ready]);
   engine.scene.add(world.group, machine.group);
-  const flight = createFlight({ rig: rig.RIG ?? rig, heightAt: world.surfaceAt ?? world.heightAt, windField: world.windField, hit: world.hit, sunDir: sky.sunDir, city: S.city, tuning: S.quality === 'low' ? { hz: 120 } : {} });
+  const flight = createFlight({ rig: rig.RIG ?? rig, heightAt: world.surfaceAt ?? world.heightAt, windField: world.windField, hit: world.hit, sunDir: sky.sunDir, city: S.city, edge: true, tuning: S.quality === 'low' ? { hz: 120 } : {} });
   flight.reset(from ?? world.spawn); const cams = createCameras({ engine, machine, flight, surfaceAt: world.surfaceAt }); cams.setView(S.view);
   if (flight.setAssist) flight.setAssist($('optAssist').checked);
   G = { city: S.city, engine, sky, world, machine, flight, cams };
@@ -57,7 +57,7 @@ async function fly(keep) {
 function tick(dt) {
   const { engine, sky, world, machine, flight, cams } = G, inp = input.poll(dt);
   flight.step(dt, inp); machine.setPose(flight.state); machine.update(dt); cams.update(dt, inp); sky.update?.(dt, engine.camera); world.update(engine.camera, dt, flight.state); engine.render(dt);
-  const s = flight.state; if (s.fade !== faded) $('fade').style.opacity = faded = s.fade; const g = world.heightAt(s.pos.x, s.pos.z), agl = s.pos.y - Math.max(0, g); audio.update(s, dt, { view: S.view, agl, camera: engine.camera });
+  const s = flight.state; if (s.fade !== faded) $('fade').style.opacity = faded = s.fade; const g = world.heightAt(s.pos.x, s.pos.z), agl = s.pos.y - Math.max(0, g); audio.update(s, dt, { view: S.view, agl, camera: engine.camera, calls: world.calls });
   if (document.body.classList.contains('gauge')) { $('gAlt').textContent = `${Math.round(agl)} m up`; $('gSpd').textContent = `${Math.round(s.airspeed * 3.6)} km/h`; }
 }
 // Film cadence: 24 pictures a second on every screen, each at full resolution. Pictures are due on an even 1/24 s clock and shown at the

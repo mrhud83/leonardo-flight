@@ -34,3 +34,9 @@ three.js r188 (MIT), `vendor/`.
 - The owner's two pictures in `/home/user/data/refs/florence/` and the slides in its `photos/` folder were looked at only. Nothing from them ships.
 - Published reflectance values and what is estimated: `docs/SURFACES.md`, section J.
 - The pilot's hands (`tools/craft/hand`): MakeHuman base mesh, skeleton and weights (CC0, from the MPFB2 data in the `anny` package), posed on the bar and dressed in a glove by our own scripts. The owner's render was the visual reference for pose and look; no geometry of that model was used.
+
+## Birds
+- Models, plumage and movement are original: `src/world/birds.js`, `src/world/birds/`, `tools/birds/paint.py`, `data/florence/birds/`. Every feather is painted by script from the anatomy. No photograph, scan or model was used. Nothing was compared with photographs: Wikimedia Commons refused the downloads (429) and Openverse is blocked by the network settings.
+- Sizes in `species.json` (wing span, length, mass, feather lengths) are typical adult values written from memory and adjusted by eye, not copied from a table. They are estimates.
+- Looked up on the web: swift speeds, span, area and glide ratio (https://cob.silverchair.com/jeb/article-pdf/1265839/717.pdf , https://pmc.ncbi.nlm.nih.gov/articles/PMC2690467 , https://hal-univ-rennes1.archives-ouvertes.fr/hal-01928514/file/Hedrick_et_al_-_J_Exp_Biol-2018.pdf); wing beat formula f = m^3/8 g^1/2 b^-23/24 S^-1/3 rho^-3/8 (https://cob.silverchair.com/jeb/article/150/1/171/5695/Predicting-Wingbeat-Frequency-and-Wavelength-of); cruising beat rates (https://tethys.pnnl.gov/publications/wingbeat-frequency-birds-steady-cruising-flight-new-data-improved-predictions). The other flight numbers in `air.js` (roll rates, loads, most glide ratios) are estimates.
+- Black-headed gull rather than yellow-legged gull on the Arno: judged from its historical range, not from a source of 1505.

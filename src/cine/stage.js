@@ -31,7 +31,7 @@ async function open(name, { tall = false, scale = 1, quality = 'cine', flat = tr
   const shot = SHOTS[name]; if (!shot) throw new Error('no shot called ' + name);
   const S = await build(shot.place, quality), take = S.takes[shot.take] ??= await (await fetch(`data/${shot.place}/takes/${shot.take}.json`)).json();
   const [w, h] = FRAME[tall ? 'tall' : 'wide'].map((v) => Math.round(v * scale / 2) * 2);
-  S.engine.setSize(w, h, 1); S.engine.camera.aspect = w / h; S.sky.setTime(shot.time); S.world.setCine?.({ hero: shot.hero ?? [] });
+  S.engine.setSize(w, h, 1); S.engine.camera.aspect = w / h; S.sky.setTime(shot.time); S.world.setCine?.({ hero: shot.hero ?? [], birds: shot.birds });
   cur = { name, shot, take, w, h, last: null, heading: headings(S.flight, take, shot.from, shot.from + shot.seconds), move: shot.view ? null : createMove(shot, { tall }), film: { sensorMm: 36, fstop: shot.fstop ?? 4, exposureEV: shot.ev ?? 0, lens: shot.lens ?? 'spherical', bloom: .35, grain: 0, flat, ...film } };
   if (shot.view) { S.cams.setView(shot.view, true); S.engine.setFilm({ ...cur.film, fstop: shot.view === 'gopro' ? 0 : cur.film.fstop, lens: shot.view === 'gopro' ? 'gopro' : cur.film.lens }); }
   await settle(0); return { w, h, seconds: shot.seconds / (shot.pace ?? 1) };
@@ -54,7 +54,17 @@ function draw(t) {
   sky.update?.(dt, engine.camera); world.update(engine.camera, dt, s); engine.render(dt);
 }
 // run up to the first frame so the air, cloth and light have a past, and let everything in view finish loading
-async function settle(t) { cur.last = null; engineReset(); draw(t); await set.world.settled?.(); cur.last = null; for (let i = 24; i >= 0; i--) draw(t - i / 24); engineReset(); }
+async function settle(t) { cur.last = null; engineReset(); draw(t); await set.world.settled?.(); worldClock(t - 1); birdsUpTo(t - 1); cur.last = null; for (let i = 24; i >= 0; i--) draw(t - i / 24); engineReset(); }
+// one clock for river, leaves, smoke and people: the same moment of a shot looks the same wherever the recording starts
+const worldClock = (t) => set.world.setTime?.(t);
+// the birds have a memory: they always fly from one second before the shot, whatever moment the recording starts at
+function birdsUpTo(t, heard = null) {
+  const { world, flight, cams, engine } = set, d = 1 / 24, view = cur.shot.view; if (!world.flyBirds) return; let q = -1; if (view) ride(cur.shot.from + q, q);
+  const step = (dt, clock) => { const T = cur.shot.from + q; flight.play(cur.take, T); const s = flight.state; if (view) cams.update(dt, lookAt(q)); else cur.move(engine.camera, q, { pos: s.pos, quat: s.quat, heading: cur.heading(T) }); world.flyBirds(dt, s, engine.camera, clock); if (heard) for (const c of world.calls ?? []) heard.push({ t: +q.toFixed(3), kind: c.kind, call: c.call, p: c.position.toArray().map((v) => +v.toFixed(1)) }); };
+  step(0, q); while (q + d <= t + 1e-6) { q += d; step(d); }
+}
+// every bird call of the shot, for its sound track
+function calls() { const L = []; birdsUpTo(cur.shot.seconds, L); cur.last = null; return L; }
 const engineReset = () => set.engine.resetHistory?.();
 // one finished frame: `subs` moments spread over the open part of the shutter, averaged in light by the engine
 async function frame(i, { fps = 24, subs = 16, shutter = 180 } = {}) {
@@ -64,7 +74,7 @@ async function frame(i, { fps = 24, subs = 16, shutter = 180 } = {}) {
 }
 async function post(i, opt) { const f = await frame(i, opt); const r = await fetch('/frame', { method: 'POST', body: new Uint8Array(f.data.buffer, f.data.byteOffset, f.data.byteLength) }); if (!r.ok) throw new Error('the recorder did not take frame ' + i); return [f.width, f.height]; }
 
-window.__cine = { SHOTS, open, draw, frame, post, settle: (t) => settle(t * (cur.shot.pace ?? 1)), get set() { return set; } };
+window.__cine = { SHOTS, open, calls, draw, frame, post, settle: (t) => settle(t * (cur.shot.pace ?? 1)), get set() { return set; } };
 if (P.has('shot')) {
   const tall = P.has('tall'), name = P.get('shot'), { seconds } = await open(name, { tall, scale: +(P.get('scale') ?? .5), quality: P.get('quality') ?? 'cine', flat: false });
   if (P.has('t')) draw(+P.get('t'));

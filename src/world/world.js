@@ -7,6 +7,7 @@ import { scatterTrees } from './scatter.js';
 import { parse, cellHeight, inCell, KINDS } from './worker-geo.js';
 import { CLASSES } from './materials/ground.js';
 import { createWind } from '../flight/wind.js';
+import { createBirds } from './birds.js';
 
 const PLACE = {
   // off Monte Ceceri toward the dome (docs/HISTORY.md); position tested by the flight role
@@ -24,7 +25,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), wait = new Map(); let nid = 0; worker.onmessage = ({ data }) => { const w = wait.get(data.id); wait.delete(data.id); if (data.error) w[1](new Error(data.error)); else w[0](data); }; worker.onerror = (e) => console.error('world worker', e.message);
   const call = (m, tr) => new Promise((a, b) => { const id = ++nid; wait.set(id, [a, b]); worker.postMessage({ ...m, id }, tr || []); });
   let bytes = 0, steps = 0; const step = (n) => onProgress(Math.min(1, ++steps / 17), n), get = async (p) => { const r = await fetch(base + p); if (!r.ok) throw new Error(p + ' ' + r.status); return r; }, bin = async (p) => { const b = await (await get(p)).arrayBuffer(); bytes += b.byteLength; return b; }, json = async (p) => (await get(p)).json();
-  let terrain = null, buildings = null, close = null, plants = null, marks = null, hero = null, TILE = 256, dead = false; const recs = new Map(), dropIds = new Set(), dropPolys = [], tops = [], P = new THREE.Vector3(), D = `data/${city}/`, W = { group, mats, spawn: { x: 0, y: 200, z: 0, heading: 0, speed: 12 } };
+  let terrain = null, buildings = null, close = null, plants = null, marks = null, birds = null, cine = null, hero = null, TILE = 256, dead = false; const recs = new Map(), dropIds = new Set(), dropPolys = [], tops = [], P = new THREE.Vector3(), D = `data/${city}/`, W = { group, mats, spawn: { x: 0, y: 200, z: 0, heading: 0, speed: 12 } };
 
   W.heightAt = (x, z) => (terrain ? terrain.heightAt(x, z) : 50);
   // level of the Arno: three pools between two weirs (estimates, docs/GEO.md)
@@ -67,7 +68,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
     terrain = createTerrain({ levels, classes: [core, mid, far], mats, engine, group, detail: { low: 0.9, medium: 1, cine: 1.8 }[quality] ?? 1.15 }); const T = levels.find((l) => l.name === 'core');
     call({ cmd: 'sky', vis: vis.data, roof: roofh.data, w: vis.w, h: vis.h, box: vis.box, terrain: { x0: T.x0, z0: T.z0, cell: T.cell, nx: T.nx, h: T.h } }).then((r) => { if (dead) return; const t = new THREE.DataTexture(r.data, vis.w, vis.h, THREE.RGBAFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; SKY.tSkyVis.value = t; SKY.uSkyBox.value.set(...vis.box); step('light'); });
     TILE = BI.tile; for (const t of BI.tiles) { const L = parse((await gunzip(blob.slice(t.at, t.at + t.size))).buffer, (t.i + 0.5) * TILE, (t.j + 0.5) * TILE); L.box = [1e9, 1e9, -1e9, -1e9]; for (const r of L) { L.box[0] = Math.min(L.box[0], r.box[0]); L.box[1] = Math.min(L.box[1], r.box[1]); L.box[2] = Math.max(L.box[2], r.box[2]); L.box[3] = Math.max(L.box[3], r.box[3]); } recs.set(t.i + ',' + t.j, L); } step('houses');
-    if (landmarks) try { const { build } = await import(`./${city}/index.js`); marks = await build({ heightAt: W.heightAt, materials: mats, quality, base, camera: engine.camera, engine, waterLevel: W.waterAt }); group.add(marks.group); engine.addShadowCaster(marks.group); for (const r of marks.replaces || []) if (Array.isArray(r)) dropPolys.push(r); else dropIds.add(unhex(r)); dropPolys.push(...(marks.clear || [])); } catch (e) { console.warn('landmarks', e); } step('landmarks');
+    if (landmarks) try { const { build } = await import(`./${city}/index.js`); marks = await build({ heightAt: W.heightAt, materials: mats, quality, base, camera: engine.camera, engine, waterLevel: W.waterAt, birds: true }); group.add(marks.group); engine.addShadowCaster(marks.group); for (const r of marks.replaces || []) if (Array.isArray(r)) dropPolys.push(r); else dropIds.add(unhex(r)); dropPolys.push(...(marks.clear || [])); } catch (e) { console.warn('landmarks', e); } step('landmarks');
     for (const L of recs.values()) for (const r of L) r.gone = (r.id && dropIds.has(r.id)) || dropPolys.some((Q) => inPoly(Q, r.cx, r.cz));
     await call({ cmd: 'records', blob, index: BI }); await call({ cmd: 'drop', ids: [...dropIds], polys: dropPolys });
     const nearWater = (b) => { for (let x = b[0] - 260; x <= b[3] + 260; x += 60) for (let z = b[2] - 260; z <= b[5] + 260; z += 60) if (terrain.classAt(x, z) === 12) return true; return false; };        // only these can show in the river
@@ -77,6 +78,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
     if (marks) { await marks.ready; for (const it of marks.items || []) { const o = it.ready?.far || it.ready?.near; if (o) raster(o); } }
     const s = place.spawn; W.spawn = { x: s.x, y: W.heightAt(s.x, s.z) + s.up, z: s.z, heading: s.heading, speed: s.speed }; W.windField = createWind({ heightAt: W.heightAt, city, sun: sky?.sunDir });       // bare ground, not roofs
     { const [bx, bz] = W.windField.breeze(12); mats.setWind?.(bx, bz, 0.3); plants?.setWind?.(bx, bz, 0.25); marks?.setWind?.(...W.windField.breeze(25)); marks?.setAir?.({ windField: W.windField, surfaceAt: W.surfaceAt }); }      // one air: everything below leans with the wind the machine flies in
+    try { birds = createBirds({ engine, quality, windField: W.windField, surfaceAt: W.surfaceAt, heightAt: W.heightAt, base }); await birds.ready; if (cine) birds.setCine(cine); group.add(birds.group); } catch (e) { console.warn('birds', e); birds = null; }
     await mats.ready; W.bytes = bytes; step('ready');
   })();
 
@@ -92,14 +94,16 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
   }
 
   const eye = (c) => (c.getWorldPosition ? c.getWorldPosition(P) : P.copy(c));
-  W.update = (camera, dt = 0, craft = null) => { if (!buildings) return; const c = camera || engine.camera; eye(c); const now = quality === 'cine' || !!hero; terrain.update(P); buildings.update(P, dt, now); close.update(P, now); plants?.update(c, dt); if (craft) marks?.setCraft?.(craft.pos, craft.vel); marks?.update?.(dt, c); mats.update?.(dt, c); if (mats.river) mats.river.level = W.waterAt(P.x, P.z); };
-  W.setTime = (t) => { mats.setTime?.(t); plants?.setTime?.(t); marks?.setTime?.(t); };
-  W.setCine = (o) => { hero = o?.hero?.length ? o.hero : null; buildings?.setHero(hero); close?.setHero(hero); marks?.setCine?.(o); plants?.setCine?.(o); };
+  W.update = (camera, dt = 0, craft = null) => { if (!buildings) return; const c = camera || engine.camera; eye(c); const now = quality === 'cine' || !!hero; terrain.update(P); buildings.update(P, dt, now); close.update(P, now); plants?.update(c, dt); if (craft) { marks?.setCraft?.(craft.pos, craft.vel); birds?.setCraft(craft.pos, craft.vel); } marks?.update?.(dt, c); birds?.update(dt, c); mats.update?.(dt, c); if (mats.river) mats.river.level = W.waterAt(P.x, P.z); };
+  W.setTime = (t) => { birds?.setTime(t); mats.setTime?.(t); plants?.setTime?.(t); marks?.setTime?.(t); };
+  W.setCine = (o) => { cine = o; birds?.setCine(o ?? null); hero = o?.hero?.length ? o.hero : null; buildings?.setHero(hero); close?.setHero(hero); marks?.setCine?.(o); plants?.setCine?.(o); };
   // everything that belongs in view is there
   W.settled = async () => { await W.ready; for (let i = 0; i < 4000; i++) { eye(engine.camera); terrain.update(P); buildings.update(P, 0, true); close.update(P, true); if (buildings.settled() && close.settled && SKY.tSkyVis.value) break; await new Promise((r) => setTimeout(r, 15)); } W.update(engine.camera, 0); await marks?.settled?.(); await plants?.settled?.(); buildings.update(P, 0, true); };
+  // birds alone, without a picture: the recorder flies them from the start of a shot, so that any part of it shows the same flight
+  W.flyBirds = (dt, craft, camera, clock) => { if (!birds) return; if (clock !== undefined) birds.setTime(clock); birds.setCraft(craft.pos, craft.vel); birds.update(dt, camera); };
   W.stats = () => { const s = { near: 0, mid: 0, far: 0, tris: 0, close: close?.live.size, bytes }; buildings?.units.forEach((m, k) => { for (const u of m.values()) if (u.vis && u.meshes) { s[['near', 'mid', 'far'][k]]++; s.tris += u.tris; } }); return s; };
   W.nameAt = (x, z) => { for (const L of recs.values()) if (x > L.box[0] && x < L.box[2] && z > L.box[1] && z < L.box[3]) for (const r of L) if (!r.gone) for (const C of r.cells) if (inCell(C, x, z)) return { kind: KINDS[r.kind], H: r.H, y: r.y, floors: r.F, src: r.src, pal: r.pal }; return CLASSES[terrain.classAt(x, z)]; };
-  Object.defineProperties(W, { terrain: { get: () => terrain }, buildings: { get: () => buildings }, plants: { get: () => plants }, landmarks: { get: () => marks }, records: { get: () => recs }, close: { get: () => close }, tops: { get: () => tops } });
-  W.dispose = () => { dead = true; worker.terminate(); buildings?.dispose(); close?.dispose(); terrain?.dispose(); plants?.dispose?.(); marks?.dispose?.(); mats.dispose?.(); SKY.tSkyVis.value?.dispose(); SKY.tSkyVis.value = null; SKY.uSkyBox.value.set(0, 0, 0, 0); group.removeFromParent(); };
+  Object.defineProperties(W, { terrain: { get: () => terrain }, buildings: { get: () => buildings }, plants: { get: () => plants }, landmarks: { get: () => marks }, records: { get: () => recs }, close: { get: () => close }, birds: { get: () => birds }, calls: { get: () => birds?.calls }, tops: { get: () => tops } });
+  W.dispose = () => { dead = true; worker.terminate(); buildings?.dispose(); close?.dispose(); terrain?.dispose(); plants?.dispose?.(); marks?.dispose?.(); birds?.dispose(); mats.dispose?.(); SKY.tSkyVis.value?.dispose(); SKY.tSkyVis.value = null; SKY.uSkyBox.value.set(0, 0, 0, 0); group.removeFromParent(); };
   return W;
 }
