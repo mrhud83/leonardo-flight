@@ -29,3 +29,14 @@ Nothing made by hand in 1505 is straight, flat, square or repeated.
 
 ## How to check your own work
 Render the element at the largest size it has in a shot, put it next to a reference photo at the same size, and look for what gives it away. Fix that first. Then look at a 3 x 3 field of copies for repeats, and at its outline against the sky for straight lines.
+
+## Nothing may look like plastic (owner, latest word)
+"It cannot look plastic, you need to have real landscape, real textures on the walls, real lighting. You can bake, compress later. I'd rather the resolution in the browser is a little fuzzy than crystal clear and the textures look completely fake."
+
+What follows from it, in this order of weight:
+1. **Real beats sharp.** When the graphics budget runs out, lower the picture resolution first. Never replace a photographed surface or baked light with a cheap formula to keep pixels.
+2. **Photographs first.** Every surface seen from the machine starts from scanned or photographed material at true size. Noise formulas may only choose between, tint and wear photographed layers; they never draw the surface.
+3. **Bake what stands still.** Light that bounced off roofs, streets and hills, and the shade of the sky between houses, are computed offline with a path tracer for each time of day and stored. Only the sun's own shadow, the machine, water, people and cloth are lit live.
+4. **Size later.** While we work, files may be as large as they need. Compressing for the browser is a separate last step, checked side by side against the full version.
+5. **Signs of plastic, each one a fault:** the same shine everywhere; no dust on ledges and sills; edges without wear; colour too clean and too strong; dark gaps that are black instead of filled with bounced light; plants and hills of one green; light with one colour in sun and shade.
+6. **Proof.** A frame passes only beside a photograph of the same kind of place in the same light, at the same size.
