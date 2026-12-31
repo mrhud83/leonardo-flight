@@ -11,8 +11,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geo_io import polys
 WORK = '/home/user/data/geo/work'; ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 TILE = 256.0
-KIND = {k: i for i, k in enumerate(['house', 'palazzo', 'church', 'convent', 'tower', 'farm', 'villa', 'barn', 'shed', 'dovecote', 'loggia'])}
-SRC = {k: i for i, k in enumerate(['osm', 'split', 'mercato', 'uffizi', 'infill', 'street fill', 'hill', 'podere', 'borgo'])}
+KIND = {k: i for i, k in enumerate(['house', 'palazzo', 'church', 'convent', 'tower', 'farm', 'villa', 'barn', 'shed', 'dovecote', 'loggia', 'arch'])}
+SRC = {k: i for i, k in enumerate(['osm', 'split', 'mercato', 'uffizi', 'infill', 'street fill', 'hill', 'podere', 'borgo', 'gate'])}
 EAVE, GABLE, PARTY, GUTTER = 0, 1, 2, 3        # roof cell edge: overhanging eave | gable with verge | wall against a neighbour or a cut (no plane) | eave plane without overhang
 
 
@@ -106,6 +106,7 @@ class Terrain:
 
 # storeys by kind and place. centre distance is measured from the Mercato Vecchio, where the houses stood tallest. Method and sources: docs/GEO.md
 def height(p, core, ring, mid):
+    if p.get('H0'): return (1 if p['src'] == 'gate' else {'tower': 5, 'palazzo': 2}.get(p['kind'], 1 + (p['H0'] > 6.2))), p['H0']
     g = p['g']; c = g.centroid; k = p['kind']; a = g.area; sd = (round(c.x * 4), round(c.y * 4)); u, v, w = h01(*sd, 1), h01(*sd, 2), h01(*sd, 3); d = c.distance(mid)
     inc = core.contains(c); fh = 2.95 + 1.15 * u * u ** .3
     if k == 'house':
@@ -131,16 +132,16 @@ def height(p, core, ring, mid):
 
 def main(city):
     D = pickle.load(open(f'{WORK}/{city}_plan.pkl', 'rb')); P = D['plots']; ground = Terrain(city); core, ring = D['core'], D['ring']; mid = D['MV'].centroid if 'MV' in D else Point(0, 0)
-    inside = [i for i, p in enumerate(P) if ring.buffer(5).contains(p['g'].centroid)]; g0 = [P[i]['g'] for i in inside]
+    inside = [i for i, p in enumerate(P) if p['kind'] != 'arch' and p['src'] != 'gate' and ring.buffer(5).contains(p['g'].centroid)]; g0 = [P[i]['g'] for i in inside]
     for i, q in zip(inside, simplify_cover(g0, .75)): P[i]['g'] = q
     for p in P:
-        if p['g'].area > 9: p['g'] = p['g'].simplify(.12)
-    P = [p for p in P if p['g'].geom_type == 'Polygon' and p['g'].area > 9]
+        if p['g'].area > 9 and not p.get('H0'): p['g'] = p['g'].simplify(.12)
+    P = [p for p in P if p['g'].geom_type == 'Polygon' and (p['g'].area > 9 or p['kind'] == 'arch' or p['src'] == 'gate')]
     # broad blocks without a mapped court: every deep house and convent had one, for light and rain water (labelled fill)
     nc = 0
     for p in P:
         g = p['g']
-        if p['kind'] in ('tower', 'loggia', 'church', 'barn', 'shed') or g.area < 420: continue
+        if p['kind'] in ('tower', 'loggia', 'church', 'barn', 'shed', 'arch') or g.area < 420: continue
         for _ in range(6):
             r = shapely.maximum_inscribed_circle(g); rad = r.length
             if rad < 12.2: break
@@ -151,10 +152,13 @@ def main(city):
             g = q; nc += 1
         p['g'] = g
     print('courts opened in broad blocks', nc)
-    G = np.array([p['g'] for p in P]); tree = shapely.STRtree(G); out = []; cen = shapely.get_coordinates(shapely.centroid(G)); shapely.prepare(core)
-    for i, p in enumerate(P): p['F'], p['H'] = height(p, core, ring, mid); p['base'] = float(np.median(ground(*shapely.get_coordinates(p['g'].exterior).T)))
+    G = np.array([p['g'] for p in P]); tree = shapely.STRtree(np.array([Point() if p['kind'] == 'arch' else p['g'] for p in P])); out = []; cen = shapely.get_coordinates(shapely.centroid(G)); shapely.prepare(core)
+    for i, p in enumerate(P): p['F'], p['H'] = height(p, core, ring, mid); p['base'] = float(np.median(ground(*(np.array(p['foot'])[:, None] if 'foot' in p else shapely.get_coordinates(p['g'].exterior).T))))
     nparty = nfree = 0; cells_n = 0
     for i, p in enumerate(P):
+        if p['kind'] == 'arch':                                                                      # one ring: edges 0 and 2 are the open ends; y is the springing of the arch, H goes up from there
+            c = ring_ccw(shapely.get_coordinates(p['g'].exterior)[:-1]); e = c[1] - c[0]; c = np.roll(c, -1, 0) if abs(e @ np.array(p['dir'])) / np.hypot(*e) > .7 else c; y = p['base'] + p['lift']; h = y + p['H']; gate = p['src'] == 'gate'; sd = (round(cen[i, 0] * 4), round(cen[i, 1] * 4))
+            out.append(dict(p=p, rings=[np.column_stack([c, [0, h, 0, h]])], cells=[(c, [EAVE, PARTY, EAVE, PARTY])], pitch=0. if gate else .29, style=0 if gate else 1, seed=int(h01(*sd, 7) * 65535), pal=7 if gate else palette('house', h01(*sd, 8)), flat=gate, c=cen[i], y=y)); cells_n += 1; continue
         g = shapely.geometry.polygon.orient(p['g']); nb = [j for j in tree.query(g.buffer(1.2)) if j != i]; rings = []; free_edges = []
         eave = p['base'] + p['H']
         for k, r in enumerate([g.exterior] + list(g.interiors)):
@@ -181,8 +185,8 @@ def main(city):
             rings.append(np.array(pts))
         if not rings: continue
         # roof cells
-        sd = (round(cen[i, 0] * 4), round(cen[i, 1] * 4)); pit = math.tan(math.radians(15.5 + 5 * h01(*sd, 9))); k = p['kind']; flat = k == 'tower' and h01(*sd, 4) < .5; cells = []
-        parts = decompose(Polygon(shapely.get_coordinates(g.exterior), [shapely.get_coordinates(h) for h in g.interiors])); parts = [r for q in parts for r in ranges(q, 23 if k == 'church' else 14.5)]; parts = [shapely.geometry.polygon.orient(q.simplify(.05)) for q in parts if q.area > .8]
+        sd = (round(cen[i, 0] * 4), round(cen[i, 1] * 4)); pit = math.tan(math.radians(15.5 + 5 * h01(*sd, 9))); k = p['kind']; flat = k == 'tower' and (p['src'] == 'gate' or not p.get('roofed') and h01(*sd, 4) < .5); cells = []
+        parts = decompose(Polygon(shapely.get_coordinates(g.exterior), [shapely.get_coordinates(h) for h in g.interiors])); parts = [r for q in parts for r in ranges(q, 23 if k == 'church' else 11. if k in ('palazzo', 'convent') else 14.5)]; parts = [shapely.geometry.polygon.orient(q.simplify(.05)) for q in parts if q.area > .8]
         F = shapely.STRtree(free_edges) if free_edges else None; EXT = g.boundary
         info = []
         for q in parts:
@@ -223,10 +227,10 @@ def main(city):
                         ov = min(lb * .5, w[6] * .5); a, b = c[j], c[(j + 1) % n]; c = c.copy(); c[j] = a + (a - c[j - 1]) / max(np.hypot(*(a - c[j - 1])), 1e-6) * ov; bb = c[(j + 2) % n]; c[(j + 1) % n] = b + (b - bb) / max(np.hypot(*(b - bb)), 1e-6) * ov
                         if Polygon(c).is_valid and Polygon(c).equals(Polygon(c).convex_hull) is False: c = ring_ccw(c)
             cells.append((c, ty)); cells_n += 1
-        st = {'house': 1, 'palazzo': 2, 'church': 7, 'convent': 1, 'tower': 7, 'farm': 6, 'villa': 6, 'barn': 6, 'shed': 6, 'dovecote': 6, 'loggia': 0}[k]
-        out.append(dict(p=p, rings=rings, cells=cells, pitch=0. if flat else pit, style=st, seed=int(h01(*sd, 7) * 65535), pal=palette(k, h01(*sd, 8)), flat=flat, c=cen[i], y=p['base']))
+        st = {'house': 1, 'palazzo': 2, 'church': 7, 'convent': 1, 'tower': 7, 'farm': 6, 'villa': 6, 'barn': 6, 'shed': 6, 'dovecote': 6, 'loggia': 0}[k] if p['src'] != 'gate' else 0
+        out.append(dict(p=p, rings=rings, cells=cells, pitch=0. if flat else pit, style=st, seed=int(h01(*sd, 7) * 65535), pal=7 if p['src'] == 'gate' or p.get('roofed') and k == 'tower' else palette(k, h01(*sd, 8)), flat=flat, c=cen[i], y=p['base']))
         if i % 4000 == 0: print(i, len(P), flush=True)
-    pickle.dump([(Polygon(shapely.get_coordinates(o['p']['g'].exterior), [shapely.get_coordinates(h) for h in o['p']['g'].interiors]), o['y'] + o['p']['H'] + 1.) for o in out], open(f'{WORK}/{city}_heights.pkl', 'wb'))
+    pickle.dump([(Polygon(shapely.get_coordinates(o['p']['g'].exterior), [shapely.get_coordinates(h) for h in o['p']['g'].interiors]), o['y'] + o['p']['H'] + 1.) for o in out if o['p']['kind'] != 'arch'], open(f'{WORK}/{city}_heights.pkl', 'wb'))
     write(city, out, ground); L = np.array([o['p']['H'] for o in out])
     print('buildings', len(out), 'cells', cells_n, 'party wall share %.2f' % (nparty / (nparty + nfree)), 'eaves height pct', np.percentile(L, [5, 25, 50, 75, 95]).round(1))
 

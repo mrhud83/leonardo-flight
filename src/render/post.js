@@ -75,7 +75,7 @@ vec3 cubic(vec2 uv){
 #endif
 void main(){
   vec2 b = toBuffer(vUv), px = b * uCurSize.xy + uJit; ivec2 i0 = ivec2(floor(px)), mx = ivec2(uCurSize.xy) - 1;
-  vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0); float w = 0.0, best = 0.0, near = 1e9, a = 0.0; ivec2 ni = i0;
+  vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0); float w = 0.0, best = 0.0, near = 1e9, a = 0.0, dir = uDepthP.z > 0.5 && uDepthP.z < 1.5 ? -1.0 : 1.0; ivec2 ni = i0;
   vec2 fp = fwidth(b) * uCurSize.xy; float sharp = uSharpK;
 #ifdef HISTORY
   sharp *= clamp(1.0 / max(max(fp.x, fp.y), 1e-3), 1.0, 1.7);                          // where the buffer is stretched (middle of the wide lens) let the history find the detail
@@ -83,9 +83,9 @@ void main(){
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     ivec2 q = clamp(i0 + ivec2(i, j), ivec2(0), mx); vec4 s = texelFetch(uCur, q, 0); vec2 o = vec2(i0 + ivec2(i, j)) + 0.5 - px;
     vec3 c = tm(s.rgb); float k = exp(-dot(o, o) * sharp); sum += c * k; w += k; best = max(best, k); a += s.a * k; vec3 y = ycc(c); m1 += y; m2 += y * y;
-    float z = linZ(texelFetch(uDepth, q, 0).r); if (z < near) { near = z; ni = q; }
+    float z = texelFetch(uDepth, q, 0).r * dir; if (z < near) { near = z; ni = q; }
   }
-  vec3 cur = sum / w; a /= w; float mach = texelFetch(uCur, ni, 0).a > 1.0 ? 1.0 : 0.0, amb = a > 1.0 ? a - 2.0 : a;
+  near = linZ(near * dir); vec3 cur = sum / w; a /= w; float mach = texelFetch(uCur, ni, 0).a > 1.0 ? 1.0 : 0.0, amb = a > 1.0 ? a - 2.0 : a;
   if (uAOk > 0.0) { float ao = mix(1.0, texture(uAO, b).r, uAOk * clamp(amb, 0.0, 1.0)); cur = tm(itm(cur) * ao); m1 *= ao; m2 *= ao * ao; }
 #ifdef HISTORY
   vec2 t = (b * 2.0 - 1.0) * uLensB; vec4 v = vec4(t * near, -near, 1.0), o = (mach > 0.5 ? uReprojM : uReproj) * v; vec4 mo = mach > 0.5 ? texelFetch(uMotion, ni, 0) : vec4(0.0); vec2 pv = toPicture(mo.z > 0.5 ? t + mo.xy : o.xy / max(-o.z, 1e-3));
@@ -130,11 +130,12 @@ vec2 vel(vec2 uv, out float z){
   if (m.z > 0.5) w = t + m.xy; else { vec4 o = uReproj * vec4(t * z, -z, 1.0); w = o.xy / max(-o.z, 1e-3); }
   vec2 v = (uv - toPicture(w)) * uBlur.x * uOutSize.xy; float l = length(v); return l > uBlur.y ? v * (uBlur.y / l) : v;
 }`;
-export const velTileFrag = DEPTHFN + LENSFN + VELFN + /* glsl */`uniform vec2 uTexel; void main(){ vec2 m = vec2(0.0); float b = 0.0, z; for (int j = 0; j < 6; j++) for (int i = 0; i < 6; i++) { vec2 v = vel(vUv + (vec2(float(i), float(j)) - 2.5) / 6.0 * uTexel, z); float d = dot(v, v); if (d > b) { b = d; m = v; } } outColor = vec4(m, 0.0, 1.0); }`;
+export const velFrag = DEPTHFN + LENSFN + VELFN + /* glsl */`void main(){ float z; vec2 v = vel(vUv, z); outColor = vec4(v, z, 1.0); }`;      // half size: the taps of the shutter read this instead of working it out each time
+export const velTileFrag = /* glsl */`uniform sampler2D uVel; uniform vec2 uTexel; void main(){ vec2 m = vec2(0.0); float b = 0.0; for (int j = 0; j < 6; j++) for (int i = 0; i < 6; i++) { vec2 v = texture(uVel, vUv + (vec2(float(i), float(j)) - 2.5) / 6.0 * uTexel).xy; float d = dot(v, v); if (d > b) { b = d; m = v; } } outColor = vec4(m, 0.0, 1.0); }`;
 export const velNearFrag = /* glsl */`uniform sampler2D uTex; void main(){ ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uTex, 0) - 1; vec2 m = vec2(0.0); float b = -1.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 v = texelFetch(uTex, clamp(p + ivec2(i, j), ivec2(0), mx), 0).xy; float d = dot(v, v); if (d > b) { b = d; m = v; } } outColor = vec4(m, 0.0, 1.0); }`;
 // gather along the strongest movement near by; each sample counts as far as it (if in front) or this point (if it is behind) really moved. What stands still to the camera stays sharp.
 export const shutterFrag = UTIL + DEPTHFN + LENSFN + VELFN + /* glsl */`
-uniform sampler2D uTex; uniform sampler2D uTile; uniform vec4 uFrameJit;
+uniform sampler2D uTex; uniform sampler2D uTile; uniform sampler2D uVel; uniform vec4 uFrameJit;
 float cone(float d, float v){ return clamp(1.0 - d / max(v, 0.5), 0.0, 1.0); }
 float cyl(float d, float v){ return 1.0 - smoothstep(0.95 * v, 1.05 * v + 1e-3, d); }
 void main(){
@@ -142,7 +143,7 @@ void main(){
   if (L < 0.75) { outColor = c0; return; }
   float z0, z; float v0 = length(vel(vUv, z0)) * 0.5, w = 1.0 / max(v0 * 2.0, 1.0); vec3 s = min(c0.rgb, vec3(3000.0)) * w;
   for (int i = 0; i < BLUR; i++) {
-    float t = (float(i) + n) / float(BLUR) - 0.5; vec2 uv = clamp(vUv + T * t * px, px, 1.0 - px); float d = abs(t) * L, v = length(vel(uv, z)) * 0.5, k = 0.02 * min(z, z0) + 0.05;
+    float t = (float(i) + n) / float(BLUR) - 0.5; vec2 uv = clamp(vUv + T * t * px, px, 1.0 - px); float d = abs(t) * L; vec3 q = texture(uVel, uv).xyz; z = q.z; float v = length(q.xy) * 0.5, k = 0.02 * min(z, z0) + 0.05;
     float f = clamp(1.0 - (z - z0) / k, 0.0, 1.0), b = clamp(1.0 - (z0 - z) / k, 0.0, 1.0), a = (f * cone(d, v) + b * cone(d, v0) + cyl(d, v) * cyl(d, v0) * 2.0) / float(BLUR) * 2.0 * 0.5;
     s += min(texture(uTex, uv).rgb, vec3(3000.0)) * a; w += a;
   }

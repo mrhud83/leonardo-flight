@@ -1,8 +1,11 @@
 // Nibbio craft: loads the sculpted wooden pilot (tools/craft/sculpt.py) and lays it out for the machine's vertex program.
 // Colour comes from the same photographs, projected along three axes of each part, so the grain runs straight through a limb as in a piece cut from a plank.
 import { BONE } from './parts.js';
+// the wanted level first, then the nearest one: a file that is not there yet must not stop the page
+const LEVELS = ['low', 'medium', 'high', 'ultra', 'cine'];
+const nearest = q => { const i = Math.max(0, LEVELS.indexOf(q)); return [...LEVELS].sort((a, b) => Math.abs(LEVELS.indexOf(a) - i) - Math.abs(LEVELS.indexOf(b) - i)); };
 export async function loadPilot(THREE, quality, base = new URL('../../tex/craft/pilot/', import.meta.url).href) {
-  const r = await fetch(`${base}pilot-${quality}.bin`); if (!r.ok) throw new Error('pilot ' + r.status); let buf = await r.arrayBuffer(); const m = new Uint8Array(buf, 0, 2);
+  let buf = null; for (const q of nearest(quality)) { const r = await fetch(`${base}pilot-${q}.bin`).catch(() => null); if (r?.ok) { buf = await r.arrayBuffer(); break; } } if (!buf) throw new Error('no pilot file in ' + base); const m = new Uint8Array(buf, 0, 2);
   if (m[0] === 0x1f && m[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const hl = new Uint32Array(buf, 0, 1)[0], H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))); let o = 4 + hl, nv = 0, nt = 0; for (const p of H) { nv += p.nv; nt += p.nt; }
   const P = new Float32Array(nv * 3), N = new Int8Array(nv * 3), T = new Int8Array(nv * 4), U = new Float32Array(nv * 2), C = new Uint8Array(nv * 4), A = new Float32Array(nv * 4), I = new Uint32Array(nt * 3), take = (K, n) => { const a = new K(buf, o, n); o += Math.ceil(n * K.BYTES_PER_ELEMENT / 4) * 4; return a; }; let v = 0, q = 0;

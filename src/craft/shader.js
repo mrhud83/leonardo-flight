@@ -82,13 +82,13 @@ export const PILOT_SURFACE = /* glsl */`
     float g = dot(A2.rgb, vec3(0.3, 0.5, 0.2)) / max(dot(textureLod(uTexA, vec3(ua * f, L), 7.0).rgb, vec3(0.3, 0.5, 0.2)), 1e-3); A.rgb *= mix(1.0, clamp(g, 0.35, 1.8), wood ? 0.28 : 0.40); qa += (N2a.xy * 2.0 - 1.0) * w.x * 0.45; qb += (N2b.xy * 2.0 - 1.0) * w.y * 0.45; }
   #endif
   vec3 B = normalize(G - s.N * nt + 1e-5), T = cross(s.N, B); vec2 q = vec2(qa.x * sy - qb.x * sx, qa.y + qb.y) * uCraftK.x * (wood ? 1.0 : 0.8);
-  if (!wood) { float l = dot(A.rgb, vec3(0.3, 0.55, 0.15)); A.rgb = mix(vec3(l), A.rgb, 0.30) * 0.42; }
+  if (!wood) { float l = dot(A.rgb, vec3(0.3, 0.55, 0.15)); A.rgb = mix(vec3(l), A.rgb, 0.34) * vec3(0.60, 0.58, 0.50); }
   s.albedo = A.rgb * vCC.rgb * 2.0; float cav = M.a; s.ao = vCC.a * mix(1.0, cav, 0.6); s.albedo *= mix(1.0, cav, 0.45) * mix(0.62, 1.0, vCC.a);
   s.rough = wood ? clamp(M.b * 0.55 + 0.38, 0.3, 1.0) : clamp(M.b * 0.70 + 0.06 + 0.25 * (vCC.r - 0.5), 0.26, 0.9); s.spec = wood ? 0.040 : 0.050;
   s.N = normalize(s.N * sqrt(max(1.0 - dot(q, q), 0.05)) + T * q.x + B * q.y); }`;
 export const SOLID_SURFACE = /* glsl */`
 { float L = floor(vCT.w + 0.5); vec4 A = texture(uTexA, vec3(vCU, L)), M = texture(uTexN, vec3(vCU, L));
-  if (L == 1.0) A.rgb = mix(vec3(0.350, 0.240, 0.155), A.rgb * vec3(1.05, 1.16, 1.30), 0.50);           // the figure's wood is a quiet, sanded pale timber
+  if (L == 3.0 || L == 2.0) { float l = dot(A.rgb, vec3(0.3, 0.55, 0.15)); A.rgb = mix(vec3(l), A.rgb, L == 3.0 ? 0.55 : 0.72) * 0.92; }           // straps and iron have gone brown-grey
   vec3 B = normalize(vCT.xyz - s.N * dot(vCT.xyz, s.N)), T = cross(B, s.N); vec2 q = (M.xy * 2.0 - 1.0) * uCraftK.x * (L == 2.0 ? 0.45 : L == 1.0 ? 0.7 : 1.0);
   #ifdef CRAFT_CINE
   // second look at the same photograph, finer and shifted: keeps grain, pores and scale crisp at half a metre
@@ -124,4 +124,4 @@ export const CLOTH_SURFACE = /* glsl */`
   vec3 b = cBump(vNibW, up, vCU, (M.xy * 2.0 - 1.0) * uCraftK.y) + cBump(vNibW, up, vCW.xy, (Q.xy * 2.0 - 1.0) * uCraftK.z * vec2(1.0, 1.0)); vec3 nn = normalize(up + b); s.N = nn * face; s.Ng = up * face;
   float under = 0.5 - 0.5 * face; tint *= mix(vec3(1.0), vec3(0.93, 0.90, 0.84), under);
   s.albedo = W.rgb * tint * 1.02; s.rough = 0.92; s.spec = 0.022; s.ao = M.z * mix(1.0, Q.a, 0.5);
-  float open = mix(0.75, 1.35, 1.0 - W.a); s.trans = vec3(0.50, 0.425, 0.270) * mix(vec3(1.0), W.rgb / vec3(0.455, 0.350, 0.190), 0.6) * tint * mix(vec3(1.0), tint, 0.35) * open / pow(max(thick, 1.0), 0.95) * uCraftK.w; }`;
+  float open = mix(0.75, 1.35, 1.0 - W.a); s.trans = vec3(0.49, 0.425, 0.295) * mix(vec3(1.0), W.rgb / vec3(0.440, 0.352, 0.212), 0.6) * tint * mix(vec3(1.0), tint, 0.35) * open / pow(max(thick, 1.0), 0.95) * uCraftK.w; }`;

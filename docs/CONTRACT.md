@@ -4,6 +4,13 @@ Original browser flight experience: ride Leonardo da Vinci's ornithopter over Fl
 it passes review. Then Rome as it stood about 1513, then Venice as it stood in 1500. GoPro view and chase view. Everything lives in `/home/user/leonardo-flight/`. No build step for the page.
 three.js (vendor/, r188) with WebGLRenderer on WebGL 2. ES modules, plain JS. Must also run on phones.
 
+
+## The aim (owner, 31 Dec): "The aim is to record high quality cinematic. Secondary is the browser experience."
+1. Quality `cine` comes first. A fault counts if it shows in a recorded 3840x2024 or 1440x3072 frame; that is what gets reviewed and what must pass first.
+2. The live page comes second: it must load, fly and hold 24 fps, but nobody trims film quality or delays film work for it.
+3. Spend the film budget: up to 2 s per sub-frame, 30 M triangles, 3000 calls, 12 GB of GPU memory. In `cine` use full landmarks, near-level buildings and trees out to where the lens can tell, real tile and window geometry near the camera, best shadow, haze and cloud sampling, no reuse of old frames that could smear.
+4. Films must be repeatable: the same shot gives the same pixels, nothing pops or switches level in view, nothing depends on real time.
+
 ## Ground rules
 - Read `/home/user/vigil/sunwell/skill/premium-webgl-environments/references/learnings.md` and the relevant parts of
   `field-guide.md` beside it BEFORE you start. The owner has rejected: visible tiling, low-poly flat quads, procedural-only

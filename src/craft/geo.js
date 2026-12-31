@@ -131,8 +131,8 @@ export class Builder {
   }
   /** Turned part: profile [[distance along, radius], ...] on an axis from a towards b. */
   lathe(a, axis, prof, o = {}) {
-    const T = V.norm(axis), f = this.frames([a, V.add(a, T)])[0], m = this.sides(o.m ?? 16), sq = o.sec || (() => 1);
-    return this.loft(prof.map(p => ({ c: V.mad(a, T, p[0]), X: f.X, Y: f.Y, T, ds: undefined, ...(o.ring || {}) })), (i, th) => { const r = prof[i][1] * sq(i, th); return [Math.cos(th) * r, Math.sin(th) * r]; }, { m, cap: [true, true], bevel: o.bevel ?? .0008, ...o.loft });
+    const T = V.norm(axis), f = this.frames([a, V.add(a, T)])[0], m = this.sides(o.m ?? 16), sq = o.sec || (() => 1); let S = 0; const len = prof.map((p, i) => (S += i ? Math.hypot(p[0] - prof[i - 1][0], p[1] - prof[i - 1][1]) : 0));          // grain runs over the profile, so faces are not smeared
+    return this.loft(prof.map((p, i) => ({ s: len[i], c: V.mad(a, T, p[0]), X: f.X, Y: f.Y, T, ds: undefined, ...(o.ring || {}) })), (i, th) => { const r = prof[i][1] * sq(i, th); return [Math.cos(th) * r, Math.sin(th) * r]; }, { m, cap: [true, true], bevel: o.bevel ?? .0008, ...o.loft });
   }
   /** Three-strand laid rope. */
   rope(pts, r, o = {}) {

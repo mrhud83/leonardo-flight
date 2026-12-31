@@ -30,18 +30,19 @@ Dihedral effect, adverse yaw, sideslip, stall and spiral are results, not rules.
 | 45 degree turn | 46.2 deg, 15.0 m/s, 1.41 g, slip 3.9 deg, radius 22.7 m; V^2/(g tan bank) gives 21.9 m |
 | Stall, assist off | slows to 7.4 m/s, 20 % separated, recovers by itself in 27 m |
 | Stick held back, assist on | never below 9.9 m/s |
-| Dive | 24.4 m/s after 6 s, pull-up 1.9 g, cloth load up to 472 N per metre of span |
+| Dive | 24.3 m/s after 6 s, pull-up 1.8 g, cloth load up to 439 N per metre of span |
 | Tips | droop 4.7 cm at rest, 16.1 cm up at 1 g, 29.6 cm at 2 g, about 0.9 m while beating. First bending 3.1 Hz, twist 8.1 Hz |
 | Landing with a flare | touches at 1.5 m/s down, 2.5 g, stops level. Skids 0.57 m below the frame, sunk 2 cm; tail edge 19 cm clear |
-| Beating, normal | 0.69 m/s climb, 1.00 beat/s, 5.4 kW mean and 15 kW peak at the hinges |
-| Beating, hard | 1.54 m/s climb, 1.08 beats/s, 7.3 kW mean, 19 kW peak |
+| Beating, normal | 0.68 m/s climb, 1.00 beat/s, 5.4 kW mean and 15 kW peak at the hinges |
+| Beating, hard | 1.52 m/s climb, 1.08 beats/s, 7.3 kW mean, 19 kW peak |
 | Ground effect at 1.2 m | ratio 8.37 to 8.73, lift +3.1 % |
 | Energy | glide closes to 0.0 %, turning dive 2.9 %, beating 7.7 % of the energy passed through. The gap is loss in the implicit drive; it halves when the step halves (measured on the machine before its last change) |
 | Monte Ceceri to the dome | midday. Straight glide: arrives in 8.1 min, only 13 m above the ground (below the roofs of a real street). Circling in lift: 13.4 min, 151 m up. Beating when low: 8.1 min, 79 s of work |
 | Avoidance, hands off | 48 runs of 50 to 60 s round Monte Ceceri: 1 touches the ground, the others stay above 2.5 m. 9 runs at an 80 m wall: closest 20 m |
 | 24 pictures a second | bank within 0.16 deg of the same flight at 240. The machine leans 2 deg 0.33 s after the stick (0.30 s at 240). Its path on screen in hard turns is as even as at 240 (0.04 px of 1920) |
-| Soak | 10 min of random stick at 24, 60 and 144 fps: SOAKTEXT |
-| Cost at 60 fps | whole step 0.95 to 1.40 ms a frame, cloth 0.73 to 1.12 ms (best of 8 batches, two runs on the shared container) |
+| Soak | 10 min of random stick at 24, 60 and 144 fps: no blow-ups, no rescues, fastest 34 m/s. Ground bumps peak at 10 to 18 g |
+| An hour of wild stick, assist on | out of control once (18 times before the assist learned to ease off when the cloth loses its lift in a push) |
+| Cost at 60 fps | whole step 0.80 to 1.40 ms a frame, cloth 0.65 to 1.12 ms (best of 8 batches, several runs on the shared container) |
 | Replay | two replays identical to the bit, forwards, backwards and at 1/768 s; replay against the live flight within 0.01 mm |
 
 ## Tuned, not physical
@@ -53,20 +54,20 @@ Dihedral effect, adverse yaw, sideslip, stall and spiral are results, not rules.
 6. **Section.** 20 % of the camber moment kept; ropes that hold the hem up when the cloth luffs (`luff`) end a dive. 70 % of the inner circulation carried over the open middle.
 7. **Kind air.** Thermals are stronger than April usually gives, the sink around them is halved, and lift does not die at sunset. Places of the thermals are plausible, not recorded.
 8. **Helping hand.** Near ground and walls an extra updraft of up to 3.2 m/s and a lean away, looking 6.6 s ahead (`flight.assist.avoid`). After 3.5 s on the ground, tangled or upside down, `state.fade` rises and the machine is back in the air. The takes were flown without any of this.
-9. **Assist** (`flight.setAssist`). Holds attitude and limits bank to 48 degrees and slow flight, using only cradle, ropes and tail. Off = stick straight to the cradle. Without it a full dive can tuck the machine onto its back, as with early hang gliders.
+9. **Assist** (`flight.setAssist`). Holds attitude and limits bank to 48 degrees and slow flight, using only cradle, ropes and tail; above 13 m/s it also eases a push that would tuck the nose under. Off = stick straight to the cradle. Without it a full dive can tuck the machine onto its back, as with early hang gliders.
 
 ## Found by the tests
 Without the pitch-rate moment the wings fluttered and the machine broke away in 19 of 24 gusty dives above 25 m/s. With it: none.
 
 ## Takes
-`node tools/flight/takes.mjs` flies and saves `data/florence/takes/{duomo,arno,dive,climb}.json` (24-28 s, about 0.6 MB each) with the same stick inputs a visitor has. Loads and wing shape are stored at 60 and 30 Hz; cloth is recomputed on its own 240 Hz clock, so any moment can be asked for in any order. The stick inputs of these flights are kept in `tools/flight/inputs/` (`takes.mjs -k` writes them, `-i` flies them). After a change to the machine, run `takes.mjs` without `-i`: the autopilot then holds the same route. The last flight was against terrain of 16:29, `tiles/buildings.bin` md5 6e8f4ebb and `landmarks/index.json` md5 effe1359. Clearances, from landmark boxes and from the roofs of 18,457 ordinary buildings:
+`node tools/flight/takes.mjs` flies and saves `data/florence/takes/{duomo,arno,dive,climb}.json` (24-28 s, about 0.6 MB each) with the same stick inputs a visitor has. Loads and wing shape are stored at 60 and 30 Hz; cloth is recomputed on its own 240 Hz clock, so any moment can be asked for in any order. The stick inputs of these flights are kept in `tools/flight/inputs/` (`takes.mjs -k` writes them, `-i` flies them). After a change to the machine, run `takes.mjs` without `-i`: the autopilot then holds the same route. The last flight was against terrain of 16:29, `tiles/buildings.bin` md5 af4674e0 and `landmarks/index.json` md5 effe1359. Clearances, from landmark boxes and from the roofs of 18,457 ordinary buildings:
 
 | Take | Nearest landmark | Least height over a roof |
 |---|---|---|
 | duomo | dome, 21 m | 13 m, at the very end |
 | arno | Ponte Vecchio, 17 m | over the river throughout |
 | dive | dome, 29 m | 67 m; lowest 98 m above the ground |
-| climb | Santa Croce, 35 m | 24 m, at the start |
+| climb | Santa Croce, 35 m | 25 m, at the start |
 
 Trees are not checked.
 

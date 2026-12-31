@@ -64,7 +64,7 @@ export function writeSet(file, parts) {      // parts: { key: packed }
   const h = Buffer.from(JSON.stringify(H)), b = Buffer.alloc(8); b.write('NIBL'); b.writeUInt32LE(h.length, 4); fs.writeFileSync(file, Buffer.concat([b, h, ...chunks])); return 8 + h.length + o;
 }
 export function readSet(file) { const b = fs.readFileSync(file), n = b.readUInt32LE(4), H = JSON.parse(b.subarray(8, 8 + n)), out = {}; for (const [k, p] of Object.entries(H.parts)) { const { vo, vl, io, il, ...head } = p; out[k] = { head, vb: new Uint8Array(b.subarray(8 + n + vo, 8 + n + vo + vl)), ib: new Uint8Array(b.subarray(8 + n + io, 8 + n + io + il)) }; } return out; }
-const BIG = { duomo: 100000, santa_croce: 40000, palazzo_signoria: 32000, ponte_vecchio: 32000, costa_san_giorgio: 30000, baptistery: 40000, campanile: 45000, santa_maria_novella: 36000 }, FAR = { duomo: 16000, palazzo_signoria: 9000, santa_croce: 9000, ponte_vecchio: 8000, campanile: 7000, santa_maria_novella: 7000, baptistery: 7000, costa_san_giorgio: 7000 };
+const BIG = { duomo: 100000, santa_croce: 40000, palazzo_signoria: 32000, ponte_vecchio: 32000, costa_san_giorgio: 30000, baptistery: 40000, campanile: 45000, santa_maria_novella: 36000 }, FAR = { duomo: 22000, palazzo_signoria: 9000, santa_croce: 9000, ponte_vecchio: 8000, campanile: 12000, santa_maria_novella: 7000, baptistery: 9000, costa_san_giorgio: 7000 };
 // the lightest person: a gown of five sides, shoulders, a head, and what he carries. Reads as a figure with its shadow from 60 m and more
 function dot(kind, names) {
   const P = [], A = [], I = [], cl = names.indexOf('cloth_awning'), sk = names.indexOf('wall_plaster_rose'), wd = names.indexOf('rope'), S = 4, sit = kind === 'p_sit';

@@ -27,7 +27,7 @@ export const REFERENCE_POSE = { wing: { R: { flapAngle: 0, sweep: -RIG.REF_SWEEP
 export function createMachine({ engine, quality = 'high', textures = null } = {}) {
   const group = new THREE.Group(), data = new Float32Array(W * ROW.count * 4), tex = new THREE.DataTexture(data, W, ROW.count, THREE.RGBAFormat, THREE.FloatType); group.name = 'nibbio';
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-  const blank = { value: null }, U = { uCraft: { value: tex }, uTexA: { value: null }, uTexN: { value: null }, uCloA: { value: null }, uCloN: { value: null }, uCraftK: { value: new THREE.Vector4(1, 1.4, quality === 'cine' ? .55 : .8, .82) } };
+  const blank = { value: null }, U = { uCraft: { value: tex }, uTexA: { value: null }, uTexN: { value: null }, uCloA: { value: null }, uCloN: { value: null }, uCraftK: { value: new THREE.Vector4(1, 1.4, quality === 'cine' ? .55 : .8, .60) } };
   const cine = quality === 'cine', defs = cine ? { CRAFT_CINE: 1 } : quality === 'low' ? {} : { CRAFT_LOBES: 1 };
   const solid = (thin, surface = SH.SOLID_SURFACE) => engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.FrontSide }), { surface, fragmentPars: SH.SOLID_FRAG_PARS, vertexPars: SH.SOLID_VERT_PARS, vertexNormal: SH.SOLID_VERT_NORMAL, vertex: SH.SOLID_VERT, uniforms: U, defines: defs, machine: true, ...(thin ? { thin } : {}) });
   const cloth = engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), { surface: SH.CLOTH_SURFACE, fragmentPars: SH.CLOTH_FRAG_PARS, vertexPars: SH.CLOTH_VERT_PARS, vertexNormal: SH.CLOTH_VERT_NORMAL, vertex: SH.CLOTH_VERT, uniforms: U, defines: {}, machine: true, trans: [.5, .38, .19] });
@@ -35,7 +35,7 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
   { const b = buildSolids(quality), g = b.finish(THREE), r = g.clone(); stats.triangles = b.ni / 3; stats.tags = b.count; const idx = g.index.array; r.setIndex(new THREE.BufferAttribute(idx.slice(b.solidEnd), 1)); g.setIndex(new THREE.BufferAttribute(idx.slice(0, b.solidEnd), 1)); for (const k in g.attributes) r.setAttribute(k, g.attributes[k]); r.boundingSphere = g.boundingSphere; r.boundingBox = g.boundingBox; add(g, solid(0), 'nibbio-solids'); add(r, solid(.0030), 'nibbio-ropes'); }
   for (const k of [0, 1, 2]) { const g = clothGeometry(THREE, k, DIV[quality] ?? 5); stats.triangles += g.index.count / 3; add(g, cloth, ['cloth-R', 'cloth-L', 'cloth-T'][k]); }
 
-  const figure = loadPilot(THREE, quality, textures ? textures + 'pilot/' : undefined).then(g => { add(g, solid(0, SH.PILOT_SURFACE), 'nibbio-pilot'); stats.triangles += g.index.count / 3; stats.tags.figure = g.index.count / 3; });
+  const figure = loadPilot(THREE, quality, textures ? textures + 'pilot/' : undefined).then(g => { add(g, solid(0, SH.PILOT_SURFACE), 'nibbio-pilot'); stats.triangles += g.index.count / 3; stats.tags.figure = g.index.count / 3; }).catch(e => console.warn('machine: flying without the pilot,', e.message));
 
   /* ---- state texture */
   const put = (x, y, a, b, c, d) => { const i = (y * W + x) * 4; data[i] = a; data[i + 1] = b; data[i + 2] = c; data[i + 3] = d; }, bone = (id, m) => { const x = (id % 10) * 3, y = ROW.bone + Math.floor(id / 10); for (let r = 0; r < 3; r++) put(x + r, y, m[r * 4], m[r * 4 + 1], m[r * 4 + 2], m[r * 4 + 3]); };

@@ -27,23 +27,22 @@ function frame(b, lite) {
   b.pole([[-cb.halfLength, cb.y, cb.z], [-.2, cb.y - .002, cb.z], [.2, cb.y + .001, cb.z], [cb.halfLength, cb.y, cb.z]], cb.radius, { m: 18, knots: 3, rough: .7, endTint: CUT });
   for (const s of [1, -1]) {
     b.set({ index: 0, layer: LAYER.timber, tint: [1.3, 1.25, 1.15] });
-    b.dowel([s * .528, cb.y, cb.z], [.08, 1, .05 * s], .105, .0085); b.dowel([s * .436, cb.y, cb.z], [-.05, 1, .1], .10, .0085);
+    b.dowel([s * .530, cb.y, cb.z], [.08, 1, .05 * s], .105, .0085); b.dowel([s * .436, cb.y, cb.z], [-.05, 1, .1], .10, .0085);
     // forged side straps from the rear of the board out to the bar
-    const p = [[s * .168, top - .050, B.backZ + .026], [s * .172, top - .050, B.backZ - .02], [s * .235, top - .052, .06], [s * .375, top - .055, -.20], [s * .420, top - .055, -.296], [s * .422, top - .055, -.322]];
-    b.tint = [1.05, .92, .9]; b.band(spline(p, 30), [0, 1, 0], .052, .0065, { rough: .7 });
+    const p = [[s * .168, top - .050, B.backZ + .026], [s * .174, top - .050, B.backZ - .02], [s * .264, top - .051, .050], [s * .390, top - .054, -.140], [s * .492, top - .055, -.284], [s * .507, top - .055, -.312], [s * .5085, top - .055, cb.z], [s * .5085, top - .055, cb.z - .034]];
+    b.layer = LAYER.iron; b.tint = [1.10, 1.02, 1.0]; b.band(spline(p, 40), [0, 1, 0], .058, .0065, { rough: .7 });
     b.band([[s * .165, top - .05, B.backZ + .034], [s * .05, top - .05, B.backZ + .037], [s * .0, top - .05, B.backZ + .037]], [0, 1, 0], .050, .0055, { rough: 1.6 });
     for (const [x, z] of [[.1745, .19], [.1745, .16], [.19, .125]]) for (const dy of [-.014, .013]) b.nail([s * x, top - .05 + dy, z], [s, 0, 0], .0052);
-    b.band([[s * .4215, top - .055, cb.z + .030], [s * .4235, top - .055, cb.z], [s * .4225, top - .055, cb.z - .036]], [0, 1, 0], .062, .0060, { rough: .8 });      // flattened end of the strap, the bar goes through it
   }
   hoop(b, lite); saddle(b, lite); hangers(b, lite); bow(b, lite); wheels(b, lite);
 }
 function hoop(b) {
-  const H = FRAME.hoop, w = H.halfWidth; b.set({ mode: 0, index: 0, layer: LAYER.iron, tint: [.84, .86, .95], ao: 1 });
+  const H = FRAME.hoop, w = H.halfWidth; b.set({ mode: 0, index: 0, layer: LAYER.iron, tint: [1.22, 1.18, 1.15], ao: 1 });
   const p = [[-.158, H.footY - .055, H.z + .006], [-.166, H.footY, H.z], [-w * 1.005, -.06, H.z - .002], [-w, .03, H.z - .003], [-w * .88, .105, H.z - .003], [-w * .56, .163, H.z - .002], [0, H.topY, H.z], [w * .56, .163, H.z - .002], [w * .88, .105, H.z - .003], [w, .03, H.z - .003], [w * 1.005, -.06, H.z - .002], [.166, H.footY, H.z], [.158, H.footY - .055, H.z + .006]];
-  b.band(spline(p, 90), [0, 0, 1], H.band, H.thick, { rough: .55, step: .02 });
+  b.band(spline(p, 90), [0, 0, 1], H.band * .9, H.thick * .86, { rough: .75, step: .02 });
   for (const s of [1, -1]) {
     b.tint = [1, .9, .85]; for (const y of [-.170, -.192]) b.nail([s * .1665, y, H.z + .008], [s, 0, 0], .0055); b.nail([s * .06, H.topY - .006, H.z + .012], [s * .25, 1, 0], .0045); b.nail([s * .06, H.topY - .006, H.z - .012], [s * .25, 1, 0], .0045);
-    b.eye([s * .172, .072, H.z], [s, .5, 0], [0, 0, 1], .0125, .0028);
+    b.eye([s * .172, .072, H.z], [s, .5, 0], [0, 0, 1], .0068, .0019);
     // turned cleats on the shoulders of the hoop
     b.layer = LAYER.timber; b.tint = [.85, .82, .76]; const c = [s * .118, .150, H.z + .004], ax = V.norm([s * .55, .62, .38]);
     b.lathe(V.mad(c, ax, -.030), ax, [[0, .015], [.008, .017], [.014, .012], [.026, .0105], [.034, .017], [.046, .019], [.052, .013], [.060, .013], [.066, .0175], [.074, .0165]], { m: 18, bevel: .003, ring: {}, loft: { cap: [true, true], endTint: CUT } });
@@ -129,13 +128,13 @@ function wing(b, s, lite) {
   b.tag = 'wing iron'; for (const [x, w] of [[.335, .034], [.560, .030]]) { W({ layer: LAYER.leather, tint: [.72, .60, .52] }); const p = LP.reduce((a, q) => Math.abs(q[0] * s - x) < Math.abs(a[0] * s - x) ? q : a), c = Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283185; return [p[0], p[1] + Math.cos(a) * .0432, p[2] + Math.sin(a) * .0432]; }); b.band(c, [1, .05, 0], w, .0042, { closed: true, raw: true, rough: 1.5 }); b.layer = LAYER.iron; b.tint = [.75, .7, .66]; for (const a of [.6, 2.4, 4.4]) b.nail([p[0], p[1] + Math.cos(a) * .0445, p[2] + Math.sin(a) * .0445], [0, Math.cos(a), Math.sin(a)], .0042); }
   b.set({ layer: LAYER.iron, tint: [.85, .78, .72] }); b.eye([s * .50, y - .0375, mix(zr, -.41, .35)], [0, -1, 0], [1, 0, 0], .0075, .0022); b.eye([s * .19, y - .0375, zr], [0, -1, 0], [1, 0, 0], .0065, .0020); b.eye([s * -.5, y - .0375, zr], [0, -1, 0], [1, 0, 0], .0070, .0020);
   // --- rope of the drive tied round the inner butt
-  W({ layer: LAYER.rope, tint: [.92, .86, .76] }); b.lash(u => ({ c: [-s * FRAME.wheels.x + u, y, zr], X: [0, 1, 0], Y: [0, 0, 1], T: [1, 0, 0] }), () => [[0, 0, SPARS.root.radius + .001]], -.011, .011, .0052, { turns: 2, tail: .05 });
+  W({ layer: LAYER.rope, tint: [.92, .86, .76] }); b.lash(u => ({ c: [-s * FRAME.wheels.x + u, y, zr], X: [0, 1, 0], Y: [0, 0, 1], T: [1, 0, 0] }), () => [[0, 0, SPARS.root.radius + .001]], -.011, .011, .0052, { turns: 2, tail: .022 });
   // --- the great lashing where root pole, leading spar and mid spar meet; wedges and pale pegs
   b.tag = 'lashings'; W({ tint: [1.0, .92, .82] }); const jy = (q, x) => { const P = q === 'l' ? leadingCurve.at(leT(clamp(x, .745, 2))) : midCurve.at(midCurve.solve(0, clamp(x, midCurve.pts[0][0] + .001, 2))); if (q === 'l' && x < .745) return [x, mix(.195, .185, (x - .62) / .12), -.41]; return P; };
   b.plank(M([.640, .232, -.412]), M([.800, .228, -.470]), [0, .1, 1], .048, .024, { edge: .008, shape: null });
   b.tint = [1.2, 1.15, 1.05]; b.dowel(M([.648, .196, -.40]), [.05 * s, -.10, 1], .150, .0145, { m: 14 }); b.dowel(M([.905, .178, -.52]), [.4 * s, .7, 1], .125, .013, { m: 14 }); b.dowel(M([.690, .250, -.415]), [.3 * s, 1, -.3], .06, .011, { m: 13 });
   const jf = x => ({ c: M([x, jy('l', x)[1], jy('l', x)[2]]), X: [0, 1, 0], Y: [0, 0, s], T: [s, 0, 0] }), jc = x => { const l = jy('l', x), m = jy('m', x); return [[0, 0, .041], [m[1] - l[1], (m[2] - l[2]) * s, .036], [.045, (-.44 - l[2]) * s, .012]]; };
-  W({ layer: LAYER.rope, tint: [1.12, 1.08, 1.05] }); b.lash(jf, jc, .692, .737, .0044, { turns: 5, tail: .045 }); b.tint = [1.05, 1.0, .95]; b.lash(jf, jc, .752, .797, .0044, { turns: 5, tail: .06 });
+  W({ layer: LAYER.rope, tint: [1.12, 1.08, 1.05] }); b.lash(jf, jc, .692, .737, .0044, { turns: 5, tail: .018 }); b.tint = [1.05, 1.0, .95]; b.lash(jf, jc, .752, .797, .0044, { turns: 5, tail: .020 });
   // --- rib crossings: a few turns of thin dark cord at the mid spar only, the front spar stays bare wood
   for (let i = 1; i < RIBS.length; i++) {
     const m = SPARS.mid.pts[i + 1], q = midCurve.solve(0, m[0]), a = midCurve.at(q - .01), c = midCurve.at(q + .01), T = V.norm(M(V.sub(c, a))), r = table(SPARS.mid.radius, q), f = about(M(m), T);

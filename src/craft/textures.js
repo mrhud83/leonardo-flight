@@ -3,6 +3,10 @@
 import * as THREE from 'three';
 const NAMES = ['timber', 'pilot', 'iron', 'leather', 'rope', 'linen'];
 export const TEX_SIZE = { low: 512, medium: 1024, high: 1024, ultra: 2048, cine: 4096 };
+// a missing or broken picture is replaced by the next smaller size, at worst by a plain grey one, so the page always starts
+const FLAT = { timber: [84, 76, 60], pilot: [151, 129, 104], iron: [92, 78, 70], leather: [70, 52, 42], rope: [190, 164, 122], linen: [176, 159, 126] };
+function flat(n, k) { const d = new Uint8ClampedArray(16 * 16 * 4), c = k === 'n' ? [128, 128, 200, 255] : n.startsWith('cloth') ? [188, 188, 188, 64] : [...(FLAT[n] || [128, 128, 128]), 128]; for (let i = 0; i < d.length; i++) d[i] = c[i & 3]; return createImageBitmap(new ImageData(d, 16, 16), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
+async function picture(urls, n, k) { for (const u of urls) try { return await bitmap(u); } catch (e) { console.warn('machine: ' + e.message); } return flat(n, k); }
 async function bitmap(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }); }
 function array(renderer, images, srgb, repeat) {
   const gl = renderer.getContext(), st = renderer.state, t = gl.createTexture(), w = images[0].width, h = images[0].height, n = images.length, T = gl.TEXTURE_2D_ARRAY, ext = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -18,7 +22,7 @@ function array(renderer, images, srgb, repeat) {
 const CINE = new Set(['timber', 'pilot', 'linen', 'clothR', 'clothL', 'clothT']);
 export async function loadTextures(renderer, quality, base = new URL('../../tex/craft/', import.meta.url).href) {
   const s = TEX_SIZE[quality] || 1024, dir = n => base + (quality === 'cine' && CINE.has(n) ? 'cine/' : Math.min(s, 2048) + '/');
-  const fit = async list => { const w = Math.max(...list.map(b => b.width)), h = Math.max(...list.map(b => b.height)); return Promise.all(list.map(b => b.width === w ? b : createImageBitmap(b, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))); };
-  const set = async (names, k, srgb, rep) => array(renderer, await fit(await Promise.all(names.map(n => bitmap(`${dir(n)}${n}_${k}.webp`)))), srgb, rep), C = ['clothR', 'clothL', 'clothT'];
+  const fit = async list => { const w = Math.max(...list.map(b => b.width)), h = Math.max(...list.map(b => b.height)); return Promise.all(list.map(b => b.width === w && b.height === h ? b : createImageBitmap(b, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))); };
+  const set = async (names, k, srgb, rep) => array(renderer, await fit(await Promise.all(names.map(n => picture([...new Set([dir(n), ...[2048, 1024, 512].filter(x => x <= s).map(x => base + x + '/')])].map(d => `${d}${n}_${k}.webp`), n, k)))), srgb, rep), C = ['clothR', 'clothL', 'clothT'];
   return { uTexA: await set(NAMES, 'a', true, true), uTexN: await set(NAMES, 'n', false, true), uCloA: await set(C, 'a', true, false), uCloN: await set(C, 'n', false, false) };
 }

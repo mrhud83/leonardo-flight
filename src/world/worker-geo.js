@@ -1,7 +1,7 @@
 // Building records -> geometry. Runs in the worker and (for surfaceAt / hit) on the main thread. No three.js here.
 // Record layout and roof rules: docs/GEO.md. x east, y up, z south; metres.
 export const EAVE = 0, GABLE = 1, PARTY = 2, GUTTER = 3;
-export const KINDS = ['house', 'palazzo', 'church', 'convent', 'tower', 'farm', 'villa', 'barn', 'shed', 'dovecote', 'loggia'];
+export const KINDS = ['house', 'palazzo', 'church', 'convent', 'tower', 'farm', 'villa', 'barn', 'shed', 'dovecote', 'loggia', 'arch'];
 export function rnd(seed, k) { let h = (Math.imul(seed + 0x9E37, 0x9E3779B1) ^ Math.imul(k + 0x7F4B, 0x85EBCA6B)) >>> 0; h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D) >>> 0; h = Math.imul(h ^ (h >>> 12), 0x297A2D39) >>> 0; return ((h ^ (h >>> 15)) >>> 0) / 4294967296; }
 
 // ---- decode one tile (already unzipped)
@@ -103,8 +103,27 @@ function gables(B, r, C, detail) {
 }
 const mini = (r, cx, cz, ax, az, hx, hz, H, pitch, t = EAVE) => ({ ...r, cx, cz, H, pitch, flat: false, cells: [prep([[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([a, b]) => ({ x: cx + ax * a - az * b, z: cz + az * a + ax * b, t })))] });
 
+// battlements along the top of a wall edge
+function merlons(B, r, a, b, y, far) {
+  const L = Math.hypot(b.x - a.x, b.z - a.z); if (L < 2.4) return; const dx = (b.x - a.x) / L, dz = (b.z - a.z) / L, n = Math.max(1, Math.round((L + 0.9) / 2.2)), s = L / n;
+  for (let i = 0; i < n; i++) { const t = (i + 0.5) * s; box(B, a.x + dx * t - dz * 0.24, a.z + dz * t + dx * 0.24, dx, dz, s * 0.29, 0.24, y - 0.05, y + 1.35, r.seed, r.pal, !far); }
+}
+// a room over a lane, or the arch of an outer gate: two pierced faces and the vault between them. y = springing
+function archRoom(B, r, detail, over, verge) {
+  const R = r.rings[0]; if (!R || R.length !== 4) return; const n = detail > 1 ? 4 : 10, y = r.y, par = r.flat ? 1.1 : 0, W = Math.hypot(R[1].x - R[0].x, R[1].z - R[0].z), up = Math.min(W / 2, r.H - 0.6), top = r.H + par, mid = Math.min(top, up + 0.25);
+  const h = (t) => { const s = 2 * t - 1; return up * Math.sqrt(Math.max(0, 1 - s * s)); }, at = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+  for (const j of [0, 2]) { const a = R[j], b = R[j + 1], L = Math.hypot(b.x - a.x, b.z - a.z), nx = (b.z - a.z) / L, nz = -(b.x - a.x) / L, q = (t, v) => { const p = at(a, b, t); return { x: p.x, y: y + v, z: p.z, u: L * (1 - t), v }; };
+    for (let i = 0; i < n; i++) { const c = (1 - Math.cos(i / n * Math.PI)) / 2, d = (1 - Math.cos((i + 1) / n * Math.PI)) / 2; wallPoly(B, [q(d, h(d)), q(c, h(c)), q(c, mid), q(d, mid)], nx, nz, L, mid, 1, 0, r.seed, 0, r.pal); }
+    if (top > mid + 0.05) wallPoly(B, [q(1, mid), q(0, mid), q(0, top), q(1, top)].map((p) => ({ ...p, v: p.v - mid })), nx, nz, L, top - mid, r.F, 0, (r.seed + j * 131) & 65535, r.style, r.pal);
+    if (r.src === 9) merlons(B, r, a, b, y + top, detail > 1); }
+  const [a, b, c, d] = R, D = Math.hypot(c.x - b.x, c.z - b.z);
+  for (let i = 0; i < n; i++) { const s = (1 - Math.cos(i / n * Math.PI)) / 2, t = (1 - Math.cos((i + 1) / n * Math.PI)) / 2, m = (s + t) / 2, k = 2 * m - 1, ny = -Math.sqrt(1 - k * k), ux = (b.x - a.x) / W, uz = (b.z - a.z) / W, P = (e, f, w, v) => { const p = at(e, f, w); return { x: p.x, y: y + h(w), z: p.z, u: v, v: W * w, ny }; };
+    wallPoly(B, [P(a, b, s, 0), P(a, b, t, 0), P(d, c, t, D), P(d, c, s, D)], -ux * k, -uz * k, D, W, 1, 0, r.seed, 0, r.pal); }
+  for (const C of r.cells) { roofCell(B, r, C, detail, over, verge); gables(B, r, C, detail); }
+}
 export function addBuilding(B, r, detail) {
   const kind = KINDS[r.kind], y = r.y, far = detail > 1, over = r.flat ? 0 : kind === 'tower' ? 0.45 : kind === 'palazzo' ? 1.15 + 0.5 * rnd(r.seed, 2) : kind === 'shed' || kind === 'barn' ? 0.35 : 0.5 + 0.45 * rnd(r.seed, 2), verge = 0.22;
+  if (kind === 'arch') { archRoom(B, r, detail, over, verge); return; }
   const par = r.flat ? 1.1 : 0;                                                        // parapet of a flat tower
   if (kind !== 'loggia') r.rings.forEach((R, k) => { const n = R.length; for (let j = 0; j < n; j++) {
     const a = R[j], b = R[(j + 1) % n], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz); if (L < 0.12) continue; const nx = dz / L, nz = -dx / L, top = r.H + par;
@@ -114,6 +133,7 @@ export function addBuilding(B, r, detail) {
     } else { const h0 = Math.max(a.nh - 0.6, -1); if (h0 < top - (far ? 1.6 : 0.15)) wallPoly(B, [{ x: b.x, y: y + h0, z: b.z, u: 0, v: h0 }, { x: a.x, y: y + h0, z: a.z, u: L, v: h0 }, { x: a.x, y: y + top, z: a.z, u: L, v: top }, { x: b.x, y: y + top, z: b.z, u: 0, v: top }], nx, nz, L, r.H, r.F, 0, (r.seed + j * 131) & 65535, 0, r.pal); }
     if (par && !far) wallPoly(B, [{ x: a.x, y: y + r.H - 0.1, z: a.z, u: 0, v: 0 }, { x: b.x, y: y + r.H - 0.1, z: b.z, u: L, v: 0 }, { x: b.x, y: y + top, z: b.z, u: L, v: par }, { x: a.x, y: y + top, z: a.z, u: 0, v: par }], -nx, -nz, L, par, 1, 0, r.seed, 0, r.pal);
   } });
+  if (r.src === 9) for (const R of r.rings) for (let j = 0; j < R.length; j++) merlons(B, r, R[j], R[(j + 1) % R.length], y + r.H + par, far);
   for (const C of r.cells) { roofCell(B, r, C, detail, over, verge); gables(B, r, C, detail); }
   let best = null, ba = 0; for (const C of r.cells) { let s = 0; for (let j = 1; j < C.length - 1; j++) s += Math.abs((C[j].x - C[0].x) * (C[j + 1].z - C[0].z) - (C[j + 1].x - C[0].x) * (C[j].z - C[0].z)); if (s > ba) { ba = s; best = C; } } ba /= 2;
   if (!best) return; let mx = 0, mz = 0; for (const p of best) { mx += p.x; mz += p.z; } mx /= best.length; mz /= best.length; let ax = 1, az = 0, al = 0; for (const e of best) if (e.L > al) { al = e.L; ax = e.dx; az = e.dz; }

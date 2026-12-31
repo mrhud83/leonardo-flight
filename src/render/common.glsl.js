@@ -54,12 +54,13 @@ vec3 nibTransmit(vec3 a, vec3 b){
 // what is left of the key light at height y after its slanting way down through the two low layers: a low sun reaches the towers before the streets
 vec3 nibSunLow(float y){ float k = 0.75 / max(uKeyDir.y, 0.02); return exp(-k * (NIB_ANG * (uBasin.x * uBasin.z * exp(-clamp((y - uBasin.y) / uBasin.z, -0.3, 40.0))) + uMist.x * uMist.z * exp(-clamp((y - uMist.y) / uMist.z, -1.0, 40.0)))); }
 float nibHG(float mu, float g){ return (1.0 - g * g) / (4.0 * NIB_PI * pow(max(1.0 + g * g - 2.0 * g * mu, 1e-4), 1.5)); }
+vec3 nibAirTr = vec3(1.0);         // set by nibAerial: the share of the surface's own light that arrives (mist left out)
 // the two layers near the ground: basin haze, then mist
 float nibVN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(nibHash(i), nibHash(i + vec2(1.0, 0.0)), f.x), mix(nibHash(i + vec2(0.0, 1.0)), nibHash(i + 1.0), f.x), f.y); }
 vec3 nibLowAir(vec3 col, float y0, float y1, float l, vec3 v, vec2 at){
-  float mu = dot(v, uKeyDir), yl = min(y0, y1); vec3 sunE = uKeyE * nibSunLow(max(yl, uBasin.y) + 0.35 * uBasin.z), sunM = uKeyE * nibSunLow(max(yl, uMist.y) + 0.4 * uMist.z);
-  if (uBasin.x > 0.0) { vec3 t = exp(-l * uBasin.x * NIB_ANG * nibSlab(y0 - uBasin.y, y1 - uBasin.y, uBasin.z)); col = col * t + (uMistCol + sunE * (0.86 * nibHG(mu, 0.74) + 0.012)) * 0.93 * (1.0 - t); }
-  if (uMist.x > 0.0) { float bank = 0.25 + 1.9 * smoothstep(0.25, 0.8, nibVN(at * 0.0021) * 0.65 + nibVN(at.yx * 0.0062 + 7.0) * 0.35);      // it lies in banks
+  float mu = dot(v, uKeyDir), yl = min(y0, y1);
+  if (uBasin.x > 0.0) { vec3 sunE = uKeyE * nibSunLow(max(yl, uBasin.y) + 0.35 * uBasin.z), t = exp(-l * uBasin.x * NIB_ANG * nibSlab(y0 - uBasin.y, y1 - uBasin.y, uBasin.z)); nibAirTr *= t; col = col * t + (uMistCol + sunE * (0.86 * nibHG(mu, 0.74) + 0.012)) * 0.93 * (1.0 - t); }
+  if (uMist.x > 0.0) { vec3 sunM = uKeyE * nibSunLow(max(yl, uMist.y) + 0.4 * uMist.z); float bank = 0.25 + 1.9 * smoothstep(0.25, 0.8, nibVN(at * 0.0021) * 0.65 + nibVN(at.yx * 0.0062 + 7.0) * 0.35);      // it lies in banks
     float t = exp(-l * uMist.x * bank * nibSlab(y0 - uMist.y, y1 - uMist.y, uMist.z)); col = mix((uMistCol + sunM * (nibHG(mu, 0.70) * uMist.w + 0.02)) * 0.98, col, t); }
   return col;
 }
@@ -68,7 +69,7 @@ vec3 nibAerial(vec3 col, vec3 P, vec3 cam){
   vec3 d = P - cam; float l = length(d); vec3 v = d / max(l, 1e-3);
   float w = sqrt(clamp(l / uAir.z, 0.0, 1.0)), n0 = 0.5 / 32.0;
   vec3 ins = texture(uAerial, vec3(nibSkyUV(v, uKeyDir), w)).rgb; if (w < n0) ins *= (w * w) / (n0 * n0);      // the first slice sits half a texel in: fade to nothing at the eye
-  col = col * exp(-l * (NIB_BETA_R * nibSlab(cam.y, P.y, 8000.0) + NIB_ANG * uAir.x * nibSlab(cam.y, P.y, uAir.y))) + ins;
+  nibAirTr = exp(-l * (NIB_BETA_R * nibSlab(cam.y, P.y, 8000.0) + NIB_ANG * uAir.x * nibSlab(cam.y, P.y, uAir.y))); col = col * nibAirTr + ins;
   return nibLowAir(col, cam.y, P.y, l, v, P.xz);
 }
 #endif
@@ -148,17 +149,23 @@ float nibSunShadow(vec3 P, vec3 Ng, float lift, float soft){
     if (edge < 0.49 - 0.05 * noise * noise && s.z > 0.0) { c = i; break; }
   }
   if (c < 0) return 1.0;
-  vec4 info = uShadowInfo[c]; float r = info.x * 1.1 + soft;
+  vec4 info = uShadowInfo[c]; float r = info.x * 1.1 + soft; int taps = NIB_TAPS; const mat2 GA = mat2(-0.737369, 0.675490, -0.675490, -0.737369);      // the golden angle, turned step by step
+#if NIB_TAPS < 16 && !defined(NIB_FULLTAPS)
+  if (c > 1) taps = min(taps, 4);                                                  // far tiles are coarser than any penumbra
+#endif
 #ifdef NIB_PCSS
   if (c < 2) {
-    float sr = clamp(uShadowMeta.z * 40.0, info.x * 2.0, info.x * 24.0), bd = 0.0, bn = 0.0;
-    for (int i = 0; i < 6; i++) { float d = texture(uShadowDist, uShadowTile[c].xy + clamp(s.xy + nibVogel(i, 6, noise * 6.2832) * sr * info.y, 0.002, 0.998) * uShadowTile[c].zw).r; if (d < s.z - info.x * 2.0) { bd += d; bn += 1.0; } }
+    float sr = clamp(uShadowMeta.z * 40.0, info.x * 2.0, info.x * 24.0), bd = 0.0, bn = 0.0; vec2 k = vec2(cos(noise * 6.2832), sin(noise * 6.2832)) * sr * info.y;
+    for (int i = 0; i < 6; i++) { float d = texture(uShadowDist, uShadowTile[c].xy + clamp(s.xy + k * sqrt((float(i) + 0.5) / 6.0), 0.002, 0.998) * uShadowTile[c].zw).r; if (d < s.z - info.x * 2.0) { bd += d; bn += 1.0; } k = GA * k; }
     if (bn > 0.5) r = clamp((s.z - bd / bn) * uShadowMeta.z, r, max(r, sr));
+#if NIB_TAPS < 16 && !defined(NIB_FULLTAPS)
+    if (bn < 0.5 || bn > 5.5) taps = min(taps, 3);                                 // open sun or deep shade: only the edges need them all
+#endif
   }
 #endif
-  float sum = 0.0;
-  for (int i = 0; i < NIB_TAPS; i++) sum += nibShadowTap(c, s.xy + nibVogel(i, NIB_TAPS, noise * 6.2832 + 1.7) * r * info.y, s.z - info.x * 0.35 - r * (1.0 - ndl) * 0.8);
-  float v = sum / float(NIB_TAPS);
+  float sum = 0.0, zr = s.z - info.x * 0.35 - r * (1.0 - ndl) * 0.8, nt = float(taps); vec2 q = vec2(cos(noise * 6.2832 + 1.7), sin(noise * 6.2832 + 1.7)) * r * info.y;
+  for (int i = 0; i < taps; i++) { sum += nibShadowTap(c, s.xy + q * sqrt((float(i) + 0.5) / nt), zr); q = GA * q; }
+  float v = sum / nt;
   if (c == NIB_CASCADES - 1) v = mix(v, 1.0, smoothstep(0.40, 0.49, edge));
   return v;
 }
@@ -218,8 +225,8 @@ vec3 nibShade(Surface s, out float ambientShare){
 // alpha carries data for the post passes: ambient share (0..1), plus 2 when NIB_MACHINE is defined. Write it to the frame buffer unchanged.
 vec4 litSurface(Surface s, vec3 cam){
   float amb; vec3 c = nibShade(s, amb); float l0 = nibLum(c);
-  vec3 t = nibTransmit(cam, s.P); c = nibAerial(c, s.P, cam);
-  amb *= nibSat(l0 * t.g / max(nibLum(c), 1e-6));
+  c = nibAerial(c, s.P, cam);
+  amb *= nibSat(l0 * nibAirTr.g / max(nibLum(c), 1e-6));
 #ifdef NIB_MACHINE
   amb += 2.0;
 #endif

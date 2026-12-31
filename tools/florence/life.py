@@ -186,14 +186,14 @@ def onbank(kind,n,off,turn,gap,c=(1,1,1),y=None,near=(-1300,1000)):
         used.append((xx,zz,gap*.6)); put(kind,xx,zz,np.arctan2(nx,nz)+turn+rng.normal(0,.12),1,c() if callable(c) else c,y); k+=1; yield xx,zz,nx,nz
 hide=lambda: np.array([(.66,.48,.33),(.55,.38,.26),(.80,.74,.62),(.62,.10,.07),(.12,.17,.36)][rng.choice(5,p=[.35,.25,.25,.08,.07])])
 for x,z,nx,nz in onbank('steps',9,(9,11),np.pi,40): pass
-for x,z,nx,nz in onbank('boat_up',26,(2.6,4.2),np.pi/2,13): 
+for x,z,nx,nz in onbank('boat_up',46,(2.6,4.2),np.pi/2,13): 
     if rng.random()<.5: one(x+nx*2.2,z+nz*2.2,rng.uniform(0,6.28),'p_worker')
 for x,z,nx,nz in onbank('raft',9,(-2.6,-1.6),np.pi/2,16,y=0,near=(-850,850)): pass
-for x,z,nx,nz in onbank('rack',44,(6,12),np.pi/2,8.5,c=hide): 
+for x,z,nx,nz in onbank('rack',96,(6,12),np.pi/2,8.5,c=hide): 
     if rng.random()<.35: one(x+nx*1.8,z+nz*1.8,rng.uniform(0,6.28),'p_worker')
-for x,z,nx,nz in onbank('vat',9,(12,16),0,14): one(x+1.2,z-.4,rng.uniform(0,6.28),'p_worker')
-for x,z,nx,nz in onbank('dryline',30,(11,17),np.pi/2,12): one(x+rng.uniform(-3,3),z+1.0,rng.uniform(0,6.28),'p_woman')
-for x,z,nx,nz in onbank('p_sit',60,(.5,1.4),np.pi,3.2): pass          # washerwomen at the water
+for x,z,nx,nz in onbank('vat',18,(12,16),0,14): one(x+1.2,z-.4,rng.uniform(0,6.28),'p_worker')
+for x,z,nx,nz in onbank('dryline',44,(11,17),np.pi/2,12): one(x+rng.uniform(-3,3),z+1.0,rng.uniform(0,6.28),'p_woman')
+for x,z,nx,nz in onbank('p_sit',110,(.5,1.4),np.pi,3.2): pass          # washerwomen at the water
 for i in range(34):                                                    # boats at their moorings and at work, sand diggers in the shallows
     x,z,nx,nz=edge[rng.integers(len(edge))]
     if not -850<x<850: continue
@@ -201,7 +201,10 @@ for i in range(34):                                                    # boats a
     if not river.contains(Point(xx,zz).buffer(1.6)): continue
     put('boat' if rng.random()<.6 else 'boat_sand',xx,zz,np.arctan2(nx,nz)+np.pi/2+rng.normal(0,.2),1,(1,1,1),0.0)
     if rng.random()<.6: one(xx,zz,rng.uniform(0,6.28),'p_worker',.38)
-for i in range(1500):
+for i in range(230):      # people about their business along the shore, some in pairs
+    x,z,nx,nz=edge[rng.integers(len(edge))]; o=rng.uniform(1.5,15); [one(x+nx*o+j*.8*nz,z+nz*o-j*.8*nx,np.arctan2(-nz,nx)+rng.choice([0,np.pi])+rng.normal(0,.5)) for j in range(1 if rng.random()<.6 else 2)]
+for i in range(8): x,z,nx,nz=edge[rng.integers(len(edge))]; put('cart',x+nx*9,z+nz*9,np.arctan2(-nz,nx)+rng.normal(0,.3)); put('wood',x+nx*12+3,z+nz*12,rng.uniform(0,6))
+for i in range(2600):
     x,z,nx,nz=edge[rng.integers(len(edge))]; o=abs(rng.normal(0,1))*4.2-.35
     if vn_(x,z)<.42 and o<6: continue
     put('reed',x+nx*o+rng.normal(0,1.6)*-nz,z+nz*o+rng.normal(0,1.6)*nx,rng.uniform(0,6.28),rng.uniform(.45,1.15))

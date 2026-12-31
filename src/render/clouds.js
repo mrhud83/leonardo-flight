@@ -37,8 +37,9 @@ const float PERIOD = ${PERIOD.toFixed(1)}; const float CB = ${BASE.toFixed(1)}, 
 // field: x = height of the heap (0..1 of the layer), y = how strong the group is
 vec2 heap(vec2 xz){
   vec2 p = (xz + vec2(uCov.w, uCov.w * 0.35)) / PERIOD; vec4 a = textureLod(uWeather, p, 0.0), b = textureLod(uWeather, vec2(p.y, -p.x) * 0.617 + 0.31, 0.0);   // explicit level: derivatives are undefined inside the march
-  float grp = smoothstep(0.62 - uCov.x * 0.55, 0.86 - uCov.x * 0.45, b.a * 0.55 + a.a * 0.45), cell = b.g * 0.62 + a.g * 0.38 + (a.r - 0.5) * 0.35;
-  float m = nibSat((cell - 0.66 + grp * 0.34) * 2.6); return vec2(sqrt(m) * mix(0.24, 1.0, grp) * step(0.001, m), grp);
+  float grp = smoothstep(0.62 - uCov.x * 0.55, 0.86 - uCov.x * 0.45, b.a * 0.55 + a.a * 0.45), cell = b.g * 0.62 + a.g * 0.38 + (a.r - 0.5) * 0.35 + (b.r - 0.5) * 0.30;      // the second noise breaks the round outline of the cells
+  float m = nibSat((cell - 0.66 + grp * 0.34) * 2.6 - 0.10) * smoothstep(0.16, 0.50, grp);                       // no lone puffs in clear sky: a heap needs its group
+  return vec2(sqrt(m) * mix(0.24, 1.0, grp) * step(0.001, m), grp);
 }
 float dens(vec3 p, float lod, bool fine){
   float h = (p.y - CB) / (CT - CB); if (h <= 0.0 || h >= 1.0) return 0.0;
@@ -118,7 +119,7 @@ export function createClouds({ renderer, sky, quality, shared }) {
     uHist: u(null), uPrevV: u(new THREE.Matrix4()), uPrevTan: u(new THREE.Vector2(1, 1)), uKeep: u(0),
   };
   const white = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); white.needsUpdate = true; const lit = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); lit.needsUpdate = true;
-  const K = { uniforms: { uCloudShadow: u(lit), uCloudShadowP: u(new THREE.Vector4(0, 0, 1 / 18000, 1)) }, view: u(white), time: 0, wind: 7, enabled: true };
+  const K = { uniforms: { uCloudShadow: u(lit), uCloudShadowP: u(new THREE.Vector4(0, 0, 1 / 18000, 1)) }, view: u(white), time: 0, wind: 7, enabled: true, march: true };
   let mMarch, mShadow;
 
   function noise() {
@@ -133,6 +134,7 @@ export function createClouds({ renderer, sky, quality, shared }) {
     if (!L.on) K.view.value = white;
   };
   K.setQuality(quality);
+  K.tune = (v) => { K.march = v !== false; if (typeof v === 'number') L = { ...L, scale: v }; if (!K.march) K.view.value = white; };
   K.reset = () => { keep = false; frame = 0; };
   // view: {matrixWorld, matrixWorldInverse, position}, tan: half extents, jit: jitter in tangent units, w/h: internal size, accum: true = no history
   K.render = (view, tan, jit, w, h, dt, accum) => {
@@ -140,7 +142,7 @@ export function createClouds({ renderer, sky, quality, shared }) {
     if ((accum ? frame === 0 : frame % L.every === 0) || K.skyVersion !== sky.version) {
       K.skyVersion = sky.version; const W = 18000, g = W / L.shadow, cs = K.uniforms.uCloudShadowP.value; cs.set(Math.round(view.position.x / g) * g, Math.round(view.position.z / g) * g, 1 / W, clampf((sky.keyDir.y - 0.01) / 0.05) * 0.9); C.uCS.value.copy(cs); runPass(renderer, mShadow, shadow); K.uniforms.uCloudShadow.value = shadow.texture;
     }
-    frame++; if (!L.on) return;
+    frame++; if (!L.on || !K.march) return;
     const cw = Math.max(8, Math.round(w * Math.min(1, L.scale))), ch = Math.max(8, Math.round(h * Math.min(1, L.scale)));
     if (cw !== size[0] || ch !== size[1]) { if (hist) hist.forEach((t) => t.dispose()); hist = [0, 1].map(() => makeRT(cw, ch)); size = [cw, ch]; keep = false; }
     C.uCamW.value.copy(view.matrixWorld); C.uTan.value.copy(tan); C.uJitTan.value.copy(jit); C.uCam.value.copy(view.position);

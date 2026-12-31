@@ -65,8 +65,8 @@ if want('timber'):
         for k in 'crhon':
             a=getattr(A,k)[rows%H]; b=getattr(B,k)[rows%H]; ww=w if a.ndim==2 else w[...,None]; out[k][(y+rows)%M]=a*(1-ww)+b*ww
     big=noise((M,M),M/5,3,(2.5,1)); fine=noise((M,M),M/22,4,(3,1))
-    c=tone(out['c'],(.150,.110,.066),.65,1.15)*(0.72+0.56*big[...,None])
-    c*=1+(fine[...,None]-.5)*np.array([.10,.0,-.16])                         # drift between warm brown and silver grey
+    c=tone(out['c'],(.108,.085,.053),.50,1.30)*(0.70+0.60*big[...,None])
+    c*=1+(fine[...,None]-.5)*np.array([.22,.02,-.20]); mold=np.clip((noise((M,M),M/9,5,(2,1))*.55+noise((M,M),M/40,6,(2,1))*.45-.52)*4,0,1); c=c*(1-mold[...,None]*np.array([.30,.18,.16]))                         # drift between warm brown and silver grey
     sh=1/(.35+.65*np.clip(out['o'],0,1)); c/=sh[...,None]**.5
     save('timber',*pack(c,out['h'],out['n']*1.25,np.clip(out['r']*.25+.66,0,1),out['o']**1.6),M)
 # ---- pilot: pale dry hardwood, straight fine figure, long drying cracks with raised lips, dents, handling dirt. 0.5 m x 1 m
@@ -81,7 +81,7 @@ if want('pilot'):
         a,b=r.uniform(.0010,.0045),r.uniform(.0010,.0050); y,x=r.integers(M,size=2); th=r.uniform(0,3.14); R=int(.012/px); Y,X=np.mgrid[-R//2:R//2+1,-R:R+1]; v=Y*px*2; u=X*px; e=((u*np.cos(th)+v*np.sin(th))/a)**2+((-u*np.sin(th)+v*np.cos(th))/b)**2; hgt[np.ix_((y+Y[:,0])%M,(x+X[0])%M)]-=np.exp(-e)*r.uniform(.00008,.00035)
     ridge=noise((M,M),M/330,24,(60,1))-.5; hgt+=ridge*.00007; g=np.stack([-(np.roll(hgt,-1,1)-np.roll(hgt,1,1))/(2*px),-(np.roll(hgt,-1,0)-np.roll(hgt,1,0))/(4*px)],-1); g=g/np.sqrt(1+(g**2).sum(-1,keepdims=True))
     c=tone(O.c,(1,1,1),.30,.48)*tone(T.c,(1,1,1),.30,.24); d1=noise((M,M),M/5,21,(2,1)); d2=noise((M,M),M/24,22,(2.5,1)); d3=noise((M,M),M/110,23,(3,1)); dirt=np.clip((d1*.5+d2*.35+d3*.25-.60)*3.2,0,1)
-    c=tone(c,(.345,.240,.166),1,1)*(.86+.28*d1)[...,None]*(1+(d2[...,None]-.5)*np.array([.06,.10,.18])); c=c*(1-dirt[...,None]*np.array([.36,.38,.40])); halo=nd.gaussian_filter(cav,(6*M/2048,3*M/2048)); c=c*(1-np.clip(halo*.75,0,.5))[...,None]*(1-.80*cav)[...,None]
+    c=tone(c,(.335,.236,.156),1,1)*(.86+.28*d1)[...,None]*(1+(d2[...,None]-.5)*np.array([.06,.10,.18])); c=c*(1-dirt[...,None]*np.array([.36,.38,.40])); halo=nd.gaussian_filter(cav,(6*M/2048,3*M/2048)); c=c*(1-np.clip(halo*.75,0,.5))[...,None]*(1-.80*cav)[...,None]
     save('pilot',*pack(c,np.clip(.5+hgt*600,0,1),np.clip(g*.85+O.n*.35+T.n*.30,-1,1),np.clip(.62+.16*dirt+.18*(O.r-.5)-.10*d2,0,1),1-.85*cav),M)
 # ---- forged iron, 0.5 m: rust photograph over hammered plate
 if want('iron'):
@@ -117,9 +117,10 @@ if want('rope'):
     save('rope',*pack(c,np.clip(.5+lum*.15,0,1),nn*[1.2,.4],np.full((M,M),.88),np.clip(1-np.maximum(-lum,0)*.25,.3,1)),M)
 # ---- linen weave, 0.27 m tile, macro tone removed: the stain atlas carries that
 if want('linen'):
-    A=Mat('hessian_380',(M,M)); L=A.c/ (nd.gaussian_filter(A.c,(M/45,M/45,0),mode='wrap')+1e-3); 
-    c=np.clip(1+(L-1)*.85,.25,2)*np.array([.455,.350,.190]); h=np.clip(A.h,0,1)
-    save('linen',*pack(c,h,A.n*1.05,np.full((M,M),.90),np.clip(A.o,0,1)),M)
+    A=Mat('hessian_380',(M,M)); L=A.c/(nd.gaussian_filter(A.c,(M/45,M/45,0),mode='wrap')+1e-3)
+    B=Mat('rough_linen',(M,M)); v=B.h-nd.gaussian_filter(B.h,M/30,mode='wrap'); sl=nd.gaussian_filter(v,(M/900,M/40),mode='wrap'); sw=nd.gaussian_filter(v,(M/40,M/900),mode='wrap'); s=sl/sl.std()+.8*sw/sw.std()          # thick and thin yarns of hand spinning, from a second linen
+    c=np.clip(1+(L-1)*.95,.2,2.1)*(1+.075*np.clip(s,-3,3))[...,None]*np.array([.440,.352,.212]); h=np.clip(A.h+.05*s,0,1); g=np.stack([-(np.roll(s,-1,1)-np.roll(s,1,1)),-(np.roll(s,-1,0)-np.roll(s,1,0))],-1)*M/2048*.28
+    save('linen',*pack(c,h,np.clip(A.n*1.10+g,-1,1),np.full((M,M),.90),np.clip(A.o,0,1)),M)
 
 # ---- cloth atlases: right wing, left wing, tail. Unique stains, seams, patches, puckers and creases on the true rib lines
 if want('cloth'):
@@ -141,12 +142,12 @@ if want('cloth'):
         r=[seg_dist(P,q,1) for q in lines]; dr=np.min([a[0] for a in r],0); ir=np.argmin([a[0] for a in r],0); al=np.choose(ir,[a[1] for a in r]); sd=np.choose(ir,[a[2] for a in r])
         de=seg_dist(P,edge,1)[0]; dm=seg_dist(P,mid,1)[0]; dh,ah,_=seg_dist(P,hem,1) if hem else (np.full_like(de,9.),de,0)
         p1,p2,p3,p5=[np.roll(np.flip(a,1) if k==1 else np.flip(a,0) if k==2 else a,(k*H0//3,k*W0//4),(0,1)) for a in (P1,P2,P3,P5)]
-        grime=.50*np.exp(-dr/.055)+.62*np.exp(-de/.11)+.25*np.exp(-dm/.07)+.30*np.exp(-dh/.05)
+        grime=.26*np.exp(-dr/.045)+.40*np.exp(-de/.10)+.20*np.exp(-dm/.07)+.22*np.exp(-dh/.05)
         blot=np.clip((N(7,1)*.6+N(19,2)*.4-.46)*2.6+p1*.045,0,1); speck=np.clip((p2*.5+N(40,3)*1.2+N(9,4)*1.6-1.95)*1.8,0,1)
-        dark=np.clip(grime*(.55+.75*N(11,5)+.18*p3)+blot*.40+speck*.17,0,1.25)
+        blot2=np.clip((N(9,41)*.55+N(22,42)*.30+N(60,43)*.15-.50)*4.2,0,1); dark=np.clip(grime*(.45+.85*N(11,5)+.12*p3)+blot*.30+blot2*.52+speck*.08,0,1.15)
         run=np.clip((N(26,6,(7.,1.)) if k<2 else N(26,6))-.52,0,1)*1.3*np.exp(-de/.6)                    # water runs aft from the leading spar
         dark=np.clip(dark+run*.8,0,1.08)[...,None]
-        tint=np.array([1.12,1.12,1.10])*(1-dark)+np.array([.46,.345,.225])*dark
+        tint=np.array([1.12,1.12,1.10])*(1-dark)+np.array([.50,.415,.275])*dark
         tint*=(1+.10*p5[...,None]*np.array([1.,.85,.6]))*(.90+.20*N(4,7)[...,None])
         ring=np.exp(-((N(9,8)+.10*N(45,18)-.70)/.012)**2)*np.clip((N(5,9)-.5)*5,0,1); tint*=(1-.20*ring[...,None]*np.array([.7,.9,1.1]))   # dried tide marks
         # thickness: selvedge seams between loom widths, patches, hem, rib tapes
@@ -155,7 +156,7 @@ if want('cloth'):
         for q in seams:
             d=np.abs(X-q+.004*np.sin(P[...,1]*9+q)); thick+=1.0*(d<.011); hgt+=.0016*np.clip(1-d/.013,0,1)**.5; st=(np.sin(P[...,1]*2*np.pi/.0085)>.1)&(np.abs(d-.0085)<.0011); tint[st]*=[.62,.58,.5]; hgt-=.0010*st
         pr=np.random.default_rng(s); pat=[]
-        for _ in range(4 if k<2 else 1):
+        for _ in range(0):                                            # no patches: the renders show none
             cx,cy=(pr.uniform(1.,2.9),pr.uniform(-.45,.6)) if k<2 else (pr.uniform(.4,1.6),pr.uniform(-.3,.3)); w,h=pr.uniform(.035,.085,2); an=pr.uniform(-.5,.5); ca,sa=np.cos(an),np.sin(an)
             a=(P[...,0]-cx)*ca+(P[...,1]-cy)*sa; b=-(P[...,0]-cx)*sa+(P[...,1]-cy)*ca; jag=.0045*(N(90,17)-.5)+.006*(N(26,18)-.5); d=np.maximum(np.abs(a)-w,np.abs(b)-h)+jag
             m=d<0; thick+=m; hgt+=.0015*np.clip(-d/.0025,0,1); g=pr.uniform(.86,1.06); tint[m]=tint[m]*.65*np.array([g,g*.985,g*.94])+.35*np.array([1.,.97,.90])*g; e=(np.abs(d+.007)<.0011)&(np.sin((a+b)*2*np.pi/.011)>0); tint[e]*=[.5,.42,.32]; hgt-=.0014*e

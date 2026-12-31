@@ -14,9 +14,9 @@ function table() {      // rows of 6 texels: layer, colour | block | jitter, ton
   const t = new THREE.DataTexture(d, W, NAMES.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
 const VERT = /* glsl */`
-in vec2 aMat;                               // row of the table, 1 = takes the colour of its instance
-out vec3 vP; out vec3 vN; out vec2 vT; out vec4 vC; flat out ivec2 vM;
-void main(){ vec4 p=vec4(position,1.0); vec3 nn=normal; vC=vec4(1.0); vM=ivec2(int(aMat.x+0.5),0);
+in vec3 aMat;                               // row of the table; 1 = takes the colour of its instance; 0..255 how far the surface is frayed away here
+out vec3 vP; out vec3 vN; out vec2 vT; out vec4 vC; flat out ivec2 vM; out float vF;
+void main(){ vF=aMat.z/255.0; vec4 p=vec4(position,1.0); vec3 nn=normal; vC=vec4(1.0); vM=ivec2(int(aMat.x+0.5),0);
 #if defined(USE_COLOR_ALPHA)
   vC=vec4(color.rgb*2.0,color.a);
 #endif
@@ -29,19 +29,20 @@ void main(){ vec4 p=vec4(position,1.0); vec3 nn=normal; vC=vec4(1.0); vM=ivec2(i
   vec4 w=modelMatrix*p; vN=normalize(mat3(modelMatrix)*nn); vP=w.xyz; vT=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = /* glsl */`
 #include <nib_pars>
-in vec3 vP; in vec3 vN; in vec2 vT; in vec4 vC; flat in ivec2 vM;
+in vec3 vP; in vec3 vN; in vec2 vT; in vec4 vC; flat in ivec2 vM; in float vF;
 uniform sampler2D tSurf; uniform sampler2D tRoofSun;
 layout(location=0) out vec4 outColor;
 ${surfGLSL}
 ${masonryGLSL}
 void main(){
+  if(vF>0.004){ float e=mask(vP.xz,2.9).r*0.42+mask(vP.zx,0.83).g*0.33+mask(vP.xz,0.29).b*0.25; if(e<0.18+vF*0.62) discard; }
   vec4 A=texelFetch(tSurf,ivec2(0,vM.x),0), J=texelFetch(tSurf,ivec2(1,vM.x),0), K=texelFetch(tSurf,ivec2(2,vM.x),0), R=texelFetch(tSurf,ivec2(3,vM.x),0), T2=texelFetch(tSurf,ivec2(4,vM.x),0), Tr=texelFetch(tSurf,ivec2(5,vM.x),0);
   int kind=int(R.w+0.5), id=int(A.x+0.5); vec3 N=normalize(vN), V=normalize(cameraPosition-vP); if(kind==3&&!gl_FrontFacing) N=-N;
   vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5); mat3 M=frameOf(N,vP,vT); Surface s=nibSurface(vP,N,cameraPosition);
   vec2 wp=abs(N.y)>0.6?vP.xz:vec2(dot(vP.xz,vec2(M[0].x,M[0].z)),vP.y); vec4 m1=mask(wp,13.0), m2=mask(rot2(wp,0.7),4.7); float ao=vC.a, wear=sat((ao-0.35)*1.5); vec3 c, n=vec3(0.0,0.0,1.0);
   if(kind==1){                               // tiles: rows running up the slope, each catching the low sun on one flank; finer than a pixel they give their measured mean
     vec3 L=vec3(dot(uKeyDir,M[0]),dot(uKeyDir,M[1]),dot(uKeyDir,N)); vec3 far=texture(tRoofSun,L.xy*0.5+0.5).rgb; float u=vT.x/0.30, f=(fract(u)-0.5)*2.0, w=0.62, q=clamp(f/w,-1.0,1.0), roll=step(abs(f),w), rel=1.0-smoothstep(0.07,0.20,fw), cr=fract(vT.y/0.355);
-    uint h=fHash(uint(int(floor(u))),uint(int(floor(vT.y/0.355))),91u); float sh=fByte(h,0), pr=smoothstep(0.35,0.75,m1.g*0.6+m2.r*0.5); c=CLAY_*mix(0.62,1.38,mix(0.5,sh,1.0-smoothstep(0.12,0.36,fw)))*mix(vec3(0.94,1.05,1.12),vec3(0.52,0.70,0.80),pr*0.9)*mix(1.0,mix(0.34,1.0,roll),rel);
+    uint h=fHash(uint(int(floor(u))),uint(int(floor(vT.y/0.355))),91u); float sh=fByte(h,0), pr=smoothstep(0.35,0.75,m1.g*0.6+m2.r*0.5); c=CLAY_*mix(0.62,1.38,mix(0.5,sh,1.0-smoothstep(0.12,0.36,fw)))*mix(vec3(0.90,1.02,1.08),vec3(0.60,0.76,0.86),pr*0.6)*mix(1.0,mix(0.34,1.0,roll),rel);
     n=normalize(vec3(roll*q*1.25*rel,(cr<0.10?-0.55:0.06)*rel,1.0)); float up=L.z>0.01?L.x/L.z:0.0, shade=roll<0.5?1.0-smoothstep(0.15,0.75,abs(up)*0.6+(up*f<0.0?0.0:0.25)):1.0; s.sunVis=mix(far.r,shade,rel); s.ao=mix(far.g*0.62+0.30,mix(0.42,1.0,roll),rel)*ao; s.rough=0.86; s.spec=0.035; s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); outColor=litSurface(s,cameraPosition); return; }
   vec2 q=vT; float tone=0.0, joint=0.0, cav=1.0; vec2 bn=vec2(0.0);
   if(J.x>0.0){ Block bk=ashlar(vT,uint(T2.w+0.5),J.xy,K.x); Face fc=faceOf(bk,vT,J.z,J.w,fw); q=vT+fc.off; tone=fc.tone; joint=fc.joint; bn=fc.n; cav=fc.cav; }

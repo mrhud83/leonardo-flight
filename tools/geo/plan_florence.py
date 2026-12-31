@@ -218,6 +218,30 @@ def main():
         a = shapely.intersection(g[i], g[j]).area
         if a > .3 * min(g[i].area, g[j].area): drop.add(j if (rank[plots[i]['src']], -g[i].area) <= (rank[plots[j]['src']], -g[j].area) else i)
     plots = [p for i, p in enumerate(plots) if i not in drop]
+    # the Mercato in detail (Ricci, Cento vedute, plates LXX to LXXVI): tower of the Amieri between the market and their square, hall of the linen guild by Sant'Andrea
+    for nm, kind, bx, H0 in (('Torre degli Amieri', 'tower', (-198, 157, -189.6, 165.4), 26.), ('Residenza dei Linaioli', 'palazzo', (-187, 199, -176, 208.5), 11.5)):
+        g = box(*bx); plots = [q for q in plots if q['g'].intersection(g).area < .5 * q['g'].area]
+        for q in plots:
+            if q['g'].intersects(g): q['g'] = clean(q['g'].difference(g)) or q['g']
+        plots.append(dict(g=g, kind=kind, src='mercato', id='', name=nm, H0=H0, roofed=True))
+    # rooms that bridge the lanes of the old market (plates LXXIII and LXXVI; documented for Via Lontanmorti and Via dei Cavalieri only, places estimated)
+    body = shapely.STRtree([q['g'] for q in plots]); arches = 0; seen = []; roads = unary_union([lane_g, market])
+    for l, w, nm in lanes:
+        L = LineString(l); d = 7. + 6 * rnd.random()
+        while d < L.length - 7 and w < 5.4:
+            a = np.array(L.interpolate(d).coords[0]); b = np.array(L.interpolate(d + .5).coords[0]); u = (b - a) / .5; n = np.array((-u[1], u[0])); dp = rnd.uniform(3, 5.5); hw = w / 2 + .3; sides = all(len(body.query(Point(*(a + n * s * (w / 2 + 1.2) + u * o)), 'dwithin', .6)) for s in (-1, 1) for o in (.4, dp - .4))
+            if sides and all(np.hypot(*(a - s)) > 13 for s in seen) and rnd.random() < .6:
+                plots.append(dict(g=Polygon([a - n * hw, a - n * hw + u * dp, a + n * hw + u * dp, a + n * hw]), kind='arch', src='mercato', id='', name=None, dir=tuple(u), lift=float(rnd.uniform(2.6, 3.4)), H0=float(rnd.uniform(4.6, 7.6)))); seen.append(a); arches += 1
+            d += rnd.uniform(9, 22)
+    print('lane arches', arches)
+    # outer guardhouses before the gates: a square court with battlements and an arch on the axis (Chain view, 1470-82). Sizes estimated
+    line = ring.exterior
+    for nm, g in GATES.items():
+        g = np.array(g, float); s = line.project(Point(*g)); a, b = (np.array(line.interpolate((s + o) % line.length).coords[0]) for o in (-9, 9)); u = (b - a) / np.hypot(*(b - a)); n = np.array((-u[1], u[0])); n = -n if ring.contains(Point(*(g + n * 6))) else n
+        small = nm in ('San Miniato', 'San Giorgio'); hw, d0, d1, th, H = (6.2, 5.2, 14.5, 1.3, 6.4) if small else (8.8, 5.6, 21., 1.7, 8.8); gate = 2.3 if small else 2.7; P_ = lambda x, y: g + u * x + n * y; R4 = lambda s0, s1, e0, e1: Polygon([P_(s0, e0), P_(s1, e0), P_(s1, e1), P_(s0, e1)]); at = tuple(P_(0, (d0 + d1) / 2))
+        zone = R4(-hw - 1, hw + 1, 3, d1 + 9); plots = [q for q in plots if not q['g'].intersects(zone)]
+        for s0, s1, e0, e1 in ((-hw, -hw + th, d0, d1), (hw - th, hw, d0, d1), (-hw + th, -gate, d1 - th, d1), (gate, hw - th, d1 - th, d1)): plots.append(dict(g=R4(s0, s1, e0, e1), kind='tower', src='gate', id='', name='Antiporto ' + nm, H0=H, foot=at))
+        plots.append(dict(g=R4(-gate, gate, d1 - th, d1), kind='arch', src='gate', id='', name='Antiporto ' + nm, dir=tuple(n), lift=3.4, H0=H - 3.4, foot=at))
     pickle.dump(dict(plots=plots, ring=ring, gates=GATES, core=core, areas=areas, courts=courts, lined=lined, river=river, MV=MV, lanes=lanes, UF=UF), open(f'{WORK}/florence_plan.pkl', 'wb'))
     for k, v in sorted(log.items()): print(k, v)
     print('plots', len(plots), 'removed inside the ring', len(gone), 'dropped overlaps', len(drop))

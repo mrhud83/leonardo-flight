@@ -92,9 +92,9 @@ R_TH = np.array([.066, .076, .0795, .0765, .069, .060, .052]); R_SH = np.array([
 
 @njit(cache=True)
 def p_upperarm(x, y, z):
-    L = LUA; w = limb(x, y, z, L, R_UA, .97, .030, L - .030, 1.7, .004); w = smax(w, -(np.sqrt(x*x+y*y+(z-L)**2) - .0480), .003); w = smax(w, .026 + .010*np.sin(np.arctan2(y, x) + .6) - z, .004)
+    L = LUA; w = limb(x, y, z, L, R_UA, .97, .004, L - .030, 1.7, .004); w = smax(w, -(np.sqrt(x*x+y*y+(z-L)**2) - .0480), .003); w = smax(w, .030 - .085 * ss(-.030, .034, x*.80 + y*.60) - z, .004)
     ball = ell(x, y, z - .004, .0480, .0480, .0500) + .0022 * nz(x*38, y*38, z*38) + .0010 * nz(x*80, y*80, z*50) + .0004 * nz(x*160, y*160, z*160)                          # soft leather joint, creased
-    sh = min(ball, leather(w, tabr(x, y, z, .015, .150, .0150, .95, 4.0), x, y, z, .0022, 4.0)); sh = min(sh, leather(w, abs(z - .036 - .010*np.sin(np.arctan2(y, x) + .6)) - .0085 - .0015*nz(x*40, y*40, 6.0), x, y, z, .0024, 3.0))
+    sh = min(ball, leather(w, tabr(x, y, z, -.030, .150, .0150, .75, 4.0), x, y, z, .0022, 4.0)); sh = min(sh, leather(w, abs(z - .042 + .085 * ss(-.030, .034, x*.80 + y*.60)*.9) - .0080 - .0015*nz(x*40, y*40, 6.0), x, y, z, .0020, 3.0))
     return w, sh
 @njit(cache=True)
 def p_forearm(x, y, z):
@@ -125,14 +125,14 @@ def p_chest(x, y, z):
     d += carve(x, y, z, 1.35, 21.3); d += .0045 * np.exp(-(x/.022)**2) * ss(.10, .30, y - cy + .06) * ss(-.22, -.12, z)                    # hollow of the spine
     d = smin(d, ell(abs(x) - .092, y + .066, z + .115, .080, .070, .095) + .004, .035)                                                      # carved breast
     ys = cy + h * .50 + .010 * np.sin(z * 14)                                                                                                # the back is a separate lid: open joint all round
-    if y > cy: d = smax(d, -(abs(y - ys) - .0014), .0012)
+    if y > cy: d = smax(d, -max(abs(y - ys) - .0021, -d - .010), .0012)
     ax = abs(x); so = np.sqrt((ax - SH[0])**2 + (y - SH[1])**2 + (z - SH[2])**2); d = smax(d, -(so - .0560), .007); d = smax(d, -(cone(ax, y, z, SH[0], SH[1], SH[2], EL[0], EL[1] - .02, EL[2] + .03, .0575, .0700)), .007)                            # shoulder socket
     nk = np.sqrt(x*x + (y - NK[1])**2 + (z - NK[2])**2); d = smax(d, -(nk - .0700), .004)
     wa = np.sqrt((x/1.18)**2 + (y + .030)**2 + (z - .118)**2); d = smax(d, -(wa - .0800), .004)
     # leather: cup in the shoulder socket that runs out over the chest; collar lobe round the neck; black band at the waist end
-    pu = (y - SH[1] + .010)*.86 + (z - SH[2] + .006)*.50; pv = -(y - SH[1] + .010)*.50 + (z - SH[2] + .006)*.86; e1 = abs(pu) - .052 - .0020*nz(pv*60, pu*9, 5.0); e2 = abs(pv) - .056 - .0020*nz(pu*60, pv*9, 6.0); rim = smax(smax(e1, e2, .010), .105 - ax, .004)      # patch of leather nailed over the socket
+    pu = (y - SH[1] - .024)*.80 + (z - SH[2] - .010)*.60; pv = -(y - SH[1] - .024)*.60 + (z - SH[2] - .010)*.80; e1 = abs(pu) - .040 - .0020*nz(pv*60, pu*9, 5.0); e2 = abs(pv) - .034 - .0020*nz(pu*60, pv*9, 6.0); rim = smax(smax(e1, e2, .008), .125 - ax, .004)      # patch of leather nailed over the top of the socket
     cup = smax(abs(so - .0535) - .0026, d - .002, .003); s = min(cup, leather(d, rim, x, y, z, .0024, 22.0))
-    an = np.arctan2(y - NK[1], x); pt = abs(((an / np.pi * 2.5 + .25) % 1.0) - .5) * 2; lobe = z + .206 - .040 * (1 - pt) + .0025 * nz(an*7, z*30, 2.0)                        # collar cut into five points
+    an = np.arctan2(y - NK[1], x); pt = abs(((an / np.pi * 2.5 + .25) % 1.0) - .5) * 2; lobe = smax(np.sqrt(x*x + ((y - NK[1])*1.08)**2) - .080 - .024 * (1 - pt) - .0025 * nz(an*7, z*30, 2.0), z + .165, .004)                        # collar cut into five points
     s = min(s, leather(d, lobe, x, y, z, .0030, 23.0)); s = min(s, smax(abs(nk - .0675) - .0022, d - .008, .003))
     s = min(s, leather(d, -(z - .079 - .003 * nz(x*25, y*25, 9.0)), x, y, z, .0036, 24.0))
     # pegs either side of the joint
@@ -140,7 +140,7 @@ def p_chest(x, y, z):
         pz = -.165 + q * .068
         for u in (-1.0, 1.0):
             t2 = (pz - z0) / (z1 - z0); c2 = -.024 + .010*(1-t2); h2 = tab(T_CH, t2); w2 = tab(W_CH, t2); py = c2 + h2*.5 + u*.021; px = w2 * (1 - abs((py-c2)/h2)**k) ** (1/k)
-            g = np.sqrt((ax-px)**2 + (y-py)**2 + (z-pz)**2); d = smax(d, -(abs(g - .0052) - .0006), .0006)
+            g = np.sqrt((ax-px)**2 + (y-py)**2 + (z-pz)**2); d = min(d, max(g - .0066, d - .0016))
     return d, s
 @njit(cache=True)
 def p_waist(x, y, z):
@@ -178,9 +178,8 @@ def p_head(x, y, z):
     h = yy*c - zz*s; f = -(zz*c + yy*s); ax = abs(x)
     d = headbase(x, h, f)
     d = smin(d, ell(x, h - .0060, f - .0710, .050, .0130, .0170), .034)                                                                     # the brow is only a swelling
-    d = smax(d, -ell(ax - .0340, h + .0230, f - .1075, .0290, .0210, .0215), .036)                                                          # shallow hollows where the eyes would be
-    n = cone(x, h, f, 0, -.004, .0780, 0, -.0400, .0900, .0100, .0135); n = smax(n, -(h + .0660) * .80 + (f - .0790) * .60 - .0080, .008); d = smin(d, n, .026)       # one planed wedge for a nose
-    d = smax(d, ax * .45 + (f - .0790) * .82 - (h + .0750) * .35 - .0070, .012)                                                              # mouth and chin: a long flat cut that meets the nose
+    d = smax(d, -ell(ax - .0340, h + .0230, f - .1105, .0290, .0220, .0215), .040)                                                          # shallow hollows where the eyes would be
+    n = cone(x, h, f, 0, -.002, .0770, 0, -.0400, .0905, .0095, .0125); m = cone(x, h, f, 0, -.0400, .0905, 0, -.1020, .0560, .0125, .0170); d = smin(d, smin(n, m, .004), .030)       # one planed wedge: nose, then straight down to the chin
     d = smax(d, -f - .0480, .010)                                                                                                            # the back of the head is sawn nearly flat
     d += carve(x, f, h, .85, 41.9)
     g = f + .0060 + .0009 * nz(h*20, x*20, 1.0); d = smax(d, -max(abs(g) - .0017, -d - .009), .0010)                                                             # saw cut between face and back of the head
@@ -234,7 +233,7 @@ def p_foot(x, y, z):
     d = smin(d, ell(X - .003, Y + .152, Z - .0245, .0350, .0290, .0135), .020)                                                                 # toe piece
     d = smax(d, -ell(X + .040, Y + .062, Z - .0560, .0330, .0400, .0215), .020)                                                                # arch, on the inner side of the sole
     d = smax(d, Z - .0560 + .16*(Y + .02)*(-1)*ss(.03, -.17, Y)*1.0, .012); d = smax(d, (Z*.35 + (-Y)*.94) - .1870, .010)                       # sole and toe are planed
-    d += carve(X, Z, Y, .85, 61.7); toe = abs(Y + .128 + .010*X) - .0010; d = smax(d, -smax(toe, .0080 - Z*0 - .02, .001), .0010) if Z < .020 else d         # saw line of the toe piece
+    d += carve(X, Z, Y, .85, 61.7); toe = max(abs(Y + .128 + .010*X) - .0014, -d - .006); d = smax(d, -toe, .0010)         # saw line of the toe piece
     r = np.sqrt(X*X + Y*Y + Z*Z); ball = r - .0325; s = min(ball, leather(d, abs(Y*.6 - Z*.8 + .006) - .0070, X, Y, Z, .0028, 62.0))
     return d, s
 
@@ -315,7 +314,7 @@ PARTS = [
     ('hand', p_hand, I3, np.zeros(3), (BAR[0]-.115, BAR[0]+.065, BAR[1]-.060, WR[1]+.040, BAR[2]-.060, WR[2]+.045), .100, .00085, I3, 1),
     ('thigh', p_thigh, FT, HIP, (-.10, .10, -.10, .115, -.08, LTH + .02), .050, .0022, FT, 1), ('shin', p_shin, FS, KN, (-.075, .075, -.075, .09, -.07, LSH + .03), .045, .0019, FS, 1),
     ('foot', p_foot, I3, np.zeros(3), (AN[0]-.06, AN[0]+.06, AN[1]-.20, AN[1]+.055, AN[2]-.055, AN[2]+.085), .035, .0014, np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float), 1)]
-TARGET = {'low': 14000, 'medium': 36000, 'high': 74000, 'ultra': 128000, 'cine': 640000}
+TARGET = {'low': 14000, 'medium': 36000, 'high': 74000, 'ultra': 118000, 'cine': 640000}
 
 def fbm(P, s, sd=0):
     return _fb(P, s, sd)
@@ -375,5 +374,5 @@ def main():
         hd = json.dumps(out[lv][0], separators=(',', ':')).encode(); hd += b' ' * (-len(hd) % 4); body = b''
         for x in out[lv][1]:
             for y in x: body += y + b'\0' * (-len(y) % 4)
-        raw = struct.pack('<I', len(hd)) + hd + body; f = f'{OUT}/pilot-{lv}.bin'; open(f, 'wb').write(gzip.compress(raw, 9, mtime=0)); print(lv, tot[lv], 'triangles', os.path.getsize(f)//1024, 'KB')
+        raw = struct.pack('<I', len(hd)) + hd + body; f = f'{OUT}/pilot-{lv}.bin'; open(f + '.part', 'wb').write(gzip.compress(raw, 9, mtime=0)); os.replace(f + '.part', f); print(lv, tot[lv], 'triangles', os.path.getsize(f)//1024, 'KB')
 main()
