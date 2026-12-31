@@ -2,7 +2,7 @@
 three.js r188 (MIT), `vendor/`.
 
 ## machine
-- Geometry of the machine and pilot: original, generated in `src/craft/`. No model from Sketchfab, TurboSquid or any other library was used. The owner's renders in `/home/user/data/refs/machine/` were looked at and measured only.
+- Geometry of the machine and pilot: original, generated in `src/craft/`. No model from Sketchfab, TurboSquid or any other library was used, except the CC0 MakeHuman base mesh for the pilot's hands (last line of this file). The owner's renders in `/home/user/data/refs/machine/` were looked at and measured only.
 - Photographs, all CC0 from Poly Haven (polyhaven.com), 4K sets: `rough_wood` (timber, rope yarn), `oak_veneer_01` and `teak_veneer` (pilot), `rust_coarse_01` and `metal_plate_02` (iron, cloth stains), `fabric_leather_02` (leather, cloth grime), `hessian_380` (linen weave).
 - They were recoloured to the average colours measured in the owner's pictures and rebuilt into `tex/craft/` by `tools/craft/author_textures.py`. Stains, seams, patches, stitch holes and folds on the three cloth sheets are drawn by that script on the true rib lines.
 
@@ -33,3 +33,4 @@ three.js r188 (MIT), `vendor/`.
 - Code in `src/world/materials/`, `src/world/water.js` and `src/world/plants.js` is original. The red lily on the banners is drawn from arcs in the shader.
 - The owner's two pictures in `/home/user/data/refs/florence/` and the slides in its `photos/` folder were looked at only. Nothing from them ships.
 - Published reflectance values and what is estimated: `docs/SURFACES.md`, section J.
+- The pilot's hands (`tools/craft/hand`): MakeHuman base mesh, skeleton and weights (CC0, from the MPFB2 data in the `anny` package), posed on the bar and dressed in a glove by our own scripts. The owner's render was the visual reference for pose and look; no geometry of that model was used.

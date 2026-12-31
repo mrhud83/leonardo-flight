@@ -5,10 +5,12 @@ usage: sculpt.py <joints.json> <outdir> [level ...]      joints.json comes from 
 Output: pilot-<level>.bin, gzipped  (header JSON, then per part: positions u16x3, normals i8x3, colour u8x4, indices)"""
 import sys, json, gzip, struct, os
 import numpy as np
-from numba import njit, prange
+from numba import njit, prange, carray, types
+from numba.extending import intrinsic
+from numba.core.typing import signature
 import fast_simplification
 
-J = json.load(open(sys.argv[1])); OUT = sys.argv[2]; LEVELS = sys.argv[3:] or ['low', 'medium', 'high', 'ultra']
+J = json.load(open(sys.argv[1])); OUT = sys.argv[2]; ONLY = [a[5:] for a in sys.argv[3:] if a.startswith('part=')]; LEVELS = [a for a in sys.argv[3:] if not a.startswith('part=')] or ['low', 'medium', 'high', 'ultra']          # part=hand rebuilds one part inside the files that are there
 A = lambda k: np.array(J[k], float)
 SH, EL, WR, HIP, KN, AN = (A(k) for k in ('shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle'))
 HC, NK, HD, BAR, RB = A('headCentre'), A('neck'), A('head'), A('bar'), float(J['barRadius'])
@@ -125,7 +127,7 @@ def p_chest(x, y, z):
     d += carve(x, y, z, 1.35, 21.3); d += .0045 * np.exp(-(x/.022)**2) * ss(.10, .30, y - cy + .06) * ss(-.22, -.12, z)                    # hollow of the spine
     d = smin(d, ell(abs(x) - .092, y + .066, z + .115, .080, .070, .095) + .004, .035)                                                      # carved breast
     ys = cy + h * .50 + .010 * np.sin(z * 14)                                                                                                # the back is a separate lid: open joint all round
-    if y > cy: d = smax(d, -max(abs(y - ys) - .0021, -d - .010), .0012)
+    if y > cy: d = smax(d, -max(abs(y - ys) - .0024, -d - .010), .0012)
     ax = abs(x); so = np.sqrt((ax - SH[0])**2 + (y - SH[1])**2 + (z - SH[2])**2); d = smax(d, -(so - .0560), .007); d = smax(d, -(cone(ax, y, z, SH[0], SH[1], SH[2], EL[0], EL[1] - .02, EL[2] + .03, .0575, .0700)), .007)                            # shoulder socket
     nk = np.sqrt(x*x + (y - NK[1])**2 + (z - NK[2])**2); d = smax(d, -(nk - .0700), .004)
     wa = np.sqrt((x/1.18)**2 + (y + .030)**2 + (z - .118)**2); d = smax(d, -(wa - .0800), .004)
@@ -140,7 +142,7 @@ def p_chest(x, y, z):
         pz = -.165 + q * .068
         for u in (-1.0, 1.0):
             t2 = (pz - z0) / (z1 - z0); c2 = -.024 + .010*(1-t2); h2 = tab(T_CH, t2); w2 = tab(W_CH, t2); py = c2 + h2*.5 + u*.021; px = w2 * (1 - abs((py-c2)/h2)**k) ** (1/k)
-            g = np.sqrt((ax-px)**2 + (y-py)**2 + (z-pz)**2); d = min(d, max(g - .0066, d - .0016))
+            g = np.sqrt((ax-px)**2 + (y-py)**2 + (z-pz)**2); d = min(d, max(g - .0068, d - .0030))
     return d, s
 @njit(cache=True)
 def p_waist(x, y, z):
@@ -148,7 +150,7 @@ def p_waist(x, y, z):
     a = np.sqrt((x/1.18)**2 + (y+.030)**2 + dz*dz) - .0770; b = np.sqrt((x/1.26)**2 + (y+.040)**2 + (z - .222)**2) - .0800; d = smin(a, b, .050)
     ang = np.arctan2(y + .03, x); d += .0024 * nz(ang*2.2, z*42, 5.0) + .0015 * np.sin(z*190 + 2.7*np.sin(ang*2) + 5.0*nz(ang*1.5, z*20, 1.0)) * np.exp(-((z-.168)/.034)**2) + .0012 * nz(x*45, y*45, z*45) + .0005 * nz(x*140, y*140, z*140)
     return 1.0, d
-W_PE = np.array([.098, .136, .156, .158, .142, .100]); H_PE = np.array([.074, .094, .104, .104, .092, .066])
+W_PE = np.array([.096, .128, .142, .141, .126, .090]); H_PE = np.array([.074, .092, .099, .097, .085, .062])
 @njit(cache=True)
 def p_pelvis(x, y, z):
     z0, z1 = .186, .372; r = .036; zc = min(max(z, z0+r), z1-r); t = (zc-z0)/(z1-z0); w = tab(W_PE, t); h = tab(H_PE, t); cy = -.040 - .020*t; k = 2.4
@@ -186,43 +188,21 @@ def p_head(x, y, z):
     if f < -.0060: d += .0022
     return d, 1.0
 
-# ------------------------------------------------------------------ hand on the bar. q = angle round the bar: 0 above, growing forwards and down
-FX = np.array([-.0345, -.0118, .0108, .0322]); FL = np.array([.93, 1.05, 1.0, .82]); FR = np.array([.0098, .0101, .0097, .0084])
-@njit(cache=True)
-def onbar(a, r): return BAR[1] + np.cos(a) * r, BAR[2] - np.sin(a) * r
-@njit(cache=True)
-def octcone(px, py, pz, ax, ay, az, bx, by, bz, r0, r1, vx, vy, vz):   # finger bone: eight flats, softened
-    dx = bx-ax; dy = by-ay; dz = bz-az; L = np.sqrt(dx*dx+dy*dy+dz*dz); dx /= L; dy /= L; dz /= L; k = vx*dx+vy*dy+vz*dz; vx -= dx*k; vy -= dy*k; vz -= dz*k; m = np.sqrt(vx*vx+vy*vy+vz*vz); vx /= m; vy /= m; vz /= m
-    ux = dy*vz-dz*vy; uy = dz*vx-dx*vz; uz = dx*vy-dy*vx; qx = px-ax; qy = py-ay; qz = pz-az; s = qx*dx+qy*dy+qz*dz; sc = min(max(s, 0.0), L); r = r0 + (r1-r0) * sc / L
-    u = abs(qx*ux+qy*uy+qz*uz); v = abs(qx*vx+qy*vy+qz*vz); o = smax(max(u, v), (u+v)*.7071*1.015, r*.28); return np.sqrt(o*o + (s-sc)**2) - r, s, L
-@njit(cache=True)
+# ------------------------------------------------------------------ hand: a real hand closed round the bar, in a worn leather glove. Its distance field comes from tools/craft/hand (CC0 MakeHuman body)
+_Z = np.load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'hand_sdf.npz')); GLOVE = np.ascontiguousarray(_Z['D'], np.float32); GLO = _Z['lo'].astype(float); GH = float(_Z['h']); GN = GLOVE.shape; GAT = GLOVE.ctypes.data
+@intrinsic
+def _ptr(typingctx, a):
+    def codegen(ctx, b, sig, args): return b.inttoptr(args[0], ctx.get_value_type(sig.return_type))
+    return signature(types.CPointer(types.float32), a), codegen
+@njit                                                                                       # not cached: it holds the address of the field
 def p_hand(x, y, z):
-    X = x - BAR[0]; w = 1.0; s = 1.0; pa = 1.0
-    wy = WR[1]; wz = WR[2]
-    for i in range(4):                                                                                                                        # metacarpals and back of the hand
-        ky, kz = onbar(.02 + .05*(i == 1), RB + .0205 + (.0015 if i == 1 else 0) - (.003 if i == 3 else 0)); w0 = (i - 1.5) * .0095
-        pa = smin(pa, cone(X, y, z, w0, wy - .001, wz - .006, FX[i], ky, kz, .0168, .0122 if i < 3 else .0108), .012)
-    pa = smin(pa, ell(X, y - wy, z - wz - .002, .0262, .0205, .024), .012); my, mz = onbar(-.95, RB + .016); pa = smin(pa, ell(X - .018, y - my, z - mz, .021, .015, .024), .012); pa = smin(pa, ell(X + .022, y - my, z - mz, .020, .016, .026), .012)
-    ty = 0.0
-    for i in range(4):
-        r = FR[i]; q = FL[i]; a = [.06, .06 + 1.06*q, .06 + 1.88*q, .06 + 2.62*q]; rr = [RB + .0185, RB + .0142, RB + .0108, RB + .0092]; kx = [FX[i], FX[i]*1.05, FX[i]*1.04, FX[i]*1.0]
-        rad = [r*1.06, r*.98, r*.88, r*.72]
-        for j in range(3):
-            y0, z0 = onbar(a[j], rr[j]); y1, z1 = onbar(a[j+1], rr[j+1]); am = (a[j]+a[j+1])/2; d, sg, L = octcone(X, y, z, kx[j], y0, z0, kx[j+1], y1, z1, rad[j]*1.02, rad[j+1]*1.02, 0.0, np.cos(am), -np.sin(am))
-            if j: d = smax(d, .0022 - sg, .0012)
-            if j < 2: d = smax(d, sg - L + .0012, .0012)
-            if j == 1: s = min(s, d - .0006 + .0006*nz(X*120, y*120, z*120))                                                                  # the middle joint wears a stall of black leather
-            else: w = min(w, d)
-    w = smin(w, pa, .0055)
-    # thumb: lies along the bar on the side of the board
-    b0 = (-.0260, *onbar(-1.05, RB + .0200)); b1 = (-.0500, *onbar(-.60, RB + .0150)); b2 = (-.0730, *onbar(-.30, RB + .0128)); b3 = (-.0940, *onbar(-.16, RB + .0098))
-    d0, sg, L = octcone(X, y, z, *b0, *b1, .0158, .0128, 0.0, 1.0, .3); w = smin(w, d0, .009); s = min(s, smax(d0 - .0010, abs(sg - L) - .0034, .0014))
-    d1, sg, L = octcone(X, y, z, *b1, *b2, .0126, .0112, 0.0, 1.0, .3); d1 = smax(d1, .0024 - sg, .0012); w = min(w, d1)
-    s = min(s, smax(d1 - .0009, abs(sg - L) - .0030, .0014)); d2, sg, L = octcone(X, y, z, *b2, *b3, .0112, .0072, 0.0, 1.0, .3); d2 = smax(d2, .0022 - sg, .0012); w = min(w, d2)
-    w += carve(X, y, z, .42, 51.1); bar = np.sqrt((y-BAR[1])**2 + (z-BAR[2])**2) - RB - .0006; w = smax(w, -bar, .0015)
-    ky, kz = onbar(-.10, RB + .032); s = min(s, leather(pa, (np.sqrt((X/.0410)**2 + ((z-kz-.006)/.0145)**2) - 1) * .0145, X, y, z, .0012, 52.0) if y > BAR[1] + .030 else 1.0)      # olive plate let in over the knuckles
-    s = smax(s, -bar, .0010)
-    return w, s
+    D = carray(_ptr(GAT), GN); a = (x-GLO[0])/GH; b = (y-GLO[1])/GH; c = (z-GLO[2])/GH; a2 = min(max(a, 0.0), GN[0]-1.001); b2 = min(max(b, 0.0), GN[1]-1.001); c2 = min(max(c, 0.0), GN[2]-1.001)
+    i = int(a2); j = int(b2); k = int(c2); u = a2-i; v = b2-j; w = c2-k; r = GH * np.sqrt((a-a2)**2 + (b-b2)**2 + (c-c2)**2)
+    for p in range(2):
+        for q in range(2):
+            for m in range(2): r += (u if p else 1-u) * (v if q else 1-v) * (w if m else 1-w) * D[i+p, j+q, k+m]
+    r += .00016*nz(x*420, y*420, z*420) + .00010*nz(x*900, y*900, z*900); bar = np.sqrt((y-BAR[1])**2 + (z-BAR[2])**2) - RB - .0002
+    return 1.0, smax(r, -bar, .0008)
 
 # ------------------------------------------------------------------ foot, relative to the ankle: toes down, sole aft
 @njit(cache=True)
@@ -238,7 +218,18 @@ def p_foot(x, y, z):
     return d, s
 
 # ------------------------------------------------------------------ meshing: dual grid, vertices drawn onto the surface
+def used(fn):
+    @njit(cache=False)
+    def f(x, y, z):
+        w, s = fn(x, y, z)
+        if w > .02 or w < -.02: return w, s
+        n = nz(x*62 + 7.3, y*62, z*47); k = .0006 * ss(.62, .92, n); n = nz(x*150, y*150 + 3.1, z*95); k += .0003 * ss(.62, .90, n); w += k
+        if s < .025:
+            w -= .0011 * np.exp(-((s - .0065) / .0040)**2); c = smax(w, .0006 - s, .0012); w = min(c, w + .0030)
+        return w, s
+    return f
 def mesher(fn):
+    fn = used(fn)
     @njit(parallel=True, cache=False)
     def field(o, n, h, F, R, which):
         nx, ny, n_z = n; V = np.empty((nx, ny, n_z), np.float32)
@@ -307,14 +298,14 @@ I3 = np.eye(3)
 FU, FF, FT, FS = frame(SH, EL), frame(EL, WR), frame(HIP, KN), frame(KN, AN)
 # name, bone key, function, local frame (rows X Y T) and origin, box in local coordinates, share of triangles, finest voxel, grain axis (X, Y, T in body space), sides
 PARTS = [
-    ('chest', p_chest, I3, np.zeros(3), (-.225, .225, -.16, .13, -.27, .125), .150, .0022, I3, 0), ('waist', p_waist, I3, np.zeros(3), (-.12, .12, -.14, .08, .03, .32), .035, .0022, I3, 0),
+    ('chest', p_chest, I3, np.zeros(3), (-.225, .225, -.16, .13, -.27, .125), .150, .0016, I3, 0), ('waist', p_waist, I3, np.zeros(3), (-.12, .12, -.14, .08, .03, .32), .035, .0022, I3, 0),
     ('pelvis', p_pelvis, I3, np.zeros(3), (-.20, .20, -.17, .10, .165, .40), .070, .0022, I3, 0), ('neck', p_neck, I3, np.zeros(3), (-.09, .09, -.09, .13, -.40, -.13), .030, .0018, I3, 0),
     ('head', p_head, I3, np.zeros(3), (-.11, .11, -.15, .17, -.52, -.26), .115, .0013, np.array([[1, 0, 0], [0, -.0998, -.995], [0, .995, -.0998]]), 0),
     ('upperArm', p_upperarm, FU, SH, (-.08, .08, -.08, .08, -.08, LUA + .03), .050, .0018, FU, 1), ('foreArm', p_forearm, FF, EL, (-.07, .07, -.07, .07, -.06, LFA + .03), .050, .0017, FF, 1),
-    ('hand', p_hand, I3, np.zeros(3), (BAR[0]-.115, BAR[0]+.065, BAR[1]-.060, WR[1]+.040, BAR[2]-.060, WR[2]+.045), .100, .00085, I3, 1),
+    ('hand', p_hand, I3, np.zeros(3), (BAR[0]-.099, BAR[0]+.079, BAR[1]-.060, WR[1]+.060, BAR[2]-.066, WR[2]+.060), .110, .00060, I3, 1),
     ('thigh', p_thigh, FT, HIP, (-.10, .10, -.10, .115, -.08, LTH + .02), .050, .0022, FT, 1), ('shin', p_shin, FS, KN, (-.075, .075, -.075, .09, -.07, LSH + .03), .045, .0019, FS, 1),
     ('foot', p_foot, I3, np.zeros(3), (AN[0]-.06, AN[0]+.06, AN[1]-.20, AN[1]+.055, AN[2]-.055, AN[2]+.085), .035, .0014, np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float), 1)]
-TARGET = {'low': 14000, 'medium': 36000, 'high': 74000, 'ultra': 118000, 'cine': 640000}
+TARGET = {'low': 14000, 'medium': 36000, 'high': 104000, 'ultra': 113000, 'cine': 640000}
 
 def fbm(P, s, sd=0):
     return _fb(P, s, sd)
@@ -325,9 +316,17 @@ def _fb(P, s, sd):
     return R
 sm = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1))
 
+def merge(lv, new):          # keep the other parts of the file as they are, byte for byte
+    raw = gzip.decompress(open(f'{OUT}/pilot-{lv}.bin', 'rb').read()); n = struct.unpack('<I', raw[:4])[0]; old = json.loads(raw[4:4+n]); at = 4 + n; H, B = [], []
+    for h in old:
+        parts = []
+        for size in (h['nv']*6, h['nv']*3, h['nv']*4, h['nt']*(12 if h['wide'] else 6)): parts.append(raw[at:at+size]); at += size + (-size % 4)
+        if h['part'] not in ONLY: H.append(h); B.append(parts)
+    assert at == len(raw); new[0][:0] = H; new[1][:0] = B
 def main():
     os.makedirs(OUT, exist_ok=True); out = {l: ([], []) for l in LEVELS}; cineH = 'cine' in LEVELS; tot = {l: 0 for l in LEVELS}
     for name, fn, F, org, box, share, hf, G, sides in PARTS:
+        if ONLY and name not in ONLY: continue
         field, project, value = mesher(fn); h = hf if cineH else hf * 1.5; b = np.array(box, float); lo, hi = b[::2], b[1::2]; n = tuple(int(x) for x in np.ceil((hi-lo)/h) + 1); meshes = []
         for which, layer in ((0, WOOD), (1, WRITE_LEATHER)):
             V = field(lo, n, h, I3, np.zeros(3), which)
@@ -353,24 +352,28 @@ def main():
                 for s_, k_ in ((.004, .30), (.010, .28), (.024, .24), (.050, .14)): dd = np.minimum(value(P + Nn*s_, 0), value(P + Nn*s_, 1)); ao -= k_ * np.clip(1 - dd/s_, 0, 1)
                 ao = np.clip(ao, .22, 1); dO = value(P, 1 - which); cur = np.clip((value(P + Nn*.003, which) + value(P - Nn*.003, which)) / .003, -1, 1); big = fbm(P, 14, share*100); fine = fbm(P, 60, share*300)
                 if which == 0:
-                    dirt = 1 - .38 * (1 - sm(.0, .017, dO + .004*fine)) if dO.min() < .5 else np.ones(len(P)); tone = (1 + .07*big + .045*fine) * dirt * (1 - .20*sm(.55, 1.1, 1 - ao + .25*fine)); c = np.stack([tone, tone*(1 - .010*big), tone*(1 - .030*big)], 1)
+                    dirt = 1 - .38 * (1 - sm(.0, .017, dO + .004*fine)) if dO.min() < .5 else np.ones(len(P)); tone = (1 + .07*big + .045*fine) * dirt * (1 - .20*sm(.55, 1.1, 1 - ao + .25*fine)); hand = fbm(P, 22, share*700); tone = tone * (1 + .30*sm(.20, .70, -cur + .20*fine)) * (1 - .30*sm(.18, .55, hand)) * (1 - .35*sm(.25, .8, cur)); c = np.stack([tone, tone*(1 - .010*big), tone*(1 - .030*big)], 1)
                     if name == 'head': c *= np.where((-(P[:,2]-HC[2])*np.cos(.1) - (P[:,1]-HC[1])*np.sin(.1)) < -.0062, .55, 1.0)[:, None]
-                    if name == 'hand':
-                        ang = np.arctan2(-(P[:,2]-BAR[2]), P[:,1]-BAR[1]); near = np.hypot(P[:,1]-BAR[1], P[:,2]-BAR[2]) - RB; tip = sm(1.75, 2.10, np.where(ang < -.5, ang + 2*np.pi, ang)) * (near < .024); wear = np.clip(tip + .45*(fine > .25)*tip, 0, 1); c *= (1 - .72*wear)[:, None]; c *= (1 - .45*(1 - sm(0, .005, near)))[:, None]
                     if name == 'foot': c *= (1 - .35*sm(-.12, -.18, P[:,1]-AN[1] + .02*fine))[:, None]
                 else:
                     rub = sm(.10, .55, -cur + .25*fine); tone = (.86 + .20*big + .12*fine) + .80*rub*rub; c = np.stack([tone*1.0, tone*.985, tone*.96], 1)
-                    if name == 'hand': pad = (P[:,1] > BAR[1] + .030) & (np.abs(P[:,0]-BAR[0]) < .044) & (value(P, 0) > -.004) & (P[:,2] > BAR[2] - .016); c = np.where(pad[:, None], np.clip(c * np.array([2.35, 2.25, 1.60]), 0, 1.99), c)
+                    if name == 'hand':                              # dark hide, greased black where it holds the bar, rubbed pale and brown on knuckles, folds and seams
+                        near = np.hypot(P[:,1]-BAR[1], P[:,2]-BAR[2]) - RB; tone = (.62 + .13*big + .09*fine) * (1 - .42*sm(.016, .001, near + .004*fine)); wear = sm(.12, .60, -cur + .30*fine + .10*big); tone = tone * (1 - .30*sm(.10, .55, cur)); c = tone[:, None] * np.array([1.06, .97, .88]) + (wear * .42)[:, None] * np.array([1.10, .92, .74])
                 for s in ((1, -1) if sides else (1,)):
                     Q = P @ F if F is not I3 else P.copy(); Q = Q + org; Mn = Nn @ F if F is not I3 else Nn.copy(); fr = G.copy(); o = org if name in ('upperArm', 'foreArm', 'thigh', 'shin') else (HC if name == 'head' else AN if name == 'foot' else WR if name == 'hand' else np.zeros(3)); o = o.copy(); t = T
+                    cs = c
+                    if sides:                                    # each side gets its own wobble, knocks and dirt
+                        q0 = 311.0 if s > 0 else 733.0; amp = (.0011 if name != 'hand' else .0006) * (1.0 if which == 0 else .6); wob = lambda X: _fb(X, 26, q0) + .5*_fb(X, 71, q0 + 9); g0 = wob(P); hh = .0015; gr = np.stack([(wob(P + np.eye(3)[a]*hh) - g0) / hh for a in range(3)], 1) * amp; gt = gr - Nn * (gr*Nn).sum(1, keepdims=True); m2 = Nn - gt; m2 /= np.linalg.norm(m2, axis=1, keepdims=True)
+                        P2 = P + Nn * (g0 * amp)[:, None]; Q = (P2 @ F if F is not I3 else P2.copy()) + org; Mn = m2 @ F if F is not I3 else m2.copy(); g1 = _fb(P, 9, q0 + 40); cs = c * (1 + .16*g1 - .22*sm(.15, .5, _fb(P, 19, q0 + 80)))[:, None]
                     if s < 0: Q[:,0] *= -1; Mn[:,0] *= -1; fr = fr * np.array([-1, 1, 1]); o[0] *= -1; t = T[:, ::-1]
-                    lo_, hi_ = Q.min(0), Q.max(0); q16 = np.round((Q - lo_) / np.maximum(hi_ - lo_, 1e-9) * 65535).astype('<u2'); col = np.clip(np.concatenate([c * .5, ao[:, None]], 1) * 255, 0, 255).astype('u1'); it = '<u2' if len(Q) < 65536 else '<u4'
+                    lo_, hi_ = Q.min(0), Q.max(0); q16 = np.round((Q - lo_) / np.maximum(hi_ - lo_, 1e-9) * 65535).astype('<u2'); col = np.clip(np.concatenate([cs * .5, ao[:, None]], 1) * 255, 0, 255).astype('u1'); it = '<u2' if len(Q) < 65536 else '<u4'
                     hd = dict(part=name, side=0 if s > 0 else 1, layer=layer, nv=len(Q), nt=len(t), lo=lo_.tolist(), hi=hi_.tolist(), frame=fr.tolist(), origin=o.tolist(), wide=int(it == '<u4'), seed=round(share*37 + s*.31, 3))
                     # triangles in strip-like order help the zip: sort by lowest index
                     t = np.array(t); r = np.argmin(t, 1); t = np.stack([t[np.arange(len(t)), (r+k) % 3] for k in range(3)], 1); t = t[np.lexsort((t[:,1], t[:,0]))]
                     out[lv][0].append(hd); out[lv][1].append([q16.T.tobytes(), np.round(Mn*127).astype('i1').T.tobytes(), col.T.tobytes(), t.T.astype(it).tobytes()]); tot[lv] += len(t)
         print(name, 'voxel %.2f mm' % (h*1000), [len(m[3]) for m in meshes], tot, flush=True)
     for lv in LEVELS:
+        if ONLY: merge(lv, out[lv])
         hd = json.dumps(out[lv][0], separators=(',', ':')).encode(); hd += b' ' * (-len(hd) % 4); body = b''
         for x in out[lv][1]:
             for y in x: body += y + b'\0' * (-len(y) % 4)
