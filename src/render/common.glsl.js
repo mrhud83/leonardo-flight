@@ -179,7 +179,8 @@ vec4 nibBounce(vec3 P, vec3 N){
 float nibCloudShadow(vec3 P){
   float ly = max(uKeyDir.y, 0.03); vec2 uv = (P.xz - uKeyDir.xz * (P.y / ly) - uCloudShadowP.xy) * uCloudShadowP.z + 0.5;
   float e = max(abs(uv.x - 0.5), abs(uv.y - 0.5)); float s = texture(uCloudShadow, uv).r;
-  return mix(1.0, s, uCloudShadowP.w * (1.0 - smoothstep(0.42, 0.5, e)));
+  float d = length(P - cameraPosition);                                            // near by, shade from a cloud outside the picture reads as a fault: it stays faint there and full on the hills
+  return mix(1.0, s, uCloudShadowP.w * (1.0 - smoothstep(0.42, 0.5, e)) * mix(0.15, 1.0, smoothstep(900.0, 3500.0, d)));
 }
 float nibShadowTap(int c, vec2 uv, float zm){
   float z = zm / uShadowInfo[c].z; z = uShadowMeta.x > 0.5 ? 1.0 - z : z;
@@ -208,7 +209,7 @@ float nibSunShadow(vec3 P, vec3 Ng, float lift, float soft){
     float sr = clamp(uShadowMeta.z * 200.0, info.x * 2.0, info.x * 64.0),
 #else
 #define NIB_SEEK 6
-  if (c < 2) {
+  if (c < max(2, NIB_CASCADES - 3)) {
     float sr = clamp(uShadowMeta.z * 40.0, info.x * 2.0, info.x * 24.0),
 #endif
           bd = 0.0, bn = 0.0; vec2 k = vec2(cos(noise * 6.2832), sin(noise * 6.2832)) * sr * info.y;
@@ -272,7 +273,7 @@ vec3 nibShade(Surface s, out float ambientShare){
 #ifdef NIB_BAKE
   vec4 bk = nibBaked(s.P, s.N, s.Ng); known = bk.a; irr = mix(irr, bk.rgb, known);
 #endif
-  float ao = clamp(s.ao * mix(s.open, 1.0, known), 0.0, 1.0);
+  float ao = clamp(s.ao * mix(pow(clamp(s.open, 0.0, 1.0), 1.35), 1.0, known), 0.0, 1.0);      // open: share of the sky a lane leaves; the walls opposite are dark at their feet too, so it falls faster than the sky alone
   vec3 a = 2.0404 * diff - 0.3324, b = -4.7951 * diff + 0.6417, c = 2.7552 * diff + 0.6903;       // light between surfaces brightens creases of pale stone
   vec3 aoc = max(vec3(ao), ((ao * a + b) * ao + c) * ao);
 #if defined(NIB_GI) && !defined(NIB_BAKE)

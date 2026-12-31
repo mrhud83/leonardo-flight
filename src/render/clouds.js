@@ -9,6 +9,7 @@ const LEVELS = {
   medium: { on: true, scale: 0.25, steps: 56, light: 3, shadow: 256, every: 20 },
   high:   { on: true, scale: 0.34, steps: 84, light: 4, shadow: 512, every: 12 },
   ultra:  { on: true, scale: 0.5, steps: 120, light: 5, shadow: 512, every: 8 },
+  max:    { on: true, scale: 0.67, steps: 200, light: 6, shadow: 1024, every: 6 },
   cine:   { on: true, scale: 1, steps: 720, light: 9, shadow: 1024, every: 1, film: true },
 };
 const NOISE = /* glsl */`

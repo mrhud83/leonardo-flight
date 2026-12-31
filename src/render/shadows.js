@@ -14,6 +14,7 @@ const SETS = {
   medium: { size: 2048, radii: [12, 600], age: [1, 45], forward: [0, 0.55] },
   high:   { size: 2048, radii: [9, 130, 1500], age: [1, 20, 240], forward: [0, 0.5, 0.5] },
   ultra:  { size: 2048, radii: [8, 70, 420, 2800], age: [1, 12, 40, 240], forward: [0, 0.45, 0.5, 0.45] },
+  max:    { size: 4096, cols: 3, radii: [7, 24, 80, 260, 1000, 4500], age: [1, 6, 16, 40, 120, 360], forward: [0, 0.45, 0.45, 0.5, 0.5, 0.4] },
   cine:   { size: 4096, cols: 3, radii: [7, 1, 1, 1, 1, 1], ends: [0, 9, 42, 195, 900, 4200], age: [1, 1, 1, 1, 1, 1], forward: [0, 0, 0, 0, 0, 0] },      // fitted to the lens: each tile holds one slice of what the camera sees
 };
 const SLICE = 56;

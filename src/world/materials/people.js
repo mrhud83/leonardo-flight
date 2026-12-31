@@ -22,7 +22,7 @@ void person(out vec3 P, out vec3 N, out vec3 L){
 }`;
 const HEAD = (d) => `uniform vec3 uNeck;\n#define MAXK 14\n#define HEAD ${d.head}\n#define NECK ${d.neck}\n#define CHEST ${d.chest}\n`;
 export const PEOPLE_VERT = (d) => /* glsl */`${HEAD(d)}${MOVE}
-out vec3 vP; out vec3 vN; out vec3 vL; out vec2 vT; out vec4 vC; out vec4 vM; out vec3 vTint; flat out ivec3 vKind; flat out vec4 vI;
+out vec3 vP; centroid out vec3 vN; centroid out vec3 vL; centroid out vec2 vT; centroid out vec4 vC; centroid out vec4 vM; flat out vec3 vTint; flat out ivec3 vKind; flat out vec4 vI;
 void main(){ vec3 P, N, L; person(P, N, L); vP = P; vN = N; vL = L; vT = aUv * uBox.z; if (aKind.x * 255.0 > 2.5 && aKind.x * 255.0 < 3.5) { float e = iTint3.w; vT -= (vec2(floor(e) / 128.0, fract(e) * 2.0) - 1.0) * 0.94; } vC = vec4(aCol.rgb * aCol.rgb * uBox.w, aCol.a); vM = aMore; ivec3 k = ivec3(aKind.xyz * 255.0 + 0.5); vKind = k; vTint = k.z == 1 ? iTint1.rgb : k.z == 2 ? iTint2.rgb : k.z == 3 ? iTint3.rgb : vec3(1.0); vI = vec4(iLook.w, iLook.z, iAnim.w, iAnim.z); P += normalize(P - cameraPosition) * (aKind.w * 0.255); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0); }`;          // an under layer keeps its place on the screen but gives way in depth
 const HAIR = /* glsl */`
 float h1(float n){ return fract(sin(n * 127.1 + 11.7) * 43758.5453); }
@@ -32,7 +32,8 @@ float strands(vec2 uv, float seed, out float tilt){ float card = floor(uv.x * 8.
   float len = 0.70 + 0.32 * h1(floor(c * 1.4) + 5.0), edge = smoothstep(0.0, 0.22, x) * (1.0 - smoothstep(0.78, 1.0, x)), body = smoothstep(0.30, 0.52, a + 0.42 * edge - 0.42 * y * y); body = mix(body, 0.72 * edge, clamp(w * 0.5 - 0.5, 0.0, 0.7)); return clamp(body * (1.0 - smoothstep(len - 0.10, len, y)) * smoothstep(0.0, 0.12, y + 0.06 * a - 0.17 * h1(floor(c * 1.4) + 9.0)) * smoothstep(0.0, 0.10, edge + 0.02), 0.0, 1.0); }`;
 export const PEOPLE_FRAG = /* glsl */`
 #include <nib_pars>
-in vec3 vP; in vec3 vN; in vec3 vL; in vec2 vT; in vec4 vC; in vec4 vM; in vec3 vTint; flat in ivec3 vKind; flat in vec4 vI; out vec4 outColor;
+// a triangle smaller than a pixel is shaded at a point outside itself: without centroid and the clamps below its values overshoot, and far figures come out black or glowing on a real graphics card
+in vec3 vP; centroid in vec3 vN; centroid in vec3 vL; centroid in vec2 vT; centroid in vec4 vC; centroid in vec4 vM; flat in vec3 vTint; flat in ivec3 vKind; flat in vec4 vI; out vec4 outColor;
 uniform sampler2D tHead, tHeadN, tHand, tHandN; uniform vec3 uBlood; uniform float uAge;
 ${HAIR}
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 a = vec4(dot(i, vec3(1.0, 57.0, 113.0))) + vec4(0.0, 57.0, 113.0, 170.0); vec4 x = fract(sin(a * 0.1031 + 0.37) * 43758.5453), y = fract(sin((a + 1.0) * 0.1031 + 0.37) * 43758.5453); vec4 m = mix(x, y, f.x); return mix(mix(m.x, m.y, f.y), mix(m.z, m.w, f.y), f.z); }
@@ -42,18 +43,19 @@ mat3 frame(vec3 N, vec2 uv){ vec3 a = dFdx(vP), b = dFdy(vP); vec2 c = dFdx(uv),
 vec3 bump(vec3 N, float h){ vec3 a = dFdx(vP), b = dFdy(vP), r1 = cross(b, N), r2 = cross(N, a); float d = dot(a, r1); vec3 g = sign(d) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(d) * N - g + N * 1e-12); }
 void main(){
   int mat = vKind.x, fab = vKind.y; if (vI.z < 1.0) { float k = NIB_NOISE; if (vI.z >= 0.0 ? k >= vI.z : k < -vI.z) discard; }
+  vec4 col4 = clamp(vC, 0.0, 1.0), more = clamp(vM, 0.0, 1.0);
   float tilt = 0.0; if (mat == 8 || mat == 9) { float a = mat == 8 ? strands(vT, vI.x, tilt) : smoothstep(0.45, 0.8, n1(vT.x * 150.0) - vT.y * 0.45) * 0.5; if (a <= NIB_NOISE) discard; }
-  vec3 N = normalize(vN); vec3 Ng = normalize(cross(dFdx(vP), dFdy(vP))); bool back = !gl_FrontFacing; if (vI.w < 0.0) back = !back; if (dot(Ng, cameraPosition - vP) < 0.0) Ng = -Ng; if (mat >= 4 && mat != 6 && mat < 8) { if (back) N = -N; vec3 V0 = normalize(cameraPosition - vP); float nv = dot(N, V0); if (nv < 0.04) N = normalize(N + V0 * (0.04 - nv)); } else if (mat >= 8 && dot(N, Ng) < 0.0) N = -N; 
-  Surface s = nibSurface(vP, N, cameraPosition); s.Ng = normalize(mix(N, Ng, 0.25)); s.albedo = vC.rgb * vTint; s.ao = vC.a; float seed = vI.x, foot = length(fwidth(vP)) * 0.7;
+  vec3 N = dot(vN, vN) > 1e-8 ? normalize(vN) : vec3(0.0, 1.0, 0.0); vec3 Ng = cross(dFdx(vP), dFdy(vP)); Ng = dot(Ng, Ng) > 1e-20 ? normalize(Ng) : N; bool back = !gl_FrontFacing; if (vI.w < 0.0) back = !back; if (dot(Ng, cameraPosition - vP) < 0.0) Ng = -Ng; if (mat >= 4 && mat != 6 && mat < 8) { if (back) N = -N; vec3 V0 = normalize(cameraPosition - vP); float nv = dot(N, V0); if (nv < 0.04) N = normalize(N + V0 * (0.04 - nv)); } else if (mat >= 8 && dot(N, Ng) < 0.0) N = -N; 
+  Surface s = nibSurface(vP, N, cameraPosition); s.Ng = normalize(mix(N, Ng, 0.25)); s.albedo = col4.rgb * vTint; s.ao = col4.a; float seed = vI.x, foot = length(fwidth(vP)) * 0.7;
   if (mat <= 2) {
-    vec3 t; vec4 c; if (mat == 0) { c = texture(tHead, vec2(vT.x, 1.0 - vT.y)); t = texture(tHeadN, vec2(vT.x, 1.0 - vT.y)).xyz; } else if (mat == 1) { c = texture(tHand, vec2(vT.x, 1.0 - vT.y)); t = texture(tHandN, vec2(vT.x, 1.0 - vT.y)).xyz; } else { float a = n3(vL * 26.0), b = n3(vL * 90.0), e = n3(vL * 420.0); c = vec4(vC.rgb * (0.78 + 0.20 * a + 0.16 * b + 0.10 * e) * mix(vec3(1.0), vec3(1.05, 0.9, 0.86), a), 1.0); t = vec3(0.5, 0.5, 0.52); }
+    vec3 t; vec4 c; if (mat == 0) { c = texture(tHead, vec2(vT.x, 1.0 - vT.y)); t = texture(tHeadN, vec2(vT.x, 1.0 - vT.y)).xyz; } else if (mat == 1) { c = texture(tHand, vec2(vT.x, 1.0 - vT.y)); t = texture(tHandN, vec2(vT.x, 1.0 - vT.y)).xyz; } else { float a = n3(vL * 26.0), b = n3(vL * 90.0), e = n3(vL * 420.0); c = vec4(col4.rgb * (0.78 + 0.20 * a + 0.16 * b + 0.10 * e) * mix(vec3(1.0), vec3(1.05, 0.9, 0.86), a), 1.0); t = vec3(0.5, 0.5, 0.52); }
     s.albedo = c.rgb; vec2 b = (t.xy - 0.5) * 2.0; if (mat < 2) { mat3 F = frame(N, mat == 0 ? vT * vec2(0.36, 0.42) : vT * vec2(0.4, 0.2)); s.N = normalize(F * vec3(b * 1.15, 1.0)); } s.rough = max(t.z, 0.3); { float nv = dot(s.N, s.V); if (!(nv > 0.12)) s.N = normalize(s.N * 0.5 + s.V * (0.6 - min(nv, 0.0))); }          // seen from the side a fingertip is one pixel: no highlight from a normal that looks away
-    float ear = vM.y; s.ao = mix(1.0, s.ao, 0.92); nibSkin(s, mat == 1 ? 34.0 : 22.0 + 50.0 * ear, ear * 0.7); s.scatter *= vec3(0.58, 0.72, 0.85); s.shadowSoft = 0.004;
+    float ear = more.y; s.ao = mix(1.0, s.ao, 0.92); nibSkin(s, mat == 1 ? 34.0 : 22.0 + 50.0 * ear, ear * 0.7); s.scatter *= vec3(0.58, 0.72, 0.85); s.shadowSoft = 0.004;
     s.albedo *= mix(vec3(1.0), vec3(1.0, 0.86, 0.80), (1.0 - s.ao) * 0.5);
   } else if (mat == 3) {
     float r = length(vT), a = atan(vT.y, vT.x), fib = n2(vec2(a * 14.0, r * 9.0)) * 0.6 + n2(vec2(a * 34.0, r * 14.0 + 5.0)) * 0.4, iris = 1.0 - smoothstep(0.50, 0.545, r), pup = 1.0 - smoothstep(0.155, 0.185, r);
     vec3 scl = vec3(0.50, 0.44, 0.39) * (0.92 + 0.12 * n2(vT * 7.0)); float v = n2(vec2(a * 9.0 + n2(vT * 9.0) * 2.0, r * 2.2)); scl *= mix(vec3(1.0), vec3(1.0, 0.70, 0.62), smoothstep(0.55, 0.85, v) * smoothstep(0.6, 1.3, r) * 0.8 + smoothstep(0.9, 1.35, r) * 0.45);
-    vec3 ir = vC.rgb * (0.38 + 1.2 * fib) * mix(1.35, 0.8, smoothstep(0.2, 0.42, r)) * (1.0 - 0.75 * smoothstep(0.42, 0.53, r)); s.albedo = mix(scl, ir, iris) * (1.0 - 0.985 * pup); s.ao = min(s.ao, 1.0) * mix(1.0, 0.45, smoothstep(0.20, 0.60, vT.y)); s.rough = 0.35; s.spec = 0.02; s.coat = 1.0; s.coatRough = 0.06; s.scatter = vec3(0.18, 0.08, 0.06) * (1.0 - iris); s.sunVis = mix(1.0, 0.35, smoothstep(0.30, 0.55, vT.y)); s.albedo *= mix(1.0, 0.6, smoothstep(0.30, 0.60, vT.y));
+    vec3 ir = col4.rgb * (0.38 + 1.2 * fib) * mix(1.35, 0.8, smoothstep(0.2, 0.42, r)) * (1.0 - 0.75 * smoothstep(0.42, 0.53, r)); s.albedo = mix(scl, ir, iris) * (1.0 - 0.985 * pup); s.ao = min(s.ao, 1.0) * mix(1.0, 0.45, smoothstep(0.20, 0.60, vT.y)); s.rough = 0.35; s.spec = 0.02; s.coat = 1.0; s.coatRough = 0.06; s.scatter = vec3(0.18, 0.08, 0.06) * (1.0 - iris); s.sunVis = mix(1.0, 0.35, smoothstep(0.30, 0.55, vT.y)); s.albedo *= mix(1.0, 0.6, smoothstep(0.30, 0.60, vT.y));
   } else if (mat == 8 || mat == 9) {
     vec3 a = dFdx(vP), b = dFdy(vP); vec2 c = dFdx(vT), d = dFdy(vT); vec3 T = a * d.x - b * c.x; T = normalize(T * sign(c.y * d.x - c.x * d.y + 1e-12) + 1e-9); vec3 B = normalize(cross(N, T) + 1e-6); if (mat == 8) { s.N = normalize(N + B * tilt * 1.15); s.albedo *= 0.75 + 0.5 * n1(vT.x * 104.0); }
     { float nv = dot(s.N, s.V); if (nv < 0.45) s.N = normalize(s.N + s.V * (0.45 - nv)); } s.rough = 0.54; s.spec = 0.022; s.trans = mat == 8 ? s.albedo * 0.35 : vec3(0.0); s.scatter = vec3(0.12); s.shadowSoft = 0.012; if (mat == 9) s.ao *= 0.6;
@@ -64,18 +66,18 @@ void main(){
     float slub = n2(uv * vec2(14.0, 610.0) + mid) * 0.5 + n2(uv * vec2(730.0, 14.0) + 31.0 + mid) * 0.5;
     float nap = fab == 0 ? 0.40 : fab == 1 ? 0.45 : fab == 5 ? 0.35 : fab == 3 ? 0.25 : 0.05; vec3 col = s.albedo; float lu = nibLum(col);
     // dye: never even; washed out and sun-bleached where the cloth stands out, worn at edges and elbows, dusty near the ground
-    float worn = vI.y; col *= 0.80 + 0.34 * big + 0.12 * (mid - 0.5); col = mix(col, vec3(lu) * 1.05 + col * 0.35, clamp(0.10 + 0.30 * worn * smoothstep(0.4, 0.75, big) + 0.20 * worn * (1.0 - vM.w) * mid, 0.0, 0.5)); col *= 1.0 + (slub - 0.5) * (fab == 2 || fab == 3 ? 0.20 : 0.10) * n2(uv * 7.0) * (1.0 - smoothstep(0.001, 0.006, foot)) + (wv - 0.5) * 0.35 * fade;
+    float worn = vI.y; col *= 0.80 + 0.34 * big + 0.12 * (mid - 0.5); col = mix(col, vec3(lu) * 1.05 + col * 0.35, clamp(0.10 + 0.30 * worn * smoothstep(0.4, 0.75, big) + 0.20 * worn * (1.0 - more.w) * mid, 0.0, 0.5)); col *= 1.0 + (slub - 0.5) * (fab == 2 || fab == 3 ? 0.20 : 0.10) * n2(uv * 7.0) * (1.0 - smoothstep(0.001, 0.006, foot)) + (wv - 0.5) * 0.35 * fade;
     float stain = smoothstep(0.62, 0.80, fbm(uv * 5.3 + 40.0)) * worn; col *= 1.0 - 0.28 * stain;
-    float hy = vL.y, dust = clamp(max(vM.x, (1.0 - smoothstep(0.0, 0.26, hy + 0.20 * (big - 0.5) + 0.06 * (mid - 0.5)))) * (0.35 + 0.65 * worn) * (0.4 + 0.9 * mid), 0.0, 0.75); col = mix(col, vec3(0.20, 0.155, 0.11), dust * 0.62);
+    float hy = vL.y, dust = clamp(max(more.x, (1.0 - smoothstep(0.0, 0.26, hy + 0.20 * (big - 0.5) + 0.06 * (mid - 0.5)))) * (0.35 + 0.65 * worn) * (0.4 + 0.9 * mid), 0.0, 0.75); col = mix(col, vec3(0.20, 0.155, 0.11), dust * 0.62);
     // seams and hems: a dent with puckers on both sides, a ridge at the fold
-    float se = 1.0 - vM.z, hm = 1.0 - vM.w; h += -se * se * 0.0011 + se * (n2(uv * vec2(130.0, 130.0)) - 0.5) * 0.0016 * (fab == 4 ? 0.3 : 1.0) + hm * (n2(uv * 90.0) - 0.5) * 0.0012; col *= 1.0 - 0.30 * pow(se, 3.0);
+    float se = clamp(1.0 - more.z, 0.0, 1.0), hm = 1.0 - more.w; h += -se * se * 0.0011 + se * (n2(uv * vec2(130.0, 130.0)) - 0.5) * 0.0016 * (fab == 4 ? 0.3 : 1.0) + hm * (n2(uv * 90.0) - 0.5) * 0.0012; col *= 1.0 - 0.30 * se * se * se;
     float cr = fab == 2 ? 0.0032 : fab == 4 ? 0.0012 : fab == 1 ? 0.0022 : fab == 3 ? 0.0030 : 0.0027; float r1 = abs(fbm(uv * 13.0 + 5.0) - 0.47), r2 = abs(fbm(uv * vec2(31.0, 23.0) + 15.0) - 0.47); h += cr * (1.0 - smoothstep(0.0, 0.10, r1)) * 0.35 + cr * 0.6 * (mid - 0.5) + cr * 0.16 * (1.0 - smoothstep(0.0, 0.12, r2)); float fuzz = fbm(uv * 260.0 + 3.0); h += (fine - 0.5) * (fab == 4 ? 0.0004 : 0.0011) * (1.0 - smoothstep(0.0015, 0.006, foot)) + (fuzz - 0.5) * (fab == 4 ? 0.0 : 0.0005) * (1.0 - smoothstep(0.0006, 0.0022, foot)); if (fab != 4) col *= 1.0 + (fine - 0.5) * 0.24 * (1.0 - smoothstep(0.002, 0.008, foot)) + (fuzz - 0.5) * 0.30 * (1.0 - smoothstep(0.0008, 0.003, foot)); h += wv * 0.00022 * fade + slub * 0.00012 * (1.0 - smoothstep(0.0005, 0.002, foot));
     s.albedo = col; s.N = bump(N, h);
-    if (fab == 4) { s.rough = 0.55 + 0.25 * mid - 0.10 * big + 0.2 * dust; s.spec = 0.04; s.albedo *= 0.8 + 0.4 * fine; } else { s.rough = 0.93 - 0.05 * wv; nibCloth(s, nap, vM.y); s.spec = 0.014; s.sheen *= 0.8 + 0.4 * fine; if (vM.y > 0.0) s.trans = col * vM.y * 0.8; }
+    if (fab == 4) { s.rough = 0.55 + 0.25 * mid - 0.10 * big + 0.2 * dust; s.spec = 0.04; s.albedo *= 0.8 + 0.4 * fine; } else { s.rough = 0.93 - 0.05 * wv; nibCloth(s, nap, more.y); s.spec = 0.014; s.sheen *= 0.8 + 0.4 * fine; if (more.y > 0.0) s.trans = col * more.y * 0.8; }
     if (mat == 6) { s.metal = 1.0; s.rough = 0.35; }
     s.ao *= mix(1.0, 0.80, se * se); if (back) s.ao *= 0.6;
   }
-  outColor = litSurface(s, cameraPosition); { vec3 top = (uKeyE + nibIrradiance(vec3(0.0, 1.0, 0.0))) * 0.42; if (mat != 3) outColor.rgb = min(outColor.rgb, top); if (any(isnan(outColor))) outColor = vec4(s.albedo * top * 0.3, 1.0); }          // cloth and skin never shine brighter than white paper in the same light
+  outColor = litSurface(s, cameraPosition); { vec3 top = (uKeyE + nibIrradiance(vec3(0.0, 1.0, 0.0))) * 0.42; if (mat != 3) outColor.rgb = min(outColor.rgb, top); if (!(dot(outColor, outColor) < 1e30)) outColor = vec4(clamp(vTint, 0.0, 1.0) * top * 0.2, 1.0); outColor.a = clamp(outColor.a, 0.0, 1.0); }          // cloth and skin never shine brighter than white paper in the same light
 }`;
 const CAST_FRAG = /* glsl */`
 #include <common>

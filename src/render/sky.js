@@ -33,7 +33,7 @@ const dirFrom = (el, az, v = new THREE.Vector3()) => v.set(Math.cos(el * deg) * 
 export const TIMES = {
   dawn:    { el: 2.0, rising: true,  haze: 0.050, basin: 1.0, mist: 1.0, cover: 0.16, dens: 0.8, cirrus: 0.55, warm: 0.9, deep: 0.5, rich: 0.1 },
   morning: { el: 26,  rising: true,  haze: 0.047, basin: 0.4, mist: 0.03, cover: 0.25, dens: 0.9, cirrus: 0.35, warm: 0.3, deep: 0.5, rich: 0.06 },
-  midday:  { hours: 12.2, haze: 0.032, basin: 0.2, mist: 0.0, cover: 0.32, dens: 1.0, cirrus: 0.20, warm: 0.0, deep: 0.45, rich: 0.85 },
+  midday:  { hours: 12.2, haze: 0.032, basin: 0.2, mist: 0.0, cover: 0.32, dens: 1.0, cirrus: 0.20, warm: 0.0, deep: 0.90, rich: 1.0 },
   golden:  { el: 7.0, rising: false, haze: 0.026, basin: 0.4, mist: 0.0, cover: 0.28, dens: 0.9, cirrus: 0.65, warm: 1.0, deep: 0.9, rich: 0.16 },
   dusk:    { el: -3.4, rising: false, haze: 0.050, basin: 1.0, mist: 0.06, cover: 0.24, dens: 0.8, cirrus: 0.7, warm: 0.8, deep: 0.5, rich: 0.08 },
   night:   { hours: 23.0, haze: 0.040, basin: 0.6, mist: 0.10, cover: 0.17, dens: 0.8, cirrus: 0.3, warm: 0, deep: 0, rich: 0 },

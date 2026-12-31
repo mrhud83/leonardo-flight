@@ -18,6 +18,7 @@ export const QUALITY = {
   medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.6, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 20, nearOnly: true, blur: 8, wide: 1.05, mips: 6, dyn: true },
   high:   { mp: 5.6, dpr: 2, scale: 1.0, min: 0.6, msaa: 2, taa: true, ao: true, taps: 7, pcss: true, dof: 36, blur: 12, wide: 1.2, mips: 6, dyn: true, contact: true },
   ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.6, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 44, blur: 16, wide: 1.35, mips: 7, dyn: true, contact: true },
+  max:    { mp: 14, dpr: 2, scale: 1.0, min: 0.7, msaa: 4, taa: true, ao: true, fineAO: true, taps: 16, pcss: true, dof: 56, blur: 16, wide: 1.5, mips: 8, dyn: true, bounce: 12, gi: 96 },      // the desktop app: 24 pictures a second on the best chips
   cine:   { mp: 40, dpr: 2, scale: 1.0, min: 1, msaa: 4, taa: true, ao: true, taps: 16, pcss: true, dof: 56, blur: 16, wide: 1.7, mips: 8, dyn: false, film: true, bounce: 24, gi: 160 },
 };
 const FAR = 60000, V2 = THREE.Vector2, V3 = THREE.Vector3, V4 = THREE.Vector4, M4 = THREE.Matrix4;
@@ -96,7 +97,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     if (T.hdr) { T.hdr.depthTexture.dispose(); T.hdr.dispose(); T.ao?.dispose(); T.aoB?.dispose(); T.gi?.dispose(); T.gi = null; T.mot?.dispose(); T.mot = null; } bufW = w; bufH = h;
     const dt = new THREE.DepthTexture(w, h, THREE.FloatType); dt.minFilter = dt.magFilter = THREE.NearestFilter;
     T.hdr = makeRT(w, h, { depthBuffer: true, depthTexture: dt, samples: q.msaa, name: 'hdr', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    if (q.ao) { const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGFormat }; const d = q.film ? 0 : 1; T.ao = makeRT(w >> d, h >> d, o); T.aoB = makeRT(w >> d, h >> d, o); } else T.ao = T.aoB = null; if (q.bounce) T.gi = makeRT(w, h); else if (q.contact && q.ao) T.gi = makeRT(w >> 1, h >> 1);
+    if (q.ao) { const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGFormat }; const d = q.film || q.fineAO ? 0 : 1; T.ao = makeRT(w >> d, h >> d, o); T.aoB = makeRT(w >> d, h >> d, o); } else T.ao = T.aoB = null; if (q.bounce) T.gi = makeRT(w, h); else if (q.contact && q.ao) T.gi = makeRT(w >> 1, h >> 1);
     P.uDepth.value = dt; P.uCur.value = T.hdr.texture; P.uCurSize.value.set(w, h, 1 / w, 1 / h); P.uAO.value = T.aoB ? T.aoB.texture : null;
     if (resW !== outW || resH !== outH || T.q !== q) {
       T.h?.forEach((t) => t.dispose()); T.lens?.dispose(); T.mb?.dispose(); T.vel?.dispose(); T.vt?.dispose(); T.vn?.dispose(); T.bloom?.forEach((t) => t.dispose()); T.up?.forEach((t) => t.dispose()); dropAccum(); resW = outW; resH = outH; keep = false;
@@ -115,7 +116,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     for (const k in uniforms.defines) delete uniforms.defines[k];
     Object.assign(uniforms.defines, { NIB_CASCADES: shadows.cascades, NIB_TAPS: q.taps }, q.pcss ? { NIB_PCSS: 1 } : {}, q.taa ? {} : { NIB_STILL: 1 }, q.fewTaps === false ? { NIB_FULLTAPS: 1 } : {}, q.film ? { NIB_FILM: 1 } : {}, light?.active ? { NIB_BAKE: 1 } : gi ? { NIB_GI: 1 } : {}); refreshMaterials(uniforms); mSun?.dispose(); mSun = null;
   }
-  function passes() { [mLens, mShut, mAO, mBounce].forEach((m) => m?.dispose()); mLens = mShut = mAO = mBounce = null; mAO = makePass('ao', G.aoFrag, P, { AO_N: q.film ? 24 : 12 }); if (q.bounce || q.contact) mBounce = makePass('bounce', G.bounceFrag, { ...P, uSH: shared.uSH, uKeyDir: shared.uKeyDir }, { BOUNCE: q.bounce || 0 }); if (q.dof) mLens = makePass('lens-dof', G.lensFrag, P, { DOF: q.dof }); if (q.blur) mShut = makePass('shutter', G.shutterFrag, P, { BLUR: q.blur }); }
+  function passes() { [mLens, mShut, mAO, mBounce].forEach((m) => m?.dispose()); mLens = mShut = mAO = mBounce = null; mAO = makePass('ao', G.aoFrag, P, { AO_N: q.film || q.fineAO ? 24 : 12 }); if (q.bounce || q.contact) mBounce = makePass('bounce', G.bounceFrag, { ...P, uSH: shared.uSH, uKeyDir: shared.uKeyDir }, { BOUNCE: q.bounce || 0 }); if (q.dof) mLens = makePass('lens-dof', G.lensFrag, P, { DOF: q.dof }); if (q.blur) mShut = makePass('shutter', G.shutterFrag, P, { BLUR: q.blur }); }
   E.setQuality = (id) => {
     if (!QUALITY[id]) return; q = { ...QUALITY[id] }; E.quality = id; scale = 1;
     E.sky?.setFine?.(!!q.film); if (shadows) { shadows.setQuality(id); clouds.setQuality(id); clouds.tune(true); } else E.setSky(sky || (own = createSky()));
@@ -123,13 +124,14 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   };
   // Switch single parts of the picture live, to time them. Only the keys given change; tune(null) goes back to the level's own settings; returns what is in force.
   // msaa 0|2|4 · ao true|false · taps (soft shadow samples) · pcss true|false · clouds true|false|size 0.1..1 · dof, blur: samples, 0 = off · bloom true|false (off holds the exposure)
+  // contact true|false: the last centimetres of sun shadow · for the lens set E.lensLook = { glare: 0, star: 0, ghosts: 0, bloom: 0, grain: 0, soft: 0 }, null = back to look.js
   // scale 0.4..1: size of the drawing buffer against the picture (set E.dynamic = false, or it moves on by itself)
   // fewTaps: spend all shadow samples only on shadow edges · order: draw front to back, land last · motion: the machine's own motion picture
   E.tune = (o = {}) => {
-    const base = QUALITY[E.quality], was = q; if (o === null) { q = { ...base }; o = { clouds: true }; } else { q = { ...q }; for (const k of ['msaa', 'ao', 'taps', 'pcss', 'dof', 'blur', 'bloom', 'fewTaps', 'order', 'motion']) if (o[k] !== undefined) q[k] = o[k] === true && typeof base[k] === 'number' ? base[k] : o[k] === false && typeof base[k] === 'number' ? 0 : o[k]; }
+    const base = QUALITY[E.quality], was = q; if (o === null) { q = { ...base }; o = { clouds: true }; } else { q = { ...q }; for (const k of ['msaa', 'ao', 'taps', 'pcss', 'dof', 'blur', 'bloom', 'fewTaps', 'order', 'motion', 'contact']) if (o[k] !== undefined) q[k] = o[k] === true && typeof base[k] === 'number' ? base[k] : o[k] === false && typeof base[k] === 'number' ? 0 : o[k]; }
     q.taps = Math.max(1, q.taps | 0); if (o.clouds !== undefined) { if (o.clouds === true) clouds.setQuality(E.quality); clouds.tune(o.clouds); q.clouds = o.clouds; }
-    if (was.taps !== q.taps || was.pcss !== q.pcss || was.fewTaps !== q.fewTaps) defs(); if (was.dof !== q.dof || was.blur !== q.blur) passes(); if (o.scale) scale = clamp(o.scale, 0.4, 1); alloc();
-    return { scale, msaa: q.msaa, ao: q.ao, taps: q.taps, pcss: q.pcss, clouds: q.clouds ?? true, dof: q.dof, blur: q.blur, bloom: q.bloom ?? true, fewTaps: q.fewTaps ?? true, order: q.order ?? true, motion: q.motion ?? true };
+    if (was.taps !== q.taps || was.pcss !== q.pcss || was.fewTaps !== q.fewTaps) defs(); if (was.dof !== q.dof || was.blur !== q.blur || was.contact !== q.contact) passes(); if (o.scale) scale = clamp(o.scale, 0.4, 1); alloc();
+    return { scale, msaa: q.msaa, ao: q.ao, taps: q.taps, pcss: q.pcss, clouds: q.clouds ?? true, dof: q.dof, blur: q.blur, bloom: q.bloom ?? true, fewTaps: q.fewTaps ?? true, order: q.order ?? true, motion: q.motion ?? true, contact: !!(q.contact || q.bounce) };
   };
   // Nearly every material of the town cuts holes, which stops the chip from sorting out hidden surfaces by itself: draw near things first whatever their material, and the wide land last.
   const far = (i) => { const b = i.geometry.boundingSphere, r = b ? b.radius : 0; return r > 1500 ? 1e9 + i.z : i.z; }, nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || far(a) - far(b) || a.material.id - b.material.id || a.id - b.id;
@@ -265,7 +267,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     const C = LOOK.curve, con = C.contrast * (p.con ?? 1); P.uGrade.value.set(con, p.sat ?? 1, C.half * Math.pow(0.3, con - 1.50), C.white);      // hard sun, hard film: the curve turns about the middle of the picture
     P.uWB.value.fromArray(gains(p)); const toe = p.toe ?? 0; P.uShadeTint.value.set(1 + 0.05 * toe, 1, 1 - 0.17 * toe); P.uShadeSat.value = p.shade ?? 0.6;      // the camera's white balance, for the flat recording too
     P.uFilm.value.set(bl, L.grain, L.vignette, L.fringe); P.uManual.value.y = flat ? 1 : 0; P.uManual.value.z = target ? 1 : 0; P.uManual.value.w = L.soft;
-    P.uSharp.value = flat ? 0 : q.taa ? Math.min(1.5, 0.6 * Math.pow(q.scale * scale, -1.7)) : 0.25; P.uSeed.value = still || F ? (E.frame % 97) / 97 : (E.frame * 0.618034) % 1; P.uFade.value = E.fade; if (F) P.uSeed.value = ((E.shotFrame ?? 0) * 0.618034) % 1;
+    P.uSharp.value = flat ? 0 : q.taa ? Math.min(1.5, 0.6 * Math.pow(q.scale * scale, -1.7)) : 0.25; P.uSeed.value = still || F ? (E.frame % 97) / 97 : (E.frame * 0.618034) % 1; P.uFade.value = E.fade; if (F) P.uSeed.value = ((E.shotFrame ?? Math.round(E.time * 48)) * 0.618034) % 1;
     P.uShake.value.set(wide && !F ? E.vibration.x / outW : 0, wide && !F ? E.vibration.y / outH : 0, E.vibrationHz * 0.02 * 6.283, E.time * E.vibrationHz * 6.283);
     P.uHalo.value = bl > 0 ? L.halation : 0; P.uHaloTex.value = T.bloom[1].texture; P.uTex.value = src.texture; timed('film', () => runPass(renderer, mFinal, target));
     }

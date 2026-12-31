@@ -212,7 +212,7 @@ void main(){ float v = 0.0, sh = nibSunShadow(uCamPos, uKeyDir, 0.05, 0.004) * n
 export const meterFrag = UTIL + /* glsl */`uniform sampler2D uTex; uniform sampler2D uPrevE; uniform vec4 uMeter; uniform vec2 uRate; uniform sampler2D uSunVis; uniform vec4 uSunV; uniform vec4 uGlare;    // uMeter: nominal exposure, EV bias;  uRate: up, down (0..1, 1 = at once)
 void main(){ float s = 0.0, w = 0.0, hi = 0.0, hw = 0.0; for (int j = 0; j < 14; j++) for (int i = 0; i < 24; i++) { vec2 p = (vec2(float(i), float(j)) + 0.5) / vec2(24.0, 14.0); float l = nibLum(texture(uTex, p).rgb); vec2 q = p - vec2(0.5, 0.55); float k = exp(-dot(q, q) * 3.0); s += log(max(l, 1e-6)) * k; w += k; float x = min(l * uMeter.x, 30.0); hi += x * x * x * x; hw += 1.0; }
   float avg = exp(s / w), peak = pow(hi / hw, 0.25); float e = 0.30 / max(avg, 1e-6), rel = clamp(e / uMeter.x, 0.55, 2.2); rel = min(rel, 1.8 / max(peak, 1e-3)); rel = max(rel, 0.45);      // stay near what a hand-held meter would say for this sun
-  float t = uMeter.x * exp2(uMeter.y - 0.7 * texture(uSunVis, vec2(0.5)).r * uSunV.w * step(0.001, uGlare.x)) * pow(rel, 0.75), o = texture(uPrevE, vec2(0.5)).r; float r = t > o ? uRate.x : uRate.y; if (!(o > 0.0)) r = 1.0; outColor = vec4(exp(mix(log(max(o, 1e-9)), log(t), r)), avg, peak, 1.0); }`;
+  float t = uMeter.x * exp2(uMeter.y - 0.9 * texture(uSunVis, vec2(0.5)).r * uSunV.w * step(0.001, uGlare.x)) * pow(rel, 0.75), o = texture(uPrevE, vec2(0.5)).r; float r = t > o ? uRate.x : uRate.y; if (!(o > 0.0)) r = 1.0; outColor = vec4(exp(mix(log(max(o, 1e-9)), log(t), r)), avg, peak, 1.0); }`;
 
 export const finalFrag = UTIL + LENSFN + /* glsl */`
 uniform sampler2D uTex; uniform sampler2D uBloom; uniform sampler2D uExpo; uniform vec4 uOutSize; uniform vec4 uFilm;   // bloom, grain, vignette, fringe
@@ -237,12 +237,12 @@ vec3 glare(vec2 uv, float asp, float e){
   vec3 c = E * uGlare.x * (1.25 / (th * th + 38.0) + 0.0007);                        // the veil: falls with the square of the angle, as measured in real lenses
   if (uGlare.y + uGlare.z > 0.0 && S.z < -0.05) {
     vec2 su = toPicture(S.xy / -S.z), q = (uv - su) * vec2(asp, 1.0); float r = length(q), px = uOutSize.w, st = 0.0;
-    for (int i = 0; i < 3; i++) { float a = 0.42 + float(i) * 1.0472; vec2 k = vec2(cos(a), sin(a)); float al = abs(dot(q, k)), pe = abs(q.x * k.y - q.y * k.x), w = px * 0.8 + al * 0.012; st += exp(-pe * pe / (w * w)) * exp(-al / (0.036 + 0.014 * float(i))); }
-    c += E * uGlare.y * (st * 0.16 + 0.30 * exp(-r / 0.010));
+    for (int i = 0; i < 3; i++) { float a = 0.42 + float(i) * 1.0472; vec2 k = vec2(cos(a), sin(a)); float al = abs(dot(q, k)), pe = abs(q.x * k.y - q.y * k.x), w = px * 0.9 + al * 0.010; st += exp(-pe * pe / (w * w)) * exp(-al / (0.075 + 0.030 * float(i))); }
+    c += E * uGlare.y * (st * 0.19 + 0.60 * exp(-r / 0.010));
     vec2 ax = vec2(0.5) - su; float edge = 1.0 - smoothstep(0.42, 0.5, max(abs(su.x - 0.5), abs(su.y - 0.5)));
     for (int i = 0; i < 5; i++) { float f = float(i), k = i == 0 ? 0.55 : i == 1 ? 1.28 : i == 2 ? 1.62 : i == 3 ? 2.05 : 0.80, R = i == 0 ? 0.018 : i == 1 ? 0.034 : i == 2 ? 0.060 : i == 3 ? 0.095 : 0.011, g = length((uv - su - ax * k) * vec2(asp, 1.0)) / R;
       vec3 t = i == 0 ? vec3(1.0, 0.72, 0.40) : i == 1 ? vec3(0.45, 1.0, 0.65) : i == 2 ? vec3(0.95, 0.55, 0.75) : i == 3 ? vec3(0.45, 0.70, 1.0) : vec3(1.0, 0.95, 0.7);
-      c += E * uGlare.z * edge * t * (0.0030 * (1.0 - smoothstep(0.82, 1.06, g)) * (0.55 + 0.45 * g * g)) * (0.018 / R + 0.35); }
+      c += E * uGlare.z * edge * t * (0.0075 * (1.0 - smoothstep(0.82, 1.06, g)) * (0.55 + 0.45 * g * g)) * (0.018 / R + 0.35); }
   }
   return c;
 }
@@ -265,7 +265,7 @@ void main(){
   c = film(c) * (1.0 - uFloor.x) + uFloor.x; float l;
   c = srgb(clamp(c, 0.0, 1.0));
   if (uFilm.y > 0.0) {                                                              // silver grain: a new pattern each frame, sized to the picture, strongest in the darker middle, gone in the light
-    vec2 p = gl_FragCoord.xy / max(uOutSize.y / 1000.0, 1.0); l = nibLum(c); float g = gr(p * 0.93) * 0.62 + gr(p.yx * 0.47 + 91.0) * 0.50, w = (0.30 + 0.70 * exp(-pow((l - 0.30) / 0.22, 2.0))) * (1.0 - smoothstep(0.55, 0.95, l) * 0.88);
+    vec2 p = gl_FragCoord.xy / max(uOutSize.y / 1000.0, 1.0); l = nibLum(c); float g = gr(p * 0.93) * 0.62 + gr(p.yx * 0.47 + 91.0) * 0.50, w = (0.30 + 0.70 * exp(-pow((l - 0.30) / 0.22, 2.0))) * (1.0 - smoothstep(0.42, 0.85, l) * 0.90);
     c += (vec3(g) + vec3(gr(p + 17.0), gr(p + 43.0), gr(p + 71.0)) * 0.22) * uFilm.y * 0.085 * w; }
   if (uManual.z < 0.5) c += (nibHash(gl_FragCoord.xy + 3.7 + uSeed) - 0.5) / 255.0;
   outColor = vec4(clamp(c * uFade, 0.0, 1.0), 1.0);

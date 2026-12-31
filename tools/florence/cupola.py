@@ -7,9 +7,9 @@ BED='wall_plaster_grey'  # lime and dirt in the open joints
 def nz(u,s,seed): return vnoise(np.c_[np.ravel(u),np.ravel(s),np.zeros(np.size(u))],1.,seed).reshape(np.shape(u))
 def tones(rng,n,cu,cs,seed):
     """tone of every tile: a lottery between kiln colours, pulled together in patches as centuries of mending leave them"""
-    patch=nz(cu/2.6,cs/3.4,seed)*.6+nz(cu/.9,cs/1.3,seed+3)*.4; x=np.clip(rng.random(n)*.62+patch*.55-.06,0,1)
-    K=np.array([[.26,.29,.36],[.42,.43,.50],[.62,.60,.62],[.84,.80,.78],[1.02,.93,.86],[1.26,1.08,.92],[1.60,1.38,1.10]]); at=np.array([0,.15,.34,.52,.70,.87,1])
-    return np.stack([np.interp(x,at,K[:,q]) for q in range(3)],1)*rng.uniform(.93,1.07,(n,1))*np.array([.70,.66,.62])
+    patch=nz(cu/2.6,cs/3.4,seed)*.6+nz(cu/.9,cs/1.3,seed+3)*.4; r=rng.random(n); d=np.clip((.62-patch)*.55,-.06,.20)      # d: more dark tiles here
+    K=np.array([[1.0,.93,.88],[.70,.64,.62],[.40,.41,.47],[.27,.30,.36],[1.20,1.10,1.0]])[np.where(r<.055+d*.35,3,np.where(r<.12+d*.8,2,np.where(r<.33+d*1.6,1,np.where(r>.95,4,0))))]      # one even brown, single dark ones scattered in it, as on the photographs
+    return K*rng.uniform(.88,1.12,(n,1))*(.88+.24*patch)[:,None]*np.array([.76,.76,.76])
 def tiles(m,pos,hw,S_,du=.37,dv=.43,seed=0,holes=(),drip=(),edge=.0,lift=.034,shade=None,mat=None,start=0.):
     """pos(u,s) -> points, outward normals on the face; hw(s) half width. holes: (u,s,half size) cut out; drip: (u,s,width,length,strength) rain stains below openings"""
     mat=mat or TILE; rng=np.random.default_rng(seed); nr=int(np.ceil((S_-start)/dv)); U0=[];U1=[];V0=[];CU=[]

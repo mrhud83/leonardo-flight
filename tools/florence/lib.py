@@ -656,7 +656,7 @@ def bake(D,rays=40,dist=22.,ground=0.0,extra=None,seed=1):
         for q in range(3): np.add.at(cen,F[:,q],fc); np.add.at(cnt,F[:,q],1)
         cen/=np.maximum(cnt,1)[:,None]; o_=(P*.93+cen*.07) if True else P     # pull towards the face centre so corners do not sit inside a neighbour
         dd=cen-P; dl=np.linalg.norm(dd,axis=1); o_=P+dd*np.minimum(.18,.25*dl)[:,None]/np.maximum(dl,1e-6)[:,None]
-        p=o_[ix]; n=N[ix]; ao=np.zeros(len(p)); up=np.where(np.abs(n[:,1:2])>.9,[[1.,0,0]],[[0,1.,0]]); t=np.cross(up,n); t/=np.linalg.norm(t,axis=1)[:,None]; b=np.cross(n,t)
+        p=o_[ix]; n=N[ix].copy(); n[~(np.linalg.norm(n,axis=1)>1e-6)]=(0,1,0); ao=np.zeros(len(p)); up=np.where(np.abs(n[:,1:2])>.9,[[1.,0,0]],[[0,1.,0]]); t=np.cross(up,n); t/=np.linalg.norm(t,axis=1)[:,None]; b=np.cross(n,t)
         for s0 in range(0,len(p),20000):
             sl=slice(s0,s0+20000); h=H; dirs=(t[sl][:,None]*h[None,:,:1]+b[sl][:,None]*h[None,:,1:2]+n[sl][:,None]*h[None,:,2:]).reshape(-1,3); org=np.repeat(p[sl]+n[sl]*.03,rays,0)
             d=sc.run(org.astype(np.float32),dirs.astype(np.float32),query='DISTANCE',dists=np.full(len(org),dist,np.float32)); d=np.asarray(d); occ=np.where(d<dist*.999,1-np.clip(d/dist,0,1)**.6,0); ao[sl]=1-occ.reshape(-1,rays).mean(1)

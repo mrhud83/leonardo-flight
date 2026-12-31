@@ -46,7 +46,7 @@ def woman_dress(s, hem=.035, full=2.6, neck=(.105, .115, .055), apron_=0., sleev
     return gm
 
 # ---- the others: short recipes made of the same parts
-DYE = dict(madder=(.185, .042, .030), madder2=(.24, .085, .050), kermes=(.21, .016, .022), rose=(.27, .12, .10), weld=(.36, .27, .070), woad=(.045, .075, .125), woad2=(.10, .15, .20), green=(.060, .085, .040), olive=(.115, .105, .050), walnut=(.085, .055, .034), tan=(.20, .135, .080), undyed=(.32, .26, .18), greyw=(.20, .175, .145), greybrown=(.135, .105, .080), black=(.020, .018, .020), blackb=(.034, .026, .022), murrey=(.090, .026, .038), white=(.50, .46, .385), russet=(.17, .070, .036))
+DYE = dict(madder=(.185, .042, .030), madder2=(.24, .085, .050), kermes=(.225, .022, .028), rose=(.27, .12, .10), weld=(.36, .27, .070), woad=(.056, .092, .150), woad2=(.10, .15, .20), green=(.085, .118, .056), olive=(.115, .105, .050), walnut=(.105, .070, .045), tan=(.20, .135, .080), undyed=(.32, .26, .18), greyw=(.20, .175, .145), greybrown=(.135, .105, .080), black=(.040, .036, .036), blackb=(.056, .044, .037), murrey=(.115, .036, .050), white=(.50, .46, .385), russet=(.17, .070, .036))
 def looks(*rows): return [[list(DYE[c]) for c in r.split()] for r in rows]
 CAST['tommaso']['spec']['dyes'] = looks('madder black', 'walnut black', 'murrey blackb', 'woad black', 'russet walnut', 'green black'); CAST['ginevra']['spec']['dyes'] = looks('woad kermes', 'green madder', 'murrey woad2', 'russet olive', 'weld madder', 'walnut madder2')
 def person_(name, body, skin, dyes, **k):

@@ -19,29 +19,29 @@
 "cine": "cine/duomo.glb"
 },
 "tris": {
-"near": 620030,
-"far": 53638,
-"cine": 3303269
+"near": 744043,
+"far": 70965,
+"cine": 4184295
 },
 "bytes": {
-"near": 9527036,
-"far": 824024,
-"cine": 39947216
+"near": 9647496,
+"far": 1224668,
+"cine": 49372800
 },
 "box": [
 [
 -110.3,
 0.0,
--50.3
+-49.9
 ],
 [
-50.3,
+49.9,
 115.9,
-50.3
+49.9
 ]
 ],
-"stones": 140927,
-"planes": 19,
+"stones": 77309,
+"planes": 79,
 "age": [
 0.018,
 0.035
@@ -67,14 +67,14 @@
 "cine": "cine/campanile.glb"
 },
 "tris": {
-"near": 191924,
+"near": 339679,
 "far": 9850,
-"cine": 1562899
+"cine": 1562179
 },
 "bytes": {
-"near": 2069424,
-"far": 141152,
-"cine": 11281396
+"near": 3294136,
+"far": 146888,
+"cine": 11574940
 },
 "box": [
 [
@@ -115,14 +115,14 @@
 "cine": "cine/baptistery.glb"
 },
 "tris": {
-"near": 206331,
+"near": 288762,
 "far": 40895,
 "cine": 1406288
 },
 "bytes": {
-"near": 2287104,
-"far": 537984,
-"cine": 10432392
+"near": 3023664,
+"far": 543164,
+"cine": 10712160
 },
 "box": [
 [
@@ -163,14 +163,14 @@
 "cine": "cine/palazzo_signoria.glb"
 },
 "tris": {
-"near": 244326,
+"near": 255468,
 "far": 22466,
-"cine": 983900
+"cine": 982664
 },
 "bytes": {
-"near": 3273976,
-"far": 312920,
-"cine": 10571348
+"near": 3391976,
+"far": 321956,
+"cine": 10606544
 },
 "box": [
 [
@@ -213,12 +213,12 @@
 "tris": {
 "near": 56921,
 "far": 2468,
-"cine": 126057
+"cine": 125601
 },
 "bytes": {
-"near": 727896,
-"far": 39800,
-"cine": 1302548
+"near": 756252,
+"far": 40800,
+"cine": 1288752
 },
 "box": [
 [
@@ -295,14 +295,14 @@
 "cine": "cine/signoria_quarter.glb"
 },
 "tris": {
-"near": 111996,
-"far": 10799,
+"near": 130014,
+"far": 11035,
 "cine": 1339619
 },
 "bytes": {
-"near": 1724312,
-"far": 182384,
-"cine": 14263692
+"near": 1927684,
+"far": 189236,
+"cine": 14265336
 },
 "box": [
 [
@@ -345,13 +345,13 @@
 },
 "tris": {
 "near": 243699,
-"far": 7346,
-"cine": 499735
+"far": 7666,
+"cine": 549227
 },
 "bytes": {
-"near": 3216816,
-"far": 140824,
-"cine": 5801864
+"near": 3230988,
+"far": 146736,
+"cine": 6351036
 },
 "water": true,
 "box": [
@@ -366,7 +366,7 @@
 64.9
 ]
 ],
-"stones": 34578,
+"stones": 35736,
 "planes": 105
 },
 "ponte_santa_trinita": {
@@ -387,14 +387,14 @@
 "cine": "cine/ponte_santa_trinita.glb"
 },
 "tris": {
-"near": 25918,
+"near": 26838,
 "far": 746,
-"cine": 58773
+"cine": 57945
 },
 "bytes": {
-"near": 375800,
-"far": 15732,
-"cine": 434648
+"near": 387168,
+"far": 16572,
+"cine": 438860
 },
 "water": true,
 "box": [
@@ -413,7 +413,7 @@
 0.03,
 0.05
 ],
-"stones": 8892,
+"stones": 9038,
 "planes": 0
 },
 "ponte_carraia": {
@@ -434,14 +434,14 @@
 "cine": "cine/ponte_carraia.glb"
 },
 "tris": {
-"near": 31020,
+"near": 32250,
 "far": 1852,
-"cine": 86237
+"cine": 86830
 },
 "bytes": {
-"near": 475232,
-"far": 37120,
-"cine": 734792
+"near": 491872,
+"far": 38528,
+"cine": 762324
 },
 "water": true,
 "box": [
@@ -460,7 +460,7 @@
 0.03,
 0.05
 ],
-"stones": 9959,
+"stones": 9818,
 "planes": 9
 },
 "ponte_grazie": {
@@ -481,14 +481,14 @@
 "cine": "cine/ponte_grazie.glb"
 },
 "tris": {
-"near": 58352,
+"near": 59212,
 "far": 5266,
-"cine": 148389
+"cine": 167663
 },
 "bytes": {
-"near": 891472,
-"far": 89220,
-"cine": 1377444
+"near": 909924,
+"far": 90764,
+"cine": 1612400
 },
 "water": true,
 "box": [
@@ -507,7 +507,7 @@
 0.04,
 0.08
 ],
-"stones": 13259,
+"stones": 13421,
 "planes": 38
 },
 "pescaia_san_niccolo": {
@@ -524,29 +524,33 @@
 "samples": [],
 "files": {
 "near": "pescaia_san_niccolo.glb",
-"far": "pescaia_san_niccolo_far.glb"
+"far": "pescaia_san_niccolo_far.glb",
+"cine": "cine/pescaia_san_niccolo.glb"
 },
 "tris": {
 "near": 23066,
-"far": 3190
+"far": 3190,
+"cine": 144842
 },
 "bytes": {
-"near": 231708,
-"far": 58316
+"near": 242664,
+"far": 60492,
+"cine": 1491592
 },
 "water": true,
 "box": [
 [
 -103.8,
 39.0,
--66.0
+-66.1
 ],
 [
 86.0,
 49.0,
-64.6
+64.7
 ]
-]
+],
+"planes": 0
 },
 "pescaia_santa_rosa": {
 "origin": [
@@ -562,29 +566,33 @@
 "samples": [],
 "files": {
 "near": "pescaia_santa_rosa.glb",
-"far": "pescaia_santa_rosa_far.glb"
+"far": "pescaia_santa_rosa_far.glb",
+"cine": "cine/pescaia_santa_rosa.glb"
 },
 "tris": {
 "near": 29130,
-"far": 3892
+"far": 3892,
+"cine": 169046
 },
 "bytes": {
-"near": 308104,
-"far": 70992
+"near": 320964,
+"far": 73704,
+"cine": 1729424
 },
 "water": true,
 "box": [
 [
--71.5,
+-71.6,
 35.2,
 -126.6
 ],
 [
 42.1,
-53.3,
-120.6
+53.2,
+120.7
 ]
-]
+],
+"planes": 2
 },
 "santa_croce": {
 "origin": [
@@ -607,14 +615,14 @@
 "cine": "cine/santa_croce.glb"
 },
 "tris": {
-"near": 301943,
-"far": 19549,
+"near": 308634,
+"far": 19484,
 "cine": 1413991
 },
 "bytes": {
-"near": 3880988,
-"far": 263344,
-"cine": 15519928
+"near": 3989968,
+"far": 272904,
+"cine": 15516308
 },
 "box": [
 [
@@ -655,14 +663,14 @@
 "cine": "cine/santa_maria_novella.glb"
 },
 "tris": {
-"near": 179230,
-"far": 16721,
+"near": 178285,
+"far": 16697,
 "cine": 622006
 },
 "bytes": {
-"near": 2252516,
-"far": 226452,
-"cine": 7000976
+"near": 2291304,
+"far": 236204,
+"cine": 6994136
 },
 "box": [
 [
@@ -703,14 +711,14 @@
 "cine": "cine/san_miniato.glb"
 },
 "tris": {
-"near": 74819,
+"near": 74771,
 "far": 3854,
 "cine": 163960
 },
 "bytes": {
-"near": 1075904,
-"far": 69704,
-"cine": 1907904
+"near": 1095472,
+"far": 71296,
+"cine": 1909316
 },
 "box": [
 [
@@ -756,9 +764,9 @@
 "cine": 97311
 },
 "bytes": {
-"near": 455360,
-"far": 41312,
-"cine": 1181028
+"near": 456208,
+"far": 41432,
+"cine": 1177188
 },
 "box": [
 [
@@ -800,9 +808,9 @@
 "cine": 761711
 },
 "bytes": {
-"near": 1778736,
-"far": 161924,
-"cine": 9169120
+"near": 1785312,
+"far": 167864,
+"cine": 9137740
 },
 "box": [
 [
@@ -848,9 +856,9 @@
 "cine": 201564
 },
 "bytes": {
-"near": 485112,
-"far": 60076,
-"cine": 2365780
+"near": 487600,
+"far": 62084,
+"cine": 2361032
 },
 "box": [
 [
@@ -891,14 +899,14 @@
 "cine": "cine/orsanmichele.glb"
 },
 "tris": {
-"near": 86202,
-"far": 9014,
-"cine": 2083427
+"near": 262636,
+"far": 8646,
+"cine": 2081459
 },
 "bytes": {
-"near": 1191128,
-"far": 128168,
-"cine": 18625888
+"near": 2712728,
+"far": 127484,
+"cine": 18597688
 },
 "box": [
 [

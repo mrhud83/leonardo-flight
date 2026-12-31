@@ -282,6 +282,17 @@ def trees(city, T, A, P, D, river, out, hr, tr):
             c = p['g'].centroid; r = math.sqrt(p['g'].area) * .75 + 5
             if rng.random() < .5 and p['kind'] == 'villa': a_ = rng.uniform(0, 2 * np.pi); t = r + np.arange(rng.integers(5, 14)) * 5.5; [put(c.x + math.cos(a_) * t - s_ * 2.6 * math.sin(a_), c.y + math.sin(a_) * t + s_ * 2.6 * math.cos(a_), CY, rng.uniform(.7, 1.1, len(t))) for s_ in (-1, 1)]
             else: n = rng.integers(1, 5); a_ = rng.uniform(0, 2 * np.pi, n); put(c.x + np.cos(a_) * r, c.y + np.sin(a_) * r, rng.choice([CY, CY, FG, PI, OK], n), rng.uniform(.6, 1.1, n))
+    # round each farm near the town: a block of fruit trees or olives in rows, a few big trees for shade; lines of poplar, willow and mulberry-like crowns along ditches
+    for p in P:
+        if p['kind'] not in ('farm', 'villa') or p['src'] not in ('hill', 'podere'): continue
+        c = p['g'].centroid; dd = math.hypot(c.x, c.y)
+        if dd > 4300: continue
+        q = shapely.get_coordinates(shapely.oriented_envelope(p['g'])); a_ = math.atan2(*(q[1] - q[0])[::-1]) + rng.normal(0, .12); s_ = int(rng.integers(4)) * math.pi / 2; r = math.sqrt(p['g'].area) * .7 + 9; n, m = rng.integers(3, 8), rng.integers(4, 11); st = rng.uniform(5., 6.8); i, j = np.meshgrid(np.arange(n), np.arange(m)); i, j = i.ravel(), j.ravel(); u, v = r + i * st * 1.08 + rng.normal(0, .5, len(i)), (j - m * rng.uniform(.2, .8)) * st + rng.normal(0, .5, len(i)); ca, sa = math.cos(a_ + s_), math.sin(a_ + s_); ok = rng.random(len(i)) < .84; sp = rng.choice([FG, FG, FB, OL]); put((c.x + u * ca - v * sa)[ok], (c.y + u * sa + v * ca)[ok], np.where(rng.random(ok.sum()) < .85, sp, FG), rng.uniform(.6, 1.0, ok.sum()))
+        n = rng.integers(1, 5); b_ = rng.uniform(0, 2 * np.pi, n); d_ = r + rng.uniform(0, 14, n); put(c.x + np.cos(b_) * d_, c.y + np.sin(b_) * d_, rng.choice([OK, OK, PO, WI], n), rng.uniform(.8, 1.25, n))
+    for _ in range(420):
+        a0, d0 = rng.uniform(0, 2 * np.pi), rng.uniform(1150, 3300); x0_, z0_ = math.cos(a0) * d0, math.sin(a0) * d0; y0_ = T(np.array([x0_]), np.array([z0_]))[0]
+        if not y0_ < 74 or D['ring'].buffer(30).contains(Point(x0_, z0_)): continue
+        dr = float(ang(np.array([x0_]), np.array([z0_]))[0]) + (math.pi / 2 if rng.random() < .5 else 0); t = np.cumsum(rng.uniform(5, 11, int(rng.integers(12, 40)))); w_ = 5 * np.sin(t / 60 + a0); sp = rng.choice([PO, WI, OK]); ok = rng.random(len(t)) < .82; put((x0_ + math.cos(dr) * t - math.sin(dr) * w_)[ok], (z0_ + math.sin(dr) * t + math.cos(dr) * w_)[ok], sp, rng.uniform(.6, 1.15, ok.sum()))
     X, Z, K, S, Rr, U = (np.concatenate(v) for v in (X, Z, K, S, Rr, U)); W = shapely.points(X, Z); near = np.hypot(X, Z) < 8200; bad = np.zeros(len(X), bool); ii, _ = B.query(shapely.buffer(W[near], 2.2, quad_segs=2), predicate='intersects'); bad[np.nonzero(near)[0][ii]] = True; bad |= shapely.intersects(ringw, W) | shapely.contains(river.buffer(1.5), W)
     cc = cls(X, Z); bad |= np.isin(cc, [EARTH, FLAG, BRICK, ROCK]) & (K != CY); X, Z, K, S, Rr, U = (v[~bad] for v in (X, Z, K, S, Rr, U)); y = T(X, Z) + U; ok = ~np.isnan(y); X, Z, K, S, Rr, y = (v[ok] for v in (X, Z, K, S, Rr, y))
     pack(out, 'trees', K != CL, X, Z, K, S, Rr, y); pack(out, 'clumps', K == CL, X, Z, K, S, Rr, y)

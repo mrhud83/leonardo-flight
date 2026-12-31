@@ -72,9 +72,10 @@ def cull(s, runs):
         p_.bind = p_.bind - p_.N * (.004 * edge)[:, None]; p_.n = len(u)
     s.parts = [p_ for p_ in s.parts if not getattr(p_, 'dead', False)]
 def shade(s, run, rays=64):
-    fr = np.linspace(0, run['frames'] - 1, 5).astype(int)[:4]; po = posed(s, run, fr); k = np.cumsum([0] + [p_.n for p_ in s.parts]); ao = np.zeros(k[-1]); T = np.concatenate([p_.T + o for p_, o in zip(s.parts, k)]); g = np.array([[-3, 0, -3], [3, 0, -3], [3, 0, 3], [-3, 0, 3]], float)
+    """how open each point is. The ground does not count as a cover: its light is already in the engine's sky map (counted twice it made clothes black)"""
+    fr = np.linspace(0, run['frames'] - 1, 5).astype(int)[:4]; po = posed(s, run, fr); k = np.cumsum([0] + [p_.n for p_ in s.parts]); ao = np.zeros(k[-1]); T = np.concatenate([p_.T + o for p_, o in zip(s.parts, k)])
     for i in range(len(fr)):
-        P = np.concatenate([a[i] for a, _ in po]); N = np.concatenate([n[i] for _, n in po]); Tr = Tree(np.r_[P, g], np.r_[T, [[k[-1], k[-1] + 2, k[-1] + 1], [k[-1], k[-1] + 3, k[-1] + 2]]]); ao += Tr.sky(P + N * .002, N, rays, 1.0)
+        P = np.concatenate([a[i] for a, _ in po]); N = np.concatenate([n[i] for _, n in po]); Tr = Tree(P, T); ao += Tr.sky(P + N * .002, N, rays, 1.0)
     return ao / len(fr)
 SMILE = .1          # the targets are in decimetres
 def quant(a, bits): m = np.abs(a).max() + 1e-12; q = 2 ** (bits - 1) - 1; return np.round(a / m * q).astype({8: np.int8, 16: np.int16}[bits]), float(m)
@@ -88,13 +89,18 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (11000, .008, 4000, 12
             q = posed(s, r, [f]); X = np.concatenate([a[0] for a, _ in q]); N = np.concatenate([b[0] for _, b in q]); r['gn'].clear(); B = np.einsum('nk,nkij->nij', w, Mr[f][ix]); iA = np.linalg.inv(B[:, :, :3] + np.eye(3) * 1e-6); D[at_ + f, :, :3] = np.einsum('nij,nj->ni', iA, X - B[:, :, 3]); q = np.einsum('nij,nj->ni', iA, N); D[at_ + f, :, 3:] = q / np.linalg.norm(q, axis=1, keepdims=True)
             if X0 is None: X0, N0 = X, N
         clips.append(dict(name=cn, run=r, frames=r['frames'], at=at_, X0=X0, N0=N0, M=Mr)); at_ += r['frames']
-    fw = np.concatenate([np.full(c['frames'], (.75 if c['run'].get('once') else 1.) / np.sqrt(c['frames'] / 60)) for c in clips]).astype(np.float32); mean = (D * (fw ** 2)[:, None, None]).sum(0) / (fw ** 2).sum(); D -= mean; D[:, :, 3:] *= .03; D = D.reshape(F_, -1); D *= fw[:, None]; G = np.zeros((F_, F_))
+    fw = np.concatenate([np.full(c['frames'], (.45 if c['name'] in ('run', 'stumble') else .75 if c['run'].get('once') else 1.7 if c['name'] == 'walk' else 1.) / np.sqrt(c['frames'] / 60)) for c in clips]).astype(np.float32); mean = (D * (fw ** 2)[:, None, None]).sum(0) / (fw ** 2).sum(); D -= mean; D[:, :, 3:] *= .03; D = D.reshape(F_, -1); D *= fw[:, None]; G = np.zeros((F_, F_))
     for i in range(0, D.shape[1], 200000): G += D[:, i:i + 200000].astype(np.float64) @ D[:, i:i + 200000].T.astype(np.float64)
-    e, U = np.linalg.eigh(G); U = U[:, np.argsort(-e)[:K]].astype(np.float32); c_ = U.T @ D; D /= fw[:, None]; co = U / fw[:, None]; sc = np.abs(co).max(0) + 1e-9; co = co / sc; c_ = (c_ * sc[:, None]).reshape(K, n, 6)
+    # with a smile: the least of the shapes makes room for it in the fifth place
+    e, U = np.linalg.eigh(G); big = np.argsort(-e)[:K]; big = np.r_[big[:4], big[-1:], big[4:-1]] if any(c['name'] == 'laugh' for c in clips) else big; U = U[:, big].astype(np.float32); c_ = U.T @ D; D /= fw[:, None]; co = U / fw[:, None]; sc = np.abs(co).max(0) + 1e-9; co = co / sc; c_ = (c_ * sc[:, None]).reshape(K, n, 6)
     if any(c['name'] == 'laugh' for c in clips):          # the smile is a shape of its own, in the fifth place, so that it is not lost among the folds
         from body import target; from scipy.spatial import cKDTree; dV = np.zeros_like(s.VB)
         for tn, am in (('mouth-corner-puller', .95), ('mouth-elevation', .25), ('mouth-part-later', .20), ('eye-left-slit', .45), ('eye-right-slit', .45), ('eyebrows-left-up', .25), ('eyebrows-right-up', .30)): i_, d_ = target('expression/units/caucasian/' + tn); ok = i_ < len(dV); dV[i_[ok]] += d_[ok] * am * SMILE
-        sk_ = next(j for j, p_ in enumerate(s.parts) if p_.name == 'skin'); p_ = s.parts[sk_]; dd, near = cKDTree(s.VB).query(p_.bind); mv = dV[near] * (dd < .02)[:, None]; N0_ = normals(p_.bind, p_.T); N1_ = normals(p_.bind + mv, p_.T); c_[4] = 0; c_[4, k[sk_]:k[sk_ + 1], :3] = mv; c_[4, k[sk_]:k[sk_ + 1], 3:] = (N1_ - N0_) * .03; co[:, 4] = 0; print('  smile, largest move', round(float(np.linalg.norm(mv, axis=1).max()) * 1000, 1), 'mm')
+        t_ = cKDTree(s.VB); c_[4] = 0; co[:, 4] = 0; far_ = 0.
+        for j, p_ in enumerate(s.parts):
+            if p_.bind is None or p_.mat not in (MAT['head'], MAT['skin'], MAT['lash']): continue
+            dd, near = t_.query(p_.bind); mv = dV[near] * (dd < .02)[:, None]; N0_ = normals(p_.bind, p_.T); N1_ = normals(p_.bind + mv, p_.T); c_[4, k[j]:k[j + 1], :3] = mv; c_[4, k[j]:k[j + 1], 3:] = (N1_ - N0_) * .03; far_ = max(far_, float(np.linalg.norm(mv, axis=1).max()))
+        print('  smile, largest move', round(far_ * 1000, 1), 'mm')
         for c in clips:
             if c['name'] == 'laugh': t_ = np.linspace(0, c['run']['dur'], c['frames']); w_ = np.clip((t_ - .25) / .5, 0, 1) * np.clip((c['run']['dur'] - .1 - t_) / .9, 0, 1); co[c['at']:c['at'] + c['frames'], 4] = w_ * w_ * (3 - 2 * w_)
     for c in clips:
@@ -110,6 +116,14 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (11000, .008, 4000, 12
         subprocess.check_call(['node', HERE + '/lod.mjs', f + suf + '.in', f + suf + '.out'], stdout=subprocess.DEVNULL); b = open(f + suf + '.out', 'rb').read(); e = b.index(b'\n'); hd = json.loads(b[:e]); o = e + 1; r = []
         for q in hd: a = np.frombuffer(b, np.uint32, q['u'], o); o += 4 * q['u']; i = np.frombuffer(b, np.uint32, q['m'], o); o += 4 * q['m']; r.append((a, i))
         os.remove(f + suf + '.in'); os.remove(f + suf + '.out'); return r
+    # a light mesh has one point where the full one has fifty: it takes the light of what one sees there, not that of the bottom of a fold
+    from scipy.spatial import cKDTree; X0_ = clips[0]['X0']; key_ = mat * 1000 + tin * 10; aos = {}
+    for li, r_ in ((2, .022), (3, .04), (4, .08)):
+        a_ = ao.copy()
+        for q in np.unique(key_):
+            m = np.where(key_ == q)[0]; t_ = cKDTree(X0_[m]); src = m[::max(1, len(m) // 40000)]; ts = cKDTree(X0_[src]); _, nb = ts.query(X0_[m], k=min(24, len(src)), distance_upper_bound=r_); nb = nb.reshape(len(m), -1); ok = nb < len(src); v_ = np.where(ok, ao[src][np.minimum(nb, len(src) - 1)], 0); w_ = v_ ** 1.5 + 1e-4 * ok; a_[m] = np.where(ok.any(1), (v_ * w_).sum(1) / np.maximum(w_.sum(1), 1e-9), ao[m])
+        aos[li] = a_
+    cl_ = mat == MAT['cloth']; print(f'  sky light on cloth {ao[cl_].mean():.2f}, on the far meshes {aos[3][cl_].mean():.2f}', flush=True)
     LO = lod(T[:ntO], [(l[0], l[1]) for l in lods], '_o'); LH = lod(T[ntO:], [(l[2], l[1] * 2) for l in lods], '_h') if ntO < len(T) else [(np.zeros(0, np.uint32),) * 2] * len(lods); blob = []; at = [0]
     def put(a): a = np.ascontiguousarray(a); b = a.tobytes(); pad = -len(b) % 4; blob.append(b + b'\0' * pad); r = [at[0], a.dtype.name, int(a.size)]; at[0] += len(b) + pad; return r
     uvq, uvm = quant(uv, 16); cm = float(C_.max()); lo = mean[:, :3].min(); hi = mean[:, :3].max(); note = []; delta = lambda a: np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), a.dtype)).T.copy()          # each number as its change from frame to frame: small, so it packs well
@@ -119,7 +133,7 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (11000, .008, 4000, 12
             if li < l0: continue
             Kl = light[li] if suf else lods[li][3]; v = np.r_[a, ha].astype(int); I_ = np.r_[i, hi_ + len(a)]; P = np.round((mean[v, :3] - lo) / (hi - lo) * 65535).astype(np.uint16); Nn = np.round(mean[v, 3:] * 127).astype(np.int8); sp_, sn = [], []
             for q in range(Kl): a_, m_ = quant(c_[q][v, :3], 8); b_, n_ = quant(c_[q][v, 3:], 8); sp_.append((a_, m_)); sn.append((b_, n_))
-            head['lods'].append(dict(level=li, K=Kl, n=len(v), index=put(I_.astype(np.uint16 if len(v) < 65536 else np.uint32)), uv=put(uvq[v]), col=put(np.c_[np.round(np.sqrt(np.clip(C_[v] / cm, 0, 1)) * 255), np.round(ao[v] * 255)].astype(np.uint8)), kind=put(np.stack([mat[v], fab[v], tin[v], under[v]], 1).astype(np.uint8)), more=put(np.round(np.clip(D_[v], 0, 1) * 255).astype(np.uint8)), joint=put(ix[v].astype(np.uint8)), weight=put(wq[v].astype(np.uint8)), pos=put(P.T.copy()), nor=put(Nn.T.copy()), shape=put(np.stack([a.T for a, _ in sp_], 0)), shapeN=put(np.stack([a.T for a, _ in sn], 0)), sm=[round(m, 7) for _, m in sp_], nm=[round(m, 7) for _, m in sn]))
+            head['lods'].append(dict(level=li, K=Kl, n=len(v), index=put(I_.astype(np.uint16 if len(v) < 65536 else np.uint32)), uv=put(uvq[v]), col=put(np.c_[np.round(np.sqrt(np.clip(C_[v] / cm, 0, 1)) * 255), np.round(aos.get(li, ao)[v] * 255)].astype(np.uint8)), kind=put(np.stack([mat[v], fab[v], tin[v], under[v]], 1).astype(np.uint8)), more=put(np.round(np.clip(D_[v], 0, 1) * 255).astype(np.uint8)), joint=put(ix[v].astype(np.uint8)), weight=put(wq[v].astype(np.uint8)), pos=put(P.T.copy()), nor=put(Nn.T.copy()), shape=put(np.stack([a.T for a, _ in sp_], 0)), shapeN=put(np.stack([a.T for a, _ in sn], 0)), sm=[round(m, 7) for _, m in sp_], nm=[round(m, 7) for _, m in sn]))
         for c in clips:
             r = c['run']; once = bool(r.get('once')); m_ = c['M'].reshape(c['frames'], -1); q = np.arange(c['frames']); q = q if not suf else q[::2] if once and c['frames'] % 2 else np.arange(0, c['frames'], 2) if c['frames'] % 2 == 0 else q; sc_ = np.tile([32767 / 1.01] * 3 + [32767 / 4.], len(RUN) * 3)
             head['clips'].append(dict(name=c['name'], dur=round(r['dur'], 4), speed=r['speed'], frames=len(q), once=once, way=[r['way'][j] for j in q] if r.get('way') else None, co=put(delta(np.round(co[c['at'] + q] * 32767).astype(np.int16))), mat=put(delta(np.round(np.clip(m_[q] * sc_, -32767, 32767)).astype(np.int16)))))

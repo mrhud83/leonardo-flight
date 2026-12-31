@@ -33,9 +33,11 @@ void panDirt(inout vec3 c, inout vec2 nd, inout float moss, inout float ao, vec2
   moss=sat(smoothstep(0.50,0.72,wet+silt*0.20+(so.h-0.5)*0.30))*mix(0.25,1.0,silt);
   if(fByte(gg,2)>0.93&&fine>0.0){ float a=(fByte(h,2)-0.5)*1.6, k=q.y-0.45-q.x*a*0.5-0.05*sin(q.x*9.0+float(h&7u))-0.02*sin(q.x*31.0), cr=1.0-smoothstep(0.006,0.022,abs(k)); c*=1.0-0.78*cr*fine; ao*=1.0-0.5*cr*fine; c*=k>0.0?1.10:0.94; } }
 // two centuries of soot, dust and lichen: a thin warm brown film, thinner on new tile. k 0..1
-vec3 aged(vec3 c, RoofTone t, float k){ float l=dot(c,vec3(0.30,0.55,0.15)); vec3 f=0.9*mix(vec3(0.106,0.060,0.040),vec3(0.246,0.134,0.083),sat(l*5.2-0.2)); c=mix(c,f,sat((0.18+0.20*t.age+0.25*t.patchy)*k*(1.0-0.7*t.fresh))); return mix(dot(c,vec3(0.30,0.55,0.15))*vec3(1.05,0.96,0.85),c,0.80)*0.94; }
+vec3 aged(vec3 c, RoofTone t, float k){ float l=dot(c,vec3(0.30,0.55,0.15)); vec3 f=0.9*mix(vec3(0.106,0.060,0.040),vec3(0.246,0.134,0.083),sat(l*5.2-0.2)); c=mix(c,f,sat((0.18+0.20*t.age+0.25*t.patchy)*k*(1.0-0.7*t.fresh))); return mix(dot(c,vec3(0.30,0.55,0.15))*vec3(1.05,0.96,0.85),c,0.80)*0.87; }
 // what settles where the wind drops: wide soft clouds of soot under the ridge and wherever a flue has smoked. 1 clean .. 0.62
 float sootCloud(vec4 mm, vec4 mb, float toRidge){ float r=exp(-toRidge*0.55); return 1.0-0.38*smoothstep(0.42,0.80,mb.g*0.60+mm.g*0.22+r*0.30)*(0.75+0.5*mm.r); }
+// light thrown back by sunlit roofs and walls around: what keeps a tile in the shade clay-coloured
+vec3 roofBounce(vec3 albedo, float ao){ return uKeyE*vec3(0.42,0.31,0.21)*albedo*(0.13*(0.35+0.65*ao)*smoothstep(0.0,0.14,uKeyDir.y)/3.14159); }
 vec3 mossBrown(float k){ return mix(vec3(0.086,0.064,0.040),vec3(0.165,0.122,0.074),k); }
 float tileCell(RoofTone t, uint h, uint g){ float a=fByte(h,1)*0.62+fByte(g,3)*0.38; float x=a*0.95+0.10-t.patchy*0.42-(t.age-0.55)*0.24; 
   x=mix(x,0.66+0.34*a,t.fresh); return clamp(floor(sat(x)*KN),5.0,KN-1.0); }
@@ -160,8 +162,10 @@ void main(){
     #define EDGE(q) vec4(e.x+dot(ex,(q)-vT),e.y+dot(ey,(q)-vT),e.z+dot(ez,(q)-vT),e.w)
 #if ROOF_CHAIN==1
     rel=1.0; p=vT; z=vPz.z; int part=vId.x; float at=vWhere; if(at<0.5&&dot(vNr,v)<-0.02) at=2.0; t.part=float(min(part,2)); t.q=vQ; t.c=vId.y; t.r=vId.z; t.h=uint(vId.w);
+#elif ROOF_CHAIN==2
+    p=vPz.xy; vec4 gz=vec4(dFdx(p),dFdy(p)); foot=vec2(length(gz.xz),length(gz.yw)); rel=(1.0-smoothstep(0.055,0.110,min(foot.x,foot.y)))*(1.0-smoothstep(0.10,0.30,max(foot.x,foot.y)));      // the rows themselves are there: no walk down the line of sight
 #elif defined(ROOF_MARCH)
-    if(rel>0.02&&(ROOF_CHAIN>0||dist<90.0||ROOF_MARCH>30)){                                                       // the drawn plane is the top of the tiles; walk down the line of sight
+    if(rel>0.02&&(dist<90.0||ROOF_MARCH>30)){                                                       // the drawn plane is the top of the tiles; walk down the line of sight
       vec2 dir=-v.xy/v.z*TOP; float n=mix(float(ROOF_MARCH),6.0,sat(foot.x*12.0)), dt=1.0/n, a=0.0, za=TOP; bool hit=false;
       for(int i=0;i<ROOF_MARCH;i++){ a+=dt; if(a>1.0) break; vec2 q=vT+dir*a; z=H(l,q,EDGE(q),q-vT,t); if(z>=TOP*(1.0-a)){ hit=true; break; } }
       float lo=a-dt, hi=a; for(int i=0;i<5;i++){ float m=0.5*(lo+hi); vec2 q=vT+dir*m; z=H(l,q,EDGE(q),q-vT,t); if(z>=TOP*(1.0-m)) hi=m; else lo=m; } p=vT+dir*hi; }
@@ -184,8 +188,8 @@ void main(){
     // dirt and leaves in the pans, moss where it stays damp
     vec4 mm=mask(p+float(seed&255u)*0.37,2.3), mb=mask(p+float(seed>>8u)*0.53,9.0);
     float ao=1.0, moss=0.0, ag=1.0-rel, ridge=min(min(e.x,e.y),e.z), soot=sootCloud(mm,mb,e.x);
-    if(t.part<0.5){ float side=smoothstep(1.0,0.35,1.0)*0.0+smoothstep(0.30,0.72,abs(t.q.x)); ao=mix(0.62,0.26,side); if(ag<1.0) panDirt(c,nd,moss,ao,t.q,p,g,t.h,gg,tone,mm,mb,1.0-smoothstep(0.02,0.06,fw)); }
-    else { float side=abs(t.q.x); ao=mix(1.0,0.55,side*side*side); ao*=mix(0.62,1.0,smoothstep(0.0,0.09,1.0-t.q.y+0.01)); moss=smoothstep(0.80,0.92,mm.g*0.55+mb.r*0.45+tone.north*0.14)*smoothstep(0.2,0.7,side+0.2)*0.55; }
+    if(t.part<0.5){ float side=smoothstep(1.0,0.35,1.0)*0.0+smoothstep(0.30,0.72,abs(t.q.x)); ao=mix(0.80,0.40,side); if(ag<1.0) panDirt(c,nd,moss,ao,t.q,p,g,t.h,gg,tone,mm,mb,1.0-smoothstep(0.02,0.06,fw)); }
+    else { float side=abs(t.q.x); ao=mix(1.0,0.62,side*side*side); ao*=mix(0.66,1.0,smoothstep(0.0,0.09,1.0-t.q.y+0.01)); moss=smoothstep(0.80,0.92,mm.g*0.55+mb.r*0.45+tone.north*0.14)*smoothstep(0.2,0.7,side+0.2)*0.55; }
     if(t.part>0.5) c*=tt; vec3 fl=vec3(0.0,0.8,1.0); 
     // far: the same tile, by its row and course, in the mean of its photograph; when tiles are smaller than a pixel, the mean of them all
     if(rel<0.999){ vec3 mean; farTile(l,seed,tone,vT,foot,L,v,fl,mean); c=mix(c,mean,ag); moss=mix(moss,smoothstep(0.55,0.85,mm.g*0.5+mb.r*0.45+tone.north*0.14)*0.22,ag); }
@@ -203,7 +207,8 @@ void main(){
     if(rel<0.999){ float D=fl.x, A=fl.z;
       // ridge, hips and open gable: a raised line of tiles bedded in pale mortar, with its own shadow, as wide as it is and never less than the pixel sees of it
       vec2 dn=ridge==e.x?ex:ridge==e.y?ey:ez; float fr=ridge==e.x?fe.x:ridge==e.y?fe.y:fe.z, cov=sat((0.125-ridge)/fr+0.5), toward=-dot(L.xy,dn), thrown=toward>0.0?min(0.115*toward/max(L.z,0.05),1.2):0.0, dark=sat((0.125+thrown-ridge)/fr+0.5)-cov;
-      D*=1.0-0.92*sat(dark); fl.y*=1.0-0.35*sat(dark); float al=ridge==e.x?p.x:p.y*1.25+7.0; uint hr=fHash(seed,uint(int(floor(al/RL))),777u); float dash=mix(step(0.72+0.2*fByte(hr,2),fract(al/RL)),0.18,smoothstep(0.3,1.0,max(foot.x,foot.y)/RL)); vec3 rc=mix(meanClay(tone)*mix(0.86,1.14,mix(fByte(hr,1),0.55,smoothstep(0.3,1.0,max(foot.x,foot.y)/RL))),vec3(0.25,0.175,0.120),dash*0.55); 
+      // the channels end in mortar under the covers, no black mouths
+      float shutm=sat((0.26-ridge)/max(fr,0.05)+0.5)*(1.0-cov); D=mix(D,max(D,max(L.z,0.0)*0.50),shutm*0.85); fl.y=mix(fl.y,max(fl.y,0.55),shutm); A=mix(A,max(A,0.62),shutm); D*=1.0-0.62*sat(dark); fl.y*=1.0-0.30*sat(dark); float al=ridge==e.x?p.x:p.y*1.25+7.0; uint hr=fHash(seed,uint(int(floor(al/RL))),777u); float dash=mix(step(0.72+0.2*fByte(hr,2),fract(al/RL)),0.18,smoothstep(0.3,1.0,max(foot.x,foot.y)/RL)); vec3 rc=mix(meanClay(tone)*mix(0.86,1.14,mix(fByte(hr,1),0.55,smoothstep(0.3,1.0,max(foot.x,foot.y)/RL))),vec3(0.25,0.175,0.120),dash*0.55); 
       float cg=sat((0.11-e.w)/fe.w+0.5)*0.8; rc*=0.84+0.32*mm.b; rc*=tone.tint*soot; A=mix(A,0.74,max(cov,cg)); c=mix(c,rc,cov*ag); D=mix(D,max(L.z,0.0)*0.74+0.03*step(0.0,L.z),max(cov,cg)); fl.y=mix(fl.y,0.80,max(cov,cg));
       // the eave: a line of open tile ends, pale and lit from the front
       float ce=sat((0.075-vT.y)/max(foot.y,1e-3)+0.5)*step(-0.5,vT.y); c=mix(c,c*1.22,ce*ag); D=mix(D,max(max(L.z*0.8-L.y*0.45,0.0),D),ce*0.8);
@@ -215,14 +220,14 @@ void main(){
 #else
       &&(ROOF_CHAIN>0||dist<140.0||ROOF_SHADOW>18)
 #endif
-      ){ float vis=1.0, st=0.0; vec2 dl=L.xy/L.z; float need=TOP-z; for(int i=1;i<=ROOF_SHADOW;i++){ float f=(float(i)-0.35)/float(ROOF_SHADOW); f*=f; float up=need*f+0.002; vec2 q=p+dl*need*f; if(length(dl*need*f)>1.4) break; Tile tq=t; float hz=H(l,q,EDGE(q),q-vT,tq); vis=min(vis,1.0-smoothstep(0.0,0.006+0.03*f,hz-(z+up))); if(vis<0.02) break; } sv=mix(sv,vis,rel); }
+      ){ float vis=1.0, st=0.0; vec2 dl=L.xy/L.z; float need=TOP-z; for(int i=1;i<=ROOF_SHADOW;i++){ float f=(float(i)-0.35)/float(ROOF_SHADOW); f*=f; float up=need*f+0.002; vec2 q=p+dl*need*f; if(length(dl*need*f)>1.4) break; Tile tq=t; float hz=H(l,q,EDGE(q),q-vT,tq); vis=min(vis,1.0-smoothstep(0.0,0.006+0.03*f,hz-(z+up))); if(vis<0.02) break; } float cl=1.0-smoothstep(0.19,0.27,min(min(e.x,e.y),e.z)); sv=mix(sv,mix(vis,max(vis,0.45),cl*smoothstep(0.012,0.04,fw)),rel); ao=mix(ao,max(ao,0.55),cl*smoothstep(0.012,0.04,fw)); }
 #endif
-    { vec2 sg=lSag(l,p); nr.xy-=sg; Nfar=normalize(Nfar-M[0]*sg.x-M[1]*sg.y); } nr.xy+=nd*0.9*(1.0-ag); nr=normalize(nr); s.N=normalize(mix(Nfar,normalize(M*nr),rel)); s.sunVis=sv; s.ao=mix(aoFar,ao,rel); s.albedo=c; s.rough=clamp(mix(0.86,rr*0.35+0.58,1.0-ag),0.5,1.0); s.spec=0.035;
+    { vec2 sg=lSag(l,p); nr.xy-=sg; Nfar=normalize(Nfar-M[0]*sg.x-M[1]*sg.y); } nr.xy+=nd*0.9*(1.0-ag); nr=normalize(nr); s.N=normalize(mix(Nfar,normalize(M*nr),rel)); s.sunVis=sv; s.ao=mix(aoFar,ao,rel); s.albedo=c; s.emissive=roofBounce(c,s.ao); s.rough=clamp(mix(0.86,rr*0.35+0.58,1.0-ag),0.5,1.0); s.spec=0.035;
     if(rel>0.5) s.Ng=N;
   } else {
     int id=kind==3?L_METAL:kind==4?L_PLASTER_C:L_STONE_FINE; vec2 o=vec2(float(seed&255u),float(seed>>8u))*0.31; vec4 m=mask(vT+o,7.0); Tex t=surf2(id,vT+o,g,m.r,1.1,0.83); s.albedo=t.c*(0.75+0.5*m.g); vec3 nf=t.n; 
     if(kind>4){ bool slab=fByte(fHash(seed,5u,6u),0)<0.35; vec2 sz=slab?vec2(0.46,0.31):vec2(0.29,0.145); vec2 q=vT/sz; q.x+=0.5*mod(floor(q.y),2.0)+(slab?0.37*fByte(fHash(seed,uint(int(floor(q.y))),8u),0):0.0); vec2 id2=floor(q), f=abs(fract(q)-0.5); uint hb=fHash(seed,uint(int(id2.x)),uint(int(id2.y))); float near=1.0-smoothstep(0.25,0.8,fw/sz.y), jw=slab?0.007:0.005, e=min((0.5-f.x)*sz.x,(0.5-f.y)*sz.y), jt=(1.0-smoothstep(jw-fw*0.5,jw+fw*0.5+0.001,e))*min(1.0,2.0*jw/max(fw,2.0*jw));
-      vec3 c=(slab?vec3(0.178,0.152,0.112):vec3(0.176,0.106,0.070))*pat(L_STONE_FINE,t,0.8)*mix(1.0,mix(0.86,1.12,fByte(hb,0)),near)*mix(vec3(1.04,1.0,0.93),vec3(0.98,1.0,1.03),fByte(hb,1)); c=mix(c,vec3(0.092,0.074,0.053),jt*0.6); 
+      vec3 c=(slab?vec3(0.132,0.113,0.084):vec3(0.136,0.082,0.054))*pat(L_STONE_FINE,t,0.8)*mix(1.0,mix(0.86,1.12,fByte(hb,0)),near)*mix(vec3(1.04,1.0,0.93),vec3(0.98,1.0,1.03),fByte(hb,1)); c=mix(c,vec3(0.092,0.074,0.053),jt*0.6); 
       float dirt=smoothstep(0.45,0.75,m.g*0.5+mask(vT+o,2.7).r*0.5); c=mix(c,vec3(0.105,0.086,0.060)*(0.7+0.6*t.h),dirt*0.6); s.albedo=c; nf=vec3(t.n.xy*0.7+(vec2(fByte(hb,2),fByte(hb,3))-0.5)*0.05*near,1.0); t.r=0.85; }
     if(kind==3){ s.albedo=t.c*vec3(0.95,1.0,1.06); s.metal=0.0; } s.N=normalize(M*normalize(nf)); s.rough=t.r; }
   s.albedo*=vC.rgb; s.ao*=vC.a; outColor=litSurface(s,cameraPosition);

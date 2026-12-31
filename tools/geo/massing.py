@@ -10,6 +10,17 @@ from geo_io import polys
 def mitre(g, d): return g.buffer(d, join_style=2, mitre_limit=2.5)
 
 
+def apart(fixed, H, lim=.5):
+    """no house on ground that an earlier one or a palace, church or tower covers already; what is left of it under 15 m2 goes"""
+    F = np.array(list(fixed) + [p['g'] for p in H], object); n0 = len(fixed); T = shapely.STRtree(F); i, j = T.query(F, predicate='intersects'); m = (i < j) & (j >= n0); i, j = i[m], j[m]; ar = shapely.area(shapely.intersection(F[i], F[j])); m = ar > lim; gone = set(); cut_ = 0
+    for a, b in sorted(zip(i[m], j[m]), key=lambda t: (t[1], t[0])):
+        if a in gone or b in gone: continue
+        q = max(polys(shapely.make_valid(F[b].difference(F[a].buffer(.02, join_style=2)))), key=lambda g: g.area, default=None); q = None if q is None else max(polys(q.buffer(-.6, join_style=2).buffer(.6, join_style=2)), key=lambda g: g.area, default=None); cut_ += 1
+        if q is None or q.area < 15: gone.add(b); continue
+        F[b] = q
+    print('overlaps cut', cut_, 'houses dropped', len(gone)); return [{**p, 'g': F[n0 + k]} for k, p in enumerate(H) if n0 + k not in gone]
+
+
 def rebuild(plots, ring, keepopen, main, mid, lots, rnd, srcs=('osm', 'split', 'infill', 'mercato', 'uffizi', 'street fill')):
     H = [p for p in plots if p['kind'] == 'house' and p['src'] in srcs and ring.contains(p['g'].centroid)]; ids = set(map(id, H)); rest = [p for p in plots if id(p) not in ids]; FG = [p['g'] for p in rest]; FT = shapely.STRtree(FG)
     G = [p['g'] for p in H]; HT = shapely.STRtree(G); M = mitre(unary_union([mitre(g, .95) for g in G]), -.95).difference(keepopen); near = [FG[i] for i in FT.query(ring, predicate='intersects')]; M = M.difference(unary_union(near).buffer(.03)); C = [q for q in polys(M) if q.area > 24]
@@ -36,7 +47,7 @@ def rebuild(plots, ring, keepopen, main, mid, lots, rnd, srcs=('osm', 'split', '
                     if more.area - deep.area < .8 * w: q = deep                                       # what is left behind would be a sliver: the house goes through
                     q = max(polys(q), key=lambda g: g.area, default=None); x = x1
                     if q is None or q.area < 15: continue
-                    q = Polygon(q.exterior); left = left.difference(q); r = rnd.random(); H_ = Hp if Hp is not None and r < .30 else base + (0 if r < .55 else rnd.uniform(-1.0, 1.0)); f_ = F
+                    q = Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 3]); left = left.difference(q); r = rnd.random(); H_ = Hp if Hp is not None and r < .30 else base + (0 if r < .55 else rnd.uniform(-1.0, 1.0)); f_ = F
                     if r > .93 and F < 5: H_ = base + fh * .85; f_ = F + 1
                     elif r > .87 and F > 2: H_ = base - fh * .85; f_ = F - 1
                     Hp = H_ if f_ == F else None; i = HT.nearest(q.representative_point()); src = H[int(i)]; stat[0] += 1
@@ -48,6 +59,7 @@ def rebuild(plots, ring, keepopen, main, mid, lots, rnd, srcs=('osm', 'split', '
                 if g.area < 17 or rnd.random() < .30: courts.append(g); stat[2] += 1; continue
                 F = int(np.clip(round(block - 1.1 + rnd.normal(0, .7)), 1, 4)); i = HT.nearest(g.representative_point()); stat[1] += 1
                 out.append(dict(g=g, kind='house', src=H[int(i)]['src'], id=H[int(i)]['id'], name=None, wing=True, H0=F * fh * .93 + rnd.uniform(.2, 1.4), F0=F, pit=math.tan(math.radians(rnd.uniform(15, 19)))))
+    out = apart(FG, out)
     print('blocks', len(C), 'street houses', stat[0], 'wings', stat[1], 'courts', stat[2], flush=True)
     return rest + out, courts
 

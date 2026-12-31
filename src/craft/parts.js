@@ -174,7 +174,7 @@ function ribs(b, s, k, lite) {
     // whip stitching along the whole laced length
     b.tag = 'stitches'; const pitch = r.isTipPole ? .040 : .036, len = r.length * CLOTH_WING.clothEnd, N = Math.floor(len / pitch), edge = r.isTipPole ? 1 : r === RIBS[0] ? -1 : 0, step = lite || r.isTipPole ? 2 : 1;          // edge: the cloth ends at this pole, on its outer (1) or inner (-1) side
    
-    for (let i = 1; i < N; i += step) { const v = (i + stitchShift(i, RIBS.indexOf(r), k)) * pitch / r.length; if (R() < .02) continue; stitch(b, r.col, rowOfV(v), rad(v), s, tone(R, .3).map((x, a) => x * [1.16, 1.02, .82][a]), lite, R() < .04 && !edge, edge); }
+    for (let i = 1; i < N; i += step) { const v = (i + stitchShift(i, RIBS.indexOf(r), k)) * pitch / r.length; if (R() < .02) continue; stitch(b, r.col, rowOfV(v), rad(v), s, tone(R, .3).map((x, a) => x * [1.16, 1.02, .82][a]), lite, false, edge); }
     b.tag = 'ribs';
     // toggle and cord end near the bare point
     { const v = .975, q = rad(v); b.set({ layer: LAYER.rope, tint: [.95, .92, .88] }); const ring = () => ({ a: r.col, b: rowOfV(v) }); if (!r.isTipPole) { b.lash(u => ({ c: [0, -(q + .0012), u], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1] }), () => [[0, 0, q]], -.009, .008, .0026, { turns: 4, tail: .035, rope: { ring }, down: [0, -1, .4] });
