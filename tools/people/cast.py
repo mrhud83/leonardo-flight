@@ -1,5 +1,5 @@
 """The people of 14 April 1505. python3 cast.py [names] [--quick] builds data/florence/people/<name>.bin and its four skin maps."""
-import sys, time
+import sys, os, time
 from dress import *; from pack import build, attach, cull, posed
 lin = lambda *c: tuple(((x / 255) if x <= 1 * 255 else 1) ** 2.2 for x in c)
 CAST = {}
@@ -52,14 +52,14 @@ CAST['tommaso']['spec']['dyes'] = looks('madder black', 'walnut black', 'murrey 
 def person_(name, body, skin, dyes, **k):
     def d(f): f.__name__ = name; person(body, skin, dyes=looks(*dyes), **k)(f); return f
     return d
-REACTS = dict(tommaso='look_up point hold', ginevra='look_up cross duck', piero='look_up run', bono='look_up cross', lorenzo='look_up duck', nanni='point duck', matteo='look_up point', bartolo='look_up cross', domenico='cross', antonio='cross shade', cecco='point duck', gio='shade look_up', vanni='stumble shade hold', nello='shade duck', lucrezia='look_up duck hold', caterina='look_up run', tessa='kneel cross', nannina='shade cross', mea='run point', sandra='look_up shade', monna='look_up duck')
+REACTS = dict(tommaso='look_up point hold laugh', ginevra='look_up cross duck aside', piero='look_up run aside', bono='look_up cross aside', lorenzo='look_up duck aside', nanni='point duck laugh', matteo='look_up point aside', bartolo='look_up cross', domenico='cross', antonio='cross shade', cecco='point duck laugh', gio='shade look_up aside', vanni='stumble shade hold', nello='shade duck', lucrezia='look_up duck hold', caterina='look_up run laugh', tessa='kneel cross', nannina='shade cross', mea='run point laugh', sandra='look_up shade aside', monna='look_up duck aside')
 def reacts(s, cl):
     """what this person does when the machine is noticed, begun and ended in the person's own way of standing"""
     b = next(((f, d) for n, f, d, v in cl if n in ('listen', 'talk', 'look')), None); out = []
     for k in REACTS.get(s.name, '').split() if b else ():
         i = sum(ord(c) for c in s.name + k); D = REACT[k] * (1 + .04 * np.sin(i * 1.7)); D = min(D, 4.); rate = dict(look_up=30, kneel=60).get(k, 100); trav = None
-        if k in ('run', 'stumble'): TT, SS, _ = travel(k, D, 2.9 if s.sex_ else 2.5); trav = lambda u, D=D, TT=TT, SS=SS: float(np.interp(u * D, TT, SS))
-        r = s.run(lambda t, k=k, D=D, i=i: react(s.sk, t, k, b[0], b[1], seed=i, D=D, bow=s.name in ('domenico', 'antonio'), grip='cap' if s.sex_ else 'veil', V=2.9 if s.sex_ else 2.5), 2 * int(round(D * 10)) + 1, D, fps=rate, once=True, way=trav); r['once'] = True; r['way'] = [round(trav(u), 4) for u in np.linspace(0, 1, r['frames'])] if trav else None; out.append((k, r))
+        if k in ('run', 'stumble', 'aside'): TT, SS, _ = travel(k, D, 2.9 if s.sex_ else 2.5); trav = lambda u, D=D, TT=TT, SS=SS: float(np.interp(u * D, TT, SS))
+        r = s.run(lambda t, k=k, D=D, i=i: react(s.sk, t, k, b[0], b[1], seed=i, D=D, bow=s.name in ('domenico', 'antonio'), grip='cap' if s.sex_ else 'veil', V=2.9 if s.sex_ else 2.5), 2 * int(round(D * 10)) + 1, D, fps=rate, once=True, way=trav, axis=0 if k == 'aside' else 2); r['once'] = True; r['way'] = [round(trav(u), 4) for u in np.linspace(0, 1, r['frames'])] if trav else None; out.append((k, r))
     return out
 def clips(s, q, *cl):
     """walk / stand loops -> solved clothes"""
@@ -204,7 +204,14 @@ def full(name, quick=False):
     for (a, b), k in ((SK.head_maps(s.spec['skin'], seed), 'h'), (SK.hand_maps(s.spec['skin'], seed), 'f')):
         SK.save(a, OUT + name + f'_{k}.webp', True); SK.save(b, OUT + name + f'_{k}n.webp', False, 86)
         for q, n, sr in ((a, k, True), (b, k + 'n', False)): h, w = q.shape[:2]; q = np.clip(q, 0, 1)[:h // 4 * 4, :w // 4 * 4].reshape(h // 4, 4, w // 4, 4, 3).mean((1, 3)); SK.save(q, OUT + name + f'_{n}_l.webp', sr, 82)
-    build(s, runs, name); print(name, f'{time.time() - t:.0f} s', flush=True); return s, runs
+    build(s, runs, name); ready(); print(name, f'{time.time() - t:.0f} s', flush=True); return s, runs
+def ready():
+    """the list the page goes by: everybody whose files are whole and in the present format"""
+    import glob, gzip, json; from os.path import basename, exists; o = []
+    for p_ in sorted(glob.glob(OUT + '*_l.bin')):
+        n = basename(p_)[:-6]; b = gzip.open(p_).read(200)
+        if b'"v":2' in b and exists(OUT + n + '.bin') and all(exists(OUT + f'{n}_{k}{e}.webp') for k in ('h', 'hn', 'f', 'fn') for e in ('', '_l')): o.append(n)
+    json.dump(o, open(OUT + 'ready.tmp', 'w')); os.replace(OUT + 'ready.tmp', OUT + 'ready.json'); return o
 def sheet(s, runs, path, views=((0, 0), (0, 50), (.3, 180), (.6, 90))):
     from PIL import Image; r = runs[0][1]; im = []; PAL = {1: (.24, .055, .035), 2: (.022, .022, .026), 3: (.35, .26, .12)}
     def ps(f): return [(P[0], p_.T, p_.col * (np.array(PAL.get(p_.tint, (1, 1, 1))) if p_.tint else 1), N[0]) for p_, (P, N) in zip(s.parts, posed(s, r, [f]))]
@@ -217,7 +224,7 @@ if __name__ == '__main__':
     if '--list' in sys.argv:
         import glob; from os.path import basename; d = {}
         for p_ in sorted(x for x in glob.glob(OUT + '*.bin') if x[-6:] != '_l.bin'): import gzip, json; b = gzip.open(p_).read(); n = int.from_bytes(b[:4], 'little'); H_ = json.loads(b[4:4 + n]); d[basename(p_)[:-4]] = dict(clips=[c['name'] for c in H_['clips']], speed=next((c['speed'] for c in H_['clips'] if c['speed']), 0))
-        json.dump(d, open(OUT + 'cast.json', 'w')); print(d); a = []; CAST.clear()
+        json.dump(d, open(OUT + 'cast.json', 'w')); ready(); print(d); a = []; CAST.clear()
     for n in a or CAST:
         s, r = make(n, q)[:2] if '--look' in sys.argv else full(n, q)
         if '--look' in sys.argv: sheet(s, r, '/tmp/claude-0/s/681497673704/scratchpad/people/look_' + n + '.png')

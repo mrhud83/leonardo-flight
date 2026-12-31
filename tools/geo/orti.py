@@ -7,14 +7,28 @@ from shapely.ops import unary_union, linemerge
 from geo_io import polys
 
 
+def split(b, rng):
+    """cut across the long side until each piece is a garden of 500 to 2600 m2"""
+    from plan_florence import cut, obb
+    out, st = [], [b]
+    while st:
+        p = st.pop(); o = obb(p)
+        if o is None or p.area < 60: continue
+        c, u, L, W = o
+        if p.area < rng.uniform(700, 2600) and L < 85: out.append(p); continue
+        q = cut(p, c + u * L * rng.uniform(-.16, .16), np.array([-u[1], u[0]]) + u * rng.normal(0, .06))
+        if len(q) > 1: st += q
+        else: out.append(p)
+    return out
+
+
 def gardens(D, streets, lots, classes):
     """-> list of dict(g, use, a). use: orto, orchard, vine, olive, meadow"""
     GRASS, EARTH, GREEN, VINE, OLIVE, GARDEN = classes; rng = np.random.default_rng(1505); ring = D['ring']; H = unary_union([p['g'] for p in D['plots'] if ring.intersects(p['g'])]).buffer(.6)
     A = ring.buffer(-14).difference(H).difference(D['core'].buffer(1)).difference(D['river'].buffer(26)).difference(unary_union([g.buffer(3.7) for g in D['lined'].values()] + streets)); out = []
     for b in polys(A.buffer(-1.5, join_style=2).buffer(1.5, join_style=2)):
         if b.area < 90: continue
-        big = b.area > 6000
-        for q in lots(b.simplify(.4), rng.uniform(21, 30), rng.uniform(34, 52), 0., rng)[0] if b.area > 900 else [b]:
+        for q in split(b.simplify(.4), rng):
             if q.area < 70: continue
             o = shapely.get_coordinates(shapely.oriented_envelope(q)); e = o[1] - o[0]; f = o[2] - o[1]; a = math.atan2(*(e if np.hypot(*e) > np.hypot(*f) else f)[::-1]); r = rng.random(); use = 'orto' if r < .40 or q.area < 220 else 'orchard' if r < .66 else 'vine' if r < .84 else 'olive' if r < .91 else 'meadow'
             out.append(dict(g=q, use=use, a=a + (math.pi / 2 if rng.random() < .3 else 0), k=int(rng.integers(1 << 30)), cls={'orto': GARDEN, 'orchard': GRASS, 'vine': VINE if rng.random() < .5 else EARTH, 'olive': GRASS, 'meadow': GRASS}[use]))

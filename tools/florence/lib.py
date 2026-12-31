@@ -143,7 +143,7 @@ class Mesh:
                 nn=np.cross(V[1]-V[0],V[2]-V[0]) 
                 s.add(mat,V,F if fl else F[:,::-1],tint=tint)
     # ------------------------------------------------------------ round things
-    def lathe(s,mat,prof,seg=16,a0=0,a1=2*pi,tint=None,smooth=True,flute=0,scale=(1,1)):
+    def lathe(s,mat,prof,seg=16,a0=0,a1=2*pi,tint=None,smooth=True,flute=0,scale=(1,1),inside=False):
         """prof: (r,y) bottom to top around the y axis; a=0 is +z (towards the viewer), growing to +x"""
         prof=np.asarray(prof,float); m=len(prof); th=np.linspace(a0,a1,seg+1); dp=np.diff(prof,axis=0); L=np.linalg.norm(dp,axis=1); 
         keep=L>1e-7
@@ -162,7 +162,7 @@ class Mesh:
             i=np.arange(seg); k=seg+1; F=[]
             if prof[j,0]>1e-6: F.append(np.c_[i,i+1,i+1+k])
             if prof[j+1,0]>1e-6: F.append(np.c_[i,i+1+k,i+k])
-            if F: s.add(mat,np.concatenate(P),np.concatenate(F),np.concatenate(N),np.concatenate(UV),tint)
+            if F: F=np.concatenate(F); N=np.concatenate(N); s.add(mat,np.concatenate(P),F[:,::-1] if inside else F,-N if inside else N,np.concatenate(UV),tint)      # inside: a niche, seen from its hollow side
     def grid(s,mat,P,UV=None,tint=None,flip=False,smooth=True):
         """P (rows, cols, 3) surface; normal = d/dcol x d/drow (ccw seen from outside with rows going up)"""
         P=np.asarray(P,float); r,c=P.shape[:2]
@@ -516,7 +516,8 @@ def corbel_table(m,mat,a,b,y,h,out,pitch,tint=None,arch='round',thick=0.5,ends=T
                 q=np.array([(0,0),(out*.3,h*.08),(out*.34,h*.2),(out*.62,h*.26),(out*.66,h*.38),(out*.97,h*.44),(out,yb),(0,yb)])
                 P=np.vstack([np.c_[np.full(8,x0),q[:,1],q[:,0]],np.c_[np.full(8,x1),q[:,1],q[:,0]]]); F=[]
                 for k in range(6): F+= [[k,k+8,k+9],[k,k+9,k+1]]
-                for k in range(1,7): F+=[[0,k,k+1],[8,8+k+1,8+k]]
+                V_,G_=tri(Polygon(q[:,::-1])); ix=np.array([int(np.argmin(np.hypot(q[:,1]-v[0],q[:,0]-v[1]))) for v in V_]); G_=ix[G_]      # (the profile is hollow: a fan would fold over)
+                for g_ in G_: y_,z_=q[g_,1],q[g_,0]; g_=g_ if (y_[1]-y_[0])*(z_[2]-z_[0])-(z_[1]-z_[0])*(y_[2]-y_[0])<0 else g_[::-1]; F+=[g_.tolist(),(g_[::-1]+8).tolist()]
                 m.add(mat,P,F,tint=tint)
         else:
             m.quad(mat,(0,0,0),(L,0,0),(L,yb,out),(0,yb,out),tint); m.box(facemat or mat,0,yb,0,L,h,out,tint,skip='kt')

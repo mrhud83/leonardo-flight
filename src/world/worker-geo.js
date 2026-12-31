@@ -22,7 +22,9 @@ export function parse(buf, ox, oz) {
 function prep(C) { const n = C.length; for (let j = 0; j < n; j++) { const a = C[j], b = C[(j + 1) % n], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1e-6; a.dx = dx / L; a.dz = dz / L; a.L = L; a.mx = -a.dz; a.mz = a.dx; } return C; }
 const dist = (e, x, z) => (x - e.x) * e.mx + (z - e.z) * e.mz;
 export function cellHeight(r, C, x, z) { let h = 1e9; for (const e of C) if (e.t === EAVE || e.t === GUTTER) { const d = r.H + r.pitch * dist(e, x, z); if (d < h) h = d; } return h > 1e8 ? r.H : h; }
-export function inCell(C, x, z, pad = 0) { for (const e of C) if (dist(e, x, z) < -(e.t === EAVE ? 0.6 : 0) - pad) return false; return true; }
+// how far the roof reaches out over the wall at the eaves
+export const overhang = (r) => { const k = KINDS[r.kind]; return r.flat ? 0 : k === 'tower' ? 0.45 : k === 'palazzo' ? 1.15 + 0.5 * rnd(r.seed, 2) : k === 'shed' || k === 'barn' ? 0.35 : 0.5 + 0.45 * rnd(r.seed, 2); };
+export function inCell(C, x, z, pad = 0, over = 0.6) { for (const e of C) if (dist(e, x, z) < -(e.t === EAVE ? over : 0) - pad) return false; return true; }
 
 // clip a convex polygon [{x,z,l}] (l = label of the edge that starts at the vertex) by f(x,z) = A x + B z + D >= 0
 function clip(P, A, B, D, lab) {
@@ -174,7 +176,7 @@ function trimmings(B, r, best, area, lived) {
   if (eaves.length && rnd(r.seed, 121) < 0.13) { const e = eaves[0], m = Math.min(16, Math.round(e.L / 0.55)); for (let i = 0; i < m; i++) { if (rnd(r.seed + i, 122) < 0.35) continue; const t = 0.2 + (e.L - 0.4) * (i + rnd(r.seed + i, 123) * 0.8) / m, o = 0.25 + (rnd(r.seed + i, 124) < 0.7 ? 0.2 : 1.6) * rnd(r.seed + i, 125), x = e.x + e.dx * t + e.mx * o, z = e.z + e.dz * t + e.mz * o, h = r.y + cellHeight(r, best, x, z), a = rnd(r.seed + i, 126) * 3, s = 0.08 + 0.07 * rnd(r.seed + i, 127); box(B, x, z, Math.cos(a), Math.sin(a), s * 1.3, s, h, h + 0.10 + s, r.seed + i, 7, true); } }
 }
 export function addBuilding(B, r, detail) {
-  const kind = KINDS[r.kind], y = r.y, far = detail > 1, over = r.flat ? 0 : kind === 'tower' ? 0.45 : kind === 'palazzo' ? 1.15 + 0.5 * rnd(r.seed, 2) : kind === 'shed' || kind === 'barn' ? 0.35 : 0.5 + 0.45 * rnd(r.seed, 2), verge = 0.22;
+  const kind = KINDS[r.kind], y = r.y, far = detail > 1, over = overhang(r), verge = 0.22;
   if (kind === 'arch') { archRoom(B, r, detail, over, verge); return; }
   const par = r.flat ? 1.1 : 0;                                                        // parapet of a flat tower
   if (kind !== 'loggia') r.rings.forEach((R, k) => { const n = R.length; for (let j = 0; j < n; j++) {
@@ -199,6 +201,15 @@ export function addBuilding(B, r, detail) {
     if (far) box(B, mx, mz, ax, az, hx * 0.96, hz * 0.96, y + ry + 0.7, y + top, r.seed, 3, false);
     else { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1]]) { const a1 = a * (hx - 0.17), b1 = b * (hz - 0.17); box(B, mx + ax * a1 - az * b1, mz + az * a1 + ax * b1, ax, az, 0.16, 0.16, y + ry + 0.7, y + top, r.seed, r.pal, false); } }
     const q = mini(r, mx, mz, ax, az, hx, hz, top, 0.34); roofCell(B, q, q.cells[0], detail, 0.5, 0); }
+  // a room set up later on one half of the roof: walls with windows, or an open loft on posts, under its own low roof
+  const up = kind === 'house' && !alt && r.F > 1 && ba > 62 && al > 6.5 ? rnd(r.seed, 141) : 1;
+  if (up < 0.24) { const open = up < 0.055, hx = Math.min(al * 0.36, 1.9 + 2.0 * rnd(r.seed, 142)), hz = 1.5 + 1.0 * rnd(r.seed, 143), sx = (rnd(r.seed, 144) - 0.5) * (al * 0.8 - 2 * hx), sz = (rnd(r.seed, 145) < 0.5 ? -1 : 1) * (0.6 + 1.2 * rnd(r.seed, 146)), x = mx + ax * sx - az * sz, z = mz + az * sx + ax * sz;
+    if ([[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b]) => inCell(best, x + ax * a * hx - az * b * hz, z + az * a * hx + ax * b * hz, -0.35, 0))) {
+      let lo = 1e9, hi = -1e9; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const h = cellHeight(r, best, x + ax * a * hx - az * b * hz, z + az * a * hx + ax * b * hz); lo = Math.min(lo, h); hi = Math.max(hi, h); } const top = Math.max(hi + 0.9, lo + 2.3 + 0.5 * rnd(r.seed, 147)), sill = open && !far ? hi + 0.25 : top;
+      const c = [[-hx, hz], [hx, hz], [hx, -hz], [-hx, -hz]].map(([a, b]) => [x + ax * a - az * b, z + az * a + ax * b]);
+      for (let j = 0; j < 4; j++) { const a = c[j], b = c[(j + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, H = sill - hi; wallPoly(B, [{ x: a[0], y: y + lo - 0.3, z: a[1], u: 0, v: lo - 0.3 - hi }, { x: b[0], y: y + lo - 0.3, z: b[1], u: L, v: lo - 0.3 - hi }, { x: b[0], y: y + sill, z: b[1], u: L, v: H }, { x: a[0], y: y + sill, z: a[1], u: 0, v: H }], nx, nz, L, Math.max(H, 0.3), 1, 0, (r.seed + j * 37) & 65535, !open && H > 1.7 ? 6 : 0, r.pal); }
+      if (open && !far) { const m = Math.max(1, Math.round(hx / 1.1)); for (let i = 0; i <= m; i++) for (const b of [-1, 1]) { const a1 = (2 * i / m - 1) * (hx - 0.13), b1 = b * (hz - 0.13); box(B, x + ax * a1 - az * b1, z + az * a1 + ax * b1, ax, az, 0.11, 0.11, y + sill - 0.02, y + top + 0.05, r.seed, 7, false); } }
+      const q = mini(r, x, z, ax, az, hx, hz, top, 0.3); if (rnd(r.seed, 148) < 0.55) { const s = sz > 0 ? 0 : 2; q.cells[0].forEach((e, i) => { e.t = i === s ? EAVE : GABLE; }); } roofCell(B, q, q.cells[0], Math.max(detail, 1), 0.32, 0.15); if (detail < 2) gables(B, q, q.cells[0], detail); } }
   // few chimneys, tall ones
   const nc = far || !lived ? 0 : (rnd(r.seed, 51) < 0.62 ? 1 : 0) + (ba > 90 && rnd(r.seed, 52) < 0.45 ? 1 : 0) + (kind === 'palazzo' ? 1 : 0);
   for (let i = 0; i < nc; i++) { const t = (rnd(r.seed, 53 + i) - 0.5) * al * 0.62, w = (rnd(r.seed, 57 + i) - 0.5) * 2.4, x = mx + ax * t - az * w, z = mz + az * t + ax * w; if (!inCell(best, x, z, -0.6)) continue; const ry = cellHeight(r, best, x, z), h = 1.1 + 1.1 * rnd(r.seed, 61 + i), s = 0.27 + 0.14 * rnd(r.seed, 65 + i);

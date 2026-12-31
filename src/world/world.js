@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createCityMaterials } from './materials.js';
 import { createTerrain, createBuildings, createClose, SKY, VIS_GLSL } from './tiles.js';
 import { scatterTrees } from './scatter.js';
-import { parse, cellHeight, inCell, KINDS } from './worker-geo.js';
+import { parse, cellHeight, inCell, overhang, KINDS } from './worker-geo.js';
 import { CLASSES } from './materials/ground.js';
 import { createWind } from '../flight/wind.js';
 import { createBirds } from './birds.js';
@@ -32,7 +32,8 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
   const [SN, , SR] = place.sills; W.waterAt = (x, z) => (x > 1000 || (x > 800 && -east(SN, x, z) > 0) ? 45 + Math.max(0, x - 900) * 0.00105 : x < -970 || (x < -860 && -east(SR, x, z) > 0) ? 38 - Math.max(0, -916 - x) * 0.00098 : 41.8);
   W.isWater = (x, z) => !!terrain && terrain.classAt(x, z) === 12 && W.heightAt(x, z) < W.waterAt(x, z) - 0.05;
   const solid = (x, z) => { const h = W.heightAt(x, z); return terrain && terrain.classAt(x, z) === 12 ? Math.max(h, W.waterAt(x, z)) : h; };
-  function roofAt(x, z, pad = 0, py = 1e9) { let y = -1e9; const i = Math.floor(x / TILE), j = Math.floor(z / TILE); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const L = recs.get((i + a) + ',' + (j + b)); if (!L || x < L.box[0] - 2 || x > L.box[2] + 2 || z < L.box[1] - 2 || z > L.box[3] + 2) continue; for (const r of L) { const q = r.box; if (r.gone || (r.kind === 11 && py < r.y + 1.2) || x < q[0] - 1.7 || x > q[2] + 1.7 || z < q[1] - 1.7 || z > q[3] + 1.7) continue; for (const C of r.cells) if (inCell(C, x, z, pad)) { const h = r.y + (r.flat ? r.H + 1.1 : cellHeight(r, C, x, z)); if (h > y) y = h; } } } return y; }
+  function roofAt(x, z, pad = 0, py = 1e9) { let y = -1e9; const i = Math.floor(x / TILE), j = Math.floor(z / TILE); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const L = recs.get((i + a) + ',' + (j + b)); if (!L || x < L.box[0] - 2 || x > L.box[2] + 2 || z < L.box[1] - 2 || z > L.box[3] + 2) continue; for (const r of L) { const q = r.box; if (r.gone || (r.kind === 11 && py < r.y + 1.2) || x < q[0] - 1.7 || x > q[2] + 1.7 || z < q[1] - 1.7 || z > q[3] + 1.7) continue; const out = overhang(r), ov = py < r.y + r.H - out * r.pitch - 0.3 ? 0 : out; for (const C of r.cells) if (inCell(C, x, z, pad, ov)) {        // below the eaves only the wall is solid
+      const h = r.y + (r.flat ? r.H + 1.1 : cellHeight(r, C, x, z)); if (h > y) y = h; } } } return y; }
   function markAt(x, z, y) { let t = -1e9; for (const g of tops) { const i = Math.floor(x - g.x0), j = Math.floor(z - g.z0); if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue; const c = j * g.w + i, v = g.d[c]; if (v > t && !(y !== undefined && y < g.lo[c] - 0.3)) t = v; } return t; }       // y given: only what is solid at that height
   // top of whatever is solid at (x, z): ground, water, roof, landmark
   W.surfaceAt = (x, z) => Math.max(solid(x, z), roofAt(x, z), markAt(x, z));
@@ -76,6 +77,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
     await water(); try { await hills(); } catch (e) { console.warn('fields', e); } narrowSky(); step('river');
     if (wantTrees) try { const { createPlants } = await import('./plants.js'); plants = await createPlants({ engine, mats, base, quality }); await plants.ready; group.add(plants.group); W.treeCount = await scatterTrees({ plants, base, city, call, quality, bin, clear: marks?.clearTrees, extra: marks?.trees }); } catch (e) { console.warn('trees', e); }
     const wire = (n, f) => { try { f(); } catch (e) { console.warn(n, e); } };
+    try { const m = await json(D + 'streets/dir.json'), b = await gunzip(await bin(D + 'streets/dir.bin')); wire('paving', () => mats.setStreetDirection?.(b, m.w, m.h, m.box)); } catch (e) { console.warn("paving", e); }
     wire('classes', () => mats.setGroundClasses?.(mid.data, mid.w, mid.h, mid.box)); wire('land', () => mats.setLand?.({ heightAt: W.heightAt })); wire('meadow', () => plants?.meadow?.({ groundAt: fields?.groundAt ?? W.heightAt, classAt: terrain.classAt })); if (city === 'florence') wire('quarry', () => mats.buildQuarry && group.add(mats.buildQuarry({ heightAt: W.heightAt }))); step('trees');
     if (marks) { await marks.ready; for (const it of marks.items || []) { const o = it.ready?.far || it.ready?.near; if (o) raster(o); } }
     const s = place.spawn; W.spawn = { x: s.x, y: W.heightAt(s.x, s.z) + s.up, z: s.z, heading: s.heading, speed: s.speed }; W.windField = createWind({ heightAt: W.heightAt, city, sun: sky?.sunDir });       // bare ground, not roofs

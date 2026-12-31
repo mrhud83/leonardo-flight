@@ -17,14 +17,14 @@ const h = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s -
 export async function createLife(ctx) {
   const { base = './', mats, heightAt, quality = 'high', engine } = ctx, group = new THREE.Group(); group.name = 'florence-life'; const H = heightAt ?? (() => 50), at = (x, z) => { const y = H(x, z); return Number.isFinite(y) ? y : 48; };
   const D = await (await fetch(base + 'data/florence/landmarks/life.json')).json(), kit = createKit({ ...ctx, group }), dyed = mats.names?.includes('cloth_dyed') ? { cloth_awning: 'cloth_dyed' } : {}, thin = { low: 0.35, medium: 0.6 }[quality] ?? 1;
-  // the crowd of people.js takes the place of the simple figures as soon as nearly all of its models are there
-  let people = null; if (ctx.people !== false && engine?.litShader) try { const { createPeople } = await import('./people.js'); const c = await createPeople(ctx); await c.settled(); const who = new Set((c.folk ?? []).map((f) => f.who)), have = [...who].filter((n) => c.models?.[n]).length; if (who.size && have / who.size > 0.8) { people = c; group.add(c.group); } else { c.dispose?.(); if (who.size) console.info('crowd: only', have, 'of', who.size, 'models yet'); } } catch (e) { console.warn('crowd', e); }
+  // the crowd of people.js: only people whose models are finished (data/florence/people/ready.json); nobody stands in for the others
+  let people = null; if (ctx.people !== false && engine?.litShader) try { const { createPeople } = await import('./people.js'); const c = await createPeople(ctx); await c.settled(); const who = new Set((c.folk ?? []).map((f) => f.who)), have = [...who].filter((n) => c.models?.[n]).length; if (have) { people = c; group.add(c.group); } else { c.dispose?.(); if (who.size) console.info('crowd: only', have, 'of', who.size, 'models yet'); } } catch (e) { console.warn('crowd', e); }
   const notice = people ? createNotice({ people, heightAt: at, sunDir: () => engine.sky?.sunDir ?? engine.uniforms?.uKeyDir?.value ?? null }) : null; let craft = null, flags = null, flagsReady = null;
   const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), boats = [];
   // hanging cloth: how far each point may swing grows with its distance below the line it hangs from
   const swing = (geo, p, still) => { if (!mats.names?.includes('cloth_dyed') || p.name !== 'cloth_awning') return geo; if (still === 'still') { geo.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2)); return geo; } const a = geo.attributes.position, v = new THREE.Vector3(), s = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(p.pre); s[i * 2] = v.z * 0.8; s[i * 2 + 1] = Math.max(0, -v.y) * 0.05; } geo.setAttribute('aSway', new THREE.BufferAttribute(s, 2)); return geo; };
   for (const [kind, rows] of Object.entries(D.inst)) {
-    if (people && PEOPLE.test(kind)) continue;
+    if (PEOPLE.test(kind) && (people || engine?.litShader)) continue;
     const person = PEOPLE.test(kind), sort = person ? kind : kind.replace(/\d$/, ''), items = [];     // hang, hang1, hang2 ... are versions of one kind
     rows.forEach((r, i) => {
       if (person && h(i * 3.1 + kind.length) > thin) return; const [x, z, ry, s, cr, cg, cb, y] = r, water = RIVER.test(kind), g = water ? 0 : at(x, z);

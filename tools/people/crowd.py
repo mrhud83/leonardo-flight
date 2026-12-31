@@ -1,5 +1,5 @@
 """Where everybody stands and walks. Starts from the places of the first life plan (tools/florence/life.py), keeps people out of walls, stalls and river, and writes data/florence/people/crowd.json.
-stand: [x, z, turn, who, movement, seed 0..999, size, height over the pool or null, free way for a run or null, number of the partner, side of the partner]; walk: [who, seed, size, start 0..1, [x, z, dx, dz, ...]] closed loops in centimetres, each point as the way from the one before, walked at the person's own speed."""
+stand: [x, z, turn, who, movement, seed 0..999, size, height over the pool or null, free way for a run or null, number of the partner, side of the partner, side of a wall to step to]; walk: [who, seed, size, start 0..1, [x, z, dx, dz, ...], side of the wall at each point l r 0] closed loops in centimetres, each point as the way from the one before, walked at the person's own speed."""
 import pickle, json, sys, numpy as np, shapely
 from shapely.geometry import Point, Polygon, box, LineString
 ROOT = '/home/user/leonardo-flight/data/florence/'; P = pickle.load(open('/home/user/data/geo/work/florence_plan.pkl', 'rb')); MAN = json.load(open(ROOT + 'landmarks/index.json')); LIFE = json.load(open(ROOT + 'landmarks/life.json'))['inst']; rng = np.random.default_rng(15050414)
@@ -14,6 +14,21 @@ def clear(X, Z):
 def wet(X, Z): return shapely.dwithin(river, shapely.points(X, Z), .8)
 def free(x, z, r): x, z = np.atleast_1d(x), np.atleast_1d(z); return (clear(x, z) > r) & ~wet(x, z)
 import os, gzip
+def wall(X, Z): p = shapely.points(X, Z); d = W.query_nearest(p, return_distance=True, all_matches=False); o = np.full(len(p), 99.); o[d[0][0]] = d[1]; return o
+def towall(x, z): p = Point(x, z); g = W.geometries[W.query_nearest(p, all_matches=False)[0]]; a = np.array(shapely.shortest_line(p, g).coords); v = a[1] - a[0]; d = np.hypot(*v); return d, v / (d + 1e-9)
+def breadth(X, Z, far=16.):
+    """how wide the street is here, wall to wall on the narrowest line; far when it is a square"""
+    X, Z = np.atleast_1d(X).astype(float), np.atleast_1d(Z).astype(float); t = np.zeros((16, len(X)))
+    for k in range(16):
+        dx, dz = np.sin(k * np.pi / 8), np.cos(k * np.pi / 8); on_ = np.ones(len(X), bool)
+        for _ in range(26):
+            d = wall(X[on_] + dx * t[k, on_], Z[on_] + dz * t[k, on_]); t[k, on_] += np.maximum(d, .02); i = np.where(on_)[0]; on_[i[(d < .06) | (t[k, i] > far)]] = False
+            if not on_.any(): break
+    return np.minimum(t[:8] + t[8:], far).min(0)
+STREET, EDGE = 15.5, 1.95          # wider than this is a square; in a street nobody stands farther than this from a wall, so that the line of flight stays open
+def aside(x, z, room=.32):
+    """a street, but not at its wall: the way to the nearest wall, or nothing"""
+    d, v = towall(x, z); return (d, v) if d > room and breadth(x, z)[0] < STREET else (d, None)
 HAVE = json.load(open(ROOT + 'people/cast.json')); CL = {k: v['clips'] for k, v in HAVE.items()}; SP = {k: v['speed'] for k, v in HAVE.items()}
 RICH = 'bono lorenzo piero lucrezia caterina tommaso sandra'.split(); WORK = 'matteo cecco nanni vanni nello gio nannina mea monna ginevra tommaso'.split(); MIX = 'tommaso vanni piero nanni gio lorenzo bartolo nello cecco ginevra sandra monna mea caterina lucrezia nannina tessa bono matteo'.split()
 KIND = dict(p_tunic='tommaso vanni nanni piero cecco nello gio matteo'.split(), p_tunic2='vanni tommaso piero nanni nello gio cecco'.split(), p_gown='bono lorenzo bartolo tommaso piero'.split(), p_woman='ginevra sandra monna caterina lucrezia mea nannina tessa'.split(), p_basket='lapa mea nannina ginevra'.split(), p_friar='domenico antonio'.split(), p_porter=['beppe', 'matteo', 'nello'], p_worker='matteo cecco nanni'.split(), p_sit=['duccio', 'nora'])
@@ -44,15 +59,19 @@ for i in rng.permutation(len(rows)):
     g = [j for j in T.query_ball_point(X[i], 1.55) if not used[j] and len(rows[j][1]) <= 7 and rows[j][0] != 'p_sit'][:5]
     if len(g) == 1: used[i] = True; singles.append(i); continue
     used[g] = True; c = X[g].mean(0); n = len(g); R = .40 + .13 * n + rng.uniform(0, .10); a0 = rng.uniform(0, 6.28); talker = rng.integers(n); opts = MIX if rng.random() < .55 else RICH if rng.random() < .5 else WORK; got = 0
+    dw, v = aside(*c)
+    if v is not None: c = c + v * (dw - min(dw, R + .42))          # a knot in a street stands at the wall, drawn out along it
     for j in range(n):          # an uneven ring, a gap towards one side, the speaker a little inside
         a = a0 + 5.3 * (j + rng.uniform(-.22, .22)) / n; q = c + np.array([np.sin(a), np.cos(a)]) * (R * rng.uniform(.88, 1.16) - .06 * (j == talker))
+        if v is not None:
+            dq, vq = towall(*q); q = q + vq * max(0, dq - 1.7 - .2 * rng.random())
         if not free(*q, .32)[0]: continue
         pick.deep = False; kk = rows[g[j]][0]; w = pick(KIND[kk] if rng.random() < .45 and kk not in ('p_porter', 'p_basket') else opts, *q, 'talk' if j == talker else None); f = np.arctan2(c[0] - q[0], c[1] - q[1]) + rng.normal(0, .16); add(*q, f, w, 'talk' if j == talker and 'talk' in CL[w] else st(w, ('listen', 'talk') if rng.random() < .85 else ('look', 'listen'))); got += 1
 def corridor(x, z, a0, L):
     """feels its way along a street: keeps going, stays off the walls, likes a metre and a half from one of them"""
-    pts = [(x, z)]; a = a0; want = rng.uniform(1.1, 2.0); th = np.radians(np.array([0, 9, -9, 18, -18, 30, -30, 45, -45, 65, -65]))
+    pts = [(x, z)]; a = a0; want = rng.uniform(1.0, 1.4); th = np.radians(np.array([0, 9, -9, 18, -18, 30, -30, 45, -45, 65, -65]))
     for _ in range(int(L / 1.5)):
-        aa = a + th; px, pz = pts[-1][0] + np.sin(aa) * 1.5, pts[-1][1] + np.cos(aa) * 1.5; d = clear(px, pz); d2 = clear(pts[-1][0] + np.sin(aa) * 4.5, pts[-1][1] + np.cos(aa) * 4.5); s = np.minimum(d, 1.3) * 3 + np.minimum(d2, 1.3) * 2 - .25 * np.abs(d - want).clip(0, 5) - np.abs(th) * 2.0 - 99 * (d < .90) - 99 * wet(px, pz); j = int(np.argmax(s))
+        aa = a + th; px, pz = pts[-1][0] + np.sin(aa) * 1.5, pts[-1][1] + np.cos(aa) * 1.5; d = clear(px, pz); d2 = clear(pts[-1][0] + np.sin(aa) * 4.5, pts[-1][1] + np.cos(aa) * 4.5); s = np.minimum(d, 1.3) * 3 + np.minimum(d2, 1.3) * 2 - 1.1 * np.abs(d - want).clip(0, 2.5) - np.abs(th) * 2.0 - 99 * (d < .90) - 99 * wet(px, pz); j = int(np.argmax(s))
         if s[j] < -20: break
         a = aa[j]; pts.append((px[j], pz[j]))
     return np.array(pts)
@@ -61,10 +80,11 @@ def smooth(p, it=3):
     return p
 def loop(line):
     """out on one side, round, and back on the other"""
-    d = np.gradient(line, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; n = np.stack([d[:, 1], -d[:, 0]], 1); o = .55; a, b = line + n * o, line - n * o; e1 = line[-1] + d[-1] * .65; e0 = line[0] - d[0] * .65; p = np.concatenate([a, [e1], b[::-1], [e0]]); p = smooth(p, 2); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[p, p[:1]], axis=0), axis=1))]; m = max(12, int(s[-1] / 1.15)); t = np.linspace(0, s[-1], m, endpoint=False); q = np.r_[p, p[:1]]; return np.stack([np.interp(t, s, q[:, k]) for k in (0, 1)], 1), s[-1]
+    d = np.gradient(line, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; n = np.stack([d[:, 1], -d[:, 0]], 1); o = .42; a, b = line + n * o, line - n * o; e1 = line[-1] + d[-1] * .65; e0 = line[0] - d[0] * .65; p = np.concatenate([a, [e1], b[::-1], [e0]]); p = smooth(p, 2); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[p, p[:1]], axis=0), axis=1))]; m = max(12, int(s[-1] / 1.15)); t = np.linspace(0, s[-1], m, endpoint=False); q = np.r_[p, p[:1]]; return np.stack([np.interp(t, s, q[:, k]) for k in (0, 1)], 1), s[-1]
 SX = np.array([s[:2] for s in stand]); TSX = cKDTree(SX)
 for i in singles:
-    k, r = rows[i]; x, z, a = r[:3]; pick.deep = False; ds, js = TS.query([x, z])
+    k, r = rows[i]; x, z, a = r[:3]; pick.deep = False; ds, js = TS.query([x, z]); dw, v = aside(x, z); street = v is not None
+    if street and ds > 3.6 and dw > 1.4: x, z = np.array([x, z]) + v * (dw - rng.uniform(.4, 1.4)); a = np.arctan2(-v[0], -v[1]) + rng.normal(0, .7)
     if ds < 3.6: f = np.arctan2(stalls[js][0] - x, stalls[js][1] - z) + rng.normal(0, .3); w = pick(['gio', 'nannina'] if rng.random() < .3 else MIX, x, z); add(x, z, f, w, st(w, ('talk', 'bend', 'listen') if rng.random() < .5 else ('listen', 'talk'))); continue
     if rng.random() < .13 and k not in ('p_porter', 'p_basket'): w = pick(KIND[k], x, z); d = clear(np.array([x]), np.array([z]))[0]; add(x, z, a, w, st(w, ('look', 'listen') if rng.random() < .5 else ('listen', 'look'))); continue
     c = []
@@ -95,7 +115,6 @@ for rnd_ in range(5):
         if rnd_ == 4: dropped.add(b)
         else: walk[b][3] = round(float(rng.random()), 4); Tk[b] = tracks(walk[b])
 walk = [w for i, w in enumerate(walk) if i not in dropped]
-def wall(X, Z): p = shapely.points(X, Z); d = W.query_nearest(p, return_distance=True, all_matches=False); o = np.full(len(p), 99.); o[d[0][0]] = d[1]; return o
 # pairs side by side: a man and a woman, or two friends; the first may steady the second (tools/people/anim.py, 'hold')
 PAIRS = [('tommaso', 'ginevra'), ('tommaso', 'caterina'), ('vanni', 'nanni'), ('vanni', 'piero'), ('lucrezia', 'caterina'), ('vanni', 'mea'), ('tommaso', 'sandra')]; XS = np.array([s[:2] for s in stand]); TS2 = cKDTree(XS); made = 0; lone = [i for i in rng.permutation(len(stand)) if stand[i][7] is None and stand[i][4] != 'sit' and len(TS2.query_ball_point(XS[i], 1.9)) == 1]
 for i in lone[:]:
@@ -128,7 +147,39 @@ for _ in range(4):          # twins that ended up near each other: one of them b
     for a, b in tw:
         k = next((q for q in (b, a) if len(stand[q]) <= 9), b); near = {stand[j][3] for j in T3.query_ball_point(XS[k], 14)}; o = [w for w in CL if w not in near and stand[k][4] in CL[w]] or [w for w in MIX if w in CL and w not in near]
         if o: w = str(o[rng.integers(len(o))]); stand[k][3] = w; stand[k][4] = stand[k][4] if stand[k][4] in CL[w] else st(w, ('listen', 'talk', 'look')); stand[k][:] = stand[k][:8]
-X = np.array([s[:2] for s in stand if s[7] is None]); inside = (wall(X[:, 0], X[:, 1]) < .2).sum(); same = 0; TT_ = cKDTree(np.array([s[:2] for s in stand])); 
+# nobody in the line of flight: who still stands in the middle of a street goes to its wall, or goes away; people at a stall stay with it
+X = np.array([s[:2] for s in stand]); br = breadth(X[:, 0], X[:, 1]); dw = wall(X[:, 0], X[:, 1]); ds = TS.query(X)[0]; mid = (br < STREET) & (dw > EDGE) & np.array([s[7] is None and s[4] != 'sit' for s in stand]); stall_ = mid & (ds < 2.6); moved = lost = 0; kill = set()
+for i in np.where(mid & ~stall_)[0]:
+    if i in kill: continue
+    s = stand[i]; two = [i] + ([s[9]] if len(s) > 9 and s[9] is not None else []) + [j for j, q in enumerate(stand) if len(q) > 9 and q[9] == i]; d, v = towall(s[0], s[1]); ok = False
+    for go in rng.uniform(.4, 1.5, 12):
+        n = [np.array(stand[j][:2]) + v * (d - go) for j in two]; T3 = cKDTree(np.delete(X, two + list(kill), 0))
+        if all(free(*q, .32)[0] and T3.query(q)[0] > .55 and wall(*q[:, None])[0] < EDGE for q in n): ok = True; break
+    if ok:
+        for j, q in zip(two, n): stand[j][0], stand[j][1] = round(float(q[0]), 2), round(float(q[1]), 2); X[j] = q; moved += 1
+        if len(two) == 1: s[:] = s[:8]          # the free way was measured from the old place
+    else: kill |= set(two); lost += len(two)
+nw = np.cumsum([i not in kill for i in range(len(stand))]) - 1
+for s in stand:
+    if len(s) > 9 and s[9] is not None: s[9] = int(nw[s[9]]) if s[9] not in kill else None
+stand = [s for i, s in enumerate(stand) if i not in kill]
+# to which side is a wall with room for one step (.85 m)? 1 left, -1 right
+def side(x, z, a):
+    o = np.zeros(len(x), int); d0 = wall(x, z)
+    for e in (1, -1):
+        X_, Z_ = x + np.cos(a) * .85 * e, z - np.sin(a) * .85 * e; ok = (clear(X_, Z_) > .30) & (clear(x + np.cos(a) * .45 * e, z - np.sin(a) * .45 * e) > .30) & ~wet(X_, Z_) & (wall(X_, Z_) < d0 - .3) & (d0 < 4.5); o[ok] = e
+    return o
+X = np.array([s[:2] for s in stand]); sd = side(X[:, 0], X[:, 1], np.array([s[2] for s in stand])); T3 = cKDTree(X); steps = 0
+for i, s in enumerate(stand):
+    if not sd[i] or s[7] is not None or s[4] == 'sit' or (len(s) > 9): continue
+    q = X[i] + np.array([np.cos(s[2]), -np.sin(s[2])]) * .85 * sd[i]
+    if T3.query(q, k=2)[0][0] < .5 or (len(s) == 9 and sd[i] < 0): continue
+    s += [None] * (11 - len(s)) + [int(sd[i])]; steps += 1
+sides = []
+for w in walk: q = w[4]; d = np.roll(q, -1, 0) - np.roll(q, 1, 0); sides.append(''.join('0lr'[v] for v in side(q[:, 0], q[:, 1], np.arctan2(d[:, 0], d[:, 1]))))
+print('street rule:', moved, 'moved to a wall,', lost, 'taken away,', int(stall_.sum()), 'stay at a stall in a street; may step aside:', steps, 'standing,', sum(1 for s in sides if s.count('0') < len(s) * .7), 'walking')
+X = np.array([s[:2] for s in stand if s[7] is None]); br = breadth(X[:, 0], X[:, 1]); print('left in the middle of a street:', int(((br < STREET) & (wall(X[:, 0], X[:, 1]) > 2.) & (TS.query(X)[0] > 2.6)).sum()), 'of', int((br < STREET).sum()), 'standing in streets'); q = np.concatenate([w[4] for w in walk]); br = breadth(q[::3, 0], q[::3, 1]); d = wall(q[::3, 0], q[::3, 1]); print('walkers in streets, share of the way within 2 m of a wall:', round(float((d[br < STREET] < 2).mean()), 2))
+inside = (wall(X[:, 0], X[:, 1]) < .2).sum(); same = 0; TT_ = cKDTree(np.array([s[:2] for s in stand])); 
 for a, b in TT_.query_pairs(8.): same += stand[a][3] == stand[b][3]
-out = dict(note='tools/people/crowd.py; all places are our own guess, by rule', stand=stand, walk=[[*w[:4], (lambda c: [int(v) for v in np.concatenate([c[:1], np.diff(c, axis=0)]).ravel()])(np.round(np.asarray(w[4]) * 100).astype(int))] for w in walk]); open(ROOT + 'people/crowd.json.gz', 'wb').write(gzip.compress(json.dumps(out, separators=(',', ':')).encode(), 9, mtime=0))
+out = dict(note='tools/people/crowd.py; all places are our own guess, by rule', stand=stand, walk=[[*w[:4], (lambda c: [int(v) for v in np.concatenate([c[:1], np.diff(c, axis=0)]).ravel()])(np.round(np.asarray(w[4]) * 100).astype(int)), sd_] for w, sd_ in zip(walk, sides)]); open(ROOT + 'people/crowd.json.gz', 'wb').write(gzip.compress(json.dumps(out, separators=(',', ':')).encode(), 9, mtime=0))
 print(made, 'pairs,', runs, 'may run,', len(stand), 'stand,', len(walk), 'walk, dropped', len(dropped), '; taken out of walls', gone, '; still inside', int(inside), '; same person within 8 m', same, '; bytes', os.path.getsize(ROOT + 'people/crowd.json.gz'))

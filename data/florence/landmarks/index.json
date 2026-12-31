@@ -1085,14 +1085,14 @@
 "cine": "cine/palazzo_medici.glb"
 },
 "tris": {
-"near": 143747,
-"far": 15346,
-"cine": 1552381
+"near": 168936,
+"far": 17076,
+"cine": 1626495
 },
 "bytes": {
-"near": 2174032,
-"far": 210000,
-"cine": 19141548
+"near": 2686900,
+"far": 258500,
+"cine": 20133680
 },
 "box": [
 [
@@ -1102,7 +1102,7 @@
 ],
 [
 29.2,
-27.5,
+27.4,
 47.8
 ]
 ],
@@ -1110,7 +1110,7 @@
 0.018,
 0.04
 ],
-"stones": 9856,
+"stones": 9234,
 "planes": 8
 },
 "palazzo_pitti": {
@@ -1689,46 +1689,5 @@
 ],
 "stones": 958,
 "planes": 2
-},
-"duomo_t": {
-"origin": [
-76.6,
-47.7,
--2.4
-],
-"replaces": [],
-"clear": [],
-"radius": 110,
-"near": 900,
-"hero": true,
-"samples": [],
-"files": {
-"cine": "cine/duomo_t.glb",
-"near": "duomo.glb"
-},
-"tris": {
-"cine": 1302552
-},
-"bytes": {
-"cine": 19666068
-},
-"age": [
-0.018,
-0.035
-],
-"stones": 8975,
-"planes": 0,
-"box": [
-[
--27.8,
-40.2,
--27.8
-],
-[
-27.8,
-115.9,
-27.8
-]
-]
 }
 }

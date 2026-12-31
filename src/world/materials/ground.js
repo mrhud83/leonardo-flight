@@ -19,7 +19,7 @@ ${masonryGLSL}
 ${RIVER_GLSL}
 ${SHORE_GLSL}
 float gUp=9.0;
-float gSun=1.0;
+float gSun=1.0, gWet=0.0;
 struct G { vec3 c; vec3 n; float r; float h; };
 G pack(Tex t, vec3 c){ G o; o.c=c; o.n=t.n; o.r=t.r; o.h=t.h; return o; }
 // strips of land: long narrow plots, each with its own crop, turned by the lie of the land
@@ -35,10 +35,12 @@ vec4 fieldAt(vec2 p, bool plain){
   for(int i=-1;i<2;i++) for(int j=-1;j<2;j++){ ivec2 k=c+ivec2(i,j); vec2 d=x-(vec2(k)+0.1+0.8*vec2(hsh3(k.x,k.y,21),hsh3(k.x,k.y,22)))*420.0; float q=dot(d,d); if(q<best){ best=q; b=k; } }
   float a=plain?radians(-22.0)+(hsh3(b.x,b.y,3)-0.5)*0.30:(hsh3(b.x,b.y,4)-0.5)*2.6; vec2 y=p+vec2(4.2*sin(p.y/71.0+1.0)+2.4*sin((p.x+p.y)/47.0+0.3)+0.8*sin(p.y/19.0-p.x/27.0),4.2*sin(p.x/83.0+2.0)+2.4*sin((p.x-p.y)/53.0+1.7)+0.8*sin(p.x/21.0+p.y/31.0));
   float ca=cos(a), sa=sin(a); vec2 uv=vec2(y.x*ca+y.y*sa,-y.x*sa+y.y*ca); int m=int(floor(uv.y/11.0)); uint h=hshi(hshi(hshi(2166136261u,m),b.x),b.y); return vec4(uv,hshf(h),a); }
-// street slabs: crooked courses of uneven stones, each settled its own way
-vec2 flagWarp(vec2 p, float fw){ vec2 q=rot2(p,0.62)+(vec2(vn(p/2.9,31u),vn(p/2.9,32u))-0.5)*0.50; if(fw<0.10) q+=(vec2(vn(p/0.47,33u),vn(p/0.47,34u))-0.5)*0.075; if(fw<0.02) q+=(vec2(vn(p/0.09,35u),vn(p/0.09,36u))-0.5)*0.014; return q; }
+// street slabs: flat stones with straight, tight edges, laid in courses along or across the street; only the arrises are chipped. The direction of a street comes from uCourse (setStreetDirection), else the old town's grid
+uniform sampler2D uCourse; uniform vec4 uCourseBox; uniform float uCourseOn;
+float courseAngle(vec2 p){ if(uCourseOn<0.5) return 0.0; vec2 t=(p-uCourseBox.xy)/uCourseBox.zw; if(any(lessThan(t,vec2(0.0)))||any(greaterThan(t,vec2(1.0)))) return 0.0; return texture(uCourse,t).r*3.14159265; }
+vec2 flagWarp(vec2 p, float an, float fw){ vec2 q=rot2(p,-an); if(fw<0.02) q+=(vec2(vn(p/0.09,35u),vn(p/0.09,36u))-0.5)*0.008; return q; }
 #define FLAG(q) ashlar(q,29u,vec2(0.98,0.60),0.42)
-vec2 slabTilt(uint h){ uint k=fHash(h,3u,8u); return (vec2(fByte(k,0),fByte(k,1))-0.5)*0.075; }
+vec2 slabTilt(uint h){ uint k=fHash(h,3u,8u); return (vec2(fByte(k,0),fByte(k,1))-0.5)*0.042; }
 float flagH(vec2 q, vec2 pt, vec4 g){ Block b=FLAG(q); uint k=fHash(b.h,3u,8u); float e=min(b.d.x,b.d.y), jw=0.004+0.007*fByte(b.h,1), t=surf(L_STONE_FINE,pt+vec2(fByte(b.h,0),fByte(b.h,3))*9.0,g).h; vec2 r=q-b.c;
   float worn=1.0-0.10*(1.0-dot(r,r)/max(dot(b.half_,b.half_),0.01)); return (0.60+0.22*(fByte(k,2)-0.5)+dot(r,slabTilt(b.h))*8.0+0.20*(t-0.5))*worn*smoothstep(-0.002,0.030+0.02*fByte(k,3),e-jw+(t-0.5)*0.012)+0.04*t; }
 // straw and chaff from carts and stables, lying in drifts
@@ -75,18 +77,18 @@ G ground(int cls, vec2 p, vec4 g, float fw, float dist, vec4 m1, vec4 m2, vec3 N
     Tex so=surf2(L_SOIL,p,g,m1.g,1.7,0.8), gd=surf2(L_GRASS_DRY,p,g,m2.g,2.4,0.87); float z=vn(p/3.7,180u)*0.5+vn(p/1.1,181u)*0.3+m2.r*0.2, ds=smoothstep(0.46,0.60,z+(so.h-0.5)*0.22); c=mix(c,so.c*vec3(1.30,1.18,1.02),ds*0.75); a.n=normalize(mix(a.n,so.n,ds*0.8)); a.h=mix(a.h,so.h,ds*0.8);       // crumbled earth, trodden earth, weeds that nobody pulled
     float wd=smoothstep(0.54,0.68,vn(p/2.3,182u)*0.6+vn(p/0.6,183u)*0.3+(gd.h-0.5)*0.25)*(dot(p,p)>2.9e6||gUp>16.0?0.85:0.25); c=mix(c,mix(gd.c*0.8,LAY[L_GRASS_NEAR].rgb*(0.6+0.9*gd.h),0.55),wd); a.n=normalize(mix(a.n,gd.n,wd)); a.h=mix(a.h,gd.h,wd); return pack(a,c); }
   if(cls==2){                                                                        // pietraforte slabs in uneven courses, their faces from the photograph, joints packed with dirt, edges worn round, crowns polished by feet and iron tyres
-    vec2 q=flagWarp(p,fw), qw=q-rot2(p,0.62), p2=p; float sunk=1.0, hol=1.0;
+    float an=courseAngle(p); vec2 q=flagWarp(p,an,fw), qw=q-rot2(p,-an), p2=p; float sunk=1.0, hol=1.0;
 #if defined(WALL_MARCH) && WALL_MARCH>20
-    if(dist<38.0&&fw<0.016){ vec3 V=normalize(cameraPosition-vP); float dep=0.030*(1.0-smoothstep(24.0,38.0,dist)), t=0.0, da=1.0/18.0, hh=0.0, ph=1.0; vec2 dir=-V.xz/max(V.y,0.10)*dep; for(int i=0;i<18;i++){ vec2 x=p+dir*t; hh=flagH(rot2(x,0.62)+qw,x,g); if(hh>=1.0-t) break; ph=hh; t+=da; }
-      float t0=1.0-(t-da)-ph, t1=hh-(1.0-t); t=clamp(t-da*clamp(t1/max(t0+t1,1e-4),0.0,1.0),0.0,1.0); p2=p+dir*t; q=rot2(p2,0.62)+qw; float h0=flagH(q,p2,g);
-      if(uKeyDir.y>0.02){ vec2 dl=uKeyDir.xz/max(uKeyDir.y,0.12)*dep; float oc=0.0; for(int i=1;i<8;i++){ float f=float(i)/7.0*(1.0-h0); vec2 x=p2+dl*f; oc=max(oc,(flagH(rot2(x,0.62)+qw,x,g)-(h0+f)-0.02)/(0.06+0.12*f)); } gSun=1.0-sat(oc); } hol=mix(0.55,1.0,smoothstep(0.15,0.55,h0)); }
+    if(dist<38.0&&fw<0.016){ vec3 V=normalize(cameraPosition-vP); float dep=0.030*(1.0-smoothstep(24.0,38.0,dist)), t=0.0, da=1.0/18.0, hh=0.0, ph=1.0; vec2 dir=-V.xz/max(V.y,0.10)*dep; for(int i=0;i<18;i++){ vec2 x=p+dir*t; hh=flagH(rot2(x,-an)+qw,x,g); if(hh>=1.0-t) break; ph=hh; t+=da; }
+      float t0=1.0-(t-da)-ph, t1=hh-(1.0-t); t=clamp(t-da*clamp(t1/max(t0+t1,1e-4),0.0,1.0),0.0,1.0); p2=p+dir*t; q=rot2(p2,-an)+qw; float h0=flagH(q,p2,g);
+      if(uKeyDir.y>0.02){ vec2 dl=uKeyDir.xz/max(uKeyDir.y,0.12)*dep; float oc=0.0; for(int i=1;i<8;i++){ float f=float(i)/7.0*(1.0-h0); vec2 x=p2+dl*f; oc=max(oc,(flagH(rot2(x,-an)+qw,x,g)-(h0+f)-0.02)/(0.06+0.12*f)); } gSun=1.0-sat(oc); } hol=mix(0.55,1.0,smoothstep(0.15,0.55,h0)); }
 #endif
     Block bk=FLAG(q); uint hs=fHash(bk.h,3u,8u); vec2 r=q-bk.c, df=bk.d.x<bk.d.y?vec2(sign(r.x),0.0):vec2(0.0,sign(r.y)); float e=min(bk.d.x,bk.d.y), jw=0.004+0.007*fByte(bk.h,1), seen=1.0-smoothstep(0.05,0.30,fw); vec2 so=vec2(fByte(bk.h,0),fByte(bk.h,3))*9.0; float qa=floor(fByte(hs,0)*4.0)*1.5708;
     a=surf(L_STONE_FINE,p2+so,g); Tex hw=surf(L_STONE_HEWN,rot2(p2,qa)*0.55+so.yx,vec4(rot2(g.xy,qa),rot2(g.zw,qa))*0.55); a.n.xy=a.n.xy*0.8+rot2(hw.n.xy,-qa)*0.45; float tone=fByte(hs,2);
-    c=vec3(0.345,0.292,0.208)*mix(1.0,mix(0.80,1.16,tone),mix(0.45,1.0,seen))*mix(vec3(1.06,1.0,0.90),vec3(0.95,1.0,1.08),fByte(hs,3))*pat(L_STONE_FINE,a,0.95)*pat(L_STONE_HEWN,hw,0.45*seen);
-    float low=smoothstep(0.42,0.66,vn(p/3.3,37u)*0.55+vn(p/1.1,38u)*0.25+m2.r*0.20), jt=1.0-smoothstep(jw,jw+0.005+fw,e+(a.h-0.5)*0.012*seen), rnd=(1.0-smoothstep(jw,jw+0.050,e))*seen, dirt=smoothstep(0.30,0.72,low*0.62+(0.5-a.h)*0.40+0.35*rnd+m1.g*0.18);
+    c=vec3(0.312,0.274,0.212)*mix(1.0,mix(0.82,1.14,tone),mix(0.45,1.0,seen))*mix(vec3(1.06,1.0,0.90),vec3(0.95,1.0,1.08),fByte(hs,3))*pat(L_STONE_FINE,a,0.95)*pat(L_STONE_HEWN,hw,0.45*seen);
+    float low=smoothstep(0.42,0.66,vn(p/3.3,37u)*0.55+vn(p/1.1,38u)*0.25+m2.r*0.20), jt=1.0-smoothstep(jw,jw+0.005+fw,e+(a.h-0.5)*0.012*seen), rnd=(1.0-smoothstep(jw,jw+0.050,e))*seen, dirt=smoothstep(0.40,0.86,low*0.62+(0.5-a.h)*0.40+0.35*rnd+m1.g*0.18);
     vec3 mud=vec3(0.205,0.166,0.115)*(0.70+0.6*a.h); c=mix(c,mud*1.12,dirt*0.58); c*=mix(0.90,1.10,m2.g); float fill=mix(0.45,1.0,vn(p/0.7,39u)); c=mix(c,mix(mud*0.42,mud*0.85,fill),jt*mix(0.16,0.90,seen)); c=mix(c,vec3(0.060,0.075,0.028)*(0.6+0.8*a.h),jt*seen*0.75*smoothstep(0.66,0.80,vn(p/1.7,40u)));       // packed dirt, and grass where nobody walks
-    float damp_=smoothstep(0.74,0.86,vn(p/2.7,41u)*0.7+low*0.3); c*=1.0-0.42*damp_; vec2 gw=rot2(df,-0.62), tl=rot2(slabTilt(bk.h),-0.62); a.n=normalize(vec3(a.n.xy*0.85*(1.0-0.6*jt)+(gw*rnd*rnd*0.55-tl*0.55)*seen,1.0)); a.h=mix(0.45+0.5*a.h,0.05,jt)*hol;
+    float damp_=smoothstep(0.74,0.86,vn(p/2.7,41u)*0.7+low*0.3); c*=1.0-0.42*damp_; vec2 gw=rot2(df,an), tl=rot2(slabTilt(bk.h),an); a.n=normalize(vec3(a.n.xy*0.85*(1.0-0.6*jt)+(gw*rnd*rnd*0.55-tl*0.55)*seen,1.0)); a.h=mix(0.45+0.5*a.h,0.05,jt)*hol;
     a.r=mix(mix(0.86,0.58,smoothstep(0.35,0.75,1.0-low)*(0.5+0.5*a.h)),0.95,max(jt,dirt*0.7)); a.r=mix(a.r,0.40,damp_*0.8); return pack(a,c); }
   if(cls==2||cls==3){ int id=cls==2?L_PAVING_FLAG:L_COBBLE; a=surf2(id,p,g,m1.r,1.5708,1.0); c=a.c*(cls==3?vec3(0.62,0.66,0.72):vec3(1.46,1.43,1.32)); float dirt=smoothstep(0.42,0.75,m1.g*0.55+m2.r*0.45+(0.5-a.h)*0.3); c=mix(c,(cls==2?vec3(0.27,0.215,0.145):vec3(0.205,0.162,0.108))*(0.75+0.5*a.h),dirt*0.50); c*=mix(0.84,1.14,m2.g); if(cls==2){ float worn=smoothstep(0.50,0.70,vn(p/3.7,21u)*0.6+m2.r*0.4); c*=mix(1.0,1.10,worn); a.r-=0.12*worn; } a.r=a.r*0.35+0.55; return pack(a,c); }
   if(cls==4){ a=surf2(L_PAVING_BRICK,p,g,m1.r,1.5708,1.0); c=a.c; float dirt=smoothstep(0.42,0.75,m1.g*0.55+m2.r*0.45); c=mix(c,vec3(0.205,0.162,0.108),dirt*0.4)*mix(0.85,1.14,m2.r); a.r=a.r*0.3+0.62; return pack(a,c); }
@@ -116,8 +118,8 @@ void street(inout G a, int cls, vec2 p, vec4 g, float fw, float dist, vec4 m1, v
     a.c=mix(a.c*mix(0.74,1.10,vn(p/3.1,164u))*mix(vec3(0.90,0.92,0.95),vec3(1.06,1.0,0.92),m1.g),cc,k); a.n=normalize(mix(a.n,co.n*vec3(1.2,1.2,1.0),k)); a.h=mix(a.h,co.h,k); a.r=mix(a.r,0.80,k); }
   float cx=vn(p/43.0,165u)-0.5, gd=length(vnG(p/43.0,165u))/43.0, w=cx/max(gd,0.006), on=smoothstep(0.006,0.014,gd)*(1.0-smoothstep(0.06,0.25,fw)); w+=(vn(p/2.7,166u)-0.5)*0.5; float n1=vn(p/1.1,167u), rt=0.0;      // pairs of wheel lines, 1.3 m apart, that wander with the street's traffic
   for(int i=0;i<3;i++){ float o=abs(w-float(i-1)*0.83)-0.65; rt=max(rt,exp(-o*o/0.0110)*(i==1?1.0:0.55)); } rt*=on*smoothstep(0.30,0.60,n1*0.4+vn(p/9.0,168u)*0.6); float soft=cls==1?1.0:0.30; a.c*=1.0-0.34*rt*soft; a.h=mix(a.h,a.h*0.5,rt*soft); a.r=mix(a.r,cls==1?0.80:0.52,rt*0.7);
-  float lo=vn(p/2.9,169u)*0.55+vn(p/0.83,170u)*0.28+vn(p/0.23,171u)*0.09+(0.5-a.h)*0.34+0.13*rt*soft, pud=smoothstep(0.700,0.722,lo)*(1.0-smoothstep(0.10,0.35,fw)), dampr=smoothstep(0.585,0.665,lo); a.c*=1.0-0.42*dampr; a.r=mix(a.r,0.50,dampr*0.7);          // last night's rain in the hollows
-  a.c=mix(a.c,vec3(0.060,0.048,0.032),pud*0.55); a.n=normalize(mix(a.n,vec3(0.0,0.0,1.0),pud*0.97)); a.r=mix(a.r,0.13,pud); a.h=mix(a.h,0.75,pud);
+  float lo=vn(p/2.9,169u)*0.55+vn(p/0.83,170u)*0.28+vn(p/0.23,171u)*0.09+(0.5-a.h)*0.34+0.13*rt*soft, pud=smoothstep(0.735,0.800,lo)*(1.0-smoothstep(0.10,0.35,fw)), dampr=smoothstep(0.610,0.735,lo); a.c*=1.0-0.42*dampr; a.r=mix(a.r,0.50,dampr*0.7);          // last night's rain in the hollows
+  a.c=mix(a.c,vec3(0.052,0.043,0.030),pud*0.70); a.n=normalize(mix(a.n,vec3(0.0,0.0,1.0),pud*0.80)); a.r=mix(a.r,0.27,pud*pud); gWet=pud; a.h=mix(a.h,0.75,pud);
   if(fw<0.03&&dist<70.0){ vec2 q=p/1.7, i=floor(q); for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 ce=i+vec2(x,y)-vec2(fract(q.x)<0.5?1.0:0.0,fract(q.y)<0.5?1.0:0.0); uint h=fHash(uint(int(ce.x)),uint(int(ce.y)),172u); if(fByte(h,0)>0.10*smoothstep(0.35,0.6,vn(ce/7.0,173u))+0.012) continue; vec2 d=p-(ce+vec2(fByte(h,1),fByte(h,2)))*1.7; float rr=mix(0.055,0.15,fByte(h,3)), e=length(d*vec2(1.0,mix(1.0,1.6,fByte(h,1))))-rr+(vn(p/0.055,174u)-0.5)*0.055+(vn(p/0.017,175u)-0.5)*0.014, in_=1.0-smoothstep(-0.006,0.004+fw,e);
       a.c=mix(a.c,vec3(0.058,0.043,0.022)*(0.6+0.9*vn(p/0.011,176u)),in_*0.95); a.n=normalize(mix(a.n,vec3(d/rr*0.7+(vec2(vn(p/0.02,177u),vn(p/0.02,178u))-0.5)*0.9,1.0),in_)); a.r=mix(a.r,0.72,in_); a.h=mix(a.h,0.9,in_); } } }
 // light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
@@ -142,7 +144,7 @@ void main(){
   // floods leave grass on the shore only in tufts and strips; at the water everything is the same wet gravel
   if(c0<2&&gUp<3.6&&uClassOn>0.5){ float bare=(1.0-smoothstep(1.6,3.6,gUp))*smoothstep(0.30,0.58,vn(p/6.7,62u)*0.45+vn(p/2.1,63u)*0.30+vn(p/0.6,64u)*0.25+0.08+0.4*(1.0-smoothstep(0.3,1.0,gUp))); if(bare>0.01){ Tex rb=shore(p,g,gUp,fw); a.c=mix(a.c,rb.c,bare*0.95); a.n=normalize(mix(a.n,rb.n,bare)); a.h=mix(a.h,rb.h,bare); a.r=mix(a.r,rb.r,bare); } }
   float slope=1.0-N.y; if(slope>0.12&&c0!=2&&c0!=3&&c0!=4&&c0!=11){ bool ax=abs(N.x)>abs(N.z); Tex r=surf2(L_STONE_HEWN,vec2(ax?p.y:p.x,vP.y),vec4(ax?g.y:g.x,dFdx(vP.y),ax?g.w:g.z,dFdy(vP.y)),m2.r,3.1416,0.7); float k=smoothstep(0.22,0.42,slope+(m2.r-0.5)*0.16); a.c=mix(a.c,vec3(0.26,0.225,0.165)*pat(L_STONE_HEWN,r,0.9),k); a.n=normalize(mix(a.n,r.n,k)); }
-  Surface s=nibSurface(vP,N,cameraPosition); vec3 T=normalize(vec3(1.0,0.0,0.0)-N*N.x), B=cross(N,T); s.N=normalize(T*a.n.x-B*a.n.y+N*a.n.z); s.albedo=max(a.c,vec3(0.004)); s.rough=clamp(a.r,0.05,1.0); s.spec=0.03; s.sunVis=gSun; s.ao=mix(1.0,0.65+0.35*a.h,1.0-smoothstep(0.03,0.15,fw));
+  Surface s=nibSurface(vP,N,cameraPosition); vec3 T=normalize(vec3(1.0,0.0,0.0)-N*N.x), B=cross(N,T); s.N=normalize(T*a.n.x-B*a.n.y+N*a.n.z); s.albedo=max(a.c,vec3(0.004)); s.rough=clamp(a.r,0.05,1.0); s.spec=0.03; s.sunVis=gSun; s.ao=mix(1.0,0.65+0.35*a.h,1.0-smoothstep(0.03,0.15,fw))*(1.0-0.55*gWet);
 #ifdef CITY_VIS
   s.emissive=streetLight(s.albedo,1.4*(1.0-cityVis(vP,vec3(0.0,1.0,0.0))));
 #else
@@ -152,8 +154,11 @@ void main(){
 }`;
 // one map for every ground material, also those that tiles.js makes
 const LAND = { map: { value: null }, on: { value: 0 } };
+// direction of the paving courses: one byte a cell, angle / 180 degrees from east towards south, one value for a whole street or square; first row = smallest z, box = [minX, minZ, sizeX, sizeZ]
+const COURSE = { map: { value: null }, on: { value: 0 }, box: { value: new THREE.Vector4(0, 0, 1, 1) } };
+export function setStreetDirection(data, w, h, box) { COURSE.map.value?.dispose(); const t = new THREE.DataTexture(data, w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true; COURSE.map.value = t; COURSE.box.value.fromArray(box); COURSE.on.value = 1; }
 export function setLand(heightAt) { LAND.map.value?.dispose(); LAND.map.value = hollows(heightAt); LAND.on.value = 1; }
-export function groundUniforms() { const t = new THREE.DataTexture(new Uint8Array([1]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return { uClass: { value: t }, uClassBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uClassOn: { value: 0 }, uClassDefault: { value: 1 }, uHollow: LAND.map, uHollowOn: LAND.on }; }
+export function groundUniforms() { const t = new THREE.DataTexture(new Uint8Array([1]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return { uClass: { value: t }, uClassBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uClassOn: { value: 0 }, uClassDefault: { value: 1 }, uHollow: LAND.map, uHollowOn: LAND.on, uCourse: COURSE.map, uCourseBox: COURSE.box, uCourseOn: COURSE.on }; }
 // lie of the land: how far each place stands below (over .5) or above the ground 200 m around it
 export function hollows(heightAt, n = 512, span = 16384) {
   const h = new Float32Array(n * n), b = new Float32Array(n * n), c = new Float32Array(n * n), d = new Uint8Array(n * n), R = 6, at = (v) => Math.max(0, Math.min(n - 1, v)); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const y = heightAt(((i + 0.5) / n - 0.5) * span, ((j + 0.5) / n - 0.5) * span); h[j * n + i] = Number.isFinite(y) ? y : 0; }

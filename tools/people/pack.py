@@ -76,6 +76,7 @@ def shade(s, run, rays=64):
     for i in range(len(fr)):
         P = np.concatenate([a[i] for a, _ in po]); N = np.concatenate([n[i] for _, n in po]); Tr = Tree(np.r_[P, g], np.r_[T, [[k[-1], k[-1] + 2, k[-1] + 1], [k[-1], k[-1] + 3, k[-1] + 2]]]); ao += Tr.sky(P + N * .002, N, rays, 1.0)
     return ao / len(fr)
+SMILE = .1          # the targets are in decimetres
 def quant(a, bits): m = np.abs(a).max() + 1e-12; q = 2 ** (bits - 1) - 1; return np.round(a / m * q).astype({8: np.int8, 16: np.int16}[bits]), float(m)
 def build(s, runs, name, lods=((52000, .0012, 14000, 14), (11000, .008, 4000, 12), (3000, .05, 900, 8), (800, .1, 200, 4), (190, .3, 36, 2)), light=(0, 5, 4, 3, 2), extra=None):
     """runs: [(clip name, run)]. All movements of a person share one middle shape and one set of corrections, so that any movement can flow into any other"""
@@ -90,6 +91,12 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (11000, .008, 4000, 12
     fw = np.concatenate([np.full(c['frames'], (.75 if c['run'].get('once') else 1.) / np.sqrt(c['frames'] / 60)) for c in clips]).astype(np.float32); mean = (D * (fw ** 2)[:, None, None]).sum(0) / (fw ** 2).sum(); D -= mean; D[:, :, 3:] *= .03; D = D.reshape(F_, -1); D *= fw[:, None]; G = np.zeros((F_, F_))
     for i in range(0, D.shape[1], 200000): G += D[:, i:i + 200000].astype(np.float64) @ D[:, i:i + 200000].T.astype(np.float64)
     e, U = np.linalg.eigh(G); U = U[:, np.argsort(-e)[:K]].astype(np.float32); c_ = U.T @ D; D /= fw[:, None]; co = U / fw[:, None]; sc = np.abs(co).max(0) + 1e-9; co = co / sc; c_ = (c_ * sc[:, None]).reshape(K, n, 6)
+    if any(c['name'] == 'laugh' for c in clips):          # the smile is a shape of its own, in the fifth place, so that it is not lost among the folds
+        from body import target; from scipy.spatial import cKDTree; dV = np.zeros_like(s.VB)
+        for tn, am in (('mouth-corner-puller', .95), ('mouth-elevation', .25), ('mouth-part-later', .20), ('eye-left-slit', .45), ('eye-right-slit', .45), ('eyebrows-left-up', .25), ('eyebrows-right-up', .30)): i_, d_ = target('expression/units/caucasian/' + tn); ok = i_ < len(dV); dV[i_[ok]] += d_[ok] * am * SMILE
+        sk_ = next(j for j, p_ in enumerate(s.parts) if p_.name == 'skin'); p_ = s.parts[sk_]; dd, near = cKDTree(s.VB).query(p_.bind); mv = dV[near] * (dd < .02)[:, None]; N0_ = normals(p_.bind, p_.T); N1_ = normals(p_.bind + mv, p_.T); c_[4] = 0; c_[4, k[sk_]:k[sk_ + 1], :3] = mv; c_[4, k[sk_]:k[sk_ + 1], 3:] = (N1_ - N0_) * .03; co[:, 4] = 0; print('  smile, largest move', round(float(np.linalg.norm(mv, axis=1).max()) * 1000, 1), 'mm')
+        for c in clips:
+            if c['name'] == 'laugh': t_ = np.linspace(0, c['run']['dur'], c['frames']); w_ = np.clip((t_ - .25) / .5, 0, 1) * np.clip((c['run']['dur'] - .1 - t_) / .9, 0, 1); co[c['at']:c['at'] + c['frames'], 4] = w_ * w_ * (3 - 2 * w_)
     for c in clips:
         i = slice(c['at'], c['at'] + c['frames']); er = np.linalg.norm((D[i] - co[i] @ c_.reshape(K, -1)).reshape(-1, n, 6)[:, :, :3], axis=2); print(f"  {c['name']}: {c['frames']} frames, shapes miss {er.mean() * 1000:.1f} mm on average, {np.quantile(er[:, ::7], .99) * 1000:.0f} mm at worst 1 %", flush=True)
     del D; c_[:, :, 3:] /= .03; mean[:, 3:] /= np.linalg.norm(mean[:, 3:], axis=1, keepdims=True) + 1e-9
@@ -116,5 +123,5 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (11000, .008, 4000, 12
         for c in clips:
             r = c['run']; once = bool(r.get('once')); m_ = c['M'].reshape(c['frames'], -1); q = np.arange(c['frames']); q = q if not suf else q[::2] if once and c['frames'] % 2 else np.arange(0, c['frames'], 2) if c['frames'] % 2 == 0 else q; sc_ = np.tile([32767 / 1.01] * 3 + [32767 / 4.], len(RUN) * 3)
             head['clips'].append(dict(name=c['name'], dur=round(r['dur'], 4), speed=r['speed'], frames=len(q), once=once, way=[r['way'][j] for j in q] if r.get('way') else None, co=put(delta(np.round(co[c['at'] + q] * 32767).astype(np.int16))), mat=put(delta(np.round(np.clip(m_[q] * sc_, -32767, 32767)).astype(np.int16)))))
-        head.update(tall=float(s.sk.tall), dyes=s.spec.get('dyes'), sex=s.spec['body']['sex'], neck=[float(x) for x in s.sk.H['neck']], age=s.spec['skin']['age'], uvm=uvm, cm=cm, lo=float(lo), hi=float(hi)); j = json.dumps(head, separators=(',', ':')).encode(); j += b' ' * (-(len(j) + 4) % 4); raw = len(j).to_bytes(4, 'little') + j + b''.join(blob); z = gzip.compress(raw, 9, mtime=0); open(OUT + name + suf + '.bin', 'wb').write(z); note.append(f'{len(raw) / 1e6:.1f} -> {len(z) / 1e6:.2f} MB')
+        head.update(tall=float(s.sk.tall), dyes=s.spec.get('dyes'), sex=s.spec['body']['sex'], neck=[float(x) for x in s.sk.H['neck']], age=s.spec['skin']['age'], uvm=uvm, cm=cm, lo=float(lo), hi=float(hi)); j = json.dumps(head, separators=(',', ':')).encode(); j += b' ' * (-(len(j) + 4) % 4); raw = len(j).to_bytes(4, 'little') + j + b''.join(blob); z = gzip.compress(raw, 9, mtime=0); open(OUT + name + suf + '.tmp', 'wb').write(z); os.replace(OUT + name + suf + '.tmp', OUT + name + suf + '.bin'); note.append(f'{len(raw) / 1e6:.1f} -> {len(z) / 1e6:.2f} MB')
     print(f'{name}: triangles', [len(a[1]) // 3 + len(b[1]) // 3 for a, b in zip(LO, LH)], 'points', [len(a[0]) + len(b[0]) for a, b in zip(LO, LH)], *note, flush=True)

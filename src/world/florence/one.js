@@ -5,12 +5,13 @@ import { surfGLSL, slot } from '../materials/surf.glsl.js';
 import { masonryGLSL } from '../materials/masonry.glsl.js';
 import { NAMED } from '../materials/stone.js';
 import { NAMES, CLAY } from './surfaces.js';
+import { FAR_ROOF_GLSL } from '../materials/roof.js';
 import { MeshoptDecoder } from 'three/addons/meshopt_decoder.module.js';
 
 const W = 6;
 function table() {      // rows of 6 texels: layer, colour | block | jitter, tone, weather, normal | rough, spec, kind | second layer, amount | light through
   const d = new Float32Array(NAMES.length * W * 4); NAMES.forEach((n, i) => { const s = NAMED[n], o = i * W * 4, roof = !s; const j = s?.j; let lay = 0, two = [0, 0]; try { if (s) { lay = slot(s.l); if (s.two && s.two[0] !== s.l) two = [slot(s.two[0]), s.two[1]]; } } catch { /* a layer that went away: plain colour */ }
-    d.set([lay, ...(s?.c ?? CLAY), ...(j ? j.slice(0, 4) : [0, 0, 0, 0]), j?.[4] ?? 0, s?.tone ?? 0, s?.w ?? 0, s?.nrm ?? 0.8, ...(s?.r ?? [0.85, 0]), s?.spec ?? 0.04, roof ? 1 : s.metal ? 2 : s.trans ? 3 : 0, two[0], two[1], s?.k ?? 1, i * 37 + 11, ...(s?.trans ?? [0, 0, 0]), s?.transMul ? 1 : 0], o); });
+    d.set([lay, ...(s?.c ?? CLAY), ...(j ? j.slice(0, 4) : [0, 0, 0, 0]), j?.[4] ?? 0, s?.tone ?? 0, s?.w ?? 0, s?.nrm ?? 0.8, ...(s?.r ?? [0.85, 0]), s?.spec ?? 0.04, roof ? (n.startsWith('tile_flat') ? 4 : 1) : s.metal ? 2 : s.trans ? 3 : 0, two[0], two[1], s?.k ?? 1, i * 37 + 11, ...(s?.trans ?? [0, 0, 0]), s?.transMul ? 1 : 0], o); });
   const t = new THREE.DataTexture(d, W, NAMES.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
 const VERT = /* glsl */`
@@ -30,9 +31,10 @@ void main(){ vF=aMat.z/255.0; vec4 p=vec4(position,1.0); vec3 nn=normal; vC=vec4
 const FRAG = /* glsl */`
 #include <nib_pars>
 in vec3 vP; in vec3 vN; in vec2 vT; in vec4 vC; flat in ivec2 vM; in float vF;
-uniform sampler2D tSurf; uniform sampler2D tRoofSun;
+uniform sampler2D tSurf;
 layout(location=0) out vec4 outColor;
 ${surfGLSL}
+${FAR_ROOF_GLSL}
 ${masonryGLSL}
 void main(){
   if(vF>0.004){ float e=mask(vP.xz,2.9).r*0.42+mask(vP.zx,0.83).g*0.33+mask(vP.xz,0.29).b*0.25; if(e<0.18+vF*0.62) discard; }
@@ -40,10 +42,11 @@ void main(){
   int kind=int(R.w+0.5), id=int(A.x+0.5); vec3 N=normalize(vN), V=normalize(cameraPosition-vP); if(kind==3&&!gl_FrontFacing) N=-N;
   vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5); mat3 M=frameOf(N,vP,vT); Surface s=nibSurface(vP,N,cameraPosition);
   vec2 wp=abs(N.y)>0.6?vP.xz:vec2(dot(vP.xz,vec2(M[0].x,M[0].z)),vP.y); vec4 m1=mask(wp,13.0), m2=mask(rot2(wp,0.7),4.7); float ao=vC.a, wear=sat((ao-0.35)*1.5); vec3 c, n=vec3(0.0,0.0,1.0);
-  if(kind==1){                               // tiles: rows running up the slope, each catching the low sun on one flank; finer than a pixel they give their measured mean
-    vec3 L=vec3(dot(uKeyDir,M[0]),dot(uKeyDir,M[1]),dot(uKeyDir,N)); vec3 far=texture(tRoofSun,L.xy*0.5+0.5).rgb; float u=vT.x/0.30, f=(fract(u)-0.5)*2.0, w=0.62, q=clamp(f/w,-1.0,1.0), roll=step(abs(f),w), rel=1.0-smoothstep(0.07,0.20,fw), cr=fract(vT.y/0.355);
-    uint h=fHash(uint(int(floor(u))),uint(int(floor(vT.y/0.355))),91u); float sh=fByte(h,0), pr=smoothstep(0.35,0.75,m1.g*0.6+m2.r*0.5); c=CLAY_*mix(0.62,1.38,mix(0.5,sh,1.0-smoothstep(0.12,0.36,fw)))*mix(vec3(0.90,1.02,1.08),vec3(0.60,0.76,0.86),pr*0.6)*mix(1.0,mix(0.34,1.0,roll),rel);
-    n=normalize(vec3(roll*q*1.25*rel,(cr<0.10?-0.55:0.06)*rel,1.0)); float up=L.z>0.01?L.x/L.z:0.0, shade=roll<0.5?1.0-smoothstep(0.15,0.75,abs(up)*0.6+(up*f<0.0?0.0:0.25)):1.0; s.sunVis=mix(far.r,shade,rel); s.ao=mix(far.g*0.62+0.30,mix(0.42,1.0,roll),rel)*ao; s.rough=0.86; s.spec=0.035; s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); outColor=litSurface(s,cameraPosition); return; }
+  if(kind==1){ uint seed=uint(dot(floor(N*20.0+20.5),vec3(1.0,41.0,1681.0)))&65535u; farRoof(s,vP,N,M,vT,g,vC,seed); outColor=litSurface(s,cameraPosition); return; }      // the town's own far roof, so that both look alike
+  if(kind==4){                               // the great dome: flat tiles 0.37 x 0.43 m, every one its own tone, dark joints; finer than a pixel their mean
+    vec2 id=floor(vT/vec2(0.37,0.43)), f=vT/vec2(0.37,0.43)-id; uint h=fHash(uint(int(id.x)+4000),uint(int(id.y)+4000),uint(int(dot(floor(N.xz*3.0+4.0),vec2(1.0,9.0)))+900)); float a=fByte(h,0), one=1.0-smoothstep(0.20,0.50,fw), e=min(min(f.x,1.0-f.x)*0.37,f.y*0.43);
+    vec3 tn=(a<0.45?vec3(1.05,1.0,0.96):a<0.62?vec3(1.24,1.16,1.05):a<0.84?vec3(0.78,0.72,0.72):vec3(0.46,0.47,0.52))*mix(0.86,1.14,fByte(h,1)); c=vec3(0.245,0.112,0.060)*mix(vec3(0.93,0.90,0.88),tn,one)*mix(0.72,1.22,m1.g*0.5+m2.r*0.5); c*=1.0-0.55*(1.0-smoothstep(0.008,0.008+max(fw,0.006),e))*one;
+    n=normalize(vec3((fByte(h,2)-0.5)*0.08*one,((fByte(h,3)-0.5)*0.08-0.05)*one,1.0)); s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=0.86; s.spec=0.035; s.ao=ao; outColor=litSurface(s,cameraPosition); return; }
   vec2 q=vT; float tone=0.0, joint=0.0, cav=1.0; vec2 bn=vec2(0.0);
   if(J.x>0.0){ Block bk=ashlar(vT,uint(T2.w+0.5),J.xy,K.x); Face fc=faceOf(bk,vT,J.z,J.w,fw); q=vT+fc.off; tone=fc.tone; joint=fc.joint; bn=fc.n; cav=fc.cav; }
   Tex t=surf(id,q,g); c=A.yzw*pat(id,t,T2.z)*(1.0+tone*K.y); float r=t.r;
@@ -55,9 +58,9 @@ void main(){
 }`;
 let last = null;
 export function oneMaterial(mats) {
-  if (last && last.of === mats) return last.m; const m = mats.make({ name: 'florence-one', vertexShader: VERT, fragmentShader: FRAG.replace('CLAY_', `vec3(${CLAY.join(',')})`), vertexColors: true, side: THREE.DoubleSide, uniforms: { tSurf: { value: table() } } }); last = { of: mats, m }; return m;
+  if (last && last.of === mats) return last.m; const m = mats.make({ name: 'florence-one', vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: THREE.DoubleSide, uniforms: { tSurf: { value: table() } } }); last = { of: mats, m }; return m;
 }
-export async function readSet(url) { const b = new Uint8Array(await (await fetch(url)).arrayBuffer()), n = new DataView(b.buffer).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + n))); await MeshoptDecoder.ready; const out = {}; for (const [k, p] of Object.entries(H.parts)) out[k] = { ...p, bytes: b.subarray(8 + n + p.vo, 8 + n + p.vo + p.vl), index: b.subarray(8 + n + p.io, 8 + n + p.io + p.il) }; return out; }
+export async function readSet(url) { const r = await fetch(url); if (!r.ok) return null; /* not there: the caller stays with the next lower model */ const b = new Uint8Array(await r.arrayBuffer()), n = new DataView(b.buffer).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + n))); await MeshoptDecoder.ready; const out = {}; for (const [k, p] of Object.entries(H.parts)) out[k] = { ...p, bytes: b.subarray(8 + n + p.vo, 8 + n + p.vo + p.vl), index: b.subarray(8 + n + p.io, 8 + n + p.io + p.il) }; return out; }
 const DYED = new Set(['cloth_awning', 'cloth_dyed'].map((n) => NAMES.indexOf(n)));
 // -> plain arrays in metres, so that parts can also be laid together in one mesh
 export function unpack(p) {

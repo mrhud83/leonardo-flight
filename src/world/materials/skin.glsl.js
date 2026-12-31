@@ -4,7 +4,7 @@ export const SKIN_GLSL = /* glsl */`
 uniform sampler2DArray tWC, tWD;
 const int W_ORDER[8]=int[](6,1,0,5,7,2,3,4);                                           // from sound to crumbling
 const vec3 LIME=vec3(0.470,0.415,0.320);
-vec4 pieceAt(vec2 k, float wear, uint seed, vec2 p, int kind){ uint h=fHash(uint(int(k.x)+64)*31u+uint(int(k.y)),seed,71u); float fl=fByte(h,0)<0.5?-1.0:1.0; int i=clamp(int(wear*6.2+(fByte(h,1)-0.5)*5.0+(k.y>0.5?-1.0:0.0)),0,7);
+vec4 pieceAt(vec2 k, float wear, uint seed, vec2 p, int kind){ uint h=fHash(uint(int(k.x)+64)*31u+uint(int(k.y)),seed,71u); float fl=fByte(h,0)<0.5?-1.0:1.0; int i=clamp(int(wear*6.2+(fByte(h,1)-0.5)*(wear>0.4?5.0:3.0)+(k.y>0.5?-1.0:0.0)),0,7);
   return vec4(fl*p.x/8.0+fByte(h,2)*7.31+fByte(h,3)*0.37,(k.y<0.5?p.y:p.y-(k.y*4.9+1.2)+3.0)/8.0,kind>0?float(kind):float(W_ORDER[i]),fl); }
 struct Skin { vec3 c; vec3 n; float r; float h; };
 Skin skinAt(vec2 p, vec4 g, float wear, uint seed, int kind){ vec2 t=vec2(p.x/6.7+fByte(seed,1)*3.0,(p.y-1.2)/4.9), k=vec2(floor(t.x),max(0.0,floor(t.y))), f=t-k; float rag=(vn(p/0.43,81u)-0.5)*0.12+(vn(p/0.11,82u)-0.5)*0.05; vec2 w=smoothstep(vec2(0.86),vec2(0.91),f+rag);

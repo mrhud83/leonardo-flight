@@ -172,19 +172,19 @@ def lantern(m,y0,rt):
     return yx+3.35
 def drum(m,y0,y1):
     """each side: panelled marble lower field with one great oculus; bare brick and stone toothing above, where the gallery was never begun by 1505"""
-    s=2*F2*np.tan(pi/8); yr=y1-5.1; oc=(y0+yr)/2+.35
+    s=2*F2*np.tan(pi/8); yr=y1-5.1; oc=(y0+yr)/2+.05
     for i in range(8):
         a,b=side(i)
         with m.push(wallframe(a,b,0)):
-            O=circle(s/2,oc,3.95,48 if m.near else 20); inl=[]
+            O=circle(s/2,oc,3.45,48 if m.near else 20); inl=[]
             if m.lod<1:
                 L=2.55
-                for x0,x1 in((1.6,s/2-4.6),(s/2+4.6,s-1.6)): inl+=panels(x0,x1,y0+.8,yr-.5,3,[1,1],m)
-                sq=sbox(s/2-4.4,oc-4.4,s/2+4.4,oc+4.4); inl.append((GM,sq.difference(sq.buffer(-.22,join_style=2)),0));
+                for x0,x1 in((1.5,s/2-3.95),(s/2+3.95,s-1.5)): import tribune as TR; ym=(y0+yr)/2; inl+=TR.squares(x0,x1,y0+.6,ym-.12,3)+TR.squares(x0,x1,ym+.12,yr-.35,3)
+                sq=sbox(s/2-3.82,y0+.42,s/2+3.82,yr-.16); inl+=[(GM,g,0) for g in sq.difference(sq.buffer(-.2,join_style=2)).difference(circle(s/2,oc,3.9,48)).buffer(0).geoms] if hasattr(sq.difference(sq.buffer(-.2,join_style=2)).difference(circle(s/2,oc,3.9,48)).buffer(0),'geoms') else [];
                 for sx in(-1,1):
                     for sy in(-1,1):
-                        tr=circle(s/2+sx*3.72,oc+sy*3.72,.36,12); inl.append((GM,tr.difference(circle(s/2+sx*3.72,oc+sy*3.72,.24,12)),0))
-            put(m,WM,sbox(0,y0,s,yr),[dict(g=O,back=None,depth=.02)],inl); oculus(m,s/2,oc,3.95,2.35,1.55,4)
+                        tr=circle(s/2+sx*3.2,oc+sy*3.1,.30,12); inl.append((GM,tr.difference(circle(s/2+sx*3.2,oc+sy*3.1,.19,12)),0))
+            put(m,WM,sbox(0,y0,s,yr),[dict(g=O,back=None,depth=.02)],inl); oculus(m,s/2,oc,3.45,2.1,1.5,4)
             m.box(GM,0,y0,0,s,y0+.35,.1,skip='kb'); m.box(WM,0,yr-.12,-.3,s,yr+.12,.22)
             # corner pilaster strips
             for x in(0,s):
@@ -214,123 +214,52 @@ def drum(m,y0,y1):
             else: m.box('stone_rubble',0,yr+.12,-1.5,s,yt,-.35,skip='kb',tint=(1.02,.93,.82)); m.box('brick_medieval',-.1,yr+.12,-1.5,1.4,yt,.10,skip='kb'); m.box('brick_medieval',s-1.4,yr+.12,-1.5,s+.1,yt,.10,skip='kb')
 # ------------------------------------------------------------------------------------------------------ tribunes
 def octa(cx,cz,ap,ang,sides): pass
-YC=23.4; YR=28.6; YT=34.3     # chapel wall top, wall behind the chapel roof, tribune half-dome springing
-def tribune(m,i):
-    """apse with five chapels: outer wall panelled like the aisles, tile lean-to, upper wall with spur buttresses and a tiled half dome. drawn facing +z"""
-    with m.push(RY(i*pi/4)):
-        # plan from Overture: outer face reaches 49.4 m from the centre, 37-42 wide; upper body 39.9 out, 21-22 wide
-        zo=48.9; c=np.array([0,26.0]); Ro=zo-c[1]; k=np.tan(pi/8)
-        ou=[(-Ro*1.0,c[1]-2.6),(-Ro*1.0,c[1]+Ro*k),(-Ro*k,zo),(Ro*k,zo),(Ro*1.0,c[1]+Ro*k),(Ro*1.0,c[1]-2.6)]
-        ou=[(x*.81,z) for x,z in ou]
-        for j in range(5):
-            a,b=np.array(ou[j]),np.array(ou[j+1]); L=np.hypot(*(b-a))
-            with m.push(wallframe(a,b,0)): flank_bay(m,L,YC,win=(L>8),edge=True)
-        gallery(m,ou,YC-.3,3.1)
-        P=np.array(ou); inn=[]; Ri=13.4; iz=[(-Ri*.82,c[1]-2),(-Ri*.82,c[1]+Ri*k),(-Ri*k*.95,c[1]+Ri),(Ri*k*.95,c[1]+Ri),(Ri*.82,c[1]+Ri*k),(Ri*.82,c[1]-2)]
-        for j in range(5):   # chapel roofs
-            a,b,e,f=ou[j],ou[j+1],iz[j+1],iz[j]; g=lambda p,y,q=0:(p[0],y,p[1]); slope(m,[g(a,YC+1.0),g(b,YC+1.0),g(e,YR),g(f,YR)],'roof_embrice')
-            if j: ridge_tiles(m,g(a,YC+1.0),g(f,YR),'roof_embrice',.16)
-        m.poly('stone_pietraforte',Polygon([(p[0],p[1]) for p in ou]).difference(Polygon(iz)),YC+1.0,plane='xz') if False else None
-        for j in range(5):
-            a,b=np.array(iz[j]),np.array(iz[j+1]); L=np.hypot(*(b-a))
-            with m.push(wallframe(a,b,0)):
-                inl=panels(.5,L-.5,YR+.5,YT-.6,max(2,int(L/1.7)),[1],m) if m.near else []
-                ops=[dict(g=circle(L/2,YR+2.7,1.15,24),depth=1.1,frame=(WM,.3,.12),open_bottom=False)] if L>7 and 0<j<4 else []
-                put(m,WM,sbox(0,YR-3,L,YT),ops,inl)
-        gallery(m,iz,YT-.4,2.4,.8)
-        # spur buttresses on the chapel roof: quarter arches in marble
-        for j in range(1,5):
-            p,q=np.array(iz[j]),np.array(ou[j]); d=(q-p)/np.hypot(*(q-p)); L=np.hypot(*(q-p))*.93
-            with m.push(T(p[0],0,p[1]),RY(-np.arctan2(d[1],d[0]))):
-                t=np.linspace(0,1,14 if m.near else 4); up=[(L*x,YT-1.2-(YT-1.2-YC-2.4)*x**1.25) for x in t]; sl=lambda x:YR+(YC+1-YR)*x/ (L/.93)
-                pol=Polygon([(0,YR-2)]+[(L,YC)]+[(L,YC+2.6)]+up[::-1][1:]); m.extrude(WM,pol,-.55,.55,back=True,smooth=False)
-                for x0,x1 in zip(up[:-1],up[1:]): m.add(WM,[(x0[0],x0[1]+.16,.7),(x1[0],x1[1]+.16,.7),(x1[0],x1[1]+.16,-.7),(x0[0],x0[1]+.16,-.7)],[[0,1,2],[0,2,3]]); m.add(WM,[(x0[0],x0[1]-.02,.7),(x1[0],x1[1]-.02,.7),(x1[0],x1[1]+.16,.7),(x0[0],x0[1]+.16,.7)],[[0,1,2],[0,2,3]]); m.add(WM,[(x1[0],x1[1]-.02,-.7),(x0[0],x0[1]-.02,-.7),(x0[0],x0[1]+.16,-.7),(x1[0],x1[1]+.16,-.7)],[[0,1,2],[0,2,3]])
-                if m.near:
-                    for sg in(1,-1):
-                        with m.push(T(0,0,.555 if sg>0 else -.555),RY(0 if sg>0 else pi)): m.poly(GM,(lambda g: g if sg>0 else shapely.affinity.scale(g,-1,1,origin=(0,0)))(pol.buffer(-.35,join_style=2).difference(pol.buffer(-.55,join_style=2))),0)
-        # tiled half dome over the five sides with white ribs, rising to the drum
-        yb=YT+.9; n=26 if m.cine else 16 if m.near else 5; H=5.5; ap=np.array([0,c[1]-1.4]); tt=np.linspace(0,1,n+1); rng=np.random.default_rng(i)
-        for j in range(5):
-            a,b=np.array(iz[j]),np.array(iz[j+1])
-            for q in range(n):
-                f0,f1=np.cos(tt[q]*pi/2*.97),np.cos(tt[q+1]*pi/2*.97); h0,h1=yb+H*np.sin(tt[q]*pi/2*.97),yb+H*np.sin(tt[q+1]*pi/2*.97); lp=.04 if m.near else 0
-                A=ap+(a-ap)*(f0*1.03+.0),ap+(b-ap)*(f0*1.03); B=ap+(b-ap)*f1*1.03,ap+(a-ap)*f1*1.03; L0=np.hypot(*(A[1]-A[0])); L1=np.hypot(*(B[1]-B[0])); s0=q*.75
-                m.add('roof_embrice',[(A[0][0],h0+lp,A[0][1]),(A[1][0],h0+lp,A[1][1]),(B[0][0],h1,B[0][1]),(B[1][0],h1,B[1][1])],[[0,1,2],[0,2,3]],UV=[(-L0/2,s0),(L0/2,s0),(L1/2,s0+.75),(-L1/2,s0+.75)],tint=rng.uniform(.86,1.08))
-            if j:
-                pr=[];
-                for q in range(n+1): f=np.cos(tt[q]*pi/2*.97)*1.03; p=ap+(a-ap)*f; pr.append((p[0],yb+H*np.sin(tt[q]*pi/2*.97)+.08,p[1]))
-                m.tube(WM,pr,.36,6 if m.near else 4)
-def flank_bay(m,L,H,win=True,edge=False,x0=0):
-    """a stretch of the lower wall, 0..L wide, plinth to the foot of the gallery: three plinth steps, three panel zones, string courses"""
-    with m.push(T(x0,0,0)):
-        ops=[tall_window(m,L/2,6.4,2.5,9.6)] if win else []; inl=[]
-        if m.lod<1:
-            nx=max(2,int(round(L/1.42))); inl=panels(.2,L-.2,1.75,5.2,nx,[1],m)+panels(.2,L-.2,5.75,14.4,nx,[1,1],m)+panels(.2,L-.2,14.95,20.3,nx,[1],m)
-            nb=nx*2; inl+=[(PM if q%2 else GM,sbox(.2+q*(L-.4)/nb+.08,20.95,.2+(q+1)*(L-.4)/nb-.08,H-.75),0) for q in range(nb)]
-        if ops:
-            u=ops[0]; clr=sbox(L/2-2.35,5.7,L/2+2.35,19.6); inl=[t for t in inl if not t[1].intersects(clr)];
-        put(m,WM,sbox(0,0,L,H),ops,inl)
-        m.box(WM,0,0,0,L,.55,.75,skip='kb'); m.box(WM,0,.55,0,L,1.1,.45,skip='kb'); m.box(GM,0,1.1,0,L,1.45,.24,skip='kb')
-        for y,h,o,mt in((1.45,.16,.3,WM),(5.3,.14,.12,WM),(5.44,.16,.05,GM),(14.5,.16,.16,WM),(14.66,.18,.06,GM),(20.45,.16,.16,WM),(20.61,.2,.06,GM)):
-            if m.near or y in(1.45,14.5): m.box(mt,0,y,0,L,y+h,o,skip='kb')
+YC=23.4      # head of the old marble at the west front
 def dead_tribune(m,i):
     """Brunelleschi's exedra on a diagonal: five shell niches between paired half columns, entablature, conical tile roof"""
     with m.push(RY(i*pi/4)):
-        cz=F2-.3; R=9.3; y0=27.4; H=6.4; seg=44 if m.near else 12
-        m.prism(WM,[(R*1.0*np.sin(t)+0,cz+R*np.cos(t)) for t in np.linspace(-pi/2,pi/2,25)],YC-2,y0)
+        cz=F2-.3; R=6.7; y0=33.2; H=4.85; seg=44 if m.near else 12
+        m.prism(WM,[(R*1.0*np.sin(t)+0,cz+R*np.cos(t)) for t in np.linspace(-pi/2,pi/2,25)],30.0,y0)
         sect=pi/5; Rr=R-.7
         for j in range(5):
             c=-pi/2+sect*(j+.5)
             with m.push(T(0,0,cz),RY(c)):
                 hw=Rr*np.tan(sect/2)
                 with m.push(T(-hw,0,Rr*1.0)):
-                    o=round_arch(hw,y0+1.0,1.75,4.2,12); wall(m,WM,sbox(0,y0,2*hw,y0+H),[dict(g=o,depth=.001,back=None,frame=(WM,.16,.08))])
-                with m.push(T(0,y0+1.0,Rr)):
-                    m.lathe(WM,[(.875,0),(.875,3.32)]+[(.875*np.cos(t),3.32+.875*np.sin(t)) for t in np.linspace(.2,pi/2,6)],14 if m.near else 6,pi/2,3*pi/2); m.poly(WM,round_arch(0,0,1.75,4.2,12).intersection(sbox(-1,-1,1,.0)),0)
+                    o=round_arch(hw,y0+.75,1.5,3.45,12); wall(m,WM,sbox(0,y0,2*hw,y0+H),[dict(g=o,depth=.001,back=None,frame=(WM,.16,.08))])
+                with m.push(T(0,y0+.75,Rr)):
+                    m.lathe(WM,[(.75,0),(.75,2.7)]+[(.75*np.cos(t),2.7+.75*np.sin(t)) for t in np.linspace(.2,pi/2,6)],14 if m.near else 6,pi/2,3*pi/2,inside=True); m.poly(WM,round_arch(0,0,1.5,3.45,12).intersection(sbox(-1,-1,1,.0)),0)
                     if m.cine:
-                        for q in range(7): t=-pi/2+(q+.5)*pi/7; m.tube(WM,[(0,3.35,-.8),(np.sin(t)*.5,3.35+np.cos(t)*.5,-.62),(np.sin(t)*.85,3.35+np.cos(t)*.85,-.1)],.05,5)
+                        for q in range(7): t=-pi/2+(q+.5)*pi/7; m.tube(WM,[(0,2.6,-.8),(np.sin(t)*.5,2.6+np.cos(t)*.5,-.62),(np.sin(t)*.85,2.6+np.cos(t)*.85,-.1)],.05,5)
             for s in(-1,1) if True else ():
-                with m.push(T(0,0,cz),RY(c+s*(sect/2-.052))): column(m,WM,0,Rr+.12,y0+.2,y0+H,.3,seg=12 if m.near else 5)
+                with m.push(T(0,0,cz),RY(c+s*(sect/2-.052))): column(m,WM,0,Rr+.12,y0+.2,y0+H,.22,seg=12 if m.near else 5)
         P=[(R*np.sin(t),cz+R*np.cos(t)) for t in np.linspace(-pi/2,pi/2,seg//2+1)]
-        m.prism(WM,P,y0-.5,y0+.2); cornice(m,WM,P,y0-.7,.6,.35); m.prism(WM,[(p[0]*.985,cz+(p[1]-cz)*.985) for p in P],y0+H,y0+H+.8); cornice(m,WM,P,y0+H+.6,.95,.7,dent=.42)
-        yt=y0+H+1.5; m.lathe('roof_embrice',[(R+.75,0),(0,4.0)],seg,-pi/2,pi/2,smooth=False) if False else None
-        nr_=14 if m.near else 1; rng=np.random.default_rng(i)
-        with m.push(T(0,0,cz)):
-            for q in range(nr_):
-                a_=(R+.65)*(1-q/nr_); b_=(R+.65)*(1-(q+1)/nr_); ya,yb=yt+4.0*q/nr_,yt+4.0*(q+1)/nr_; m.lathe('roof_embrice',[(a_+.03,ya+.03),(b_,yb)],seg,-pi/2,pi/2,tint=rng.uniform(.86,1.1),smooth=False)
+        m.prism(WM,P,y0-.5,y0+.2); cornice(m,WM,P,y0-.7,.6,.35); m.prism(WM,[(p[0]*.985,cz+(p[1]-cz)*.985) for p in P],y0+H,y0+H+.55); cornice(m,WM,P,y0+H+.45,.75,.6,dent=.42)
+        import tribune as TR; TR.exedra_roof(m,cz,R+.68,y0+H+1.18,2.5,60+i)
 def body(m):
-    L=XE-XW; bays=4; w=(L-3.0)/bays
+    import tribune as TR; L=XE-XW; bays=4; w=(L-3.0)/bays; HW,YG=TR.HW,TR.YG
     for sgn in(1,-1):   # the two flanks; the north flank is the mirror image
         with m.push(S(1,1,sgn)):
             with m.push(T(0,0,AIS)):
                 for b in range(bays):
-                    with m.push(T(XW+1.5+b*w,0,0)):
-                        door=b in(1,3); flank_bay(m,w,YC,win=False)
-                        # each bay: buttress strip, two windows in the outer bays, a portal in bays 2 and 4 (Porta del Campanile / dei Canonici)
-                        m.box(WM,-.95,0,0,.95,YC-.3,.62,skip='kb')
-                        if m.near:
-                            for q in range(5): yy=1.6+q*4.25; m.box(GM,-.62,yy,.62,.62,yy+3.7,.635,skip='kb'); m.box(WM,-.44,yy+.18,.635,.44,yy+3.52,.65,skip='kb')
-                m.box(WM,XW,0,0,XW+1.5,YC,.62,skip='kb'); m.box(WM,XE-1.5,0,0,XE,YC,.3,skip='kb')
-            path=[(XW,AIS),(XE,AIS)]; gallery(m,path,YC-.3,3.1)
-            slope(m,[(XW,YC+1.0,AIS+.1),(XE+3,YC+1.0,AIS+.1),(XE+3,YC+7.0,NAV),(XW,YC+7.0,NAV)],'roof_embrice')
-            # clerestory: one oculus per bay, panelled, with its own gallery
-            y0,y1=YC+6.6,YC+18.0
+                    with m.push(T(XW+1.5+b*w,0,0)): TR.aisle(m,w); TR.pier(m,0)
+                m.box(WM,XW,0,0,XW+1.5,HW,.62,skip='kb'); m.box(WM,XE-1.5,0,0,XE,HW,.3,skip='kb')
+            TR.gallery(m,[(XW,AIS),(XE,AIS)],HW,style='arcade')
+            slope(m,[(XW,YG-1.15,AIS+.1),(XE+3,YG-1.15,AIS+.1),(XE+3,YG+2.1,NAV),(XW,YG+2.1,NAV)],'roof_embrice')
+            # clerestory: one oculus per bay, panelled, with its own small gallery
+            y0,y1=YG+1.7,41.4
             with m.push(T(0,0,NAV)):
                 for b in range(bays):
-                    x=XW+1.5+b*w
-                    with m.push(T(x,0,0)):
-                        oy=(y0+y1)/2+.4; O=circle(w/2,oy,2.55,40 if m.near else 16); inl=[]
+                    with m.push(T(XW+1.5+b*w,0,0)):
+                        oy=(y0+y1)/2+.05; O=circle(w/2,oy,2.45,40 if m.near else 16); inl=[]
                         if m.lod<1:
-                            inl=panels(1.1,w/2-3.2,y0+.6,y1-.7,4,[1,1],m)+panels(w/2+3.2,w-1.1,y0+.6,y1-.7,4,[1,1],m); q=sbox(w/2-2.95,oy-2.95,w/2+2.95,oy+2.95); inl.append((GM,q.difference(q.buffer(-.16,join_style=2)),0))
-                        put(m,WM,sbox(0,y0,w,y1),[dict(g=O,back=None,depth=.02)],inl); oculus(m,w/2,oy,2.55,1.7,1.0,3)
+                            q=sbox(w/2-2.85,y0+.3,w/2+2.85,y1-.3); inl=TR.squares(1.0,w/2-3.1,y0+.45,oy-.15,2)+TR.squares(1.0,w/2-3.1,oy+.15,y1-.5,2)+TR.squares(w/2+3.1,w-1.0,y0+.45,oy-.15,2)+TR.squares(w/2+3.1,w-1.0,oy+.15,y1-.5,2)+[(GM,q.difference(q.buffer(-.16,join_style=2)),0)]
+                        put(m,WM,sbox(0,y0,w,y1),[dict(g=O,back=None,depth=.02)],inl); oculus(m,w/2,oy,2.45,1.65,1.0,3)
                         m.box(WM,-.8,y0,0,.8,y1,.55,skip='kb')
-                        with m.push(T(0,0,0)):   # sloping spur under the aisle roof line
-                            m.add(WM,[(-.55,y0-.2,6.8),(.55,y0-.2,6.8),(.55,y0+3.6,.5),(-.55,y0+3.6,.5)],[[0,1,2],[0,2,3]])
-                            m.add(WM,[(-.55,y0-3.2,6.8),(-.55,y0-.2,6.8),(-.55,y0+3.6,.5),(-.55,y0-3.2,.5),(.55,y0-3.2,6.8),(.55,y0-.2,6.8),(.55,y0+3.6,.5),(.55,y0-3.2,.5)],[[0,1,2],[0,2,3],[4,6,5],[4,7,6]]); m.box(WM,-.55,YC,6.8,.55,y0-.2,7.4)
                 m.box(WM,XW,y0,-.4,XW+1.5,y1,.5,skip='b'); m.box(WM,XE-1.5,y0,-.4,XE+2,y1,.2,skip='b')
-            gallery(m,[(XW,NAV),(XE+1,NAV)],y1-.3,2.5,.85)
-            slope(m,[(XW-.3,y1+.7,NAV+.1),(XE+3,y1+.7,NAV+.1),(XE+3,y1+5.4,0),(XW-.3,y1+5.4,0)],'roof_embrice')
-    ridge_tiles(m,(XW,YC+18+5.4,0),(XE+3,YC+18+5.4,0),'roof_embrice',.2)
+            gallery(m,[(XW,NAV),(XE+1,NAV)],y1-.3,2.3,.75)
+            slope(m,[(XW-.3,y1+.7,NAV+.1),(XE+3,y1+.7,NAV+.1),(XE+3,y1+4.6,0),(XW-.3,y1+4.6,0)],'roof_embrice')
+    ridge_tiles(m,(XW,y1+4.6,0),(XE+3,y1+4.6,0),'roof_embrice',.2)
     portals(m,w)
 def portal(m,x,z,w=2.7,h=6.2,rich=1.0):
     """projecting marble portal with steep gable, on the plane z"""
@@ -370,9 +299,9 @@ def facade(m):
     (about 18 m; the Opera museum model shows the same limit), bare rubble and brick above to the nave gable"""
     H=18.0
     with m.push(T(XW,0,0),RY(-pi/2)):     # facing west: local x runs north(-) to south(+)... x = +z world, z out
-        W=AIS+.6; yN=YC+18.0; big=Polygon([(-W,0),(W,0),(W,YC+1.0),(NAV+.4,YC+7.0),(NAV+.4,yN+.7),(0,yN+5.4),(-NAV-.4,yN+.7),(-NAV-.4,YC+7.0),(-W,YC+1.0)])
-        rough=big.intersection(sbox(-99,H-2,99,99)); ocu=[dict(g=circle(0,33.5,2.9,40),depth=1.4,frame=('brick_medieval',.45,.06),open_bottom=False)]+[dict(g=circle(s*15.6,21.4,1.7,30),depth=1.2,frame=('brick_medieval',.35,.05),open_bottom=False) for s in(-1,1)]
-        wall(m,'stone_pietraforte',rough,ocu,tint=(.84,.80,.76))
+        W=AIS+.6; yN=41.4; YA=33.1; big=Polygon([(-W,0),(W,0),(W,YA),(NAV+.4,YA+2.4),(NAV+.4,yN+.7),(0,yN+4.6),(-NAV-.4,yN+.7),(-NAV-.4,YA+2.4),(-W,YA)])
+        rough=big.intersection(sbox(-99,H-2,99,99)); ocu=[dict(g=circle(0,33.5,2.9,40),depth=1.4,frame=('brick_medieval',.45,.06),open_bottom=False)]+[dict(g=circle(s*15.6,26.5,1.9,30),depth=1.2,frame=('brick_medieval',.35,.05),open_bottom=False) for s in(-1,1)]
+        wall(m,'stone_pietraforte',rough,ocu,tint=(.84,.80,.76)); m.poly('stone_rubble',rough,-1.45,tint=.8,flip=True)
         rng=np.random.default_rng(1296)
         if m.near:      # toothing for the never-finished revetment, putlog holes, brick patches
             free=lambda b: rough.buffer(-.5).contains(b) and not any(o['g'].buffer(.7).intersects(b) for o in ocu)
@@ -383,7 +312,7 @@ def facade(m):
             for q in range(420 if m.cine else 110):
                 x=rng.uniform(-W+.6,W-1.4); y=H+.2+rng.integers(0,95)*.27; b=sbox(x,y,x+rng.uniform(.25,.65),y+.2)
                 if free(b): m.box('stone_pietraforte',*b.bounds[:2],0,*b.bounds[2:],rng.uniform(.03,.13),tint=rng.uniform(.85,1.1),skip='k')
-            for c0,c1,h0,h1 in((-W+.1,-W+1.0,H,YC+.8),(W-1.0,W-.1,H,YC+.8)):   # brick quoins ready for the facing
+            for c0,c1,h0,h1 in((-W+.1,-W+1.0,H,YA-.2),(W-1.0,W-.1,H,YA-.2)):   # brick quoins ready for the facing
                 for q in np.arange(h0,h1,.55): m.box('brick_medieval',c0,q,0,c1-(.25 if int(q/.55)%2 else 0),q+.27,.06,skip='k')
         # the marble front: strongly stepped top edge
         st=[(-W,0),(W,0),(W,H-1.2),(15.2,H-1.2),(15.2,H+.2),(9.6,H+.2),(9.6,H+1.3),(4.4,H+1.3),(4.4,H+.4),(-3.8,H+.4),(-3.8,H+1.6),(-9.8,H+1.6),(-9.8,H-.6),(-15.6,H-.6),(-15.6,H-1.9),(-W,H-1.9)]
@@ -419,21 +348,26 @@ def niche(m,x,y,z,w,h):
 def build_t(m):
     y0=YC+18.0-1.2; drum(m,y0,SP); T_,rt=dome(m); lantern(m,T_,rt)
 def build(m):
-    y0=YC+18.0-1.2
-    body(m);
-    for i in(0,2,4): tribune(m,i)
+    import tribune as TR
+    y0=41.9; body(m)
+    for i in(0,2,4): TR.tribune(m,i)
     for i in(1,3,5,7):
         dead_tribune(m,i)
         # sacristy blocks in the diagonal corners, below the exedrae
         with m.push(RY(i*pi/4)):
-            hw=11.2 if i in(1,3) else 10.2; zz=35.4; P=[(-hw,20),(-hw,zz-3.4),(-hw+5.2,zz),(hw-5.2,zz),(hw,zz-3.4),(hw,20)]
+            hw=9.6; zz=33.4; P=[(-hw,20),(-hw,zz-3.0),(-hw+4.6,zz),(hw-4.6,zz),(hw,zz-3.0),(hw,20)]
             for j in range(5):
-                a,b=np.array(P[j]),np.array(P[j+1]); L=np.hypot(*(b-a))
-                with m.push(wallframe(a,b,0)): flank_bay(m,L,YC,win=False)
-            gallery(m,P,YC-.3,3.1); m.poly('roof_embrice',Polygon(P),YC+1.2,plane='xz'); m.prism(WM,[(p[0]*.86,20+(p[1]-20)*.86) for p in P],YC,27.0)
-    # octagon body between the roofs and the drum
-    m.prism(WM,[tuple(corner(i,CR-.05)) for i in range(8)],YC,y0,top=False)
-    gallery(m,[tuple(corner(i,CR)) for i in range(8)],y0-2.6,2.6,.85,closed=True)
+                a,b=np.array(P[j]),np.array(P[j+1])
+                with m.push(wallframe(a,b,0)): TR.sacristy(m,np.hypot(*(b-a)))
+            TR.gallery(m,P,TR.HW); m.poly('paving_flag',Polygon(P),TR.YG-1.2,plane='xz',tint=.7)
+    # octagon body between the roofs and the drum: a frieze of dark lozenges under a broken cornice
+    m.prism(WM,[tuple(corner(i,CR-.05)) for i in range(8)],YC,y0-1.6,top=False)
+    for i in range(8):
+        a,b=side(i); L=np.hypot(*(b-a))
+        with m.push(wallframe(a,b,0)):
+            f=sbox(0,y0-1.6,L,y0-.45); put(m,WM,f,(),TR.lozenges(.3,L-.3,y0-1.42,y0-.62,.72) if m.near else []); m.box(GM,0,y0-1.95,0,L,y0-1.6,.10,skip='kb'); m.box(GM,0,y0-.45,-.3,L,y0-.28,.12,skip='kb')
+            import cupola; rng=np.random.default_rng(900+i); x=-.1
+            while x<L+.1: x1=min(x+(rng.uniform(.6,1.5) if m.near else 99),L+.1); cupola.rough_block(m,'marble_aged',x+.004,y0-.30,-.5,x1-.004,y0+.04+rng.normal(0,.012),.52+rng.normal(0,.03),rng,.016,tint=rng.uniform(.45,.85),skip='k',drop=.05,top=.3); x=x1
     drum(m,y0,SP); T_,rt=dome(m); top=lantern(m,T_,rt); facade(m)
     m.info=dict(top=top,lantern_base=T_,drum0=y0)
 if __name__=='__main__':

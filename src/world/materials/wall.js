@@ -25,14 +25,16 @@ const int FIN[16]=int[](${FLORENCE.map(p => p.finish).join(',')});
 // signed distance to the opening (negative inside), round head when arch
 float sdOpen(vec2 p, vec4 r, float arch){ vec2 h=vec2(r.z*0.5,r.w*0.5), c=vec2(r.x,r.y+h.y); vec2 d=abs(p-c)-h; float b=length(max(d,0.0))+min(max(d.x,d.y),0.0);
   if(arch>0.5){ float R=h.x, top=r.y+r.w-R; if(p.y>top) b=length(p-vec2(r.x,top))-R; } return b; }
+float gCause=0.0;      // 0..1: how much water has worked on the plaster here: at the foot, under sills, below leaking eaves
 struct WallOut { vec3 c; vec3 n; float r; float ao; float sun; float h; };
 // stone or plaster body of the wall at p, without openings. body: finish, tint
 WallOut wallBody(int fin, vec3 tint, float wear, vec2 p, vec4 g, float fw, float y, vec2 LH, uint seed, vec3 L, float dist, vec3 v){
   WallOut w; w.ao=1.0; w.sun=1.0; w.h=0.0; uint hs=fHash(seed,55u,1u); vec2 o=vec2(fByte(hs,0),fByte(hs,1))*37.0; vec2 q=p+o; vec4 m1=mask(q,13.0), m2=mask(q.yx*vec2(1.0,0.8)+4.0,5.1);
   float edge=min(p.x,LH.x-p.x); bool low=y<min(4.4+fByte(hs,2)*0.6,LH.y*0.42); int f=fin; if(fin==3) f=low?1:0; if(fin==4) f=low?8:5;
   if(f==0||f==7){                                                                    // lime plaster on rubble or brick
+    float ruin=fByte(hs,3); wear=ruin>0.90?max(wear,0.75):wear*0.22;                    // one house in ten has lost its skin in many places, the others only where water runs
     vec2 pq=marchSkin(p,g,fw,dist,v,L,0.070,wear,seed,0,w.sun);
-    Skin k=skinAt(pq,g,wear,seed,0); float on=smoothstep(0.76,0.95,k.h), gone=1.0-on, worn=0.0; w.c=k.c*mix(vec3(1.0),tint/LIME,on*0.94); w.n=k.n; w.r=k.r; w.h=(k.h-1.0)*0.07; w.ao=mix(0.55,1.0,smoothstep(0.35,0.95,k.h));
+    Skin k=skinAt(pq,g,wear,seed,0); if(gCause>0.01){ float z=vn(p/0.83,uint(seed)+5u)*0.50+vn(p/0.27,uint(seed)+6u)*0.30+vn(p/0.09,uint(seed)+7u)*0.20, loss=smoothstep(0.485,0.515,z+(gCause-1.0)*0.36+(ruin-0.45)*0.10); if(loss>0.0){ Skin b=skinAt(pq*vec2(1.0,0.94)+vec2(3.1+5.0*fByte(hs,1),1.7),g,1.0,seed+37u,0); float deep=1.0-smoothstep(0.60,0.92,b.h); loss*=mix(0.30,1.0,deep); float rim=loss*(1.0-loss)*4.0; k.c=mix(k.c,b.c,loss)*(1.0-0.25*rim); k.n=normalize(mix(k.n,b.n,loss)); k.r=mix(k.r,b.r,loss); k.h=mix(k.h,min(b.h,0.78),loss); } } float on=smoothstep(0.76,0.95,k.h), gone=1.0-on, worn=0.0; w.c=k.c*mix(vec3(1.0),tint/LIME,on*0.94); w.n=k.n; w.r=k.r; w.h=(k.h-1.0)*0.07; w.ao=mix(0.55,1.0,smoothstep(0.35,0.95,k.h));
     float near=1.0-smoothstep(0.0012,0.0045,fw); Tex a=surf2(L_PLASTER_A,pq+o,g,m1.r,1.9,0.77); if(near>0.0){ w.c*=mix(vec3(1.0),pat(L_PLASTER_A,a,0.8),near*on); w.n=normalize(vec3(w.n.xy+a.n.xy*0.6*near*on,w.n.z)); }        // grain of a finer scan where the piece runs out of pixels
     if(f==7){ float band=smoothstep(0.02,0.04,abs(fract(p.y/3.3)-0.5)-0.40); vec2 t=vec2(fract(p.x/0.62)-0.5,fract(p.y/3.3*5.32)-0.5); float orn=max(1.0-smoothstep(0.30-fw*2.0,0.31+fw*2.0,abs(length(t)-0.02)),0.0)*(1.0-(1.0-smoothstep(0.17,0.19+fw,length(t))));
       Block bk=ashlar(p,seed,vec2(1.15,0.46),0.0); Face fc=faceOf(bk,p,0.022,0.03,fw); float dark=mix(fc.joint,orn,band)*(1.0-gone)*(1.0-worn*0.6); w.c=mix(w.c,vec3(0.13,0.115,0.10)*pat(L_PLASTER_A,a,0.5),dark*0.85); }
@@ -64,10 +66,12 @@ void main(){
   uint seed=uint(vStyle.x+0.5)+uint(vStyle.y+0.5)*256u; int style=int(vStyle.z+0.5), pal=int(vStyle.w+0.5)&15; float len=vWall.x, high=vWall.y; int floors=max(1,int(vWall.z+0.5));
   vec3 B=vec3(0.0,1.0,0.0), T=normalize(cross(B,N)); mat3 M=mat3(T,normalize(cross(N,T)),N); { float s_=dFdx(p.x)*dot(dFdx(vP),T)+dFdy(p.x)*dot(dFdy(vP),T); if(s_<0.0) M[0]=-M[0]; }
   vec3 v=vec3(dot(V,M[0]),dot(V,M[1]),max(dot(V,N),0.05)), L=vec3(dot(uKeyDir,M[0]),dot(uKeyDir,M[1]),dot(uKeyDir,N));
-  Surface s=nibSurface(vP,N,cameraPosition); int fin=FIN[pal]; vec4 pl=PAL[pal]; uint hs=fHash(seed&0xff7fu,77u,2u); vec3 tint=pl.rgb*mix(0.62,1.14,sqrt(fByte(hs,0)))*mix(vec3(1.08,1.0,0.84),vec3(0.96,1.0,1.10),fByte(hs,1));
+  Surface s=nibSurface(vP,N,cameraPosition); int fin=FIN[pal]; vec4 pl=PAL[pal]; uint hs=fHash(seed&0xff7fu,77u,2u); vec3 tint=pl.rgb*mix(0.80,1.14,sqrt(fByte(hs,0)))*mix(vec3(1.08,1.0,0.84),vec3(0.96,1.0,1.10),fByte(hs,1));
   Opening o=facadeAt(p,len,high,floors,seed,style); float d=o.kind>0.5?sdOpen(p,o.rect,o.arch):9.0, aa=max(fw*0.6,0.002); bool holes=vWall.w>0.5;
   if(holes&&d<0.0) discard;
   float y=p.y, rough=0.85, sun=1.0, ao=1.0; vec3 n=vec3(0.0,0.0,1.0), c;
+  { vec2 pq=p+vec2(float(seed&63u),float(seed>>10u)); float up=high-p.y; gCause=(1.0-smoothstep(0.35,1.25+0.7*vn(vec2(pq.x/2.1,3.0),77u),p.y)); gCause=max(gCause,0.80*(1.0-smoothstep(0.10,0.75,up))*smoothstep(0.52,0.70,vn(vec2(pq.x/2.7,9.0),78u)));
+    if(o.kind>0.5&&o.kind<1.5){ float dn=o.rect.y-0.11-p.y, ax=abs(p.x-o.rect.x); gCause=max(gCause,0.86*step(0.0,dn)*(1.0-smoothstep(0.12,0.95,dn))*(1.0-smoothstep(o.rect.z*0.40,o.rect.z*0.62,ax))*step(0.45,fByte(fHash(o.h,81u,3u),0))); } }
    WallOut w=wallBody(fin,tint,pl.a,p,g,fw,y,vec2(len,high),seed,L,dist,v); c=w.c; n=w.n; rough=w.r; ao*=w.ao; sun*=w.sun; p=vT; y=p.y;      // surrounds, sills and shutters stand on the flat wall, not on its relief
   float lime=(fin==0||(fin==3&&y>min(4.4+fByte(fHash(seed,55u,1u),2)*0.6,high*0.42)))?1.0:0.0;
   // weather, each with its cause: the eaves keep a band dry and dark; where a tile leaks a run starts and fades on its way down; the middle is bleached by rain and sun;

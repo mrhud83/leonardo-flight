@@ -38,4 +38,3 @@ R['porticciuola_renai']=dict(mod='quarter',fn='gate_renai',abs=True,at=(360,-814
 R['porticciuola_prato']=dict(mod='quarter',fn='gate_prato',at=(-1186,33),y=41.4,radius=26,near=200,sub=5,replaces=[])
 # how far films let a place lean and sag (metres): cut stone and marble little, common houses more
 for k,v in dict(duomo=(.018,.035),campanile=(.012,.02),baptistery=(.012,.02),palazzo_signoria=(.03,.05),loggia_signoria=(.018,.03),santa_croce=(.03,.07),santa_maria_novella=(.03,.07),san_miniato=(.03,.08),bargello=(.04,.07),badia=(.03,.06),orsanmichele=(.02,.03),palazzo_strozzi=(.012,.02),palazzo_medici=(.018,.04),palazzo_pitti=(.02,.04),innocenti=(.02,.05),palazzo_spini=(.03,.05),san_lorenzo=(.03,.08),santo_spirito=(.03,.07),ponte_santa_trinita=(.03,.05),ponte_carraia=(.03,.05),ponte_grazie=(.04,.08),torri_apostoli=(.07,.13),signoria_quarter=(.06,.13)).items(): R[k]['age']=v
-R['duomo_t']=dict(R['duomo'],fn='build_t',replaces=[])   # TEMP dome alone

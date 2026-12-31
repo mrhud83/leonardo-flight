@@ -142,7 +142,7 @@ void main(){
 export const lensFrag = UTIL + DEPTHFN + LENSFN + /* glsl */`
 uniform sampler2D uTex; uniform vec4 uOutSize; uniform vec4 uDof; uniform vec4 uFrameJit; // uDof: focus m, 0.5 * aperture diameter / half picture height on the lens plane, squeeze, max radius px
 float zAt(vec2 uv){ return linZ(texture(uDepth, toBuffer(uv)).r); }
-float coc(float z){ return clamp(uDof.y * (1.0 / uDof.x - 1.0 / z) * uOutSize.y * 0.5, -uDof.w, uDof.w); }      // radius in pixels; behind the focus > 0
+float coc(float z){ float r = uDof.y * (1.0 / uDof.x - 1.0 / z) * uOutSize.y * 0.5; return clamp(sign(r) * max(abs(r) - 0.6, 0.0), -uDof.w, uDof.w); }      // radius in pixels; behind the focus > 0
 void main(){
   vec4 c0 = texture(uTex, vUv); vec3 sum = c0.rgb; float z0 = zAt(vUv), n = nibIGN(gl_FragCoord.xy + uFrameJit.xy);
 #ifdef DOF

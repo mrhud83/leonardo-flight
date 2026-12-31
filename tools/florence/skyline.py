@@ -171,7 +171,7 @@ def santo_spirito(m):
 def bifore_row(m,L,n,y,w,h,ST_=ST,depth=.6): return [bifora(m,(k+.5)*L/n,y,w,h,ST_,depth=depth,round_=True) for k in range(n)]
 def ring_(m,g,seed,w=.75): voussoirs(m,PF,g,15,w,.09,seed=seed)
 def palace3(m,*a,**k): m.pane='rondel'; r=palace3_(m,*a,**k); m.pane=None; return r
-def palace3_(m,pts,at,storeys,nb,seed,cornice_=None,doors=(),top='cornice',plain=(),rust=(1,.5,.12),loggia=None):
+def palace3_(m,pts,at,storeys,nb,seed,cornice_=None,doors=(),top='cornice',plain=(),rust=(1,.5,.12),loggia=None,trim=ST,win=(2.05,4.2)):
     """rusticated palace: storeys [(y0,y1)], nb bays per side, rust = how far blocks stand out by storey"""
     H=storeys[-1][1]; P=loc(pts,at)
     for i in range(len(P)):
@@ -184,12 +184,12 @@ def palace3_(m,pts,at,storeys,nb,seed,cornice_=None,doors=(),top='cornice',plain
                         x=(k+.5)*L/n
                         if (i,k) in doors: o.append(dict(g=round_arch(x,.35,3.1,6.0,16),depth=.8,back='wood_dark',leaves=True))
                         elif loggia and (i,k) in loggia: o.append(dict(g=round_arch(x,.35,4.0,6.6,16),depth=1.6,back=GD,open_bottom=True))
-                        else: o.append(dict(g=rect(x,y0+3.9,.95,1.15),depth=.5,frame=(ST,.12,.04)))
-                else: o=bifore_row(m,L,n,y0+1.05,2.05,4.2)
+                        else: o.append(dict(g=rect(x,y0+3.9,.95,1.15),depth=.5,frame=(trim,.12,.04)))
+                else: o=bifore_row(m,L,n,y0+1.05,win[0],win[1],trim)
                 o=[q for q in o]; bx=sbox(0,y0 if s else -1.5,L,y1); wall(m,PF,bx,o); r=rust[s]
                 blocks(m,PF,sbox(0,y0+.02,L,y1-.45),[q['g'].buffer(.8 if q['g'].area>5 else .08) for q in o],seed=seed+i*7+s,ch=(.42,.62) if s==0 else (.4,.5),bl=(.8,2.0) if s==0 else (.7,1.5),proud=(.05*r,.30*r),bevel=.09 if s==0 else .04,joint=.03)
-                [ring_(m,q['g'],k) for k,q in enumerate(o) if q['g'].area>5]; m.sweep(ST,[(0,0),(.22,.06),(.3,.3),(0,.36)],[(0,y1-.4,0),(L,y1-.4,0)])
-            if m.near: m.box(ST,0,-.5,0,L,.55,.75,skip='kb') if not any(d[0]==i for d in doors) else [m.box(ST,x0,-.5,0,x1,.55,.75,skip='kb') for x0,x1 in((0,(min(d[1] for d in doors if d[0]==i)+.1)*L/n),((max(d[1] for d in doors if d[0]==i)+.9)*L/n,L)) if x1>x0]
+                [ring_(m,q['g'],k) for k,q in enumerate(o) if q['g'].area>5]; m.sweep(trim,[(0,0),(.22,.06),(.3,.3),(0,.36)],[(0,y1-.4,0),(L,y1-.4,0)]); [m.box(trim,(k+.2)*L/int(L/.24),y1-.56,0,(k+.8)*L/int(L/.24),y1-.38,.17,skip='kt') for k in range(int(L/.24))] if m.near and s<len(storeys)-1 else None
+            if m.near: m.box(trim,0,-.5,0,L,.55,.75,skip='kb') if not any(d[0]==i for d in doors) else [m.box(trim,x0,-.5,0,x1,.55,.75,skip='kb') for x0,x1 in((0,(min(d[1] for d in doors if d[0]==i)+.1)*L/n),((max(d[1] for d in doors if d[0]==i)+.9)*L/n,L)) if x1>x0]
             if m.near: [m.tube('iron',[(x,4.6,.1),(x,4.7,.45),(x,5.5,.5)],.03,5) for x in np.arange(L/n,L-1,L/n)]
     return P,H
 AT_ST=(-340.5,-202.5)
@@ -204,10 +204,21 @@ def strozzi(m):
 AT_MD=(-27,240)
 def medici(m):
     """Palazzo Medici, Michelozzo 1444-: rustic below, smooth above, the corner loggia still open (one arch on each street), three great arches on Via Larga as in Granacci's view of 1494 (Cento vedute LXXVII), ten bays. The Signoria's since 1494; Donatello's bronzes gone. The Riccardi wing (1670) is left out"""
-    pts=[(-54.5,212.0),(-17,195),(-.6,232.3),(-38.2,249)]; P,H=palace3(m,pts,AT_MD,[(0,9.2),(9.2,16.0),(16.0,22.4)],(10,10,10,10),240,doors=((1,4),),loggia=((0,9),(1,0),(1,8)),rust=(1.25,.35,.08)); court_roof(m,pts,AT_MD,H+2.4,11.0,over=2.1,rise=2.6)
+    pts=[(-54.5,212.0),(-17,195),(-.6,232.3),(-38.2,249)]; P,H=palace3(m,pts,AT_MD,[(0,9.2),(9.2,16.0),(16.0,22.4)],(10,10,10,10),240,doors=((1,4),),loggia=((0,9),(1,0),(1,8)),rust=(1.25,.35,.08),trim='trim_pietraforte',win=(2.2,4.3)); court_roof(m,pts,AT_MD,H+2.4,14.0,over=2.1,rise=2.45)
     for i in range(4):
         a,b=P[i],P[(i+1)%4]; L=np.hypot(b[0]-a[0],b[1]-a[1])
-        with m.push(wallframe(a,b,0)): m.box(ST,0,H,-.4,L,H+.9,.12); m.sweep(ST,[(0,0),(.3,.1),(.4,.45),(1.5,.6),(1.95,1.05),(2.0,1.35),(0,1.4)],[(-1.0,H+.9,0),(L+1.0,H+.9,0)]); [m.box(ST,x-.16,H+1.05,.1,x+.16,H+1.5,1.4,skip='k') for x in np.arange(.4,L,.95)] if m.near else None
+        TR='trim_pietraforte'
+        with m.push(wallframe(a,b,0)):     # the great cornice, ten feet high: dentils, egg and dart, leaf brackets under a deep slab (first of its kind since antiquity)
+            m.box(TR,0,H,-.4,L,H+.55,.10); m.sweep(TR,[(0,0),(.10,0),(.28,.12),(.30,.32),(.12,.42),(.12,.80),(.42,.95),(.50,1.12),(0,1.14)],[(-.0,H+.5,0),(L+.0,H+.5,0)],caps=False); m.sweep(TR,[(0,0),(1.86,0),(1.92,.20),(2.06,.42),(2.06,.56),(0,.60)],[(-2.0,H+1.86,0),(L+2.0,H+1.86,0)])
+            m.box(TR,-.42,H+1.55,-.4,L+.42,H+1.88,.42)
+            if m.near:
+                n=int(L/.29); [m.box(TR,(k+.18)*L/n,H+.83,.1,(k+.82)*L/n,H+1.05,.34,tint=.96,skip='k') for k in range(n)]
+            n=int(round(L/.98))
+            for k in range(n+1):
+                x=k*L/n; pr=Polygon([(.40,1.46),(.40,.98),(.62,1.02),(.95,1.16),(1.38,1.20),(1.62,1.10),(1.74,1.22),(1.76,1.86),(.40,1.86)])
+                if m.near:
+                    with m.push(T(x,H,0),RY(-pi/2)): m.extrude(TR,pr,-.17,.17,back=True,tint=.96+.06*((k*7)%5)/5); m.tube(TR,[(1.62,1.24,-.19),(1.62,1.24,.19)],.10,8); m.tube(TR,[(.56,1.16,-.19),(.56,1.16,.19)],.09,8)
+                else: m.box(TR,x-.17,H+1.05,.4,x+.17,H+1.86,1.7,skip='kt')
     # walled garden behind, with David's empty pedestal and potted lemons
     with m.push(wallframe(P[2],P[3],0)): m.box(PF,0,-1,.0,37,4.2,.0+.01) if False else None
 AT_PT=(-487,-869)

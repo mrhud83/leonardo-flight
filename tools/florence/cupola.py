@@ -8,8 +8,8 @@ def nz(u,s,seed): return vnoise(np.c_[np.ravel(u),np.ravel(s),np.zeros(np.size(u
 def tones(rng,n,cu,cs,seed):
     """tone of every tile: a lottery between kiln colours, pulled together in patches as centuries of mending leave them"""
     patch=nz(cu/2.6,cs/3.4,seed)*.6+nz(cu/.9,cs/1.3,seed+3)*.4; x=np.clip(rng.random(n)*.62+patch*.55-.06,0,1)
-    K=np.array([[.34,.36,.42],[.52,.50,.54],[.74,.68,.66],[.92,.86,.80],[1.08,.98,.88],[1.28,1.10,.92],[1.52,1.30,1.04]]); at=np.array([0,.13,.30,.48,.66,.84,1])
-    return np.stack([np.interp(x,at,K[:,q]) for q in range(3)],1)*rng.uniform(.93,1.07,(n,1))*np.array([.80,.755,.70])
+    K=np.array([[.26,.29,.36],[.42,.43,.50],[.62,.60,.62],[.84,.80,.78],[1.02,.93,.86],[1.26,1.08,.92],[1.60,1.38,1.10]]); at=np.array([0,.15,.34,.52,.70,.87,1])
+    return np.stack([np.interp(x,at,K[:,q]) for q in range(3)],1)*rng.uniform(.93,1.07,(n,1))*np.array([.70,.66,.62])
 def tiles(m,pos,hw,S_,du=.37,dv=.43,seed=0,holes=(),drip=(),edge=.0,lift=.034,shade=None,mat=None,start=0.):
     """pos(u,s) -> points, outward normals on the face; hw(s) half width. holes: (u,s,half size) cut out; drip: (u,s,width,length,strength) rain stains below openings"""
     mat=mat or TILE; rng=np.random.default_rng(seed); nr=int(np.ceil((S_-start)/dv)); U0=[];U1=[];V0=[];CU=[]
@@ -63,8 +63,8 @@ def rib(m,line,w0,w1,L,seed):
     """white marble rib in single blocks: two weathered slabs that meet on the crest, on a body a hand narrower. line(s) -> crest base point, outward n, side e, up the rib t"""
     rng=np.random.default_rng(seed); wd=lambda s:w0+(w1-w0)*s/L; MB='marble_white'; cold=np.array([1.26,1.24,1.24])
     def tint(a,s,k,blk):         # a -1..1 across; grey runs along the rib, black in the crest joint and under the lip
-        r=nz(a*2.6+seed,s/2.8,seed)*.6+nz(a*7.+seed,s/1.1,seed+1)*.4; dark=np.clip((r-.52)*8.,0,1)*.72; dark=np.maximum(dark,np.clip(1-np.abs(a)/.10,0,1)*(.35+.5*nz(a*0,s/1.7,seed+2))); dark=np.maximum(dark,np.clip((nz(a*1.2,s/.5,seed+4)-.62)*4,0,1)*.4)
-        warm=np.clip((nz(a*1.5,s/1.6,seed+5)-.55)*3,0,1); c=blk*(cold*(1-dark)[...,None]+np.array([.34,.355,.35])*dark[...,None]); return np.clip(c*(1-warm[...,None]*np.array([.03,.10,.20]))*k,.05,2)
+        r=nz(a*2.6+seed,s/2.8,seed)*.6+nz(a*7.+seed,s/1.1,seed+1)*.4; dark=np.clip((r-.53)*7.,0,1)*.80; dark=np.maximum(dark,np.clip(1-np.abs(a)/.10,0,1)*(.35+.5*nz(a*0,s/1.7,seed+2))); dark=np.maximum(dark,np.clip((nz(a*1.2,s/.5,seed+4)-.62)*4,0,1)*.4)
+        warm=np.clip((nz(a*1.5,s/1.6,seed+5)-.55)*3,0,1); c=blk*(cold*(1-dark)[...,None]+np.array([.17,.18,.175])*dark[...,None]); return np.clip(c*(1-warm[...,None]*np.array([.03,.10,.20]))*k,.05,2)
     for sg in(-1,1):
         s=-.05; 
         while s<L:
@@ -105,14 +105,16 @@ def main_dome(m,F2,CR,SP,OFF,corner):
         small=[(rng.uniform(-.8,.8)*hwc(s),s) for s in rng.uniform(.18,.95,9)*S1]        # hooks for scaffolds and lost tiles: small dark holes
         door=i in(6,2); hol=H+[(u,s,.16) for u,s in small]+([(0,.55,.75),(0,1.3,.75)] if door else [])
         hw_=lambda s:hwc(min(max(s,0),S1))-.50*(1.05-.45*s/S1)
-        if m.near: bed(m,pos,hw_,S1,sd); tiles(m,pos,hw_,S1,seed=sd,holes=hol,drip=Dp+[(u,s,.16,rng.uniform(.8,2.5),.5) for u,s in small]); [light(m,pos,h[0],h[1],sd+k) for k,h in enumerate(H)]
-        else: bed(m,pos,lambda s:hwc(min(max(s,0),S1)),S1,sd,step=5.)
+        if m.cine: bed(m,pos,hw_,S1,sd); tiles(m,pos,hw_,S1,seed=sd,holes=hol,drip=Dp+[(u,s,.16,rng.uniform(.8,2.5),.5) for u,s in small]); [light(m,pos,h[0],h[1],sd+k) for k,h in enumerate(H)]
+        else:
+            bed(m,pos,lambda s:hwc(min(max(s,0),S1)),S1,sd,step=1.3 if m.near else 5.)
+            if m.near: [light(m,pos,h[0],h[1],sd+k) for k,h in enumerate(H)]
         # the walkway at the foot: a shelf of sloping slabs, black with lichen on top and pale and broken at the edge
         with m.push(RY(th)):
             hf=CR*s8; z0=hwc(0)*c8/s8-.35; z1=F2+.42; x=-hf+.8
             while x<hf-.8:
                 w=rng.uniform(.8,1.7) if m.near else 4.; x2=min(x+w,hf-.8); x2=hf-.8 if hf-.8-x2<.4 else x2; tn=rng.uniform(.85,1.1)
-                ey=rng.normal(0,.035); o=rng.normal(0,.05); rough_block(m,'stone_travertine',x+.008,SP-.42+ey,z0,x2-.008,SP+.10+ey,z1+o,rng,.022,tint=tn*np.array([1.0,1.0,1.02]),skip='k',drop=.20,top=rng.uniform(.20,.36))
+                ey=rng.normal(0,.035); o=rng.normal(0,.05); rough_block(m,'stone_travertine',x+.008,SP-.42+ey,z0,x2-.008,SP+.10+ey,z1+o,rng,.022,tint=tn*np.array([1.0,1.0,1.02]),skip='k',drop=.20,top=rng.uniform(.09,.17))
                 x=x2
             if door:       # the little door from the stair between the shells to the walkway
                 with m.push(T(0,SP+.02,z1-.35)):
@@ -125,6 +127,6 @@ def main_dome(m,F2,CR,SP,OFF,corner):
         rib(m,line,2.0,1.12,S1+.2,50+i)
         rng=np.random.default_rng(60+i)
         with m.push(RY(pi/8+i*pi/4),T(0,SP,CR*.965)):       # two stones under the foot of the rib: a smaller one with a sooty top, a wider one with a lip
-            c=np.array([.92,.93,.97]); rough_block(m,'marble_aged',-1.02,-.1,-1.6,1.02,.95,.86,rng,.02,tint=c*.95,skip='kb',drop=.30,top=.45)
+            c=np.array([.92,.93,.97]); rough_block(m,'marble_aged',-1.02,-.1,-1.6,1.02,.95,.86,rng,.02,tint=c*.95,skip='kb',drop=.30,top=.2)
             rough_block(m,'marble_aged',-1.22,-1.5,-1.6,1.22,-.10,1.14,rng,.02,tint=c*1.02,skip='kb'); rough_block(m,'marble_aged',-1.32,-.27,-1.6,1.32,-.08,1.25,rng,.015,tint=c*.9,skip='k'); rough_block(m,'stone_serena',-1.1,-1.72,-1.6,1.1,-1.5,1.0,rng,.03,tint=.5,skip='k')
     return TOP,rt

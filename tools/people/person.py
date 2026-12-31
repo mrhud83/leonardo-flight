@@ -161,7 +161,7 @@ class Person:
         for f in range(len(X)):
             for _ in range(it): Y = X[f]; Y = Y + (D @ Y - Y) * .6 * w; X[f] = Y + (Y - D @ Y) * .52 * w
         return X
-    def run(s, clip, frames, dur, speed=0., loops=1, warm=60, collide=None, log=True, fps=60, once=False, way=None):
+    def run(s, clip, frames, dur, speed=0., loops=1, warm=60, collide=None, log=True, fps=60, once=False, way=None, axis=2):
         """clip(t) -> pose. Moves everything through the loop once settled; returns matrices and solver points per frame"""
         t0 = time.time(); g = merge([w['g'] for w in s.garments]) if len(s.garments) > 1 else s.garments[0]['g']; s.tie(g); ex = collide; T = TB if ex is None else np.concatenate([TB, ex[1] + 13380]); M0 = s.sk.solve(clip(0.)); 
         import hashlib, pickle; hk = hashlib.md5(b'4'); [hk.update(np.asarray(a).tobytes()) for a in (g.X, g.e, g.el, g.uvp if hasattr(g, 'uvp') else g.el, s.VB, dur, speed, frames, warm, loops, fps)]; [hk.update(np.round(s.sk.solve(clip(k / 7.)), 5).tobytes()) for k in range(7)]; hk.update((b'once2' if way else b'once') if once else b''); [hk.update(np.asarray([w['belt'].sum() if w['belt'] is not None else 0, w['gap'], *w['g'].bc[:3], *w['g'].thick[:2], w['pin'].sum() if w['pin'] is not None else 0, w['pin_gap'], w['rough'], 0 if w['close'] is None else w['close'].sum()]).tobytes()) for w in s.garments]; hk.update(open(HERE + '/core.c', 'rb').read()); cf = CACHE + 'run_' + hk.hexdigest()[:12] + '.npz'
@@ -188,9 +188,9 @@ class Person:
             for k in range(50 * max(1, fps // 60)): step(P0, M0, belt=B(0))
             S = np.array([way(k / N) if way else 0. for k in range(N + 1)]); vS = np.gradient(S) * fps
             for k in range(N + 1):         # seen from the person: the air and the ground come towards it, and the clothes hang back when it starts and fly on when it stops
-                Mk = s.sk.solve(clip(k / N)); Mk[:, 2, 3] -= S[k]; sim.v[:, 2] -= (vS[k] - vS[max(k - 1, 0)]) * (sim.A['w'] > 0); step(pts(Mk), Mk, belt=B(0), wind=(0, 0, -vS[k]), floorv=(0, 0, -vS[k])); rec.append(sim.x.copy())
+                Mk = s.sk.solve(clip(k / N)); Mk[:, axis, 3] -= S[k]; sim.v[:, axis] -= (vS[k] - vS[max(k - 1, 0)]) * (sim.A['w'] > 0); step(pts(Mk), Mk, belt=B(0), wind=(0, 0, -vS[k]) if axis == 2 else (-vS[k], 0, 0), floorv=(0, 0, -vS[k]) if axis == 2 else (-vS[k], 0, 0)); rec.append(sim.x.copy())
             rec = np.stack(rec); ti = np.linspace(0, N, frames); i = np.minimum(np.floor(ti).astype(int), N - 1); f = (ti - i)[:, None, None]; X = rec[i] * (1 - f) + rec[i + 1] * f; tk = np.linspace(0, 1, frames); Ms = np.stack([s.sk.solve(clip(k)) for k in tk])
-            if way is not None: S = np.array([way(k) for k in tk]); Ms[:, :, 2, 3] -= S[:, None]
+            if way is not None: S = np.array([way(k) for k in tk]); Ms[:, :, axis, 3] -= S[:, None]
             if log: print(f'  solver {g.n} points, once, {N} frames, {time.time() - t0:.0f} s', flush=True)
             np.savez(cf, M=Ms, X=X.astype(np.float32)); return dict(M=Ms, X=s.calm(g, X), g=g, dur=dur, speed=speed, frames=frames)
         N = int(round(dur * fps)); rec = []; wd = (0, 0, -speed * .75); fv = (0, 0, -speed)

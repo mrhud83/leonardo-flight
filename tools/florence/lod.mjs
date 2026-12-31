@@ -30,14 +30,14 @@ export function calm(g, names, cell, blend) {
   for (let i = 0; i < n; i++) { const o = i * 10; let id = A[o + 9]; if (blend && fam.includes(id)) { const al = ALBEDO[names[id]]; for (let q = 0; q < 3; q++) A[o + 3 + q] *= al[q] / aw[q]; id = A[o + 9] = white; } const k = key[i] = [id, Math.floor(g.P[i * 3] / cell), Math.floor(g.P[i * 3 + 1] / cell), Math.floor(g.P[i * 3 + 2] / cell), axis(A[o], A[o + 1], A[o + 2])].join(); let s = sum.get(k); if (!s) sum.set(k, s = [0, 0, 0, 0, 0]); for (let q = 0; q < 4; q++) s[q] += A[o + 3 + q] * wt[i]; s[4] += wt[i]; }
   for (let i = 0; i < n; i++) { const s = sum.get(key[i]), o = i * 10; if (s[4] > 0) for (let q = 0; q < 4; q++) A[o + 3 + q] = s[q] / s[4]; } return { ...g, A };
 }
-// fewer triangles: err in metres. Corners may be crossed; faces get their own normal and one surface each afterwards
-export function reduce(g, names, target, err, { weightN = 0.35, prune = err, dye = 7 } = {}) {
+// fewer triangles: err in metres. still: err is a hard limit, so an opening keeps its corners; detail then only goes by whole small parts (prune). Corners may be crossed; faces get their own normal and one surface each afterwards
+export function reduce(g, names, target, err, { weightN = 0.35, prune = err, dye = 7, still = false } = {}) {
   const W = new Float32Array(g.n * 7); for (let i = 0; i < g.n; i++) { const a = i * 10, al = ALBEDO[names[g.A[a + 9]]] || [.3, .3, .3]; W[i * 7] = g.A[a]; W[i * 7 + 1] = g.A[a + 1]; W[i * 7 + 2] = g.A[a + 2]; for (let q = 0; q < 3; q++) W[i * 7 + 3 + q] = Math.sqrt(al[q] * g.A[a + 3 + q] * 2); W[i * 7 + 6] = g.A[a + 6]; }
   // each surface is thinned on its own: the edge between two marbles stays a straight edge, and no triangle can lie across it
   const by = new Map(); for (let t = 0; t < g.I.length; t += 3) { const id = g.A[g.I[t] * 10 + 9]; if (!by.has(id)) by.set(id, []); by.get(id).push(g.I[t], g.I[t + 1], g.I[t + 2]); }
   const w = [weightN * err, weightN * err, weightN * err, err * dye, err * dye, err * dye, err * 0.3], fl = ['ErrorAbsolute', 'Permissive', 'Prune'], scale = S.getScale(g.P, 3); let parts = [...by.values()].map((v) => S.simplifyPrune(Uint32Array.from(v), g.P, 3, prune / scale)).filter((v) => v.length), e = err, I;
   const thin = (v, goal, lim) => { for (let k = 0; k < 4; k++) { const r = S.simplifyWithAttributes(v, g.P, 3, W, 7, w, null, Math.max(3, Math.min(v.length, Math.floor(goal / 3) * 3)), lim, fl)[0]; if (r.length >= Math.min(v.length, 24) || lim < err * 0.5) return r.length ? r : v; lim *= 0.72; } return v; };      // a limit that would wipe a surface out is stepped back
-  for (let k = 0; k < 9; k++) { const sum = parts.reduce((a, v) => a + v.length, 0), f = Math.min(1, target * 3 / sum); const r = parts.map((v) => thin(v, k < 8 ? v.length * f * 0.6 : v.length * f, e)), n = r.reduce((a, v) => a + v.length, 0); parts = r; if (n <= target * 3 * 1.06) break; e *= 1.3; }
+  for (let k = 0; k < 9; k++) { const sum = parts.reduce((a, v) => a + v.length, 0), f = Math.min(1, target * 3 / sum); const r = parts.map((v) => thin(v, k < 8 ? v.length * f * 0.6 : v.length * f, e)), n = r.reduce((a, v) => a + v.length, 0); parts = r; if (still || n <= target * 3 * 1.06) break; e *= 1.3; }
   { const n = parts.reduce((a, v) => a + v.length, 0); I = new Uint32Array(n); let o = 0; for (const v of parts) { I.set(v, o); o += v.length; } }
   return { ...facets(g, I), err: e };
 }
@@ -64,7 +64,6 @@ export function writeSet(file, parts) {      // parts: { key: packed }
   const h = Buffer.from(JSON.stringify(H)), b = Buffer.alloc(8); b.write('NIBL'); b.writeUInt32LE(h.length, 4); fs.writeFileSync(file, Buffer.concat([b, h, ...chunks])); return 8 + h.length + o;
 }
 export function readSet(file) { const b = fs.readFileSync(file), n = b.readUInt32LE(4), H = JSON.parse(b.subarray(8, 8 + n)), out = {}; for (const [k, p] of Object.entries(H.parts)) { const { vo, vl, io, il, ...head } = p; out[k] = { head, vb: new Uint8Array(b.subarray(8 + n + vo, 8 + n + vo + vl)), ib: new Uint8Array(b.subarray(8 + n + io, 8 + n + io + il)) }; } return out; }
-const BIG = { duomo: 100000, santa_croce: 40000, palazzo_signoria: 32000, ponte_vecchio: 32000, costa_san_giorgio: 30000, baptistery: 40000, campanile: 45000, santa_maria_novella: 36000 }, FAR = { duomo: 22000, palazzo_signoria: 9000, santa_croce: 9000, ponte_vecchio: 8000, campanile: 12000, santa_maria_novella: 7000, baptistery: 9000, costa_san_giorgio: 7000 };
 // the lightest person: a gown of five sides, shoulders, a head, and what he carries. Reads as a figure with its shadow from 60 m and more
 function dot(kind, names) {
   const P = [], A = [], I = [], cl = names.indexOf('cloth_awning'), sk = names.indexOf('wall_plaster_rose'), wd = names.indexOf('rope'), S = 4, sit = kind === 'p_sit';
@@ -89,8 +88,10 @@ if (import.meta.url === 'file://' + process.argv[1]) {
   if (!only.length || only.includes('kit')) kit(names); if (names.length !== n0) throw new Error('new surface: add it to surfaces.js: ' + names.slice(n0));
   for (const [name, e] of Object.entries(man)) {
     if (!only.length || only.includes(name)) {
-      const t0 = Date.now(), g = join(readGlb(DIR + e.files.near), names); if (names.length !== n0) throw new Error('new surface: add it to surfaces.js: ' + names.slice(n0)); const M = reduce(calm(g, names, 1.3), names, BIG[name] ?? 18000, 0.07), F = reduce(calm(g, names, 3, true), names, FAR[name] ?? 5000, 0.25, { weightN: 0.2, dye: 0.6 }), by = writeSet(DIR + `mid/${name}.bin`, { mid: pack(M) }); writeSet(CACHE + name + '.bin', { far: pack(F) });
-      console.log(`${name.padEnd(20)} near ${g.I.length / 3}  mid ${M.I.length / 3} (${M.err.toFixed(3)} m, ${(by / 1e3).toFixed(0)} kB)  far ${F.I.length / 3} (${F.err.toFixed(2)} m)  ${((Date.now() - t0) / 1e3).toFixed(1)} s`);
+      const t0 = Date.now(), g = join(readGlb(DIR + e.files.far), names); if (names.length !== n0) throw new Error('new surface: add it to surfaces.js: ' + names.slice(n0));
+      // both levels come from the plain model that make.py draws with square openings and no loose stones; nothing here may pull a corner of a window
+      const M = { ...reduce(calm(g, names, 1.3), names, 1, 0.012, { still: true, prune: .10, dye: 3 }), err: .15 }, F = { ...reduce(calm(g, names, 3, true), names, 1, 0.045, { still: true, prune: .45, weightN: 0.2, dye: 0.6 }), err: .28 }, by = writeSet(DIR + `mid/${name}.bin`, { mid: pack(M) }); writeSet(CACHE + name + '.bin', { far: pack(F) });
+      console.log(`${name.padEnd(20)} plain ${g.I.length / 3}  mid ${M.I.length / 3} (${M.err.toFixed(3)} m, ${(by / 1e3).toFixed(0)} kB)  far ${F.I.length / 3} (${F.err.toFixed(2)} m)  ${((Date.now() - t0) / 1e3).toFixed(1)} s`);
     }
     if (fs.existsSync(CACHE + name + '.bin')) all[name] = readSet(CACHE + name + '.bin').far;
   }

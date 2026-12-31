@@ -287,7 +287,7 @@ vec3 nibShade(Surface s, out float ambientShare){
     amb += far * (s.trans / NIB_PI) * aoc; }
   // sunlit walls and paving opposite throw their warm light into closed-in places: strongest on walls that face away from the sun and on undersides
   vec2 Lh = uKeyDir.xz / max(length(uKeyDir.xz), 1e-3); float opp = nibSat(-dot(s.N.xz, Lh)) * length(uKeyDir.xz) * 0.55 + nibSat(0.35 - 0.65 * s.N.y) * max(uKeyDir.y, 0.0) * 0.5;
-  opp *= 0.4 * (1.0 - known);
+  opp *= mix(0.25, 1.0, smoothstep(0.10, 0.70, uKeyDir.y)) * (1.0 - known);      // strengths measured from the baked light in streets: 7 % of the sun at noon, 1 to 2 % when it is low
 #ifdef NIB_MACHINE
   opp *= 0.15;                                                                                       // up in the air no wall stands opposite; the light from below is in the sky's own map
 #endif
