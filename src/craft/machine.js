@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import * as RIG from './rig.js';
 import { V, clamp, mix, smooth, noise } from './geo.js';
-import { buildSolids, clothGeometry, BONE, ROPE, POLES, REST_LIMB, solveLimb, upright, drivePath, rowOfV } from './parts.js';
+import { buildSolids, clothGeometry, BONE, ROPE, POLES, REST_LIMB, bendWood, solveLimb, upright, drivePath, rowOfV } from './parts.js';
 import * as SH from './shader.js';
 import { loadTextures } from './textures.js';
 import { loadPilot } from './pilot.js';
@@ -27,24 +27,30 @@ export const REFERENCE_POSE = { wing: { R: { flapAngle: 0, sweep: -RIG.REF_SWEEP
 export function createMachine({ engine, quality = 'high', textures = null } = {}) {
   const group = new THREE.Group(), data = new Float32Array(W * ROW.count * 4), tex = new THREE.DataTexture(data, W, ROW.count, THREE.RGBAFormat, THREE.FloatType); group.name = 'nibbio';
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-  const blank = { value: null }, U = { uCraft: { value: tex }, uTexA: { value: null }, uTexN: { value: null }, uCloA: { value: null }, uCloN: { value: null }, uCraftK: { value: new THREE.Vector4(1, 1.4, quality === 'cine' ? .55 : .8, .60) } };
-  const cine = quality === 'cine', defs = cine ? { CRAFT_CINE: 1 } : quality === 'low' ? {} : { CRAFT_LOBES: 1 };
-  const solid = (thin, surface = SH.SOLID_SURFACE) => engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.FrontSide }), { surface, fragmentPars: SH.SOLID_FRAG_PARS, vertexPars: SH.SOLID_VERT_PARS, vertexNormal: SH.SOLID_VERT_NORMAL, vertex: SH.SOLID_VERT, uniforms: U, defines: defs, machine: true, ...(thin ? { thin } : {}) });
-  const cloth = engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), { surface: SH.CLOTH_SURFACE, fragmentPars: SH.CLOTH_FRAG_PARS, vertexPars: SH.CLOTH_VERT_PARS, vertexNormal: SH.CLOTH_VERT_NORMAL, vertex: SH.CLOTH_VERT, uniforms: U, defines: {}, machine: true, trans: [.5, .38, .19] });
+  const blank = { value: null }, U = { uCraft: { value: tex }, uTexA: { value: null }, uTexN: { value: null }, uCloA: { value: null }, uCloN: { value: null }, uCloH: { value: null }, uCraftK: { value: new THREE.Vector4(1, 1.4, quality === 'cine' ? .55 : .8, .60) } };
+  const cine = quality === 'cine', defs = cine ? { CRAFT_CINE: 1, CRAFT_NEAR: 1 } : quality === 'low' ? {} : quality === 'medium' ? { CRAFT_LOBES: 1 } : { CRAFT_LOBES: 1, CRAFT_NEAR: 1 };      // NEAR: a second, finer look at the photographs, for views at arm's length
+  const solid = (thin, surface = SH.SOLID_SURFACE, more = {}) => engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.FrontSide }), { surface, fragmentPars: SH.SOLID_FRAG_PARS, vertexPars: SH.SOLID_VERT_PARS, vertexNormal: SH.SOLID_VERT_NORMAL, vertex: SH.SOLID_VERT, uniforms: U, defines: { ...defs, ...more }, machine: true, ...(thin ? { thin } : {}) });
+  const cloth = engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), { surface: SH.CLOTH_SURFACE, fragmentPars: SH.CLOTH_FRAG_PARS, vertexPars: SH.CLOTH_VERT_PARS, vertexNormal: SH.CLOTH_VERT_NORMAL, vertex: SH.CLOTH_VERT, uniforms: U, defines: cine ? { CRAFT_CINE: 1 } : {}, machine: true, trans: [.5, .38, .19] });
   const meshes = [], add = (g, m, name) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; meshes.push(o); group.add(o); return o; }, stats = { triangles: 0, tags: {} };
   { const b = buildSolids(quality), g = b.finish(THREE), r = g.clone(); stats.triangles = b.ni / 3; stats.tags = b.count; const idx = g.index.array; r.setIndex(new THREE.BufferAttribute(idx.slice(b.solidEnd), 1)); g.setIndex(new THREE.BufferAttribute(idx.slice(0, b.solidEnd), 1)); for (const k in g.attributes) r.setAttribute(k, g.attributes[k]); r.boundingSphere = g.boundingSphere; r.boundingBox = g.boundingBox; add(g, solid(0), 'nibbio-solids'); add(r, solid(.0030), 'nibbio-ropes'); }
   for (const k of [0, 1, 2]) { const g = clothGeometry(THREE, k, DIV[quality] ?? 5); stats.triangles += g.index.count / 3; add(g, cloth, ['cloth-R', 'cloth-L', 'cloth-T'][k]); }
 
-  const figure = loadPilot(THREE, quality, textures ? textures + 'pilot/' : undefined).then(g => { add(g, solid(0, SH.PILOT_SURFACE), 'nibbio-pilot'); stats.triangles += g.index.count / 3; stats.tags.figure = g.index.count / 3; }).catch(e => console.warn('machine: flying without the pilot,', e.message));
+  const figure = loadPilot(THREE, quality, textures ? textures + 'pilot/' : undefined).then(g => { add(g, solid(0, SH.PILOT_SURFACE, { CRAFT_FIGURE: 1 }), 'nibbio-pilot'); stats.triangles += g.index.count / 3; stats.tags.figure = g.index.count / 3; }).catch(e => console.warn('machine: flying without the pilot,', e.message));
 
   /* ---- state texture */
   const put = (x, y, a, b, c, d) => { const i = (y * W + x) * 4; data[i] = a; data[i + 1] = b; data[i + 2] = c; data[i + 3] = d; }, bone = (id, m) => { const x = (id % 10) * 3, y = ROW.bone + Math.floor(id / 10); for (let r = 0; r < 3; r++) put(x + r, y, m[r * 4], m[r * 4 + 1], m[r * 4 + 2], m[r * 4 + 3]); };
   const { nu, nv, ribCols } = CLOTH_WING, rest = { R: RIG.wingClothRest(1), L: RIG.wingClothRest(-1), T: RIG.tailClothRest() }, tmp = [0, 0, 0], NTu = RIG.CLOTH_TAIL.nu, NTv = RIG.CLOTH_TAIL.nv, frac = Array.from({ length: nu }, (_, c) => { let i = 0; while (i < ribCols.length - 2 && c > ribCols[i + 1]) i++; return Math.sin(Math.PI * (c - ribCols[i]) / (ribCols[i + 1] - ribCols[i])); });
-  const sheet = (row0, arr, n, m) => { for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) { const i = (r * n + c) * 3; put(c, row0 + r, arr[i], arr[i + 1], arr[i + 2], 1); } };
+  const tmp2 = [0, 0, 0], tmp3 = [0, 0, 0]; const sheet = (row0, arr, n, m) => { for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) { const i = (r * n + c) * 3; put(c, row0 + r, arr[i], arr[i + 1], arr[i + 2], 1); } };
   const own = { R: new Float32Array(nu * nv * 3), L: new Float32Array(nu * nv * 3), T: new Float32Array(NTu * NTv * 3) };
   function restCloth(k, D, s, load) {                                              // used when no simulated cloth is handed over: frame motion plus a billow between the ribs
-    const a = rest[k], o = own[k]; for (let r = 0; r < nv; r++) for (let c = 0; c < nu; c++) { const i = (r * nu + c) * 3, f = r / (nv - 1), b = frac[c] * Math.sin(Math.PI * Math.min(1, f * .93)) * (.052 * load - .004); tmp[0] = a[i]; tmp[1] = a[i + 1] + b; tmp[2] = a[i + 2]; deformWing(tmp, D, s, tmp); o[i] = tmp[0]; o[i + 1] = tmp[1]; o[i + 2] = tmp[2]; } return o;
+    const a = rest[k], o = own[k]; for (let r = 0; r < nv; r++) for (let c = 0; c < nu; c++) { const i = (r * nu + c) * 3, f = r / (nv - 1), b = frac[c] * Math.sin(Math.PI * Math.min(1, f * .93)) * (.016 * load - .002); tmp[0] = a[i]; tmp[1] = a[i + 1] + b; tmp[2] = a[i + 2]; deformWing(tmp, D, s, tmp); o[i] = tmp[0]; o[i + 1] = tmp[1]; o[i + 2] = tmp[2]; crook(k, i, D, s, o); } return o;
   }
+  // the laced sheet stays nearly flat between two ribs, as in the renders: small ripples pass, a deep belly is held back (soft limit on the distance from the taut sheet)
+  const bayOf = Array.from({ length: nu }, (_, c) => { let i = 0; while (i < ribCols.length - 2 && c > ribCols[i + 1]) i++; const p = (nv - 1) * nu * 3, a = p + ribCols[i] * 3, b = p + ribCols[i + 1] * 3; return Math.hypot(rest.R[a] - rest.R[b], rest.R[a + 1] - rest.R[b + 1], rest.R[a + 2] - rest.R[b + 2]); }), held = { R: new Float32Array(nu * nv * 3), L: new Float32Array(nu * nv * 3), T: new Float32Array(NTu * NTv * 3) };
+  const limit = (o, i, x, M) => { const X = x[i] - tmp[0], Y = x[i + 1] - tmp[1], Z = x[i + 2] - tmp[2], l = Math.hypot(X, Y, Z), k = l > 1e-6 ? M * Math.tanh(l / M) / l : 1; o[i] = tmp[0] + X * k; o[i + 1] = tmp[1] + Y * k; o[i + 2] = tmp[2] + Z * k; };
+  function taut(k, D, s, x) { const a = rest[k], o = held[k]; for (let r = 0; r < nv; r++) for (let c = 0; c < nu; c++) { const i = (r * nu + c) * 3, e = r / (nv - 1); tmp[0] = a[i]; tmp[1] = a[i + 1]; tmp[2] = a[i + 2]; deformWing(tmp, D, s, tmp); limit(o, i, x, bayOf[c] * (.050 - .026 * e)); crook(k, i, D, s, o); } return o; }
+  // the slow bends of the wood, carried over to the cloth that is laced to it
+  function crook(k, i, D, s, o) { const a = rest[k]; tmp2[0] = a[i]; tmp2[1] = a[i + 1]; tmp2[2] = a[i + 2]; bendWood(tmp2, false, s < 0 ? 1 : 0, tmp3); deformWing(tmp2, D, s, tmp2); deformWing(tmp3, D, s, tmp3); for (let q = 0; q < 3; q++) o[i + q] += tmp3[q] - tmp2[q]; }
   const cell = (row0, c, r) => { const i = ((row0 + r) * W + c) * 4; return [data[i], data[i + 1], data[i + 2]]; };
   const ribPoint = (row0, col, row, down, s) => { const a = cell(row0, col, nv - 1), b = cell(row0, col, nv - 2), Sv = V.sub(a, b), c0 = cell(row0, Math.max(col - 1, 0), nv - 1), c1 = cell(row0, Math.min(col + 1, nu - 1), nv - 1), N = V.mul(V.norm(V.cross(Sv, V.sub(c1, c0))), s); return V.mad(V.mad(a, Sv, row - nv + 1), N, -down); };
 
@@ -59,11 +65,12 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
     last = st; const p = st.pilot || {}, w = st.wing, t = st.time || 0, load = st.load ?? 1, D = { R: prepareWing(w.R), L: prepareWing(w.L) }, tail = st.tail || {};
     if (st.pos) group.position.copy(st.pos); if (st.quat) group.quaternion.copy(st.quat);
     put(0, ROW.misc, D.R.flap, D.R.sweep, D.L.flap, D.L.sweep); put(1, ROW.misc, tail.pitch || 0, tail.yaw || 0, 0, 0); dn.set(0, -1, 0).applyQuaternion(qi.copy(group.quaternion).invert()); put(2, ROW.misc, dn.x, dn.y, dn.z, 0);
+    { const V = st.airspeed || 0, k = clamp(V / 15, 0, 1.25), be = st.beta || 0, al = st.alpha || 0, gu = clamp(st.gust || 0, 0, 1); put(3, ROW.misc, -V * Math.sin(be), V * Math.sin(al), V * Math.cos(be) * Math.cos(al), t % 100); put(4, ROW.misc, k, gu, clamp(st.stall || 0, 0, 1), 0); }          // the air on loose ends, see AIR in shader.js
     for (const [k, r] of [['R', ROW.stR], ['L', ROW.stL]]) for (let i = 0; i < 9; i++) put(i, r, D[k].bend[i], D[k].db[i], D[k].twist[i], D[k].dt[i]);
     // cloth
     const c = st.cloth, get = (k, n) => { const o = c && c[n] && (c[n].positions || c[n]); return o && o.length ? o : null; };
-    sheet(ROW.R, get('R', 'R') || restCloth('R', D.R, 1, load), nu, nv); sheet(ROW.L, get('L', 'L') || restCloth('L', D.L, -1, load), nu, nv);
-    let ct = get('T', 'tail'); if (!ct) { ct = own.T; const a = rest.T; for (let i = 0; i < ct.length; i += 3) { deformTail([a[i], a[i + 1], a[i + 2]], tail, tmp); ct[i] = tmp[0]; ct[i + 1] = tmp[1]; ct[i + 2] = tmp[2]; } } sheet(ROW.T, ct, NTu, NTv);
+    const cr = get('R', 'R'), cl = get('L', 'L'); sheet(ROW.R, cr ? taut('R', D.R, 1, cr) : restCloth('R', D.R, 1, load), nu, nv); sheet(ROW.L, cl ? taut('L', D.L, -1, cl) : restCloth('L', D.L, -1, load), nu, nv);
+    let ct = get('T', 'tail'); if (ct) { const a = rest.T, x = ct; ct = held.T; for (let i = 0; i < ct.length; i += 3) { const e = [a[i], a[i + 1], a[i + 2]], g = bendWood(e, true, 0); deformTail(e, tail, tmp); limit(ct, i, x, .010); deformTail(g, tail, tmp3); for (let q = 0; q < 3; q++) ct[i + q] += tmp3[q] - tmp[q]; } } else { ct = own.T; const a = rest.T; for (let i = 0; i < ct.length; i += 3) { deformTail(bendWood([a[i], a[i + 1], a[i + 2]], true, 0), tail, tmp); ct[i] = tmp[0]; ct[i + 1] = tmp[1]; ct[i + 2] = tmp[2]; } } sheet(ROW.T, ct, NTu, NTv);
     // pilot: the spine follows the weight shift, head stays level and looks round
     const lat = clamp(p.lateral || 0, -1, 1), fo = clamp(p.fore || 0, -1, 1), sx = lat * PILOT.shift.lateral, sz = -fo * PILOT.shift.fore, br = Math.sin((st.strokePhase || 0) * TAU), breathe = .0016 * br;
     const Pv = [sx * .55, .002 * Math.abs(lat), sz * .55], Ch = [sx * .92, breathe - .004 * Math.abs(lat) - .006 * fo, sz], yawC = -(Ch[0] - Pv[0]) / .295 * -1, mPel = about(rotYXZ(yawC * .35, 0, -lat * .10), J.pelvis, V.add(J.pelvis, Pv)), mChe = about(rotYXZ(yawC * .15, -.025 * fo + .008 * br, -lat * .13), J.chest, V.add(J.chest, Ch));
@@ -87,7 +94,7 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
       place(ROPE.butt[k], tie, q0.upperArc[0], .003 + .02 * (1 - ten), 0); const end = q0.lowerArc[q0.lowerArc.length - 1], hang = [q0.x, FRAME.hangers.topY + .082 - rise * .8, FRAME.hangers.z]; place(ROPE.hang[k], end, hang, .002, 0);
       for (const [id, c0, a] of [[BONE.wheel[k], [s * Wh.x, Wh.upper.y, Wh.upper.z], -rise / Wh.upper.radius], [BONE.lower[k], [s * Wh.x, Wh.lower.y, Wh.lower.z], rise / Wh.lower.radius]]) bone(id, about(rotYXZ(0, a, 0), c0, c0)); bone(BONE.roller[k], about(I3, [0, 0, 0], [0, -rise * .8, 0]));
       // guide cords
-      const row0 = k ? ROW.L : ROW.R; for (let i = 0; i < CORDS.length; i++) { const P = peg[i], A = deformWing([P[0] * s, P[1] - .046, P[2]], Dk, s, []), B = ribPoint(row0, ribCols[i], ribRow, .019, s); place(ROPE.cord[k][i], A, B, .006 + .03 * (1 - ten), .003 * noise(t * 2.1 + i * 3.3, k * 7) * (st.demo || st.airspeed > 2 ? 1 : 0)); }
+      const row0 = k ? ROW.L : ROW.R; for (let i = 0; i < CORDS.length; i++) { const P = peg[i], A = deformWing(bendWood([P[0] * s, P[1] - .046, P[2]], false, k), Dk, s, []), B = ribPoint(row0, ribCols[i], ribRow, .019, s); place(ROPE.cord[k][i], A, B, .006 + .03 * (1 - ten), .003 * noise(t * 2.1 + i * 3.3, k * 7) * (st.demo || st.airspeed > 2 ? 1 : 0)); }
     }
     tex.needsUpdate = true;
   }

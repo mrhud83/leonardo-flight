@@ -4,6 +4,8 @@
 // Film recording (quality `cine`): accumBegin(); { render(dt); accumAdd(); } x n; await accumRead(). Averaging is done in linear light before the film curve.
 import * as THREE from 'three';
 import { createSky } from './sky.js';
+import { createBounce } from './bounce.js';
+import { createLight, LIGHT_UNIFORMS } from './light.js';
 import { createClouds } from './clouds.js';
 import { createShadows, SHADOW_LAYER } from './shadows.js';
 import { patchMaterial, litShader, refreshMaterials, motionMaterialFor } from './material.js';
@@ -12,10 +14,10 @@ import * as G from './post.js';
 
 export const QUALITY = {
   low:    { mp: 1.3, dpr: 1.5, scale: 1.0, min: 0.6, msaa: 4, taa: false, ao: false, taps: 4, pcss: false, dof: 0, blur: 6, wide: 1.0, mips: 5, dyn: true },
-  medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.55, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 0, blur: 8, wide: 1.05, mips: 6, dyn: true },
-  high:   { mp: 5.6, dpr: 2, scale: 1.0, min: 0.8, msaa: 2, taa: true, ao: true, taps: 7, pcss: true, dof: 16, blur: 12, wide: 1.2, mips: 6, dyn: true },
-  ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.8, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 28, blur: 16, wide: 1.35, mips: 7, dyn: true },
-  cine:   { mp: 40, dpr: 2, scale: 1.0, min: 1, msaa: 4, taa: true, ao: true, taps: 16, pcss: true, dof: 48, blur: 12, wide: 1.7, mips: 8, dyn: false },
+  medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.6, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 8, nearOnly: true, blur: 8, wide: 1.05, mips: 6, dyn: true },
+  high:   { mp: 5.6, dpr: 2, scale: 1.0, min: 0.6, msaa: 2, taa: true, ao: true, taps: 7, pcss: true, dof: 16, blur: 12, wide: 1.2, mips: 6, dyn: true },
+  ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.6, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 28, blur: 16, wide: 1.35, mips: 7, dyn: true },
+  cine:   { mp: 40, dpr: 2, scale: 1.0, min: 1, msaa: 4, taa: true, ao: true, taps: 16, pcss: true, dof: 48, blur: 16, wide: 1.7, mips: 8, dyn: false, film: true, bounce: 24, gi: 160 },
 };
 const FAR = 60000, V2 = THREE.Vector2, V3 = THREE.Vector3, V4 = THREE.Vector4, M4 = THREE.Matrix4;
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -31,11 +33,11 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   const gl = renderer.getContext(), reversed = !!renderer.capabilities.reversedDepthBuffer; renderer.autoClear = false; renderer.info.autoReset = false; renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.NoToneMapping; renderer.debug.checkShaderErrors = true;
   const floatLinear = !!gl.getExtension('OES_texture_float_linear'), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, FAR); camera.rotation.order = 'YXZ'; if (reversed) camera._reversedDepth = true; scene.add(camera);
-  const shared = { uFrameJit: u(new V4()), uPixelTan: u(0.001) }, uniforms = { shared, defines: {}, materials: new Set() };
+  const shared = { uFrameJit: u(new V4()), uPixelTan: u(0.001), ...LIGHT_UNIFORMS() }, uniforms = { shared, defines: {}, materials: new Set() };
   let seenSky = -1, seenNom = 1;
   const E = { renderer, scene, camera, sky: null, quality, time: 0, frame: 0, jitter: true, lens: 'chase', vibration: new V2(), vibrationHz: 0, fade: 1, uniforms: shared, defines: uniforms.defines, exposure: { ev: 0 }, machine: null, shutter: 0.5, dynamic: true };
   E.stats = { gpuMs: null, cpuMs: 0, frameMs: 0, scale: 1, calls: 0, triangles: 0, shadowCalls: 0, width: 0, height: 0, bufferWidth: 0, bufferHeight: 0, passes: {}, timer: !!timer };
-  let q, shadows, clouds, own = null, film = null, outW = 0, outH = 0, cssW = 0, cssH = 0, bufW = 0, bufH = 0, scale = 1, T = {}, hist = 0, keep = false, seq = 0, accum = null, resW = 0, resH = 0;
+  let q, shadows, clouds, own = null, film = null, outW = 0, outH = 0, cssW = 0, cssH = 0, bufW = 0, bufH = 0, scale = 1, T = {}, hist = 0, keep = false, seq = 0, accum = null, gi = null, light = null, seen = false, subStep = 0, resW = 0, resH = 0;
 
   // ---- lens: half extents on the lens plane; bend 0.25 = stereographic wide lens
   const lensO = new V4(1, 1, 0, 0), lensB = new V2(1, 1); let near = 0.1, wide = false, focal = 40;
@@ -56,23 +58,26 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   // ---- uniforms of the passes
   const P = {
     uDepth: u(null), uDepthP: u(new V4(near, FAR, reversed ? 1 : 2, 0)), uLensO: u(lensO), uLensB: u(lensB), uCur: u(null), uCurSize: u(new V4()), uOutSize: u(new V4()), uJit: u(new V2()), uEx: u(0.1), uAO: u(null), uAOk: u(0), uSharpK: u(3.2),
-    uHist: u(null), uReproj: u(new M4()), uReprojM: u(new M4()), uKeep: u(0), uFrameJit: shared.uFrameJit, uDof: u(new V4(10, 0, 1, 12)), uBlur: u(new V2(0, 40)), uMotion: u(null), uTile: u(null), uVel: u(null), uTex: u(null), uTexel: u(new V2()), uFirst: u(0), uPrev: u(null), uMix: u(new V4(0.5, 1, 1, 0)), uRad: u(1.6),
+    uHist: u(null), uReproj: u(new M4()), uReprojM: u(new M4()), uKeep: u(0), uFrameJit: shared.uFrameJit, uDof: u(new V4(10, 0, 1, 12)), uBlur: u(new V2(0, 40)), uMotion: u(null), uTile: u(null), uVel: u(null), uBounce: u(null), uHalo: u(0), uHaloTex: u(null), uCamWorld: u(new M4()), uTex: u(null), uTexel: u(new V2()), uFirst: u(0), uPrev: u(null), uMix: u(new V4(0.5, 1, 1, 0)), uRad: u(1.6),
     uPrevE: u(null), uExpo: u(null), uMeter: u(new V4(1, 0, 0, 0)), uRate: u(new V2(1, 1)), uBloom: u(null), uFilm: u(new V4(0.03, 0.02, 0.25, 1)), uGrade: u(new V4(1.50, 1.12, 0.41, 1.02)), uWB: u(new V3(1, 1, 1)), uManual: u(new V4()), uSeed: u(0), uSharp: u(0.25), uShadeTint: u(new V3(0.985, 1.0, 1.02)), uFade: u(1), uShake: u(new V4()),
     uSum: u(null), uK: u(new V2(1, 0)),
   };
   E.post = P;
-  const mAO = makePass('ao', G.aoFrag, P), mAOb = makePass('ao-blur', G.aoBlurFrag, P), mDown = makePass('bloom-down', G.bloomDownFrag, P), mUp = makePass('bloom-up', G.bloomUpFrag, P), mMeter = makePass('meter', G.meterFrag, P), mFinal = makePass('film', G.finalFrag, P), mAdd = makePass('accumulate', G.addFrag, P);
-  const mTaa = makePass('resolve-history', G.resolveFrag, P, { HISTORY: 1 }), mRes = makePass('resolve', G.resolveFrag, P); const mVel = makePass('shutter-speed', G.velFrag, P), mVelT = makePass('shutter-tiles', G.velTileFrag, P), mVelN = makePass('shutter-near', G.velNearFrag, P); let mLens = null, mShut = null;
+  let mAO = null, mBounce = null; const mAOb = makePass('ao-blur', G.aoBlurFrag, P), mDown = makePass('bloom-down', G.bloomDownFrag, P), mUp = makePass('bloom-up', G.bloomUpFrag, P), mMeter = makePass('meter', G.meterFrag, P), mFinal = makePass('film', G.finalFrag, P), mAdd = makePass('accumulate', G.addFrag, P);
+  const mTaa = makePass('resolve-history', G.resolveFrag, P, { HISTORY: 1 }), mRes = makePass('resolve', G.resolveFrag, P), mResB = makePass('resolve-film', G.resolveFrag, P, { BOUNCED: 1 }); const mVel = makePass('shutter-speed', G.velFrag, P), mVelT = makePass('shutter-tiles', G.velTileFrag, P), mVelN = makePass('shutter-near', G.velNearFrag, P); let mLens = null, mShut = null;
   // ---- the sky as part of the scene, so its edges against roofs are as clean as any other edge
   const skyU = { uClouds: u(null), uRes: u(new V2()), uFarZ: u(reversed ? 0 : 1), uInvP: u(new M4()), uSpread: u(0.001), uFrameJit: shared.uFrameJit };
   const skyGeo = new THREE.BufferGeometry(); skyGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const skyMesh = new THREE.Mesh(skyGeo, null); skyMesh.name = 'sky'; skyMesh.frustumCulled = false; skyMesh.renderOrder = 1e6; skyMesh.raycast = () => {}; scene.add(skyMesh);
 
+  // baked light of a city: dir holds near.json and its files (tools/light). Follows the time of day; await lightReady() before filming
+  E.loadLight = async (dir) => { const l = light ?? (light = createLight({ renderer, uniforms: shared, onReady: () => { if (!uniforms.defines.NIB_BAKE) defs(); keep = false; } })); try { l.setTime(E.sky.time); await l.open(dir); } catch (e) { console.warn('no baked light', e.message); light = null; } E.light = light; return light; };
+  E.lightReady = async () => { if (light) { light.setTime(E.sky.time); await light.wait(); } };
   E.setSky = (s) => {
     if (s === E.sky && shadows) return s;                         // createSky({engine}) has already done it
     if (E.sky && E.sky !== s) E.sky.dispose(); if (own !== s) own = null; E.sky = s; if (shadows) shadows.dispose(); if (clouds) clouds.dispose();
     const link = (o) => { for (const k in o) { if (shared[k]) { shared[k].value = o[k].value; o[k] = shared[k]; } else shared[k] = o[k]; } };       // keep the {value} objects materials already hold
-    link(s.uniforms); shadows = createShadows({ renderer, quality: E.quality, reversed, sky: s }); link(shadows.uniforms); clouds = createClouds({ renderer, sky: s, quality: E.quality, shared }); link(clouds.uniforms); E.shadows = shadows; E.clouds = clouds; s.invalidate();
+    s.setFine?.(!!q?.film); link(s.uniforms); shadows = createShadows({ renderer, quality: E.quality, reversed, sky: s }); link(shadows.uniforms); clouds = createClouds({ renderer, sky: s, quality: E.quality, shared }); link(clouds.uniforms); E.shadows = shadows; E.clouds = clouds; s.invalidate();
     if (skyMesh.material) skyMesh.material.dispose();
     skyMesh.material = new THREE.ShaderMaterial({ vertexShader: G.skyVert, fragmentShader: G.skyFrag, uniforms: Object.assign({}, s.pictureUniforms, s.uniforms, skyU), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, toneMapped: false, fog: false }); keep = false; return s;
   };
@@ -82,18 +87,20 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   E.litShader = (params) => litShader(params, uniforms);
   E.addShadowCaster = (o) => shadows.add(o); E.SHADOW_LAYER = SHADOW_LAYER;
   E.setMachine = (o) => { E.machine = o; };
+  // other things with a movement of their own (birds). Their meshes stand in the space of the object given here (no places of their own below it); their materials are patched with machine: true. A pose held in a float DataTexture is kept from frame to frame like the machine's
+  const movers = new Map(); E.addMover = (o) => { if (o && !movers.has(o)) movers.set(o, new M4().copy(o.matrixWorld)); return o; }; E.removeMover = (o) => { movers.delete(o); };
 
   // ---- sizes and quality
   function alloc() {
     if (!outW) return; applyLens(); const k = q.scale * scale * (wide ? q.wide : 1), w = Math.max(16, Math.round(outW * k)), h = Math.max(16, Math.round(outH * k)); if (T.hdr && w === bufW && h === bufH && resW === outW && resH === outH && T.q === q) return;
-    if (T.hdr) { T.hdr.depthTexture.dispose(); T.hdr.dispose(); T.ao?.dispose(); T.aoB?.dispose(); T.mot?.dispose(); T.mot = null; } bufW = w; bufH = h;
+    if (T.hdr) { T.hdr.depthTexture.dispose(); T.hdr.dispose(); T.ao?.dispose(); T.aoB?.dispose(); T.gi?.dispose(); T.gi = null; T.mot?.dispose(); T.mot = null; } bufW = w; bufH = h;
     const dt = new THREE.DepthTexture(w, h, THREE.FloatType); dt.minFilter = dt.magFilter = THREE.NearestFilter;
     T.hdr = makeRT(w, h, { depthBuffer: true, depthTexture: dt, samples: q.msaa, name: 'hdr', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    if (q.ao) { const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGFormat }; T.ao = makeRT(w >> 1, h >> 1, o); T.aoB = makeRT(w >> 1, h >> 1, o); } else T.ao = T.aoB = null;
+    if (q.ao) { const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGFormat }; const d = q.film ? 0 : 1; T.ao = makeRT(w >> d, h >> d, o); T.aoB = makeRT(w >> d, h >> d, o); } else T.ao = T.aoB = null; if (q.bounce) T.gi = makeRT(w, h);
     P.uDepth.value = dt; P.uCur.value = T.hdr.texture; P.uCurSize.value.set(w, h, 1 / w, 1 / h); P.uAO.value = T.aoB ? T.aoB.texture : null;
     if (resW !== outW || resH !== outH || T.q !== q) {
       T.h?.forEach((t) => t.dispose()); T.lens?.dispose(); T.mb?.dispose(); T.vel?.dispose(); T.vt?.dispose(); T.vn?.dispose(); T.bloom?.forEach((t) => t.dispose()); T.up?.forEach((t) => t.dispose()); dropAccum(); resW = outW; resH = outH; keep = false;
-      T.h = (q.taa ? [0, 1] : [0]).map(() => makeRT(outW, outH, { name: 'history' })); T.lens = q.dof ? makeRT(outW, outH) : null; T.mb = T.vel = T.vt = T.vn = null; if (q.blur && q.dyn) { const o = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, tw = Math.ceil(outW / 32), th = Math.ceil(outH / 32); T.mb = makeRT(outW, outH); T.vel = makeRT(outW >> 1, outH >> 1, o); T.vt = makeRT(tw, th, o); T.vn = makeRT(tw, th, o); } hist = 0;
+      T.h = (q.taa ? [0, 1] : [0]).map(() => makeRT(outW, outH, { name: 'history' })); T.lens = q.dof ? makeRT(outW, outH) : null; T.mb = T.vel = T.vt = T.vn = null; if (q.blur) { const o = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, tw = Math.ceil(outW / 32), th = Math.ceil(outH / 32); T.mb = makeRT(outW, outH); T.vel = makeRT(outW >> 1, outH >> 1, o); T.vt = makeRT(tw, th, o); T.vn = makeRT(tw, th, o); } hist = 0;
       T.bloom = []; T.up = []; let bw = outW, bh = outH; for (let i = 0; i < q.mips; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); T.bloom.push(makeRT(bw, bh)); if (i < q.mips - 1) T.up.push(makeRT(bw, bh)); }
       P.uOutSize.value.set(outW, outH, 1 / outW, 1 / outH);
     }
@@ -103,15 +110,16 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   E.setSize = (w, h, dpr = 1) => { cssW = w; cssH = h; E.fixedSize = true; size(Math.round(w * dpr), Math.round(h * dpr)); };
   function size(w, h) { w = Math.max(16, w); h = Math.max(16, h); if (w === outW && h === outH) return; outW = w; outH = h; renderer.setPixelRatio(1); renderer.setSize(w, h, false); alloc(); }
   E.resize = () => { E.fixedSize = false; cssW = canvas.clientWidth || innerWidth; cssH = canvas.clientHeight || innerHeight; const d = Math.min(devicePixelRatio || 1, q.dpr, Math.sqrt(q.mp * 1e6 / (cssW * cssH))); size(Math.round(cssW * d), Math.round(cssH * d)); };
+  function grids() { if (gi) { gi.dispose(); gi = null; } if (q.gi) { gi = createBounce({ renderer, reversed, shared, getSky: () => E.sky, rays: q.gi }); Object.assign(shared, gi.uniforms); } E.bounce = gi; }
   function defs() {
     for (const k in uniforms.defines) delete uniforms.defines[k];
-    Object.assign(uniforms.defines, { NIB_CASCADES: shadows.cascades, NIB_TAPS: q.taps }, q.pcss ? { NIB_PCSS: 1 } : {}, q.taa ? {} : { NIB_STILL: 1 }, q.fewTaps === false ? { NIB_FULLTAPS: 1 } : {}); refreshMaterials(uniforms);
+    Object.assign(uniforms.defines, { NIB_CASCADES: shadows.cascades, NIB_TAPS: q.taps }, q.pcss ? { NIB_PCSS: 1 } : {}, q.taa ? {} : { NIB_STILL: 1 }, q.fewTaps === false ? { NIB_FULLTAPS: 1 } : {}, q.film ? { NIB_FILM: 1 } : {}, light?.active ? { NIB_BAKE: 1 } : gi ? { NIB_GI: 1 } : {}); refreshMaterials(uniforms);
   }
-  function passes() { [mLens, mShut].forEach((m) => m?.dispose()); mLens = mShut = null; if (q.dof) mLens = makePass('lens-dof', G.lensFrag, P, { DOF: q.dof }); if (q.blur) mShut = makePass('shutter', G.shutterFrag, P, { BLUR: q.blur }); }
+  function passes() { [mLens, mShut, mAO, mBounce].forEach((m) => m?.dispose()); mLens = mShut = mAO = mBounce = null; mAO = makePass('ao', G.aoFrag, P, { AO_N: q.film ? 24 : 12 }); if (q.bounce) mBounce = makePass('bounce', G.bounceFrag, { ...P, uSH: shared.uSH, uKeyDir: shared.uKeyDir }, { BOUNCE: q.bounce }); if (q.dof) mLens = makePass('lens-dof', G.lensFrag, P, { DOF: q.dof }); if (q.blur) mShut = makePass('shutter', G.shutterFrag, P, { BLUR: q.blur }); }
   E.setQuality = (id) => {
     if (!QUALITY[id]) return; q = { ...QUALITY[id] }; E.quality = id; scale = 1;
-    if (shadows) { shadows.setQuality(id); clouds.setQuality(id); clouds.tune(true); } else E.setSky(sky || (own = createSky()));
-    defs(); passes(); keep = false; if (E.fixedSize || !outW) alloc(); else E.resize();
+    E.sky?.setFine?.(!!q.film); if (shadows) { shadows.setQuality(id); clouds.setQuality(id); clouds.tune(true); } else E.setSky(sky || (own = createSky()));
+    grids(); defs(); passes(); keep = false; if (E.fixedSize || !outW) alloc(); else E.resize();
   };
   // Switch single parts of the picture live, to time them. Only the keys given change; tune(null) goes back to the level's own settings; returns what is in force.
   // msaa 0|2|4 · ao true|false · taps (soft shadow samples) · pcss true|false · clouds true|false|size 0.1..1 · dof, blur: samples, 0 = off · bloom true|false (off holds the exposure)
@@ -130,7 +138,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   E.setFilm = (o) => { if (!o) { film = null; applyLens(); return; } const l = film?.lens; film = { sensorMm: 36, focalMm: 35, lens: 'spherical', ...(film || {}), ...o }; applyLens(); if (l !== film.lens) alloc(); };
   Object.defineProperty(E, 'film', { get: () => film });
   // forget the past (cut, teleport, start of a take). While filming the clock goes back too, so the same calls give the same pixels
-  E.resetHistory = () => { keep = false; seq = 0; clouds.reset(); shadows.refresh(); E.expoReset = true; if (film) E.setClock(E.clockStart ?? 0); };
+  E.resetHistory = () => { keep = seen = false; subStep = 0; seq = 0; clouds.reset(); shadows.refresh(); E.expoReset = true; if (film) E.setClock(E.clockStart ?? 0); };
   E.setClock = (t) => { E.time = t; clouds.time = t; };
   E.nominalExposure = () => { const s = E.sky, L = (v) => 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z; return 1.2 * Math.PI / Math.max(1e-5, L(s.skyIrradiance) + L(s.keyColor) * (0.25 + 0.45 * Math.max(0, s.keyDir.y))); };
 
@@ -164,30 +172,36 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   }
 
   // ---- one frame
-  const prevView = new M4(), prevMach = new M4(), baseP = new M4(), tmp = new M4(), tmp2 = new M4(), viewer = { position: new V3(), matrixWorld: new M4(), matrixWorldInverse: new M4() }, jitT = new V2(), machPos = new V3(), side = new V3(), upv = new V3(); let lastWall = 0, findIn = 0;
-  function findMachine() { let hit = null; scene.traverse((o) => { if (hit || !o.isMesh) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m?.userData?.nib?.machine) hit = o; }); while (hit && hit.parent && hit.parent !== scene) hit = hit.parent; E.machine = hit; }
+  const eye = new M4(), eyeInv = new M4(), prevView = new M4(), prevMach = new M4(), baseP = new M4(), tmp = new M4(), tmp2 = new M4(), viewer = { position: new V3(), matrixWorld: new M4(), matrixWorldInverse: new M4() }, jitT = new V2(), machPos = new V3(), side = new V3(), upv = new V3(); let lastWall = 0, findIn = 0;
+  const ofMover = (o) => { if (movers.size) for (; o; o = o.parent) if (movers.has(o)) return true; return false; };
+  function findMachine() { let hit = null; scene.traverse((o) => { if (hit || !o.isMesh) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m?.userData?.nib?.machine && !ofMover(o)) hit = o; }); while (hit && hit.parent && hit.parent !== scene) hit = hit.parent; E.machine = hit; }
 
   // the machine's own movement: new pose against the pose of the last frame, as a step on the lens plane
   const olds = new Map(), motU = { uMotNow: u(new M4()), uMotThen: u(new M4()) }, was = (t) => { let o = olds.get(t); if (!o) { const c = new THREE.DataTexture(t.image.data.slice(), t.image.width, t.image.height, t.format, t.type); c.minFilter = c.magFilter = THREE.NearestFilter; c.needsUpdate = true; olds.set(t, o = u(c)); } return o; }, blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
   const swap = [];
   function motion(mach, on) {
-    P.uMotion.value = blank; if (!mach || !on) return; swap.length = 0; let any = false; mach.traverse((o) => { if (!o.isMesh) return; const m = Array.isArray(o.material) ? null : motionMaterialFor(o.material, uniforms, motU, was); swap.push(o, o.material, o.visible); if (m) { o.material = m; any = true; } else o.visible = false; });
-    if (any) {
-      if (!T.mot) T.mot = makeRT(bufW, bufH, { depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, name: 'motion' });
-      motU.uMotNow.value.copy(camera.matrixWorldInverse).multiply(mach.matrixWorld); motU.uMotThen.value.copy(prevView).multiply(prevMach); renderer.setRenderTarget(T.mot); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false); renderer.render(mach, camera); P.uMotion.value = T.mot.texture;
-    }
-    for (let i = 0; i < swap.length; i += 3) { swap[i].material = swap[i + 1]; swap[i].visible = swap[i + 2]; }
+    P.uMotion.value = blank; if (!on) return; let clean = false;
+    const one = (root, then) => {
+      swap.length = 0; let any = false; root.traverse((o) => { if (!o.isMesh || (root === mach && ofMover(o))) return; const m = Array.isArray(o.material) ? null : motionMaterialFor(o.material, uniforms, motU, was); swap.push(o, o.material, o.visible); if (m) { o.material = m; if (o.visible && o.count !== 0 && o.geometry.instanceCount !== 0) any = true; } else o.visible = false; });
+      if (any) {
+        if (!T.mot) T.mot = makeRT(bufW, bufH, { depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, name: 'motion' });
+        motU.uMotNow.value.copy(eyeInv).multiply(root.matrixWorld); motU.uMotThen.value.copy(prevView).multiply(then); renderer.setRenderTarget(T.mot); if (!clean) { renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false); clean = true; } renderer.render(root, camera); P.uMotion.value = T.mot.texture;
+      }
+      for (let i = 0; i < swap.length; i += 3) { swap[i].material = swap[i + 1]; swap[i].visible = swap[i + 2]; }
+    };
+    if (mach) one(mach, prevMach); for (const [o, then] of movers) if (shown(o)) one(o, then);
   }
+  const shown = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; } return false; };
   E.render = (dt = 0) => {
     const wall = performance.now(); if (lastWall && !accum) { E.stats.frameMs += ((wall - lastWall) - E.stats.frameMs) * 0.1; adapt(wall - lastWall); } lastWall = wall;      // statistics and live resolution only
     if (!outW) E.resize(); renderer.info.reset(); if (timer && !still) collect();
     E.time += dt; E.frame++; const s = E.sky, sub = accum ? accum.n : seq++, taa = q.taa && !accum;
     // where the shutter opens: sub-pixel shift, and when filming a point on the lens
-    let jx = 0, jy = 0; const jit = E.jitter; if (Array.isArray(jit)) [jx, jy] = jit; else if (jit !== false && (taa || accum)) { const i = (accum ? sub : sub % 32) + 1; jx = halton(i, 2) - 0.5; jy = halton(i, 3) - 0.5; }
+    let jx = 0, jy = 0; const jit = E.jitter; if (Array.isArray(jit)) [jx, jy] = jit; else if (jit !== false && accum) { jx = (0.5 + (sub + 1) * 0.7548776662) % 1 - 0.5; jy = (0.5 + (sub + 1) * 0.5698402910) % 1 - 0.5; } else if (jit !== false && taa) { const i = (accum ? sub : sub % 32) + 1; jx = halton(i, 2) - 0.5; jy = halton(i, 3) - 0.5; }
     P.uJit.value.set(jx, jy); shared.uFrameJit.value.set((sub % 64) * 5.588238, (sub % 64) * 3.12397, sub, E.time);
     beginFrame(); applyLens(); if (camera.parent !== scene) camera.updateWorldMatrix(true, false);
     baseP.copy(camera.projectionMatrix); const F = film, I = E.focusAt && (F ? F.lens === 'gopro' : wide) ? E.focusAt : null, ap = I ? I.aperture : F && F.lens !== 'gopro' && F.fstop && F.focusM ? F.focalMm / 1000 / F.fstop : (!F && !wide && E.lens === 'chase' && E.chaseFocus ? focal / 1000 / (E.chaseStop ?? 8) : 0), focus = I ? I.m : F?.focusM ?? E.chaseFocus ?? 10;      // focusAt { m, aperture }: the pilot's eyes, set by the flight cameras
-    const keepPos = camera.position.clone(); let shx = 0, shy = 0;
+    const keepPos = camera.position.clone(); let shx = 0, shy = 0; camera.updateMatrixWorld(true); eye.copy(camera.matrixWorld); eyeInv.copy(eye).invert();
     if (accum && ap > 0) {                                                         // true lens blur: each sub-frame looks through another point of the aperture, turned about the plane of focus
       const a = 2 * Math.PI * ((sub * 0.7548776662466927 + 0.31) % 1), r = Math.sqrt((sub * 0.5698402909980532 + 0.5) % 1) * ap * 0.5, ox = Math.cos(a) * r * (F.lens === 'anamorphic' ? 0.55 : 1), oy = Math.sin(a) * r;
       camera.updateMatrixWorld(true); side.setFromMatrixColumn(camera.matrixWorld, 0); upv.setFromMatrixColumn(camera.matrixWorld, 1); camera.position.addScaledVector(side, ox).addScaledVector(upv, oy); shx = ox / (focus * lensB.x); shy = oy / (focus * lensB.y);
@@ -199,27 +213,31 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     const pxTan = 2 * lensB.y / bufH; shared.uPixelTan.value = Math.max(pxTan, 2 * lensO.y / outH); skyU.uSpread.value = pxTan; skyU.uRes.value.set(bufW, bufH); skyU.uInvP.value.copy(camera.projectionMatrixInverse); P.uDepthP.value.set(near, FAR, reversed ? 1 : 2, 0);
 
     timed('sky', () => { s.renderTables(renderer, viewer); if (s.version !== seenSky) { const n = E.nominalExposure(); if (seenSky >= 0 && Math.abs(Math.log2(n / seenNom)) > 0.3) { keep = false; clouds.reset(); shadows.refresh(); E.expoReset = true; } seenSky = s.version; seenNom = n; }      // a jump in time of day: start clean, or the meter and the clouds drag the old light along
-      clouds.render(viewer, lensB, jitT.set((-2 * jx / bufW - shx) * lensB.x, (-2 * jy / bufH - shy) * lensB.y), bufW, bufH, dt, !!accum); }); skyU.uClouds.value = clouds.view.value;
-    timed('shadows', () => shadows.render(scene, camera, mach, uniforms, !!accum || !!film)); E.stats.shadowCalls = shadows.calls;
+      clouds.render(viewer, lensB, jitT.set((-2 * jx / bufW - shx) * lensB.x, (-2 * jy / bufH - shy) * lensB.y), bufW, bufH, dt, accum); }); skyU.uClouds.value = clouds.view.value;
+    timed('shadows', () => shadows.render(scene, camera, mach, uniforms, !!accum || !!film, !!accum && accum.n > 0)); E.stats.shadowCalls = shadows.calls;
+    if (light?.active && light.time !== s.time) light.setTime(s.time);
+    if (gi && !light?.active && (accum ? accum.n === 0 : !gi.ready || E.frame % 24 === 0)) timed('grids', () => gi.update(scene, camera, mach, uniforms, shadows, clamp((F?.focalMm ?? 35) / 50 * 330, 330, 900)));
     timed('scene', () => { renderer.setOpaqueSort(q.order === false ? null : nearFirst); renderer.setRenderTarget(T.hdr); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false); renderer.render(scene, camera); renderer.setOpaqueSort(null); });
-    timed('motion', () => motion(mach, q.motion !== false && keep && !accum && dt > 0 && (taa || !!T.mb)));
+    timed('motion', () => motion(mach, q.motion !== false && seen && (keep || !!accum) && dt > 0 && (taa || !!T.mb)));
     const nom = E.nominalExposure(); P.uEx.value = nom;
-    if (q.ao) timed('ao', () => { P.uTexel.value.set(2 / bufW, 2 / bufH); runPass(renderer, mAO, T.ao); P.uTex.value = T.ao.texture; runPass(renderer, mAOb, T.aoB); }); P.uAOk.value = q.ao ? 0.85 : 0;
+    if (q.ao) timed('ao', () => { P.uTexel.value.set(1 / T.ao.width, 1 / T.ao.height); runPass(renderer, mAO, T.ao); P.uTex.value = T.ao.texture; runPass(renderer, mAOb, T.aoB); }); P.uAOk.value = q.ao ? 0.85 : 0;
+    if (T.gi && q.ao) timed('bounce', () => { P.uCamWorld.value.copy(camera.matrixWorld); runPass(renderer, mBounce, T.gi); P.uBounce.value = T.gi.texture; });
 
     // motion since the last frame, camera space to camera space
-    P.uReproj.value.multiplyMatrices(prevView, camera.matrixWorld);
-    if (mach) { tmp2.copy(mach.matrixWorld).invert(); P.uReprojM.value.copy(prevView).multiply(prevMach).multiply(tmp2).multiply(camera.matrixWorld); } else P.uReprojM.value.copy(P.uReproj.value);
+    P.uReproj.value.multiplyMatrices(prevView, eye);
+    if (mach) { tmp2.copy(mach.matrixWorld).invert(); P.uReprojM.value.copy(prevView).multiply(prevMach).multiply(tmp2).multiply(eye); } else P.uReprojM.value.copy(P.uReproj.value);
     let out; const o = hist; hist = taa ? 1 - hist : 0;
-    timed('resolve', () => { P.uSharpK.value = taa ? 3.3 : 3.2; P.uKeep.value = keep && taa ? 0.93 : 0; if (taa) P.uHist.value = T.h[o].texture; runPass(renderer, taa ? mTaa : mRes, T.h[hist]); }); out = T.h[hist];
+    timed('resolve', () => { P.uSharpK.value = taa ? 3.3 : accum ? 4.4 : 3.2; P.uKeep.value = keep && taa ? 0.93 : 0; if (taa) P.uHist.value = T.h[o].texture; runPass(renderer, taa ? mTaa : T.gi && q.ao ? mResB : mRes, T.h[hist]); }); out = T.h[hist];
     // depth of field: full circle in live view, only the gaps between lens points when filming
-    let dof = q.dof && ap > 0; const blur = T.mb && !accum && !F && keep && dt > 0 && E.shutter > 0;
-    if (dof) { const k = accum ? 1.35 / Math.sqrt(accum.samples) : 1, px = ap * 0.5 / lensO.y * k, max = Math.min(outH * 0.05, 64); P.uDof.value.set(focus, px, F?.lens === 'anamorphic' ? 0.55 : 1, max); if (px * (1 / (I ? Math.min(focus, .2) : focus)) * outH * 0.5 < (accum ? 0.4 : F ? 0.35 : 0.7)) dof = false; }      // a blur nobody can see is not worth a pass
+    let dof = q.dof && ap > 0 && (I || !q.nearOnly); const blur = T.mb && seen && dt > 0 && E.shutter > 0 && (accum || (!F && keep));
+    if (dof) { const k = accum ? 1.35 / Math.sqrt(accum.samples) : 1, px = ap * 0.5 / lensO.y * k, max = I ? Math.min(outH * 0.056, 120) : Math.min(outH * 0.05, 64); P.uDof.value.set(focus, px, F?.lens === 'anamorphic' ? 0.55 : 1, max); if (px * (1 / (I ? Math.min(focus, .2) : focus)) * outH * 0.5 < (accum ? 0.4 : F ? 0.35 : 0.7)) dof = false; }      // a blur nobody can see is not worth a pass
     if (dof) timed('lens', () => { P.uTex.value = out.texture; runPass(renderer, mLens, T.lens); out = T.lens; });
     if (blur) timed('shutter', () => {                                               // 180 degrees: open for half a frame of the film cadence, whatever this frame took
-      P.uBlur.value.set(clamp(E.shutter / (E.targetFps * dt), 0, 1), outH * 0.045); P.uTexel.value.set(32 / outW, 32 / outH); runPass(renderer, mVel, T.vel); P.uVel.value = T.vel.texture; runPass(renderer, mVelT, T.vt); P.uTex.value = T.vt.texture; runPass(renderer, mVelN, T.vn);
+      if (accum && accum.n > 0) subStep = dt; const open = accum ? (accum.n > 0 ? dt : subStep || dt / accum.samples) : E.shutter / (E.targetFps * dt) * dt;      // while filming every moment is smeared over its own share of the shutter, so the moments join up
+      P.uBlur.value.set(clamp(open / dt, 0, 1), outH * 0.045); P.uTexel.value.set(32 / outW, 32 / outH); runPass(renderer, mVel, T.vel); P.uVel.value = T.vel.texture; runPass(renderer, mVelT, T.vt); P.uTex.value = T.vt.texture; runPass(renderer, mVelN, T.vn);
       P.uTile.value = T.vn.texture; P.uTex.value = out.texture; runPass(renderer, mShut, T.mb); out = T.mb;
     });
-    prevView.copy(camera.matrixWorldInverse); if (mach) prevMach.copy(mach.matrixWorld); if (!accum) for (const [t, o] of olds) { o.value.image.data.set(t.image.data); o.value.needsUpdate = true; } keep = true; T.out = out;
+    prevView.copy(eyeInv); seen = true; if (mach) prevMach.copy(mach.matrixWorld); for (const [o, m] of movers) m.copy(o.matrixWorld); for (const [t, o] of olds) { o.value.image.data.set(t.image.data); o.value.needsUpdate = true; } keep = true; T.out = out;
 
     camera.position.copy(keepPos); camera.projectionMatrix.copy(baseP); camera.projectionMatrixInverse.copy(baseP).invert(); scene.matrixWorldAutoUpdate = true; camera.matrixWorldAutoUpdate = true;
     if (!accum) develop(out, dt, null);
@@ -242,11 +260,12 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     }
     finish();
     function finish() {
-    const w = kelvin(p.wb), d = kelvin(6500), g = w.map((x, i) => d[i] / x), l = 0.2126 * g[0] + 0.7152 * (g[1] *= p.tint ?? 1) + 0.0722 * g[2]; P.uWB.value.set(g[0] / l, g[1] / l, g[2] / l);
+    const con = 1.50 * (p.con ?? 1); P.uGrade.value.x = con; P.uGrade.value.z = 0.41 * Math.pow(0.3, con - 1.50);      // hard sun, hard film: the curve turns about the middle of the picture
+    const w = kelvin(p.wb), d = kelvin(6500), g = w.map((x, i) => d[i] / x), l = 0.2126 * g[0] + 0.7152 * (g[1] *= p.tint ?? 1) + 0.0722 * g[2]; if (flat) { const t = p.tint ?? 1, n = 0.2848 + 0.7152 * t; P.uWB.value.set(1 / n, t / n, 1 / n); } else P.uWB.value.set(g[0] / l, g[1] / l, g[2] / l);      // the grade that follows does the rest
     P.uFilm.value.set(bl, F ? (F.grain ?? 0) * 0.06 : 0.013, F ? F.vignette ?? 0.18 : wide ? 0.30 : 0.18, F ? (F.lens === 'gopro' ? 1 : 0.25) : wide ? 1.0 : 0.3); P.uManual.value.y = flat ? 1 : 0; P.uManual.value.z = target ? 1 : 0;
     P.uSharp.value = flat ? 0 : q.taa ? 0.6 : 0.25; P.uSeed.value = still || F ? (E.frame % 97) / 97 : (E.frame * 0.618034) % 1; P.uFade.value = E.fade; if (F) P.uSeed.value = ((E.shotFrame ?? 0) * 0.618034) % 1;
     P.uShake.value.set(wide && !F ? E.vibration.x / outW : 0, wide && !F ? E.vibration.y / outH : 0, E.vibrationHz * 0.02 * 6.283, E.time * E.vibrationHz * 6.283);
-    P.uTex.value = src.texture; timed('film', () => runPass(renderer, mFinal, target));
+    P.uHalo.value = F && bl > 0 ? F.halation ?? 0.5 : 0; P.uHaloTex.value = T.bloom[1].texture; P.uTex.value = src.texture; timed('film', () => runPass(renderer, mFinal, target));
     }
   }
 

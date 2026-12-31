@@ -1,6 +1,6 @@
 """Where the people, stalls, cloth, carts, boats and birds stand on 14 April 1505. Positions are chosen by rule and checked against the plan's footprints and mine.
 writes data/florence/landmarks/life.json: {kind: [[x, z, rot, scale, r, g, b, y?], ...]}  y present = height above the river pool (41.8) or absolute when 'abs'"""
-import pickle,json,numpy as np,shapely,sys
+import pickle,json,numpy as np,shapely,sys,os
 from shapely.geometry import *
 from shapely.ops import unary_union
 sys.path.insert(0,'/home/user/data/florence')
@@ -18,7 +18,7 @@ def free(x,z,r=.6):
     q=Point(x,z).buffer(r); return not len(S.query(q,predicate='intersects')) and not river.intersects(q)
 rng=np.random.default_rng(1505); L={}
 def put(k,x,z,rot=0,s=1,c=(1,1,1),y=None): L.setdefault(k,[]).append([round(float(x),2),round(float(z),2),round(float(rot),3),round(float(s),3),*[round(float(v),3) for v in c]]+([round(float(y),2)] if y is not None else []))
-WOOL=[(.62,.10,.07),(.55,.16,.11),(.10,.15,.34),(.13,.21,.42),(.62,.48,.13),(.78,.72,.6),(.80,.75,.66),(.22,.30,.12),(.30,.10,.18)]
+WOOL=[(.40,.16,.11),(.34,.15,.12),(.17,.23,.31),(.23,.28,.34),(.66,.58,.45),(.56,.49,.38),(.76,.70,.58),(.47,.42,.35),(.70,.64,.52)]      # worn madder, faded woad, undyed wool, linen
 DRESS=[(.50,.10,.07),(.42,.08,.06),(.10,.10,.11),(.12,.11,.12),(.10,.14,.27),(.17,.24,.13),(.42,.30,.17),(.55,.46,.33),(.33,.20,.13),(.62,.55,.44),(.27,.10,.14),(.45,.24,.09)]
 W=dict(p_tunic=22,p_tunic2=20,p_gown=16,p_woman=16,p_basket=8,p_friar=5,p_porter=7,p_worker=4)
 K=list(W); w=np.array(list(W.values()),float); w/=w.sum()
@@ -85,16 +85,16 @@ def shed(x,z):
                 if best is None or d<best[0]: best=(d,x+dx,z+dz,r)
     if best: put('tiratoio',best[1],best[2],best[3]); print('shed',best); mine.append(None)
     else: print('no plot for a shed near',x,z)
-for x,z in((165,680),(-820,215),(-560,335),(520,-300),(-1050,420)): shed(x,z)
+for x,z in((-820,215),(-560,335),(520,-300),(-1050,420)): shed(x,z)
 ring=P['ring']; gard=[]; t=0
-while len(gard)<26 and t<60000:     # tenter grounds on the open land inside the walls, by the river and the mill stream, in rows
+while len(gard)<13 and t<60000:     # tenter grounds on the open land inside the walls, by the river and the mill stream, in rows
     t+=1; x,z=rng.uniform(-1300,1150),rng.uniform(-1000,1250)
     if river.distance(Point(x,z))>420 and rng.random()<.8: continue
     if not ring.buffer(-40).contains(Point(x,z)) or not free(x,z,15) or any(np.hypot(x-g[0],z-g[1])<60 for g in gard) or P['core'].contains(Point(x,z)): continue
     r=rng.uniform(0,np.pi); h=[H(x+15*np.cos(k),-(z+15*np.sin(k))) for k in(0,1.5,3,4.6)]
     if max(h)-min(h)>2.5: continue
     gard.append((x,z)); 
-    for i in range(rng.integers(3,6)): put('tenter',x+(i-2)*3.2*np.sin(r),z+(i-2)*3.2*np.cos(r),r,1,np.array(WOOL[rng.choice(9)])*.85)
+    for i in range(rng.integers(3,6)): put('tenter',x+(i-2)*3.2*np.sin(r)+rng.normal(0,.5),z+(i-2)*3.2*np.cos(r)+rng.normal(0,.5),r+rng.normal(0,.05),1,np.array(WOOL[rng.choice(9)])*.85)
     one(x+4*np.cos(r),z+5,r,'p_worker')
 # cloth and washing across the lanes: at house walls that face a lane, 7 to 11 m up
 lanes=list(P['lined'].values())+[LineString(l[0]) if not hasattr(l,'geom_type') else l for l in P['lanes']]
@@ -102,14 +102,16 @@ nw=0
 for g in lanes:
     for ln in ([g] if g.geom_type=='LineString' else [q for q in getattr(g,'geoms',[]) if q.geom_type=='LineString']):
         for d in np.arange(6,ln.length-3,15):
-            if rng.random()>.24: continue
+            lot=rng.random()
+            if lot>.072: continue
             p=ln.interpolate(d); q=ln.interpolate(d+1); a=np.arctan2(q.x-p.x,q.y-p.y); v=np.array([np.cos(a),-np.sin(a)]); s=1 if rng.random()<.5 else -1
             for k in np.arange(.8,9,.2):
                 c=np.array([p.x,p.y])+v*s*k
                 if len(S.query(Point(c),predicate='intersects')):
                     c-=v*s*.25; rot=np.arctan2(-v[0]*s,-v[1]*s); h=rng.uniform(6.0,9.0)
-                    if rng.random()<.62: [put('hang',c[0]+np.sin(a)*j*1.1,c[1]+np.cos(a)*j*1.1,rot,1,np.array(WOOL[rng.choice(9)])*1.35,h) for j in range(rng.integers(1,4))]
-                    elif k<4.2: put('washline',p.x+v[0]*s*(k-3),p.y+v[1]*s*(k-3),np.arctan2(-v[1],v[0]),1,(1,1,1),h)
+                    if lot<.036: [put('hang',c[0]+np.sin(a)*j*2.3,c[1]+np.cos(a)*j*2.3,rot,1,np.array(WOOL[rng.choice(9)])*1.35,h) for j in range(rng.integers(1,3))]
+                    elif lot<.055:
+                        if k<4.2: put('washline',p.x+v[0]*s*(k-3),p.y+v[1]*s*(k-3),np.arctan2(-v[1],v[0]),1,(1,1,1),h)
                     elif k<9: put("shrine",c[0]+v[0]*s*.2,c[1]+v[1]*s*.2,rot,1,(1,1,1),0)
                     nw+=1; break
 # river: pools at 45.0 / 41.8 / 38.0
@@ -162,7 +164,11 @@ def scatter(kind,n,ok,turn=None,c=(1,1,1),gap=14,seen=None,tries=60000):
 inside=lambda x,z: town.contains(Point(x,z))
 st=scatter('cart',46,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,1.9) and not incourt(x,z) and housed(x,z,7)>0,gap=45)
 scatter('mule',44,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,1.3) and not incourt(x,z) and housed(x,z,6)>0,gap=30,seen=st)
-scatter('dryline',150,lambda x,z: inside(x,z) and free(x,z,5.3) and housed(x,z,26)>0,gap=17)
+scatter('dryline',17,lambda x,z: inside(x,z) and free(x,z,5.3) and housed(x,z,26)>0,gap=60)
+for x,z,r,*_ in list(L['dryline']):            # a yard with washing often has a second and a third line
+    for _k in range(rng.integers(0,3)):
+        a,b=x+rng.uniform(-6,6),z+rng.uniform(-6,6)
+        if free(a,b,4.8) and np.hypot(a-x,b-z)>2.2: put('dryline',a,b,r+rng.normal(0,.35))
 scatter('wood',26,lambda x,z: rng.random()<dens(x,z)+.15 and inside(x,z) and free(x,z,2.2) and housed(x,z,7)>0,gap=60)
 scatter('barrels',40,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,1.2) and housed(x,z,4)>0,gap=30)
 awn=lambda: np.array([(.80,.75,.64),(.76,.70,.56),(.70,.60,.42),(.62,.34,.22),(.55,.56,.60)][rng.choice(5,p=[.4,.3,.2,.07,.03])])*1.35
@@ -175,6 +181,9 @@ for g in E_:
         p=g.interpolate(d); q=g.interpolate(min(d+3,g.length)); p0=g.interpolate(max(0,d-3)); v=np.array([q.x-p0.x,q.y-p0.y]); v/=np.hypot(*v)+1e-9; n=np.array([v[1],-v[0]]); n=n if not river.contains(Point(p.x+n[0]*2,p.y+n[1]*2)) else -n; edge.append((p.x,p.y,n[0],n[1]))
 pool=lambda x: 45.0 if x>900 else 41.8 if x>-915 else 38.0
 edge=[e for e in edge if len(S.query(Point(e[0],e[1]).buffer(9),predicate='intersects'))==0 and all(np.hypot(e[0]-a,e[1]-b)>r for a,b,r in((-230,566,75),(-457,452,20),(-700,317,20),(220,768,20)))]
+# the shore of tools/geo: only its open stretches (kinds 0 and 1) take boats, racks and people; walls and houses in the water take none
+sys.path.insert(0,'/home/user/leonardo-flight/tools/geo'); from shore import Shore
+RV=pickle.load(open('/home/user/data/geo/work/florence_river.pkl','rb')); SH=Shore(RV['river'],RV['line']); _k,_d=SH.at(np.array([e[0] for e in edge]),np.array([e[1] for e in edge])); edge=[e for e,k_,d_ in zip(edge,_k,_d) if (k_<2 or d_>25) and all(np.hypot(e[0]-a,e[1]-b)>14 for a,b in((140,664),(360,833)))]
 bank=[[round(float(v),2) for v in e]+[pool(e[0])] for e in edge]; print('bank points',len(bank))
 used=[]
 def onbank(kind,n,off,turn,gap,c=(1,1,1),y=None,near=(-1300,1000)):
@@ -184,15 +193,14 @@ def onbank(kind,n,off,turn,gap,c=(1,1,1),y=None,near=(-1300,1000)):
         x,z,nx,nz=edge[i]; o=rng.uniform(*off); xx,zz=x+nx*o,z+nz*o
         if not near[0]<x<near[1] or any((xx-a)**2+(zz-b)**2<max(gap,g)**2 for a,b,g in used): continue
         used.append((xx,zz,gap*.6)); put(kind,xx,zz,np.arctan2(nx,nz)+turn+rng.normal(0,.12),1,c() if callable(c) else c,y); k+=1; yield xx,zz,nx,nz
-hide=lambda: np.array([(.66,.48,.33),(.55,.38,.26),(.80,.74,.62),(.62,.10,.07),(.12,.17,.36)][rng.choice(5,p=[.35,.25,.25,.08,.07])])
-for x,z,nx,nz in onbank('steps',9,(9,11),np.pi,40): pass
+hide=lambda: np.array([(.66,.48,.33),(.55,.38,.26),(.80,.74,.62),(.40,.16,.11),(.18,.24,.32)][rng.choice(5,p=[.35,.27,.28,.05,.05])])
 for x,z,nx,nz in onbank('boat_up',46,(2.6,4.2),np.pi/2,13): 
     if rng.random()<.5: one(x+nx*2.2,z+nz*2.2,rng.uniform(0,6.28),'p_worker')
 for x,z,nx,nz in onbank('raft',9,(-2.6,-1.6),np.pi/2,16,y=0,near=(-850,850)): pass
-for x,z,nx,nz in onbank('rack',96,(6,12),np.pi/2,8.5,c=hide): 
+for x,z,nx,nz in onbank('rack',34,(6,12),np.pi/2,9,c=hide): 
     if rng.random()<.35: one(x+nx*1.8,z+nz*1.8,rng.uniform(0,6.28),'p_worker')
 for x,z,nx,nz in onbank('vat',18,(12,16),0,14): one(x+1.2,z-.4,rng.uniform(0,6.28),'p_worker')
-for x,z,nx,nz in onbank('dryline',44,(11,17),np.pi/2,12): one(x+rng.uniform(-3,3),z+1.0,rng.uniform(0,6.28),'p_woman')
+for x,z,nx,nz in onbank('dryline',9,(11,17),np.pi/2,26): one(x+rng.uniform(-3,3),z+1.0,rng.uniform(0,6.28),'p_woman')
 for x,z,nx,nz in onbank('p_sit',110,(.5,1.4),np.pi,3.2): pass          # washerwomen at the water
 for i in range(34):                                                    # boats at their moorings and at work, sand diggers in the shallows
     x,z,nx,nz=edge[rng.integers(len(edge))]
@@ -207,6 +215,34 @@ for i in range(8): x,z,nx,nz=edge[rng.integers(len(edge))]; put('cart',x+nx*9,z+
 for i in range(2600):
     x,z,nx,nz=edge[rng.integers(len(edge))]; o=abs(rng.normal(0,1))*4.2-.35
     if vn_(x,z)<.42 and o<6: continue
+    if -1230<x<1000: continue        # inside the walls the reeds come with the shore (tools/geo/banks.py)
     put('reed',x+nx*o+rng.normal(0,1.6)*-nz,z+nz*o+rng.normal(0,1.6)*nx,rng.uniform(0,6.28),rng.uniform(.45,1.15))
-json.dump(bank,open(OUT+'bank.json','w'),separators=(',',':'))
-L={k:sorted(v) for k,v in L.items()}; json.dump(dict(inst=L,birds=B,smoke=[]),open(OUT+'life.json','w'),separators=(',',':')); print({k:len(v) for k,v in L.items()}, 'people',sum(len(v) for k,v in L.items() if k.startswith('p_')))
+pass      # the banks are the city engineer's
+# several versions of each kind: which one stands where is drawn by lot, never the same twice in a row
+import linens
+for k,(f_,n) in linens.VERS.items():
+    rows=L.pop(k,[]); last=-1
+    for r in sorted(rows): i=int(rng.choice([j for j in range(n) if j!=last])); last=i; L.setdefault(f'{k}{i or ""}',[]).append(r)
+# people: placed once and then kept (the character artist works on these rows); only those the new shore would drown or wall in are moved landward
+if os.path.exists(OUT+'life.json') and '--people' not in sys.argv:
+    old=json.load(open(OUT+'life.json'))['inst']; L={k:v for k,v in L.items() if not k.startswith('p_')}|{k:v for k,v in old.items() if k.startswith('p_')}
+# nothing on land may stand in the water, on a wall's face or on a slope too steep for it
+RVb=river.buffer(45); shapely.prepare(RVb); moved=lost=0; _near=lambda x,z: SH.kd.query([x,z])
+def level(x,z,r): q=[H(x+a,-(z+b)) for a,b in((0,0),(r,0),(-r,0),(0,r),(0,-r))]; return min(q),max(q)
+SIZE=dict(boat_up=2.2,rack=1.2,vat=1.1,cart=1.5,stall=1.2,stall_big=2,tenter=1.6,dryline=2.2)
+for k in list(L):
+    b=k.rstrip('0123456789')
+    if b in('boat','boat_sand','boat_line','raft','reed','hang','washline','steps'): continue
+    out=[]
+    for r in L[k]:
+        x,z=r[0],r[1]
+        if not RVb.contains(Point(x,z)) or (k.startswith('p_') and len(r)>7 and r[7]<1.2): out.append(r); continue
+        w=.35 if k.startswith('p_') else SIZE.get(b,1.); lim=.55 if k.startswith('p_') else .35*w+.35; d_,i_=_near(x,z); run=np.vstack([q['n'] for q in SH.runs])[i_]; ok=False
+        for s_ in np.arange(0,16,.5):
+            a,c=x+run[0]*s_,z+run[1]*s_; lo,hi=level(a,c,w)
+            if lo>pool(a)+.12 and hi-lo<lim and (s_==0 or free(a,c,w)): ok=True; break
+        if ok: moved+=s_>0; r[0],r[1]=round(float(a),2),round(float(c),2); out.append(r)
+        else: lost+=1
+    L[k]=out
+print('shore: moved',moved,'taken away',lost)
+L={k:sorted(v) if not k.startswith('p_') else v for k,v in L.items() if v}; json.dump(dict(inst=L,birds=B,smoke=[]),open(OUT+'life.json','w'),separators=(',',':')); print({k:len(v) for k,v in L.items()}, 'people',sum(len(v) for k,v in L.items() if k.startswith('p_')))

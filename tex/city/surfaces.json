@@ -313,27 +313,27 @@
  },
  "wood_grey": {
   "cls": "S",
-  "size": 1.5,
+  "size": 0.9,
   "mean": [
    0.15,
    0.13,
    0.105
   ],
-  "rough": 0.843,
-  "height": 0.478,
-  "source": "wood_planks_grey"
+  "rough": 0.584,
+  "height": 0.822,
+  "source": "rough_wood"
  },
  "wood_brown": {
   "cls": "S",
-  "size": 1.0,
+  "size": 1.25,
   "mean": [
    0.13,
-   0.078,
-   0.045
+   0.085,
+   0.055
   ],
-  "rough": 0.866,
-  "height": 0.74,
-  "source": "wood_shutter"
+  "rough": 0.847,
+  "height": 0.558,
+  "source": "wood_trunk_wall"
  },
  "lichen": {
   "cls": "S",
@@ -349,15 +349,15 @@
  },
  "metal": {
   "cls": "S",
-  "size": 1.0,
+  "size": 1.1,
   "mean": [
    0.2,
-   0.2,
-   0.2
+   0.17,
+   0.14
   ],
-  "rough": 0.476,
-  "height": 0.512,
-  "source": "acg:Metal032"
+  "rough": 0.799,
+  "height": 0.466,
+  "source": "rust_coarse_01"
  },
  "bark_pine": {
   "cls": "S",

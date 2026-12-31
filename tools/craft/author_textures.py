@@ -1,7 +1,7 @@
 # python3 -I author_textures.py <src dir> <lines.json> <out dir> [master=2048]
 # Builds the machine's texture sets from Poly Haven CC0 photographs, re-toned to colours measured in the owner's renders.
 #  <size>/<layer>_a.webp  rgb = albedo (sRGB), a = height       <size>/<layer>_n.webp  rg = normal xy, b = roughness, a = cavity
-#  <size>/cloth<k>_a.webp rgb = stain tint (x0.5), a = thickness  <size>/cloth<k>_n.webp  rg = wrinkle normal, b = pucker shade, a = wear
+#  <size>/cloth<k>_a.webp rgb = stain tint (x0.5), a = thickness  <size>/cloth<k>_n.webp  rg = wrinkle normal, b = pucker shade, a = relief (0.5 = 0, 1 step = 16 mm/255)
 import sys,json,os
 import numpy as np
 from PIL import Image
@@ -37,7 +37,7 @@ class Mat:                      # colour linear, normal xy with +y down the rows
 def noise(shape,cell,seed,ani=(1,1)):    # soft value noise that wraps
     r=np.random.default_rng(seed); g=(max(2,int(shape[0]/cell/ani[0])),max(2,int(shape[1]/cell/ani[1]))); a=r.random(g).astype(np.float32); a=np.pad(a,2,mode='wrap')
     y=np.linspace(0,g[0],shape[0],endpoint=False)+1.5; x=np.linspace(0,g[1],shape[1],endpoint=False)+1.5
-    return nd.map_coordinates(a,np.meshgrid(y,x,indexing='ij'),order=3,mode='nearest')
+    return nd.map_coordinates(a,np.meshgrid(y,x,indexing='ij'),order=3,mode="nearest").astype(np.float32)
 def tone(c,target,keep=1.0,contrast=1.0):  # match the linear mean; keep = share of the photograph's own hue variation
     L=c.mean(-1,keepdims=True); g=c*keep+L*(1-keep); m=g.reshape(-1,3).mean(0); r=(g/m); r=1+(r-1)*contrast; return np.maximum(r,.03)*np.array(target,np.float32)
 def save(name,a,n,size0):
@@ -47,7 +47,7 @@ def save(name,a,n,size0):
         for k,x in(('a',a),('n',n)):
             x=(np.clip(x,0,1)*255+.5).astype(np.uint8); ch=[Image.fromarray(x[...,i]) for i in range(4)]        # channel by channel: alpha is data here
             if ch[0].size!=(w,h): ch=[c.resize((w,h),Image.LANCZOS) for c in ch]
-            Image.merge('RGBA',ch).save(f'{d}/{name}_{k}.webp',quality=82 if k=='a' else 84,alpha_quality=80,method=4,exact=True)
+            Image.merge('RGBA',ch).save(f'{d}/{name}_{k}.webp',quality=82 if k=='a' else 84,alpha_quality=100 if name.startswith('cloth') else 80,method=4,exact=True)
     print(name,a.shape,'lin mean',lin(a[...,:3]).reshape(-1,3).mean(0).round(3),flush=True)
 SIZES=[x for x in(4096,2048,1024,512) if x<=M] if M<=2048 else [M]
 def pack(c,h,n,r,o): return np.concatenate([srgb(c),h[...,None]],-1),np.concatenate([n*.5+.5,r[...,None],o[...,None]],-1)
@@ -83,31 +83,29 @@ if want('pilot'):
     c=tone(O.c,(1,1,1),.30,.48)*tone(T.c,(1,1,1),.30,.24); d1=noise((M,M),M/5,21,(2,1)); d2=noise((M,M),M/24,22,(2.5,1)); d3=noise((M,M),M/110,23,(3,1)); dirt=np.clip((d1*.5+d2*.35+d3*.25-.60)*3.2,0,1)
     c=tone(c,(.335,.236,.156),1,1)*(.86+.28*d1)[...,None]*(1+(d2[...,None]-.5)*np.array([.06,.10,.18])); c=c*(1-dirt[...,None]*np.array([.36,.38,.40])); halo=nd.gaussian_filter(cav,(6*M/2048,3*M/2048)); c=c*(1-np.clip(halo*.75,0,.5))[...,None]*(1-.80*cav)[...,None]
     save('pilot',*pack(c,np.clip(.5+hgt*600,0,1),np.clip(g*.85+O.n*.35+T.n*.30,-1,1),np.clip(.62+.16*dirt+.18*(O.r-.5)-.10*d2,0,1),1-.85*cav),M)
-# ---- forged iron, 0.5 m: rust photograph over hammered plate
+# ---- forged iron, 0.3 m: black forge scale, rust from the photograph sitting in the pits, shallow hammer marks, bare metal on the high spots
 if want('iron'):
-    A=Mat('rust_coarse_01',(M,M),(900,900,2948,2948)); B=Mat('metal_plate_02',(M,M),(740,700,1360,1320)); 
-    # crop is not seamless: mirror it
-    q=lambda a:np.concatenate([np.concatenate([a,a[:,::-1]],1),np.concatenate([a[::-1],a[::-1,::-1]],1)],0)
-    def mir(m):
-        for k in 'crho': a=getattr(m,k); a=a[::2,::2]; setattr(m,k,q(a))
-        n=m.n[::2,::2]; m.n=np.concatenate([np.concatenate([n,n[:,::-1]*[-1,1]],1),np.concatenate([n[::-1]*[1,-1],n[::-1,::-1]*[-1,-1]],1)],0)
-    mir(A);mir(B)
-    dents=np.full((M,M),9.,np.float32); yy,xx=np.mgrid[0:M,0:M].astype(np.float32)/M        # hammer marks: overlapping shallow facets
-    for px,py in rng.random((420,2)):
-        d=((xx-px+.5)%1-.5)**2*rng.uniform(.8,1.25)+((yy-py+.5)%1-.5)**2; dents=np.minimum(dents,d)
-    dh=np.clip(np.sqrt(dents)*22,0,1.0); dh=nd.gaussian_filter(dh,M/300,mode='wrap'); gx=(np.roll(dh,-1,1)-np.roll(dh,1,1)); gy=(np.roll(dh,-1,0)-np.roll(dh,1,0)); k=M/2*.0045/.5*2.2
-    m=np.clip((noise((M,M),M/9,31)*.6+A.c.mean(-1)/A.c.mean()*.25-.42)*4,0,1)[...,None]
-    c=tone(A.c,(.110,.044,.024),.9,1.1)*m+tone(B.c,(.062,.046,.036),.7,1.4)*(1-m); c*=(1.06-.22*dh)[...,None]
-    n=A.n*.9*m+B.n*.9*(1-m)-np.stack([gx,gy],-1)*k
-    save('iron',*pack(c,1-dh*.5,n,np.clip(.74*m[...,0]+.50*(1-m[...,0])+.12*(B.r-.5),0,1),np.clip(A.o*.6+.45-.1*dh,0,1)),M)
-# ---- leather, 0.4 m: dark red-brown straps
+    A=Mat('rust_coarse_01',(M,M)); tn=lambda a:np.roll(np.swapaxes(a,0,1),(M//3,M//5),(0,1)); Bc=tn(A.c); Bn=tn(A.n)[...,::-1];          # the plate scan has panel seams, so the scale takes its grain from the rust scan, turned
+    nrm=lambda a:(a-a.mean())/(a.std()+1e-6); wr=lambda a,k:nd.gaussian_filter(a,M*k,mode='wrap').astype(np.float32); px=.30/M; hgt=np.zeros((M,M),np.float32)
+    r=np.random.default_rng(912)
+    for q in range(260):                                           # blows of the hammer: shallow, oval, overlapping, no two alike
+        a,b=r.uniform(.006,.017),r.uniform(.005,.012); th=r.uniform(0,3.14); y,x=r.integers(M,size=2); R=int(.034/px); g=np.arange(-R,R+1); Y,X=np.meshgrid(g*px,g*px,indexing='ij'); u=(X*np.cos(th)+Y*np.sin(th))/a; v=(-X*np.sin(th)+Y*np.cos(th))/b; hgt[np.ix_((y+g)%M,(x+g)%M)]-=np.exp(-(u*u+v*v)**1.4)*r.uniform(.00006,.00030)
+    fine=nrm(A.c.mean(-1)-wr(A.c.mean(-1),.006)); mid=nrm(wr(A.c.mean(-1),.0015)-wr(A.c.mean(-1),.03)); plate=nrm(Bc.mean(-1)-wr(Bc.mean(-1),.05));  pit=np.clip(nrm(wr(-A.h+wr(A.h,.01),.0006))*.6+mid*.35-.55,0,2.2)/2.2       # pits from the scan's own relief
+    big=noise((M,M),M/4,31)*.6+noise((M,M),M/11,33)*.4; rust=np.clip((big-.47)*4+mid*.45+pit*1.1+.12,0,1)[...,None]; dust=np.clip((noise((M,M),M/7,35)-.55)*3+fine*.18,0,1)[...,None]*rust
+    scale=np.array([.050,.047,.046])*(1+.30*np.clip(plate,-2,2.5)+.12*np.clip(fine,-2,2))[...,None]; ru=tone(A.c,(.098,.047,.028),.8,1.2); c=np.maximum(scale,.012)*(1-rust)+ru*rust; c=c*(1-dust*.55)+np.array([.175,.098,.055])*(1+.15*np.clip(fine,-2,2))[...,None]*dust*.55; c*=(1-.55*pit)[...,None]
+    hgt-=pit*.00016; hgt+=wr(np.clip(plate,-2,2),.0012)*.00002; gx=-(np.roll(hgt,-1,1)-np.roll(hgt,1,1))/(2*px); gy=-(np.roll(hgt,-1,0)-np.roll(hgt,1,0))/(2*px); n=np.clip(np.stack([gx,gy],-1)*1.3+A.n*rust*.9+Bn*(1-rust)*.45,-1,1)
+    save('iron',*pack(c,np.clip(.5+hgt*1700+.05*fine,0,1),n,np.clip(.50+.34*rust[...,0]+.05*plate+.08*dust[...,0]+.10*pit,.36,1),1-.75*pit),M)
+# ---- leather, 0.4 m: one large piece of the hide from sewn line to sewn line, its ends laid over each other; no mirrored copies
 if want('leather'):
-    A=Mat('fabric_leather_02',(M,M),(1720,300,3768,2348)); a=A
-    for k in 'crho': v=getattr(A,k)[::2,::2]; setattr(A,k,np.concatenate([np.concatenate([v,v[:,::-1]],1),np.concatenate([v[::-1],v[::-1,::-1]],1)],0))
-    n=A.n[::2,::2]; A.n=np.concatenate([np.concatenate([n,n[:,::-1]*[-1,1]],1),np.concatenate([n[::-1]*[1,-1],n[::-1,::-1]*[-1,-1]],1)],0)
+    w0=int(M*1.0866); A=Mat('fabric_leather_02',(w0,M)); x0=int(w0*.4015); lap=int(w0*.993)-M
+    def hide(a):
+        a=np.roll(a,-x0,1); f=np.linspace(0,1,lap,dtype=np.float32).reshape((1,lap)+(1,)*(a.ndim-2)); o=a[:,:M].copy(); o[:,:lap]=o[:,:lap]*f+a[:,M:M+lap]*(1-f); return o
+    for k in 'crhon': setattr(A,k,hide(getattr(A,k)))
+    bl=lambda a,q:np.stack([nd.gaussian_filter(a[...,i],M*q,mode='wrap') for i in range(a.shape[-1])],-1)
+    A.n=A.n-bl(A.n,.012)*.85; L=A.c.mean(-1); A.c=A.c*(L.mean()/bl(A.c.mean(-1,keepdims=True),.05))**.7                    # pores and cracks stay, broad waves and clouds go
     g=noise((M,M),M/6,41)*.6+noise((M,M),M/30,42)*.4
-    c=tone(A.c,(.098,.040,.023),.8,1.6)*(.6+.8*g)[...,None]
-    save('leather',*pack(c,A.h,A.n*1.5,np.clip(.52+.35*(g-.4),0,1),A.o),M)
+    c=tone(A.c,(.098,.040,.023),.8,1.7)*(.6+.8*g)[...,None]
+    save('leather',*pack(c,A.h,np.clip(A.n*1.7,-1,1),np.clip(.60+.30*(g-.4)+.10*(A.r-A.r.mean())/(A.r.std()+1e-6),0,1),A.o),M)
 # ---- rope yarn: fibres running down the rows, 0.06 m tile
 if want('rope'):
     t=W.view(0,0,M//7,0); hp=lambda a,s:a-nd.gaussian_filter(a,(s*2,s) if a.ndim==2 else (s*2,s,0),mode='wrap')
@@ -134,8 +132,12 @@ if want('cloth'):
     ph=lambda n,crop,f=0:(lambda a:(a-a.mean())/a.std())(lin(load(n,'Diffuse',(W0,H0),crop)).mean(-1)*(1 if not f else 1))
     P1=ph('rust_coarse_01',(0,0,4096,2560)); P2=ph('metal_plate_02',(760,700,1360,1075)); P3=ph('fabric_leather_02',(1700,0,4096,1497)); P4=ph('weathered_planks',(0,0,4096,2560)); P5=ph('rust_coarse_01',(0,1536,4096,4096))
     for k,tag in enumerate('RLT'):
+        if len(sys.argv)>6 and tag not in sys.argv[6]: continue
         s=1009*(k+1); N=lambda c,i,an=(1,1):noise((H0,W0),W0/c,s+i,an)
         yy,xx=np.mgrid[0:H0,0:W0].astype(np.float32); u=(xx+.5)/W0; v=(yy+.5)/H0
+        def ori(th,L,W,i):    # ridges of irregular length and distance, long axis at angle th; about -1..1
+            g=np.random.default_rng(s*7+i).standard_normal((128,128)).astype(np.float32); a=P[...,0]*np.cos(th)+P[...,1]*np.sin(th); b=-P[...,0]*np.sin(th)+P[...,1]*np.cos(th); b=b+.35*W*(N(7,i+300)-.5)*8+.10*(N(3,i+400)-.5)
+            f=nd.map_coordinates(g,[b/W+31.7,a/L+17.3],order=3,mode="grid-wrap",output=np.float32); return np.clip(f/1.1,-1.5,1.5)
         if k<2: P=np.stack([.55+u*2.85,-.80+v*1.78125],-1); lines=D['ribs']; edge=D['le']; hem=D['hem']; mid=D['mid']
         else: P=np.stack([.15+u*2.25,(v-.5)*1.40625],-1); lines=D['tail'][:2]+D['tail'][3:]; edge=[[.2,-.6],[.2,.6]]; hem=None; mid=[[.62,-.5],[.62,.5]]
         px=(2.85 if k<2 else 2.25)/W0
@@ -154,24 +156,34 @@ if want('cloth'):
         thick=np.ones_like(u); hgt=np.zeros_like(u)
         X=P[...,0]+.10*P[...,1]*(1 if k==0 else -1); seams=[1.31,1.98,2.63] if k==0 else [1.12,1.83,2.49] if k==1 else [.86,1.52]
         for q in seams:
-            d=np.abs(X-q+.004*np.sin(P[...,1]*9+q)); thick+=1.0*(d<.011); hgt+=.0016*np.clip(1-d/.013,0,1)**.5; st=(np.sin(P[...,1]*2*np.pi/.0085)>.1)&(np.abs(d-.0085)<.0011); tint[st]*=[.62,.58,.5]; hgt-=.0010*st
+            d=np.abs(X-q+.004*np.sin(P[...,1]*9+q)); thick+=1.0*(d<.011); hgt+=.0016*np.clip(1-d/.013,0,1)**.5; st=(np.sin((P[...,1]+.0060*(N(60,61)-.5)+.004*(N(170,62)-.5))*2*np.pi/.0085)>.1+.9*(N(45,63)-.5))&(np.abs(d-.0085+.0022*(N(80,64)-.5))<.0010); hgt+=.0011*np.exp(-np.abs(d-.010)/.012)*ori(0,.030,.006,65); tint[st]*=[.62,.58,.5]; hgt-=.0010*st
         pr=np.random.default_rng(s); pat=[]
         for _ in range(0):                                            # no patches: the renders show none
             cx,cy=(pr.uniform(1.,2.9),pr.uniform(-.45,.6)) if k<2 else (pr.uniform(.4,1.6),pr.uniform(-.3,.3)); w,h=pr.uniform(.035,.085,2); an=pr.uniform(-.5,.5); ca,sa=np.cos(an),np.sin(an)
             a=(P[...,0]-cx)*ca+(P[...,1]-cy)*sa; b=-(P[...,0]-cx)*sa+(P[...,1]-cy)*ca; jag=.0045*(N(90,17)-.5)+.006*(N(26,18)-.5); d=np.maximum(np.abs(a)-w,np.abs(b)-h)+jag
             m=d<0; thick+=m; hgt+=.0015*np.clip(-d/.0025,0,1); g=pr.uniform(.86,1.06); tint[m]=tint[m]*.65*np.array([g,g*.985,g*.94])+.35*np.array([1.,.97,.90])*g; e=(np.abs(d+.007)<.0011)&(np.sin((a+b)*2*np.pi/.011)>0); tint[e]*=[.5,.42,.32]; hgt-=.0014*e
-        hemm=np.clip(1-dh/.017,0,1)>0; thick+=1.*hemm*(dh<.017); hst=(np.abs(dh-.0155)<.001)&(np.sin(ah*2*np.pi/.010)>0); tint[hst]*=[.6,.55,.45]
+        hemm=np.clip(1-dh/.017,0,1)>0; thick+=1.*hemm*(dh<.017); hst=(np.abs(dh-.0135-.0050*(N(50,66)-.5))<.0009)&(np.sin((ah+.010*(N(40,67)-.5))*2*np.pi/.011)>.9*(N(35,68)-.45)); hgt+=.0016*np.exp(-dh/.016)*(ori(np.pi/2,.030,.0075,69) if hem else 0); tint[hst]*=[.6,.55,.45]
         # puckers: short folds square to the laced ribs, one per stitch, plus drag lines and old fold creases
-        pit=.036; side=np.sign(sd); ph0=np.mod(al,pit)/pit-.5; pk=np.exp(-dr/.030)*np.cos(ph0*2*np.pi)*(.65+.7*N(30,10)); hgt+=.0021*pk
-        hole=np.exp(-(((dr-.019)/.0021)**2+((ph0*pit)/.0021)**2)); tint*=(1-.62*hole[...,None]); hgt-=.0012*hole
-        leal=seg_dist(P,edge,1)[1]; ph1=np.mod(leal,.064)/.064-.5; hgt+=.0024*np.exp(-de/.045)*np.cos(ph1*2*np.pi)
-        warp=N(6,11)*.5; dg=np.sin((P[...,0]*.55+P[...,1]+warp*.45)*2*np.pi/.115)*.5+.5; amp=np.clip((N(5,12)-.42)*3,0,1); hgt+=.0040*dg**2*amp
-        dg2=np.sin((P[...,0]-P[...,1]*.35+N(5,13)*.6)*2*np.pi/.19)*.5+.5; hgt+=.0040*dg2**3*np.clip((N(4,14)-.45)*3,0,1)
+        pit=.036; q0=np.round(al/pit); best=np.full_like(al,9.)                              # same uneven stitches as stitchShift() in parts.js
+        for o in (-1,0,1): i=q0+o; e=al-(i+.17*np.sin(i*2.399+ir*1.7+k*3.1)+.11*np.sin(i*5.13+ir*.9+k*1.3))*pit; best=np.where(np.abs(e)<np.abs(best),e,best)
+        lean=best+dr*.55*(N(16,70)-.5); wide=.0065+.12*dr; pull=N(38,71)*1.5; hgt-=.0024*np.exp(-dr/.026)*np.exp(-(lean/wide)**2)*pull; hgt+=.0009*np.exp(-dr/.034)*ori(np.pi/2,.050,.009,72)
+        ph0=best/pit
+        hole=np.exp(-(((dr-.019)/.0021)**2+((ph0*pit)/.0021)**2)); hole*=(al>.004)&(al<np.choose(ir,[(lambda q:np.full_like(al,np.hypot(*np.diff(np.array(q),axis=0).T).sum()-.004))(q) for q in lines])); tint*=(1-.62*hole[...,None]); hgt-=.0012*hole
+        leal=seg_dist(P,edge,1)[1]; hgt+=.0030*np.exp(-de/.055)*ori(np.pi/2,.090,.016,73)*(.4+1.2*N(12,74))
+        # folds follow the pull: from the laced ribs towards the free edge, and slantwise from corner to corner of a bay. No two alike, none at a fixed distance
+        sg=1 if k!=1 else 1; amp=np.clip((N(5,12)-.38)*2.6,0,1); amp2=np.clip((N(4,14)-.42)*2.8,0,1); amp3=np.clip((N(6,75)-.45)*3,0,1)
+        hgt+=.0029*np.maximum(ori(1.05*sg,.42,.050,76),0)**1.5*amp+.0026*np.maximum(ori(-.62*sg,.27,.036,77),0)**1.5*amp2+.0021*np.maximum(ori(1.45,.30,.026,78),0)**1.6*amp3
+        for q in range(4):                                            # small tears, closed with a few turns of thread
+            cx,cy=(pr.uniform(.95,2.7),pr.uniform(-.35,.55)) if k<2 else (pr.uniform(.5,1.7),pr.uniform(-.25,.25)); L=pr.uniform(.012,.030); an=pr.uniform(0,3.14); ca,sa=np.cos(an),np.sin(an); a=(P[...,0]-cx)*ca+(P[...,1]-cy)*sa; b=-(P[...,0]-cx)*sa+(P[...,1]-cy)*ca+.0016*np.sin(a*170+q)
+            if (np.min(np.where((np.abs(a)<L)&(np.abs(b)<.01),dr,9.))<.03): continue
+            gap=np.exp(-(b/.0009)**2)*(np.abs(a)<L); tint*=(1-.55*gap)[...,None]; hgt-=.0010*np.exp(-np.abs(b)/.006)*np.exp(-(a/(L*1.3))**4)
+            for z in np.arange(-L,L,.0052): z=z+pr.uniform(-.0014,.0014); m=(np.abs(a-z-b*pr.uniform(-.5,.5))<.00075)&(np.abs(b)<pr.uniform(.0035,.0062)); tint[m]=tint[m]*.35+np.array([.42,.36,.26]); hgt[m]+=.0006
         for i in range(5):                                            # creases from having lain folded
             a=pr.uniform(-.25,.25)+(np.pi/2 if i%2 else 0); d=(P[...,0]-(1.0+.45*i if k<2 else .5+.35*i))*np.cos(a)+(P[...,1]-(-.1+.12*i if k<2 else 0))*np.sin(a)+.006*(N(14,20+i)-.5); hgt+=.0016*np.exp(-np.abs(d)/.004); tint*=(1-.10*np.exp(-np.abs(d)/.003))[...,None]
         hgt+=.0008*N(70,15)+.0012*N(33,16)
         hgt=nd.gaussian_filter(hgt,.0009/px); gx=(np.roll(hgt,-1,1)-np.roll(hgt,1,1))/(2*px); gy=(np.roll(hgt,-1,0)-np.roll(hgt,1,0))/(2*px)
         n=np.stack([-gx,-gy],-1); n/=np.sqrt(1+(n**2).sum(-1,keepdims=True))
+        rel=nd.gaussian_filter(hgt,.0016/px); keep=(1-np.exp(-(dr/.016)**2))*(1-np.exp(-(de/.030)**2)); high=np.clip(.5+(rel-np.median(rel))*keep/.016,0,1)      # relief in metres for the vertex program, nothing where stitches and spars touch
         cav=np.clip(1-(nd.gaussian_filter(hgt,.012/px)-hgt)*190,.45,1); wear=np.clip(np.exp(-dh/.012)*.8+.3*speck,0,1)
         mean=(tint*(dr<2)[...,None]).reshape(-1,3).mean(0); print(tag,'tint mean',mean.round(2))
-        a=np.concatenate([srgb(np.clip(tint*.5,0,1)),np.clip(thick*.25,0,1)[...,None]],-1); save('cloth'+tag,a,np.concatenate([np.clip(n*.5+.5,0,1),cav[...,None],wear[...,None]],-1),M)
+        a=np.concatenate([srgb(np.clip(tint*.5,0,1)),np.clip(thick*.25,0,1)[...,None]],-1); save('cloth'+tag,a,np.concatenate([np.clip(n*.5+.5,0,1),cav[...,None],high[...,None]],-1),M)

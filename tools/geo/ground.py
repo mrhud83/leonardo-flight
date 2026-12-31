@@ -43,22 +43,39 @@ def district(x, z, D=420.):
     return bi, bj
 
 
+GATE_ROADS = (((459, -1177), (.12, -1)), ((1197, 264), (1, .12)), ((-1274, 288), (-1, .18)), ((-1135, 1373), (-.62, .8)), ((-1292, -535), (-.9, -.42)), ((713, 957), (1, .16)), ((-504, -877), (-.45, -1)), ((935, -505), (.8, -.6)), ((452, 1038), (.2, 1)), ((-84, 1131), (-.1, 1)))
 ROWV = 11.          # m between the lines on which vines may hang; strips of corn lie between them
 
 
+def warp(x, z):
+    """what the slope, the plough and old boundaries do to a straight line: up to 9 m"""
+    return 4.2 * np.sin(z / 71. + 1) + 2.4 * np.sin((x + z) / 47. + .3) + .8 * np.sin(z / 19. - x / 27.), 4.2 * np.sin(x / 83. + 2) + 2.4 * np.sin((x - z) / 53. + 1.7) + .8 * np.sin(x / 21. + z / 31.)
+
+
+def bound(m, bi, bj): return ROWV * m + 4.6 * (hsh(m, bi, bj, 64) - .5)          # strips of uneven width
+
+
 def fields(x, z, h, sl, north, forest, strips=True, cell=1.):
+    """in bands of 384 rows, to keep the memory small"""
+    r = [fields_(*(v[i:i + 384] for v in (x, z, h, sl, north, forest)), strips, cell) for i in range(0, len(x), 384)]; return tuple(np.concatenate([q[k] for q in r]) for k in range(3))
+
+
+def fields_(x, z, h, sl, north, forest, strips, cell):
     """crops of the sharecropped farms: long narrow plots, wheat with vines in the plain, olives and vines on the slopes, wood and pasture above. Labelled fill."""
     plain = (h < 72) & (sl < .06); bi, bj = district(x, z); a = np.where(plain, ANG(bi, bj, 1), ANG(bi, bj, 0))
+    x, z = (p + w for p, w in zip((x, z), warp(x, z)))
     u, v = x * np.cos(a) + z * np.sin(a), -x * np.sin(a) + z * np.cos(a); w = np.where(plain, 38 + 26 * hsh(bi, bj, 5), 30 + 34 * hsh(bi, bj, 6)); l = np.where(plain, 130 + 90 * hsh(bi, bj, 7), 70 + 70 * hsh(bi, bj, 8))
-    j = np.floor(v / w); uu = u + l * hsh(j, bi, bj, 9); i = np.floor(uu / l); r = hsh(i, j, bi, bj, 10); ev = np.minimum(v - j * w, (j + 1) * w - v); eu = np.minimum(uu - i * l, (i + 1) * l - uu); edge = np.minimum(ev, eu)
+    j = np.floor(v / w); uu = u + l * hsh(j, bi, bj, 9); i = np.floor(uu / l); r = hsh(i, j, bi, bj, 10); ev = np.minimum(v - j * w, (j + 1) * w - v); eu = np.minimum(uu - i * l, (i + 1) * l - uu); edge = np.where(hsh(j, i, bi, bj, 65) < .42, np.minimum(ev, eu), 9.)              # fewer than half of the plots are edged by a baulk
     pick = lambda t: np.select([r < c for c, _ in t], [k for _, k in t], GRASS)
     lo = pick([(.40, GREEN), (.52, PLOUGH), (.80, VINE), (.86, GARDEN), (.93, STUBBLE), (1.1, GRASS)]); hi = pick([(.42, OLIVE), (.62, VINE), (.74, GREEN), (.80, PLOUGH), (.88, LITTER), (1.1, GRASS)])
     if strips:                                                                              # the plain: corn in narrow strips, every second to fourth border a line of maples with vines strung between them
-        m = np.floor(v / ROWV); off = np.abs(v - (m + .5) * ROWV); k = 2 + np.floor(hsh(bi, bj, j, 61) * 3); hung = ((m + np.floor(hsh(bi, bj, j, 62) * 9)) % k == 0) & (off < max(2.1, cell * .62)); s = hsh(m, i, bi, bj, 63); arable = (lo == GREEN) | (lo == PLOUGH) | (lo == VINE) | (lo == GARDEN)
+        m = np.floor(v / ROWV); m = np.where(v < bound(m, bi, bj), m - 1, np.where(v >= bound(m + 1, bi, bj), m + 1, m)); off = np.abs(v - (bound(m, bi, bj) + bound(m + 1, bi, bj)) / 2); k = 2 + np.floor(hsh(bi, bj, j, 61) * 3); hung = ((m + np.floor(hsh(bi, bj, j, 62) * 9)) % k == 0) & (off < max(2.1, cell * .62)); s = hsh(m, i, bi, bj, 63); arable = (lo == GREEN) | (lo == PLOUGH) | (lo == VINE) | (lo == GARDEN)
         lo = np.where(arable, np.select([hung, s < .46, s < .74, s < .86], [VINE, GREEN, PLOUGH, GARDEN], STUBBLE), lo)
     st = np.where(north > .12, .30, .44); big = hsh(bi, bj, 12); top = np.where(north > .05, 300, 400) + 90 * (big - .5); up = np.where(big * .6 + r * .4 < .30 + .16 * (north > 0), LITTER, np.where(r < .7, STUBBLE, GRASS))
+    from fields import terrace
+    tn = np.floor(terrace(h, bi, bj, hsh)[0]); s_ = hsh(tn, i, bi, bj, 66); sown = ~plain & (sl > .085) & np.isin(hi, (GREEN, PLOUGH, GARDEN, STUBBLE)); hi = np.where(sown, np.select([s_ < .40, s_ < .64, s_ < .78, s_ < .90], [GREEN, PLOUGH, GARDEN, STUBBLE], VINE), hi)          # on the slopes each terrace has its own crop
     c = np.where(plain, lo, np.where((sl > st) | (h > top), up, hi)); c = np.where(forest & (h > 170) & (big < np.where(north > 0, .50, .22)), LITTER, c); c = np.where((h > 640) & ~forest, np.where(r < .5, STUBBLE, GRASS), c)
-    return c.astype(np.uint8), edge, a
+    return c.astype(np.uint8), edge.astype(np.float32), a.astype(np.float32)
 
 
 @nb.njit(parallel=False, fastmath=True)
@@ -95,10 +112,13 @@ def main(city):
 
     def build(x0, z0, size, cell, town):
         cv = Canvas(x0, z0, size, cell); X, Z = cv.grid(); h = T(X.ravel(), Z.ravel()).reshape(X.shape); h = np.where(np.isnan(h), 60, h); hs = gaussian_filter(h, max(1., 14 / cell)); gz, gx = np.gradient(hs, cell); sl = np.hypot(gx, gz)
+        # field borders: a baulk of grass with a ditch along it
         fc = Canvas(x0, z0, size, cell); [fc.poly(g, 1) for g in forest_g]; c, edge, ang = fields(X, Z, hs, sl, gz, fc.arr() > 0, True, cell)       # gz > 0: falls to the north
-        c = np.where((edge < max(2., cell * .5)) & (cell < 10), GRASS, c); c = np.where((edge < .75) & (cell < 2), EARTH, c).astype(np.uint8)          # baulk of grass with a ditch along it; cv.im = Image.fromarray(c); cv.d = ImageDraw.Draw(cv.im)
+        c = np.where((edge < (1.2 if cell < 2 else 2.)) & (cell < 10), GRASS, c); c = np.where((edge < .75) & (cell < 2), EARTH, c).astype(np.uint8); cv.im = Image.fromarray(c); cv.d = ImageDraw.Draw(cv.im)
         q = lambda g, w: g.buffer(max(w, cell * .52), cap_style='flat')
         for g in hr + roads: cv.poly(q(g, 2.3), EARTH)
+        for (gx, gz_), (dx, dz) in GATE_ROADS:                                                             # the road out of each gate, a little crooked
+            s = np.linspace(0, 420, 40); n_ = np.hypot(dx, dz); off = np.clip(s / 260 - .6, 0, 1) * 6 * np.sin(s / 61.) + .7 * np.sin(s / 23. + gx); L_ = LineString(np.column_stack([gx + dx / n_ * s - dz / n_ * off, gz_ + dz / n_ * s + dx / n_ * off])); cv.poly(q(L_, 3.4), EARTH)
         cv.poly(shapely.buffer(Point(3890, -3230), 1), ROCK)
         if town:
             # inside the walls: kitchen gardens, orchards and vines of the convents behind the houses
@@ -132,13 +152,18 @@ def main(city):
         a = np.array(cv.im)
         if cell < 2:
             yy = slice(int(-800 - z0), int(1300 - z0)); xx = slice(int(-1450 - x0), int(1300 - x0)); s_ = a[yy, xx]; Xs, Zs = X[yy, xx], Z[yy, xx]; wet = Canvas(x0, z0, size, cell); wet.poly(river.buffer(1.5), 1); wet = wet.arr()[yy, xx] > 0; nz_ = lambda w, k: terr_noise(Xs, Zs, w, k)
-            bank = (s_ == BANK) & ~wet; v = nz_(26, 31) + .5 * nz_(8, 32); s_[bank & (v > .35)] = GRASS; s_[bank & (v < -.38)] = SAND; s_[bank & (np.abs(nz_(34, 33)) < .05)] = EARTH          # last: worn paths down to the water
-        return a, h, sl, ang, (X, Z)
+            # the bank by what the water does to it: wet gravel and silt at the edge, sand and stones where floods reach, rough grass above, worn paths; streets behind the river walls
+            from shore import Shore
+            S_ = Shore(river, R.line); bank = (s_ == BANK) & ~wet; bi_, bj_ = np.nonzero(s_ == BANK); xb, zb = Xs[bi_, bj_], Zs[bi_, bj_]; kd, dk = S_.at(xb, zb); town_ = (xb > -1230) & (xb < 1000); up_ = h[yy, xx][bi_, bj_] - R.level(xb, zb)[0]; n1, n2, n3 = (terr_noise(xb, zb, w, k) for w, k in ((23, 31), (7, 32), (2.6, 35))); e_ = up_ + .30 * n1 + .22 * n2 + .12 * n3
+            c_ = np.select([e_ < .30, e_ < .85, e_ < 1.35], [np.where(n2 + .4 * n3 > .25, GRAVEL, BANK), np.where(n1 > .15, SAND, BANK), np.where(n2 > .1, BANK, EARTH)], np.where(n1 + .5 * n2 > -.05, GRASS, EARTH)); c_ = np.where((up_ > .5) & (np.abs(terr_noise(xb, zb, 31, 33) + .12 * n2) < .045), EARTH, c_); quay_ = town_ & (kd >= 2) & (dk < 24); c_ = np.where(quay_, np.where(n1 + .4 * n2 > .28, FLAG, EARTH), c_); s_[bi_, bj_] = c_
+        return a, h, sl, ang, (X, Z), edge
 
     def save(n, a, box_): z = gzip.compress(np.diff(a.astype(np.uint8), axis=1, prepend=0).astype(np.uint8).tobytes(), 9, mtime=0); open(f'{st}/{n}.bin', 'wb').write(z); meta[n] = dict(w=a.shape[1], h=a.shape[0], box=box_, bytes=len(z)); print(n, a.shape, len(z), np.bincount(a.ravel(), minlength=16) if n[:5] == 'class' else '', flush=True)
-    A = {}
-    for n, x0, z0, s, c in (('class_core', -2048, -2048, 4096, 1.), ('class_mid', -8192, -8192, 16384, 4.), ('class_far', -30720, -30720, 61440, 30.)): A[n] = build(x0, z0, s, c, n == 'class_core'); save(n, A[n][0], [x0, z0, s, s])
+    A = {}; keep = f'{WORK}/{city}_ground.pkl'; only = 'trees' in sys.argv          # 'trees': only plants and walls again, on the class maps of the last run
+    if only: A, meta = pickle.load(open(keep, 'rb'))
+    for n, x0, z0, s, c in () if only else (('class_core', -2048, -2048, 4096, 1.), ('class_mid', -8192, -8192, 16384, 4.), ('class_far', -30720, -30720, 61440, 30.)): r_ = build(x0, z0, s, c, n == 'class_core'); A[n] = (r_[0],) if n == 'class_core' else r_[:2] if n == 'class_far' else r_; del r_; save(n, A[n][0], [x0, z0, s, s])
 
+    if only: trees(city, T, A, P, D, river, tt, hr, tr); return
     # ---- sky visibility on the surface seen from above, 2 m, and the height of the roofs round about
     x0, z0, n, c = -1600, -1280, 1536, 2.; cv = Canvas(x0, z0, n * c, c); X, Z = cv.grid(); g = T(X.ravel(), Z.ravel()).reshape(X.shape); hi = Image.new('F', (n, n), 0.); d = ImageDraw.Draw(hi); recs = pickle.load(open(f'{WORK}/{city}_heights.pkl', 'rb'))
     for G, top in sorted(recs, key=lambda t: t[1]):
@@ -146,7 +171,7 @@ def main(city):
         for r in G.interiors: q_ = Polygon(r).centroid; d.polygon(f(r), fill=float(T(q_.x, q_.y)[0]))
     B = np.array(hi); S = np.where(B > 0, B, g); V = skyvis(S.astype(np.float64), c, 24, np.array([1, 2, 3, 4.5, 6, 8, 11, 15, 20, 28, 40.])); sur = maximum_filter(np.where(B > 0, B, 0), 9); rel = np.clip(np.where(sur > 0, sur - g, 0) * 4, 0, 255).astype(np.uint8); save('skyvis', (np.clip(V, 0, 1) * 255).astype(np.uint8), [x0, z0, n * c, n * c]); save('roofh', rel, [x0, z0, n * c, n * c])
 
-    water(city, R, river, T, tr, D); trees(city, T, A, P, D, river, tt); json.dump(meta, open(f'{st}/streets.json', 'w'), separators=(',', ':'))
+    water(city, R, river, T, tr, D); pickle.dump((A, meta), open(keep, 'wb'), 4); json.dump(meta, open(f'{st}/streets.json', 'w'), separators=(',', ':')); trees(city, T, A, P, D, river, tt, hr, tr)
 
 
 def h01c(c): return float(hsh(np.array([c[0] * 2]), np.array([c[1] * 2]))[0])
@@ -192,29 +217,6 @@ def water(city, R, river, T, out, D):
         for s in (-1, 1): q = c + nn * s * 1.9; V.append(np.column_stack([q[:, 0], y, q[:, 1], d, np.full(n, 1.), np.zeros(n) + .15])); base += n
         F = np.array([t for i in range(n - 1) for t in ((b0 + i, b0 + i + 1, b0 + n + i), (b0 + i + 1, b0 + n + i + 1, b0 + n + i))]); vv = np.vstack(V); cr = np.cross(vv[F[0, 1], :3] - vv[F[0, 0], :3], vv[F[0, 2], :3] - vv[F[0, 0], :3]); I.append(F if cr[1] > 0 else F[:, ::-1])
     v = np.vstack(V).astype('<f4'); f = np.vstack(I).astype('<u4'); z = gzip.compress(np.array([len(v), len(f)], '<u4').tobytes() + v.T.tobytes() + f.tobytes(), 9, mtime=0); open(f'{out}/water.bin', 'wb').write(z); print('water', len(v), 'triangles', len(f), len(z))
-    # quays and river walls between the walls of the city: stone face from the water to the street, street strip behind it
-    s_len = lambda c, a, b: np.hypot(*np.diff(c[a:b], axis=0).T).sum() if b - a > 1 else 0
-    house_t = shapely.STRtree([p['g'] for p in D['plots']]); hs_near = lambda pts: np.array([len(house_t.query(q, 'dwithin', 9)) > 0 for q in pts])        # walls only where houses stand on the river; elsewhere an open bank
-    town = box(-1215, -400, 985, 1200); Q = []; F = []; ext = river.exterior
-    ln = ext.intersection(town); ln = linemerge(ln) if ln.geom_type != 'LineString' else ln; b0 = 0
-    for l in (ln.geoms if hasattr(ln, 'geoms') else [ln]):
-        if l.length < 120: continue
-        c = shapely.get_coordinates(l.simplify(.8).segmentize(9)); d = np.gradient(c, axis=0); d /= np.hypot(*d.T)[:, None]; nn = np.column_stack([-d[:, 1], d[:, 0]]); inside = shapely.contains(river, shapely.points(c + nn * 3)); nn *= np.where(inside, -1, 1)[:, None]                    # nn points inland
-        lv, _ = R.level(c[:, 0], c[:, 1]); far_ = T(*(c + nn * 13).T); top = np.maximum(far_, lv + 1.6); top = gaussian_filter(top, 2.); bx = hs_near(shapely.points(c + nn * 3)); bx = np.convolve(np.pad(bx.astype(float), 1, mode='edge'), [1, 1, 1], 'valid') > 1.5; on_ = np.flatnonzero(np.diff(np.concatenate([[0], bx.astype(int), [0]]))); [bx.__setitem__(slice(a_, b_), False) for a_, b_ in zip(on_[::2], on_[1::2]) if s_len(c, a_, b_) < 45]; s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))]); n = len(c)
-        rows = [(c - nn * .5, lv - 1.8, 0), (c, top, 0), (c, top, 1), (c + nn * 4.5, top + .02, 1), (c + nn * 13.5, far_ + .05, 1)]
-        for q, y, k in rows: Q.append(np.column_stack([q[:, 0], y, q[:, 1], s, (y - lv) if k == 0 else np.hypot(*(q - c).T), np.full(n, k)]))
-        for a, b in ((0, 1), (2, 3), (3, 4)):
-            for i in range(n - 1):
-                if not (bx[i] and bx[i + 1]): continue
-                p = [b0 + a * n + i, b0 + a * n + i + 1, b0 + b * n + i + 1, b0 + b * n + i]; F += [(p[0], p[1], p[2], a), (p[0], p[2], p[3], a)]
-        b0 += n * 5
-    v = np.vstack(Q).astype('<f4'); F = np.array(F); f = []
-    for a, b, c, k in F:
-        e = np.cross(v[b, :3] - v[a, :3], v[c, :3] - v[a, :3]); 
-        if k == 0: m = v[[a, b, c]][:, [0, 2]].mean(0); w = np.array([e[0], e[2]]); ok = shapely.contains(river, Point(m + w / max(np.hypot(*w), 1e-9) * 2)) or not shapely.contains(river, Point(m - w / max(np.hypot(*w), 1e-9) * 2))
-        else: ok = e[1] > 0
-        f.append((a, b, c) if ok else (a, c, b))
-    f = np.array(f, '<u4'); z = gzip.compress(np.array([len(v), len(f)], '<u4').tobytes() + v.T.tobytes() + f.tobytes(), 9, mtime=0); open(f'{out}/quay.bin', 'wb').write(z); print('quay', len(v), 'triangles', len(f), len(z))
 
 
 def core_union(D):
@@ -226,9 +228,9 @@ OL, CY, FB, FG, OK, PO, WI, VM, PI, SH, CL, HO = range(12)      # olive, cypress
 SPECIES = ['olive', 'cypress', 'fruit_blossom', 'fruit', 'oak', 'poplar', 'willow', 'vine_maple', 'pine', 'shrub', 'clump', 'holm_oak']
 
 
-def trees(city, T, A, P, D, river, out):
-    rng = np.random.default_rng(1505); X, Z, K, S, Rr = [], [], [], [], []
-    def put(x, z, k, s, r=None): x = np.atleast_1d(x); X.append(x); Z.append(np.atleast_1d(z)); K.append(np.broadcast_to(k, x.shape)); S.append(np.broadcast_to(s, x.shape)); Rr.append(rng.random(len(x)) if r is None else np.broadcast_to(r, x.shape))
+def trees(city, T, A, P, D, river, out, hr, tr):
+    rng = np.random.default_rng(1505); X, Z, K, S, Rr, U = [], [], [], [], [], []
+    def put(x, z, k, s, r=None, up=0.): x = np.atleast_1d(x); X.append(x); U.append(np.broadcast_to(up, x.shape)); Z.append(np.atleast_1d(z)); K.append(np.broadcast_to(k, x.shape)); S.append(np.broadcast_to(s, x.shape)); Rr.append(rng.random(len(x)) if r is None else np.broadcast_to(r, x.shape))
     core, cx = A['class_core'][0], A['class_core']; mid = A['class_mid'][0]
     def cls(x, z):
         r = np.full(len(x), 255, np.uint8); i, j = ((z + 8192) / 4).astype(int), ((x + 8192) / 4).astype(int); ok = (i >= 0) & (j >= 0) & (i < 4096) & (j < 4096); r[ok] = mid[i[ok], j[ok]]; i, j = ((z + 2048)).astype(int), ((x + 2048)).astype(int); ok = (i >= 0) & (j >= 0) & (i < 4096) & (j < 4096); r[ok] = core[i[ok], j[ok]]; return r
@@ -243,21 +245,26 @@ def trees(city, T, A, P, D, river, out):
                 cxx, cz = (bi + .5) * D_, (bj + .5) * D_
                 if np.hypot(cxx, cz) > reach + 300: continue
                 for a in {float(ANG(bi, bj, pl)) for pl in (0, 1)}:
-                    v0 = -cxx * math.sin(a) + cz * math.cos(a); v = np.repeat(np.arange(-k, k + 1), 2 * m + 1) * row + ((.5 * row - v0) % row); x = cxx + u * math.cos(a) - v * math.sin(a); z = cz + u * math.sin(a) + v * math.cos(a); di, dj = district(x, z); ok = (di == bi) & (dj == bj); x, z = x[ok], z[ok]; V_ = np.round(v[ok] / row); ok = np.abs(ang(x, z) - a) < 1e-4; px.append(np.column_stack([x[ok], z[ok], np.full(ok.sum(), a), hsh(bi, bj, V_[ok], 41)]))
+                    v0 = -cxx * math.sin(a) + cz * math.cos(a); v = np.repeat(np.arange(-k, k + 1), 2 * m + 1) * row + ((.5 * row - v0) % row)
+                    if row == ROWV: M_ = np.round((v + v0 - .5 * row) / row); v = (bound(M_, bi, bj) + bound(M_ + 1, bi, bj)) / 2 - v0
+                    x = cxx + u * math.cos(a) - v * math.sin(a); z = cz + u * math.sin(a) + v * math.cos(a); wx, wz = warp(x, z); wx, wz = warp(x - wx, z - wz); wx, wz = warp(x - wx, z - wz); x = x - wx; z = z - wz; di, dj = district(x, z); ok = (di == bi) & (dj == bj); x, z = x[ok], z[ok]; V_ = np.round(v[ok] / row); ok = np.abs(ang(x, z) - a) < 1e-3; px.append(np.column_stack([x[ok], z[ok], np.full(ok.sum(), a), hsh(bi, bj, V_[ok], 41)]))
         return np.vstack(px)
     B = shapely.STRtree([p['g'] for p in P]); ringw = D['ring'].exterior.buffer(9); shapely.prepare(ringw)
-    # olives, 6.8 m apart
-    p = rows(6.8, 7.2, 4600); p[:, :2] += rng.normal(0, .7, (len(p), 2)); k = cls(p[:, 0], p[:, 1]); d = np.hypot(p[:, 0], p[:, 1]); ok = (k == OLIVE) & (rng.random(len(p)) < np.where(d < 3000, .86, .55)); put(p[ok, 0], p[ok, 1], OL, rng.uniform(.75, 1.25, ok.sum()))
+    # terraces, lanes, hedges, avenues
+    from fields import slopes
+    ter = slopes(T, A, D, river, hr, put, cls, hsh, district, hill_noise, (GRASS, EARTH, GREEN, PLOUGH, VINE, OLIVE, STUBBLE, GARDEN, LITTER), (OL, CY, SH, VM, OK, HO, FG), rng, P, tr); stepped = lambda x, z: ter[np.clip(((z + 8192) / 4).astype(int), 0, 4095), np.clip(((x + 8192) / 4).astype(int), 0, 4095)]
+    # olives on gentle ground, about 6.8 m apart, in groves with gaps
+    p = rows(6.8, 7.2, 4600); p[:, :2] += rng.normal(0, .7, (len(p), 2)); k = cls(p[:, 0], p[:, 1]); d = np.hypot(p[:, 0], p[:, 1]); gr = hill_noise(p[:, 0], p[:, 1], 75, 120) + .5 * hill_noise(p[:, 0], p[:, 1], 19, 121); ok = (k == OLIVE) & ~stepped(p[:, 0], p[:, 1]) & (gr > -.28) & (rng.random(len(p)) < .9); put(p[ok, 0], p[ok, 1], OL, (.95 + .3 * hill_noise(p[ok, 0], p[ok, 1], 140, 122)) * np.exp(rng.normal(0, .16, ok.sum())))
     # maples with vines between them, rows 11 m apart with wheat or grass between
-    p = rows(5.6, 11., 3000); nz_ = lambda x, z, w, k: hill_noise(x, z, w, k); thin = nz_(p[:, 0], p[:, 1], 150, 51); gap = nz_(p[:, 0], p[:, 1], 24, 52); k = cls(p[:, 0], p[:, 1]); p[:, :2] += np.column_stack([nz_(p[:, 0], p[:, 1], 31, 53), nz_(p[:, 0], p[:, 1], 31, 54)]) * .7
-    ok = (k == VINE) & (gap > -.62 + .1 * thin) & (rng.random(len(p)) < .9); put(p[ok, 0], p[ok, 1], VM, rng.uniform(.62, 1.2, ok.sum()), (p[ok, 2] / (2 * np.pi)) % 1)          # rows missing, gaps, bends: no two plots alike
+    p = rows(5.6, ROWV, 3000); along = rng.normal(0, 1.0, len(p)); p[:, 0] += along * np.cos(p[:, 2]); p[:, 1] += along * np.sin(p[:, 2]); nz_ = lambda x, z, w, k: hill_noise(x, z, w, k); thin = nz_(p[:, 0], p[:, 1], 150, 51); gap = nz_(p[:, 0], p[:, 1], 24, 52); k = cls(p[:, 0], p[:, 1]); p[:, :2] += np.column_stack([nz_(p[:, 0], p[:, 1], 31, 53), nz_(p[:, 0], p[:, 1], 31, 54)]) * .7
+    ok = (k == VINE) & ~stepped(p[:, 0], p[:, 1]) & (gap > -.62 + .1 * thin) & (rng.random(len(p)) < .9); put(p[ok, 0], p[ok, 1], VM, rng.uniform(.62, 1.2, ok.sum()), (p[ok, 2] / (2 * np.pi)) % 1)          # rows missing, gaps, bends: no two plots alike
     # orchards and kitchen gardens inside and near the walls
     x, z = lattice(5.2, 2700, 2.0); k = cls(x, z); r = rng.random(len(x)); g_ = np.clip(nz_(x, z, 38, 55) + .5 * nz_(x, z, 13, 56) + .1, 0, 1); ok = ((k == GARDEN) & (r < .30 * g_)) | ((k == GRASS) & (r < .24 * g_)); bl = nz_(x, z, 60, 57) > .45          # orchards in groups, blossom only in some of them
     put(x[ok], z[ok], np.where(bl[ok] & (rng.random(ok.sum()) < .5), FB, rng.choice([FG, FG, OL, SH, OK], ok.sum())), rng.uniform(.42, 1.15, ok.sum()) ** 1.0)
     # field trees and hedges on the baulks, woods on the hills
-    x, z = lattice(13, 7000, 5.5); k = cls(x, z); r = rng.random(len(x)); d = np.hypot(x, z); y = T(x, z); ok = (k == GRASS) & (r < .16) & (d > 1500); put(x[ok], z[ok], rng.choice([OK, FG, PO, SH, SH], ok.sum()), rng.uniform(.55, 1.05, ok.sum()))
-    x, z = lattice(17, 6500, 8); k = cls(x, z); ok = np.isin(k, (STUBBLE, GRASS)) & (rng.random(len(x)) < .10) & (np.hypot(x, z) > 1500) & (T(x, z) > 78); put(x[ok], z[ok], rng.choice([OK, HO, FG, SH], ok.sum()), rng.uniform(.5, 1.1, ok.sum()))          # single round trees on open slopes, as in the Chain view
-    x, z = lattice(8.5, 6200, 2.6); k = cls(x, z); d = np.hypot(x, z); dc = np.hypot(x - 3890, z + 3230); ok = (k == LITTER) & (d < 6000) & (rng.random(len(x)) < np.where(dc < 900, .18, .86)); put(x[ok], z[ok], rng.choice([OK, OK, HO, HO, SH, CY], ok.sum(), p=[.3, .2, .25, .1, .1, .05]), rng.uniform(.6, 1.15, ok.sum()))
+    x, z = lattice(13, 7000, 5.5); k = cls(x, z); r = rng.random(len(x)); d = np.hypot(x, z); y = T(x, z); cl = nz_(x, z, 70, 123) + .5 * nz_(x, z, 22, 124); ok = (k == GRASS) & (r < np.clip(cl - .15, 0, 1) * .9) & (d > 1500); put(x[ok], z[ok], rng.choice([OK, FG, PO, SH, SH], ok.sum()), rng.uniform(.55, 1.05, ok.sum()))
+    x, z = lattice(17, 6500, 8); k = cls(x, z); ok = np.isin(k, (STUBBLE, GRASS)) & (rng.random(len(x)) < np.clip(nz_(x, z, 110, 125) + .4 * nz_(x, z, 30, 126) - .22, 0, 1) * .5) & (np.hypot(x, z) > 1500) & (T(x, z) > 78); put(x[ok], z[ok], rng.choice([OK, HO, FG, SH], ok.sum()), rng.uniform(.5, 1.1, ok.sum()))          # single round trees on open slopes, as in the Chain view
+    x, z = lattice(8.5, 6200, 2.6); k = cls(x, z); d = np.hypot(x, z); dc = np.hypot(x - 3890, z + 3230); ok = (k == LITTER) & (d < 6000) & (rng.random(len(x)) < np.where(dc < 900, .18, 1) * np.clip(1.15 + 1.5 * nz_(x, z, 95, 127) + .8 * nz_(x, z, 26, 128), .04, .97)); kind_ = nz_(x[ok], z[ok], 120, 129) + rng.normal(0, .3, ok.sum()); put(x[ok], z[ok], np.where(rng.random(ok.sum()) < .12, SH, np.select([kind_ < -.1, kind_ < .5], [OK, HO], CY)), (.88 + .25 * nz_(x[ok], z[ok], 60, 130)) * np.exp(rng.normal(0, .15, ok.sum())))
     # far woods as clumps
     a, h = A['class_far'][0], A['class_far'][1]; i, j = np.nonzero(a == LITTER); x = -30720 + (j + .5) * 30 + rng.uniform(-14, 14, len(i)); z = -30720 + (i + .5) * 30 + rng.uniform(-14, 14, len(i)); d = np.hypot(x, z); ok = (d > 5900) & (d < 17500) & (rng.random(len(x)) < np.clip(1.3 - d / 22000, .3, 1)); put(x[ok], z[ok], CL, rng.uniform(.8, 1.35, ok.sum()))
     # scrub, reeds and young willows on the open banks inside the walls
@@ -271,8 +278,8 @@ def trees(city, T, A, P, D, river, out):
             c = p['g'].centroid; r = math.sqrt(p['g'].area) * .75 + 5
             if rng.random() < .5 and p['kind'] == 'villa': a_ = rng.uniform(0, 2 * np.pi); t = r + np.arange(rng.integers(5, 14)) * 5.5; [put(c.x + math.cos(a_) * t - s_ * 2.6 * math.sin(a_), c.y + math.sin(a_) * t + s_ * 2.6 * math.cos(a_), CY, rng.uniform(.7, 1.1, len(t))) for s_ in (-1, 1)]
             else: n = rng.integers(1, 5); a_ = rng.uniform(0, 2 * np.pi, n); put(c.x + np.cos(a_) * r, c.y + np.sin(a_) * r, rng.choice([CY, CY, FG, PI, OK], n), rng.uniform(.6, 1.1, n))
-    X, Z, K, S, Rr = (np.concatenate(v) for v in (X, Z, K, S, Rr)); W = shapely.points(X, Z); near = np.hypot(X, Z) < 8200; bad = np.zeros(len(X), bool); ii, _ = B.query(shapely.buffer(W[near], 2.2, quad_segs=2), predicate='intersects'); bad[np.nonzero(near)[0][ii]] = True; bad |= shapely.intersects(ringw, W) | shapely.contains(river.buffer(1.5), W)
-    cc = cls(X, Z); bad |= np.isin(cc, [EARTH, FLAG, BRICK, ROCK]) & (K != CY); X, Z, K, S, Rr = (v[~bad] for v in (X, Z, K, S, Rr)); y = T(X, Z); ok = ~np.isnan(y); X, Z, K, S, Rr, y = (v[ok] for v in (X, Z, K, S, Rr, y))
+    X, Z, K, S, Rr, U = (np.concatenate(v) for v in (X, Z, K, S, Rr, U)); W = shapely.points(X, Z); near = np.hypot(X, Z) < 8200; bad = np.zeros(len(X), bool); ii, _ = B.query(shapely.buffer(W[near], 2.2, quad_segs=2), predicate='intersects'); bad[np.nonzero(near)[0][ii]] = True; bad |= shapely.intersects(ringw, W) | shapely.contains(river.buffer(1.5), W)
+    cc = cls(X, Z); bad |= np.isin(cc, [EARTH, FLAG, BRICK, ROCK]) & (K != CY); X, Z, K, S, Rr, U = (v[~bad] for v in (X, Z, K, S, Rr, U)); y = T(X, Z) + U; ok = ~np.isnan(y); X, Z, K, S, Rr, y = (v[ok] for v in (X, Z, K, S, Rr, y))
     pack(out, 'trees', K != CL, X, Z, K, S, Rr, y); pack(out, 'clumps', K == CL, X, Z, K, S, Rr, y)
 
 

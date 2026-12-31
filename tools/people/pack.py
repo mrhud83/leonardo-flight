@@ -1,0 +1,118 @@
+"""Person + movements -> data/florence/people/<name>.bin (gzip): one mesh in three weights, bone turns per frame, and correction shapes (what the bones alone get wrong, mostly cloth) as a few shapes per movement."""
+import gzip, json, subprocess, os, numpy as np
+from person import *
+def posed(s, run, frames=None):
+    """points and normals of every part in every frame"""
+    F_ = range(run['frames']) if frames is None else frames; out = []; k = 0; at = {}
+    for w in s.garments: at[id(w['g'])] = k; k += w['g'].n
+    R = run['M']; GN = run.setdefault('gn', {})
+    def solved(g, f):
+        a = at[id(g)]; X = run['X'][f][a:a + g.n]; key = (id(g), int(f))
+        if key not in GN: GN[key] = normals(X, g.TP)
+        return X, GN[key]
+    for p_ in s.parts:
+        P = np.zeros((len(F_), p_.n, 3), np.float32); N = np.zeros_like(P)
+        for i, f in enumerate(F_):
+            if callable(p_.sim): P[i], N[i] = p_.sim(s, run, f, solved)
+            elif p_.sim is not None: X, n = solved(p_.g, f); P[i] = X[p_.ref]; N[i] = n[p_.ref]
+            else: B = np.einsum('nb,bij->nij', p_.W, R[f]); P[i] = np.einsum('nij,nj->ni', B[:, :, :3], p_.bind) + B[:, :, 3]; n = np.einsum('nij,nj->ni', B[:, :, :3], p_.N if p_.N is not None else normals(p_.bind, p_.T)); N[i] = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
+            if getattr(p_, 'inn', None) is not None: P[i] -= N[i] * p_.inn[:, None]
+        out.append((P, N))
+    return out
+def attach(s, run):
+    """weights of the simulated clothes, from the body in the first frame"""
+    k = 0; B0 = skin(s.VB, WB, run['M'][0])
+    for w in s.garments:
+        g = w['g']; X = run['X'][0][k:k + g.n]; k += g.n
+        if not w['draw']: continue
+        pid = np.zeros(g.n, int); pid[g.pt] = g.pid; W = np.zeros((g.n, len(ALL))); A = adjacency(g.n, g.TP); VB = s.VB; s.VB = B0
+        for q, pa in enumerate(g.panels):
+            m = pid == q; nm = pa.name; bones = w['bones'].get(nm[0]) if isinstance(w['bones'], dict) else w['bones']; bones = bones or ([b + nm[-1] for b in ('uarm', 'farm')] + ['clav' + nm[-1], 'spine3'] if nm[0] == 's' and nm[-1] in 'LR' else ['pelvis', 'spine1', 'spine2', 'spine3', 'clavL', 'clavR', 'neck', 'thighL', 'thighR', 'calfL', 'calfR']); W[m] = s.wnear(X[m], bones)
+        s.VB = VB; D = sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A; y = X[:, 1] < s.sk.H['thighL'][1]
+        for _ in range(10): W = .5 * W + .5 * (D @ W)
+        for _ in range(40): W[y] = (.4 * W + .6 * (D @ W))[y]
+        s.finish(g, w['name'], w['fab'], w['tint'], w['col'], W, X, 'cloth', w['trans'], sim=True)
+        for o in getattr(s, 'over', []):
+            if o['g'] is not g: continue
+            F_ = o['inside'](g.uv, g.pid); TT, (r1, r2, mx) = cutindex(g.T, F_); mix_ = lambda a: a[r1] * (1 - mx) + a[r2] * mx; fv = mix_(F_[:, None])[:, 0]; p_ = Part(o['name'], np.array(TT), mix_(g.uv) + 3.7, MAT['cloth'], fab=FAB[o['fab']], tint=o['tint'], col=o['col'], W=mix_(W[g.pt]), trans=o['trans']); p_.hem = np.clip(fv / .03, .25, 1); p_.g = g; p_.inn = np.full(len(r1), -o['off']); q1, q2 = g.pt[r1], g.pt[r2]
+            def sim(s_, run_, f, solved, q1=q1, q2=q2, mx=mx, g=g): X_, n_ = solved(g, f); N_ = n_[q1] * (1 - mx) + n_[q2] * mx; return X_[q1] * (1 - mx) + X_[q2] * mx, N_ / (np.linalg.norm(N_, axis=1, keepdims=True) + 1e-9)
+            p_.sim = sim; s.parts.append(p_); under = [x for x in s.parts if x.g is g and x is not p_ and getattr(x, 'ref', None) is not None][0]; nT = under.T; low = (nT < len(g.uv)).all(1); hid = np.zeros(len(nT), bool); hid[low] = (F_[nT[low]] > .014).all(1); under.T = nT[~hid]      # nothing under it can come through
+def unseam(s):
+    """round things: the pattern must not run backwards across the last strip"""
+    for p_ in s.parts:
+        if p_.bind is None or p_.mat not in (MAT['cloth'], MAT['leather'], MAT['straw']) or getattr(p_, 'ref', None) is not None or p_.name in ('hose', 'shift', 'cap', 'wimple', 'doublet'): continue
+        u = p_.uv[:, 0]; per = (u.max() - u.min()); f = u[p_.T]; bad = (f.max(1) - f.min(1)) > per * .6
+        if not bad.any(): continue
+        d = np.median(np.diff(np.unique(np.round(u, 6)))); lo = f < u.min() + per * .4; idx = np.unique(p_.T[bad][lo[bad]]); mp = np.full(p_.n, -1); mp[idx] = np.arange(len(idx)) + p_.n; T = p_.T.copy(); sub = T[bad]; l = lo[bad]; sub[l] = mp[sub[l]]; T[bad] = sub; p_.T = T
+        for a in ('uv', 'col', 'dirt', 'seam', 'hem', 'W', 'bind', 'N'): setattr(p_, a, np.concatenate([getattr(p_, a), getattr(p_, a)[idx]]))
+        p_.uv[p_.n:, 0] += per + d; p_.n = len(p_.uv)
+def cull(s, runs):
+    unseam(s)
+    """body and hose that lie under cloth in every movement are left out, so that they can never come through"""
+    low = [p_ for p_ in s.parts if p_.name in ('skin', 'hose', 'head', 'hand', 'shift', 'shirt')]; cov = {id(p_): np.ones(p_.n, bool) for p_ in low}
+    for r in runs:
+        fr = np.unique(np.linspace(0, r['frames'] - 1, 6).astype(int)); po = posed(s, r, fr)
+        for i in range(len(fr)):
+            for p_, (P, N) in zip(s.parts, po):
+                if id(p_) not in cov: continue
+                up = [(q, a) for q, (a, _) in zip(s.parts, po) if (q.g is not None or q.name[:4] == 'shoe' or (q.name in ('cap', 'wimple', 'shift', 'doublet', 'hat') and p_.name in ('head', 'skin')) or (q.name == 'hose' and p_.name == 'skin')) and q is not p_] if True else 0
+                k = np.cumsum([0] + [q.n for q, _ in up]); Tr = Tree(np.concatenate([a[i] for _, a in up]), np.concatenate([q.T + o for (q, _), o in zip(up, k)])); far = .05 if p_.name != 'hose' else .02; far = .035 if p_.name == 'head' else far; cov[id(p_)] &= Tr.ray(P[i] - N[i] * .012, N[i], far + .012)
+    for p_ in low:
+        m = ~cov[id(p_)]; A = adjacency(p_.n, p_.T)
+        for _ in range(7 if p_.name == 'shirt' else 2): m = m | (A @ m > 0)
+        if p_.name in ('head', 'hand') and m.mean() > .97: continue
+        keep = m[p_.T].any(1)
+        if p_.g is not None: p_.T = p_.T[keep]; p_.dead = not len(p_.T); continue
+        u, inv = np.unique(p_.T[keep], return_inverse=True)
+        if not len(u): p_.dead = True; continue
+        edge = cov[id(p_)] [u]; p_.T = inv.reshape(-1, 3)
+        for a in ('uv', 'col', 'dirt', 'seam', 'hem', 'W', 'bind', 'N', 'src', 'trans_v'):
+            if getattr(p_, a, None) is not None: setattr(p_, a, getattr(p_, a)[u])
+        p_.bind = p_.bind - p_.N * (.004 * edge)[:, None]; p_.n = len(u)
+    s.parts = [p_ for p_ in s.parts if not getattr(p_, 'dead', False)]
+def shade(s, run, rays=64):
+    fr = np.linspace(0, run['frames'] - 1, 5).astype(int)[:4]; po = posed(s, run, fr); k = np.cumsum([0] + [p_.n for p_ in s.parts]); ao = np.zeros(k[-1]); T = np.concatenate([p_.T + o for p_, o in zip(s.parts, k)]); g = np.array([[-3, 0, -3], [3, 0, -3], [3, 0, 3], [-3, 0, 3]], float)
+    for i in range(len(fr)):
+        P = np.concatenate([a[i] for a, _ in po]); N = np.concatenate([n[i] for _, n in po]); Tr = Tree(np.r_[P, g], np.r_[T, [[k[-1], k[-1] + 2, k[-1] + 1], [k[-1], k[-1] + 3, k[-1] + 2]]]); ao += Tr.sky(P + N * .002, N, rays, 1.0)
+    return ao / len(fr)
+def quant(a, bits): m = np.abs(a).max() + 1e-12; q = 2 ** (bits - 1) - 1; return np.round(a / m * q).astype({8: np.int8, 16: np.int16}[bits]), float(m)
+def build(s, runs, name, lods=((52000, .0012, 14000, 14), (11000, .008, 4000, 12), (3000, .05, 900, 8), (800, .1, 200, 4), (190, .3, 36, 2)), light=(0, 7, 5, 3, 2), extra=None):
+    """runs: [(clip name, run)]. All movements of a person share one middle shape and one set of corrections, so that any movement can flow into any other"""
+    K = max(l[3] for l in lods); k = np.cumsum([0] + [p_.n for p_ in s.parts]); n = int(k[-1]); T = np.concatenate([p_.T + o for p_, o in zip(s.parts, k)]); cat = lambda f: np.concatenate([f(p_) for p_ in s.parts]); W = cat(lambda p_: p_.W) @ FOLD; ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w /= w.sum(1, keepdims=True); wq = np.round(w * 255); wq[:, 0] += 255 - wq.sum(1); w = wq / 255; hairT = np.isin(cat(lambda p_: np.full(p_.n, p_.mat)), (MAT['hair'], MAT['lash']))
+    order = np.argsort(hairT[T[:, 0]], kind='stable'); T = T[order]; ntO = int((~hairT[T[:, 0]]).sum()); F_ = sum(r['frames'] for _, r in runs); D = np.empty((F_, n, 6), np.float32); at_ = 0; clips = []
+    for cn, r in runs:
+        r.pop('gn', None); Mr = r['M'][:, [BI[b] for b in RUN]]; X0 = None
+        for f in range(r['frames']):
+            q = posed(s, r, [f]); X = np.concatenate([a[0] for a, _ in q]); N = np.concatenate([b[0] for _, b in q]); r['gn'].clear(); B = np.einsum('nk,nkij->nij', w, Mr[f][ix]); iA = np.linalg.inv(B[:, :, :3] + np.eye(3) * 1e-6); D[at_ + f, :, :3] = np.einsum('nij,nj->ni', iA, X - B[:, :, 3]); q = np.einsum('nij,nj->ni', iA, N); D[at_ + f, :, 3:] = q / np.linalg.norm(q, axis=1, keepdims=True)
+            if X0 is None: X0, N0 = X, N
+        clips.append(dict(name=cn, run=r, frames=r['frames'], at=at_, X0=X0, N0=N0, M=Mr)); at_ += r['frames']
+    fw = np.concatenate([np.full(c['frames'], (.75 if c['run'].get('once') else 1.) / np.sqrt(c['frames'] / 60)) for c in clips]).astype(np.float32); mean = (D * (fw ** 2)[:, None, None]).sum(0) / (fw ** 2).sum(); D -= mean; D[:, :, 3:] *= .03; D = D.reshape(F_, -1); D *= fw[:, None]; G = np.zeros((F_, F_))
+    for i in range(0, D.shape[1], 200000): G += D[:, i:i + 200000].astype(np.float64) @ D[:, i:i + 200000].T.astype(np.float64)
+    e, U = np.linalg.eigh(G); U = U[:, np.argsort(-e)[:K]].astype(np.float32); c_ = U.T @ D; D /= fw[:, None]; co = U / fw[:, None]; sc = np.abs(co).max(0) + 1e-9; co = co / sc; c_ = (c_ * sc[:, None]).reshape(K, n, 6)
+    for c in clips:
+        i = slice(c['at'], c['at'] + c['frames']); er = np.linalg.norm((D[i] - co[i] @ c_.reshape(K, -1)).reshape(-1, n, 6)[:, :, :3], axis=2); print(f"  {c['name']}: {c['frames']} frames, shapes miss {er.mean() * 1000:.1f} mm on average, {np.quantile(er[:, ::7], .99) * 1000:.0f} mm at worst 1 %", flush=True)
+    del D; c_[:, :, 3:] /= .03; mean[:, 3:] /= np.linalg.norm(mean[:, 3:], axis=1, keepdims=True) + 1e-9
+    uv = cat(lambda p_: p_.uv); C_ = cat(lambda p_: p_.col); mat = cat(lambda p_: np.full(p_.n, p_.mat)); fab = cat(lambda p_: np.full(p_.n, p_.fab)); tin = cat(lambda p_: np.full(p_.n, p_.tint)); D_ = np.stack([cat(lambda p_: p_.dirt), cat(lambda p_: getattr(p_, 'trans_v', np.full(p_.n, p_.trans))), cat(lambda p_: p_.seam), cat(lambda p_: p_.hem)], 1); ao = np.mean([shade(s, r) for _, r in runs[:2]], 0)
+    # lighter meshes: made from the first pose
+    f = CACHE + name
+    def lod(TT, tg, suf):
+        h = json.dumps(dict(n=n, m=len(TT) * 3, targets=[[min(a, len(TT)), b] for a, b in tg])).encode() + b'\n'
+        with open(f + suf + '.in', 'wb') as o: o.write(h); o.write(clips[0]['X0'].astype(np.float32).tobytes()); o.write(np.c_[clips[0]['N0'], uv * .3].astype(np.float32).tobytes()); o.write(TT.astype(np.uint32).tobytes())
+        subprocess.check_call(['node', HERE + '/lod.mjs', f + suf + '.in', f + suf + '.out'], stdout=subprocess.DEVNULL); b = open(f + suf + '.out', 'rb').read(); e = b.index(b'\n'); hd = json.loads(b[:e]); o = e + 1; r = []
+        for q in hd: a = np.frombuffer(b, np.uint32, q['u'], o); o += 4 * q['u']; i = np.frombuffer(b, np.uint32, q['m'], o); o += 4 * q['m']; r.append((a, i))
+        os.remove(f + suf + '.in'); os.remove(f + suf + '.out'); return r
+    LO = lod(T[:ntO], [(l[0], l[1]) for l in lods], '_o'); LH = lod(T[ntO:], [(l[2], l[1] * 2) for l in lods], '_h') if ntO < len(T) else [(np.zeros(0, np.uint32),) * 2] * len(lods); blob = []; at = [0]
+    def put(a): a = np.ascontiguousarray(a); b = a.tobytes(); pad = -len(b) % 4; blob.append(b + b'\0' * pad); r = [at[0], a.dtype.name, int(a.size)]; at[0] += len(b) + pad; return r
+    uvq, uvm = quant(uv, 16); cm = float(C_.max()); lo = mean[:, :3].min(); hi = mean[:, :3].max(); note = []; delta = lambda a: np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), a.dtype)).T.copy()          # each number as its change from frame to frame: small, so it packs well
+    for suf, l0 in (('', 0), ('_l', 1)):
+        head = dict(v=2, name=name, K=K, bones=RUN, clips=[], lods=[], **(extra or {})); blob.clear(); at[0] = 0
+        for li, ((a, i), (ha, hi_)) in enumerate(zip(LO, LH)):
+            if li < l0: continue
+            Kl = light[li] if suf else lods[li][3]; v = np.r_[a, ha].astype(int); I_ = np.r_[i, hi_ + len(a)]; P = np.round((mean[v, :3] - lo) / (hi - lo) * 65535).astype(np.uint16); Nn = np.round(mean[v, 3:] * 127).astype(np.int8); sp_, sn = [], []
+            for q in range(Kl): a_, m_ = quant(c_[q][v, :3], 8); b_, n_ = quant(c_[q][v, 3:], 8); sp_.append((a_, m_)); sn.append((b_, n_))
+            head['lods'].append(dict(level=li, K=Kl, n=len(v), index=put(I_.astype(np.uint16 if len(v) < 65536 else np.uint32)), uv=put(uvq[v]), col=put(np.c_[np.round(np.sqrt(np.clip(C_[v] / cm, 0, 1)) * 255), np.round(ao[v] * 255)].astype(np.uint8)), kind=put(np.stack([mat[v], fab[v], tin[v], v * 0], 1).astype(np.uint8)), more=put(np.round(np.clip(D_[v], 0, 1) * 255).astype(np.uint8)), joint=put(ix[v].astype(np.uint8)), weight=put(wq[v].astype(np.uint8)), pos=put(P.T.copy()), nor=put(Nn.T.copy()), shape=put(np.stack([a.T for a, _ in sp_], 0)), shapeN=put(np.stack([a.T for a, _ in sn], 0)), sm=[round(m, 7) for _, m in sp_], nm=[round(m, 7) for _, m in sn]))
+        for c in clips:
+            r = c['run']; once = bool(r.get('once')); m_ = c['M'].reshape(c['frames'], -1); q = np.arange(c['frames']); q = q if not suf else q[::2] if once and c['frames'] % 2 else np.arange(0, c['frames'], 2) if c['frames'] % 2 == 0 else q; sc_ = np.tile([32767 / 1.01] * 3 + [32767 / 4.], len(RUN) * 3)
+            head['clips'].append(dict(name=c['name'], dur=round(r['dur'], 4), speed=r['speed'], frames=len(q), once=once, way=[r['way'][j] for j in q] if r.get('way') else None, co=put(delta(np.round(co[c['at'] + q] * 32767).astype(np.int16))), mat=put(delta(np.round(np.clip(m_[q] * sc_, -32767, 32767)).astype(np.int16)))))
+        head.update(tall=float(s.sk.tall), dyes=s.spec.get('dyes'), sex=s.spec['body']['sex'], neck=[float(x) for x in s.sk.H['neck']], age=s.spec['skin']['age'], uvm=uvm, cm=cm, lo=float(lo), hi=float(hi)); j = json.dumps(head, separators=(',', ':')).encode(); j += b' ' * (-(len(j) + 4) % 4); raw = len(j).to_bytes(4, 'little') + j + b''.join(blob); z = gzip.compress(raw, 9, mtime=0); open(OUT + name + suf + '.bin', 'wb').write(z); note.append(f'{len(raw) / 1e6:.1f} -> {len(z) / 1e6:.2f} MB')
+    print(f'{name}: triangles', [len(a[1]) // 3 + len(b[1]) // 3 for a, b in zip(LO, LH)], 'points', [len(a[0]) + len(b[0]) for a, b in zip(LO, LH)], *note, flush=True)

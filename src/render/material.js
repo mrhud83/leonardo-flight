@@ -75,7 +75,7 @@ export function motionMaterialFor(mat, uniforms, M, was) {
   const body = `{ vec3 objectNormal = normal, transformed = position;\n${o.vertexNormal || ''}\n${o.vertex || ''}\n${o.thin ? THIN : ''}`;
   const m = new THREE.ShaderMaterial({ name: 'motion', side: THREE.DoubleSide, toneMapped: false, fog: false, uniforms: U, defines: { ...(o.defines || {}), ...(o.thin ? { NIB_THIN: (+o.thin).toFixed(5) } : {}) },
     vertexShader: `#include <common>\n#include <logdepthbuf_pars_vertex>\nbool nibThen = false; uniform float uPixelTan; ${then.map((k) => `uniform highp sampler2D ${k}Was;`).join(' ')}\nuniform mat4 uMotNow; uniform mat4 uMotThen; varying vec4 vNow; varying vec4 vThen;\n${pars}\nvoid main(){ ${body} vNow = uMotNow * vec4(transformed, 1.0); gl_Position = projectionMatrix * vNow; }\n#include <logdepthbuf_vertex>\n nibThen = true; ${body} vThen = uMotThen * vec4(transformed, 1.0); } }`,
-    fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec4 vNow; varying vec4 vThen; void main(){\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(vThen.xy / max(-vThen.z, 1e-3) - vNow.xy / max(-vNow.z, 1e-3), 1.0, 1.0); }` });
+    fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec4 vNow; varying vec4 vThen; void main(){\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(vThen.xy / max(-vThen.z, 1e-3) - vNow.xy / max(-vNow.z, 1e-3), 1.0, -vNow.z); }` });
   return (mat.userData.nibMotion = m);
 }
 

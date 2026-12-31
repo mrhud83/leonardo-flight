@@ -24,5 +24,6 @@ export async function loadTextures(renderer, quality, base = new URL('../../tex/
   const s = TEX_SIZE[quality] || 1024, dir = n => base + (quality === 'cine' && CINE.has(n) ? 'cine/' : Math.min(s, 2048) + '/');
   const fit = async list => { const w = Math.max(...list.map(b => b.width)), h = Math.max(...list.map(b => b.height)); return Promise.all(list.map(b => b.width === w && b.height === h ? b : createImageBitmap(b, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))); };
   const set = async (names, k, srgb, rep) => array(renderer, await fit(await Promise.all(names.map(n => picture([...new Set([dir(n), ...[2048, 1024, 512].filter(x => x <= s).map(x => base + x + '/')])].map(d => `${d}${n}_${k}.webp`), n, k)))), srgb, rep), C = ['clothR', 'clothL', 'clothT'];
-  return { uTexA: await set(NAMES, 'a', true, true), uTexN: await set(NAMES, 'n', false, true), uCloA: await set(C, 'a', true, false), uCloN: await set(C, 'n', false, false) };
+  const uCloN = await set(C, 'n', false, false);
+  return { uTexA: await set(NAMES, 'a', true, true), uTexN: await set(NAMES, 'n', false, true), uCloA: await set(C, 'a', true, false), uCloN, uCloH: new THREE.ExternalTexture(uCloN.sourceTexture) };          // uCloH: the relief in the alpha of the same picture, read by the vertex program
 }

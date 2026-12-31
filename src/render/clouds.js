@@ -9,7 +9,7 @@ const LEVELS = {
   medium: { on: true, scale: 0.25, steps: 56, light: 3, shadow: 256, every: 20 },
   high:   { on: true, scale: 0.34, steps: 84, light: 4, shadow: 512, every: 12 },
   ultra:  { on: true, scale: 0.5, steps: 120, light: 5, shadow: 512, every: 8 },
-  cine:   { on: true, scale: 1, steps: 260, light: 8, shadow: 1024, every: 1 },
+  cine:   { on: true, scale: 1, steps: 720, light: 9, shadow: 1024, every: 1, film: true },
 };
 const NOISE = /* glsl */`
 vec3 h3(vec3 p, float n){ p = mod(p, n); vec3 q = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(q) * 43758.5453); }
@@ -50,6 +50,12 @@ float dens(vec3 p, float lod, bool fine){
   float base = smoothstep(0.0, 0.045, h + (big - 0.5) * 0.02);                                                  // the flat floor
   if (fine) {
     vec4 e = textureLod(uShape, q.zxy / 1700.0 + 0.2, 0.0), w = textureLod(uShape, q / 410.0, 0.0);              // knobs of 280 to 70 m, then shreds
+#ifdef CLOUD_FILM
+    float near = 1.0 - smoothstep(9000.0, 22000.0, lod);                                                        // lod carries the distance here
+    if (near > 0.0 && abs(f) < 0.30) {                                                                           // crumbs of 25 to 5 m, stirred by the larger eddies
+      vec3 s = q + (vec3(e.g, w.g, e.r) - 0.5) * vec3(150.0, 90.0, 150.0); vec4 a = textureLod(uShape, s.yzx / 163.0, 0.0), b = textureLod(uShape, s.zxy / 47.0 + 0.37, 0.0);
+      f += near * ((a.b - 0.5) * 0.085 + (b.b - 0.5) * 0.040 * smoothstep(0.0, 0.5, near)); }
+#endif
     f += (e.b - 0.52) * 0.36 * (0.35 + 0.65 * up) + (w.b - 0.5) * 0.11; base = smoothstep(0.0, 0.05, h - 0.035 + (e.g - 0.5) * 0.07 + (w.g - 0.5) * 0.02); float thin = nibSat(1.0 - f * 7.0); f -= thin * nibSat(0.75 - e.g) * 0.16;
   } else f -= 0.02;
   return nibSat(f * 11.0) * base * uCov.y * mix(0.65, 1.2, h);
@@ -69,13 +75,31 @@ void main(){
     if (t0 < tMax) {
       t1 = min(t1, min(tMax, t0 + 15000.0)); float len = t1 - t0, fine = clamp(len / float(CLOUD_STEPS) * 0.3, 14.0, 46.0), t = t0; float jit = nibIGN(gl_FragCoord.xy + uFrameJit.xy);
       float ph0 = hg(mu, 0.70) * 0.42 + hg(mu, 0.30) * 0.40 + hg(mu, -0.18) * 0.18, ph1 = hg(mu, 0.42) * 0.8 + hg(mu, -0.1) * 0.2, ph2 = hg(mu, 0.16);
-      float skip = max(fine * 3.0, len / float(CLOUD_STEPS) * 1.3); bool in_ = false; int empty = 0; float seen = t0; t += skip * jit;
+      
+#ifdef CLOUD_FILM
+      jit = nibHash(gl_FragCoord.xy + uFrameJit.xy * 7.31); fine = clamp(t0 * 0.0024, 5.0, 46.0); float skip = max(fine * 4.0, len / 240.0);      // no pattern in the noise: the sub-frames average it away
+#else
+      float skip = max(fine * 3.0, len / float(CLOUD_STEPS) * 1.3);
+#endif
+      bool in_ = false; int empty = 0; float seen = t0; t += skip * jit;
       for (int i = 0; i < CLOUD_STEPS; i++) {                                                          // stride through clear air, small steps inside cloud
         if (t > t1 || T < 0.012) break;
-        vec3 p = uCam + d * t; p.y += t * t / (2.0 * RE); float fd = dens(p, 0.0, in_ && t < 30000.0);
+        vec3 p = uCam + d * t; p.y += t * t / (2.0 * RE); 
+#ifdef CLOUD_FILM
+        if (in_) fine = clamp(t * 0.0024, 5.0, 46.0); float fd = dens(p, t, in_);
+#else
+        float fd = dens(p, 0.0, in_ && t < 30000.0);
+#endif
+       
         if (!in_) { if (fd > 0.0) { in_ = true; empty = 0; t -= skip * (1.0 - jit * fine / skip); t = max(t, seen); } else t += skip; continue; }
         if (fd > 0.002) {
-          empty = 0; float od = 0.0, s = 55.0, a = 0.0; for (int j = 0; j < CLOUD_LIGHT; j++) { vec3 q = p + uKeyDir * (a + s * 0.5); od += dens(q, 0.0, j < 2) * s; a += s; s *= 1.9; }
+          empty = 0;
+#ifdef CLOUD_FILM
+          float od = 0.0, s = 14.0, a = 0.0; for (int j = 0; j < CLOUD_LIGHT; j++) { vec3 q = p + uKeyDir * (a + s * 0.5); od += dens(q, t, j < 4) * s; a += s; s *= 1.75; }
+#else
+          float od = 0.0, s = 55.0, a = 0.0; for (int j = 0; j < CLOUD_LIGHT; j++) { vec3 q = p + uKeyDir * (a + s * 0.5); od += dens(q, 0.0, j < 2) * s; a += s; s *= 1.9; }
+#endif
+         
           od *= SIGMA; float st = fd * SIGMA * fine, tr = exp(-st), h = nibSat((p.y - CB) / (CT - CB));
           // three orders of scattering: each deeper one sees thinner cloud and a rounder lobe
           float sun = exp(-od) * ph0 * 1.15 + 0.62 * exp(-od * 0.36) * ph1 + 0.62 * exp(-od * 0.10) * ph2;
@@ -90,8 +114,13 @@ void main(){
     float tc = -(RE + y0) * b + sqrt((RE + y0) * (RE + y0) * b * b + (9000.0 - y0) * (2.0 * RE + 9000.0 + y0));
     vec2 c = (uCam.xz + d.xz * tc + vec2(uCov.w * 2.5, 0.0)); float ca = cos(0.5), sa = sin(0.5); c = mat2(ca, sa, -sa, ca) * c;
     float s1 = texture(uWeather, c / vec2(98000.0, 21000.0)).b, s2 = texture(uWeather, c.yx / vec2(9000.0, 57000.0) + 0.4).b, m = texture(uWeather, c / 71000.0 + 0.17).r;
-    float ci = nibSat(s1 * 0.75 + s2 * 0.35 - 0.42) * smoothstep(0.62 - uCov.z * 0.42, 0.95 - uCov.z * 0.3, m + s1 * 0.25) * uCov.z * smoothstep(0.03, 0.22, d.y);
-    float ct = 1.0 - exp(-ci * 1.15); vec3 cl = uCloudE * (hg(mu, 0.75) * 0.30 + 0.052) + uSkyIrr * 0.07;
+    float ci = nibSat(s1 * 0.75 + s2 * 0.35 - 0.42) * smoothstep(0.62 - uCov.z * 0.42, 0.95 - uCov.z * 0.3, m + s1 * 0.25) * uCov.z * smoothstep(0.012, 0.13, d.y);
+    ci *= 0.72 + 0.56 * texture(uWeather, c / vec2(17000.0, 2900.0) + 0.6).b;                                   // fibres in the sheets
+    // a broad veil 5 km up, thick in one quarter of the sky and gone in another, its edge combed out by the wind
+    float ta = -(RE + y0) * b + sqrt((RE + y0) * (RE + y0) * b * b + (5200.0 - y0) * (2.0 * RE + 5200.0 + y0)); vec2 v2 = uCam.xz + d.xz * ta + vec2(uCov.w * 1.6, uCov.w * 0.4); v2 = mat2(0.891, 0.454, -0.454, 0.891) * v2;
+    float vb = textureLod(uWeather, v2 / 118000.0 + 0.23, 1.0).a, vm = texture(uWeather, v2 / vec2(47000.0, 31000.0) + 0.71).r, vf = texture(uWeather, v2 / vec2(13000.0, 8000.0) + 0.13).b, vg = texture(uWeather, v2.yx / vec2(5200.0, 3900.0)).g;
+    float veil = smoothstep(0.50, 0.92, vb * 0.75 + vm * 0.45) * (0.45 + 0.55 * vf) * (0.72 + 0.42 * vg); ci += veil * uCov.z * 0.75 * smoothstep(0.02, 0.16, d.y);
+    float ct = 1.0 - exp(-ci * 1.15); vec3 cl = uCloudE * (hg(mu, 0.75) * 0.30 + 0.074) + uSkyIrr * 0.095;
     float far = min(tc, 60000.0); vec3 cp = uCam + d * far; cl = cl * nibTransmit(uCam, vec3(cp.x, 9000.0, cp.z));
     if (dw > 0.0) {
       dist /= dw; vec3 P = uCam + d * dist; vec3 air = nibAerial(acc / dw, P, uCam); float fade = 1.0 - smoothstep(24000.0, 50000.0, dist);
@@ -130,16 +159,16 @@ export function createClouds({ renderer, sky, quality, shared }) {
   }
   K.setQuality = (id) => {
     L = LEVELS[id]; frame = 0; keep = false; if (shadow) shadow.dispose(); shadow = makeRT(L.shadow, L.shadow, { type: THREE.UnsignedByteType }); size = [0, 0];
-    if (mMarch) mMarch.dispose(); mMarch = L.on ? makePass('clouds', marchFrag, C, { CLOUD_STEPS: L.steps, CLOUD_LIGHT: L.light }) : null; if (!mShadow) mShadow = makePass('cloud-shadow', shadowFrag, C);
+    if (mMarch) mMarch.dispose(); mMarch = L.on ? makePass('clouds', marchFrag, C, { CLOUD_STEPS: L.steps, CLOUD_LIGHT: L.light, ...(L.film ? { CLOUD_FILM: 1 } : {}) }) : null; if (!mShadow) mShadow = makePass('cloud-shadow', shadowFrag, C);
     if (!L.on) K.view.value = white;
   };
   K.setQuality(quality);
   K.tune = (v) => { K.march = v !== false; if (typeof v === 'number') L = { ...L, scale: v }; if (!K.march) K.view.value = white; };
   K.reset = () => { keep = false; frame = 0; };
-  // view: {matrixWorld, matrixWorldInverse, position}, tan: half extents, jit: jitter in tangent units, w/h: internal size, accum: true = no history
+  // view: {matrixWorld, matrixWorldInverse, position}, tan: half extents, jit: jitter in tangent units, w/h: internal size, accum: the film frame being gathered, or null; no history while filming
   K.render = (view, tan, jit, w, h, dt, accum) => {
     const want = L.scale > 0.3 ? 128 : 64; if (tex && tex.n < want) { tex.shape.dispose(); tex.weather.dispose(); tex = null; } if (!tex) noise(); K.time += dt; const p = sky.preset; C.uCov.value.set(K.enabled ? p.cover * (K.coverScale ?? 1) : 0, p.dens, K.enabled ? p.cirrus : 0, K.time * K.wind);
-    if ((accum ? frame === 0 : frame % L.every === 0) || K.skyVersion !== sky.version) {
+    if ((accum ? accum.n === 0 : frame % L.every === 0) || frame === 0 || K.skyVersion !== sky.version) {
       K.skyVersion = sky.version; const W = 18000, g = W / L.shadow, cs = K.uniforms.uCloudShadowP.value; cs.set(Math.round(view.position.x / g) * g, Math.round(view.position.z / g) * g, 1 / W, clampf((sky.keyDir.y - 0.01) / 0.05) * 0.9); C.uCS.value.copy(cs); runPass(renderer, mShadow, shadow); K.uniforms.uCloudShadow.value = shadow.texture;
     }
     frame++; if (!L.on || !K.march) return;

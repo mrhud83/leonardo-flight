@@ -18,7 +18,7 @@ R['san_miniato']=dict(mod='churches',fn='san_miniato',at=(714.5,-1500.1),y=131.6
 R['san_salvatore']=dict(mod='churches',fn='san_salvatore',at=(748,-1301),y=113.7,radius=35,near=300,replaces=['855d5a94-76cd-48f2-a690-ee5073260112'])
 R['bargello']=dict(mod='skyline',fn='bargello',at=(180,-300),y=49.6,radius=40,near=230,sub=6,bk=2.4,replaces=['6af52630-bdb3-4b5b-b9e9-bc9e546aac81'])
 R['badia']=dict(mod='skyline',fn='badia',at=(127,-289),y=49.5,radius=20,near=230,sub=6,bk=2.4,replaces=['e612ee15-dc42-45a3-80d0-031c6ade4a2c'])
-R['orsanmichele']=dict(mod='skyline',fn='orsanmichele',at=(-79,-265),y=49.7,radius=20,near=230,sub=6,bk=2.4,replaces=['bc8e8f8c-911f-486b-8eea-130f84a43500'])
+R['orsanmichele']=dict(csub=.6,mod='skyline',fn='orsanmichele',at=(-79,-265),y=49.7,radius=20,near=230,sub=6,bk=2.4,replaces=['bc8e8f8c-911f-486b-8eea-130f84a43500'])
 R['san_lorenzo']=dict(mod='skyline',fn='san_lorenzo',at=(-155,200),y=46.7,radius=55,near=230,sub=6,bk=2.4,replaces=['0a473414-9594-4241-8ac2-33b0349d0165','0a78d649-da7b-49cd-bdf7-077afff8c653'])
 R['santo_spirito']=dict(mod='skyline',fn='santo_spirito',at=(-618,-628),y=48.1,radius=60,near=230,sub=6,bk=2.4,replaces=['ff68fe1b-9df2-4568-9925-08977d9744e5','05a72331-64f1-4bda-97ad-70bb301169f2'])
 R['palazzo_strozzi']=dict(mod='skyline',fn='strozzi',at=(-340.5,-202.5),y=48.0,radius=34,near=230,sub=6,bk=2.4,replaces=['7ddba8c7-0500-42e9-b9d0-12e757af089d'])
@@ -27,3 +27,14 @@ R['palazzo_pitti']=dict(mod='skyline',fn='pitti',at=(-487,-869),y=57.0,radius=40
 R['innocenti']=dict(mod='skyline',fn='innocenti',at=(405,350),y=48.7,radius=38,near=230,sub=6,bk=2.4,replaces=[],clear=[[[368,-322],[415,-381],[427,-372],[380,-313]]])
 R['costa_san_giorgio']=dict(mod='terrace',abs=True,at=(-240,-1030),y=0,radius=170,near=420,hero=True,sub=6,csub=2.0,ground=50,replaces=[])
 R['bridgehead']=dict(mod='terrace',abs=True,fn='bridgehead',at=(-258,-625),y=0,radius=34,near=420,hero=True,ground=50.5,csub=1.2,replaces=[])
+# added after the Cento vedute (quarter.py)
+R['palazzo_spini']=dict(mod='quarter',fn='spini',at=(-396,-380),y=49.0,radius=34,near=230,sub=6,bk=2.4,replaces=['daf6bd79-b20c-42d2-9c91-73490428d79f'])
+R['santa_trinita']=dict(mod='quarter',fn='trinita',at=(-404,-342),y=48.7,radius=40,near=230,sub=6,bk=2.4,replaces=['53c36c75-9434-43e9-b9d2-60eb7f07986c'])
+R['torri_apostoli']=dict(mod='quarter',fn='torri',at=(-207,-440),y=49.6,radius=50,near=230,sub=6,bk=2.0,replaces=['30120bf9-8515-4029-8553-35844796a3b9','b5c19f05-6bfc-42f2-b142-e32be04fafe0','b104a2e4-73c3-4b48-812b-618655ebfb2a','2a696612-71f9-4f1f-9674-a97a8651d04d'])
+R['annunziata']=dict(mod='quarter',fn='annunziata',at=(432,440),y=48.8,radius=60,near=230,sub=6,bk=2.4,replaces=['8845eb8b-fdf8-4422-9ca8-7fc2578fa1ef'])
+R['tiratoio_arno']=dict(mod='quarter',fn='tiratoio_arno',at=(86,-624),y=49.0,radius=48,near=230,sub=6,bk=2.4,replaces=['91f05f68-179a-4042-b65b-113ea50e563d'],clear=[[[35,628],[44,597],[131,618],[121,651]]])
+R['porticciuola_arno']=dict(mod='quarter',fn='gate_arno',abs=True,at=(140,-683),rot=-11.3,y=49.55,csub=.8,radius=26,near=200,sub=5,replaces=[])
+R['porticciuola_renai']=dict(mod='quarter',fn='gate_renai',abs=True,at=(360,-814.9),rot=182,y=49.65,csub=.8,radius=26,near=200,sub=5,replaces=[])
+R['porticciuola_prato']=dict(mod='quarter',fn='gate_prato',at=(-1186,33),y=41.4,radius=26,near=200,sub=5,replaces=[])
+# how far films let a place lean and sag (metres): cut stone and marble little, common houses more
+for k,v in dict(duomo=(.018,.035),campanile=(.012,.02),baptistery=(.012,.02),palazzo_signoria=(.03,.05),loggia_signoria=(.018,.03),santa_croce=(.03,.07),santa_maria_novella=(.03,.07),san_miniato=(.03,.08),bargello=(.04,.07),badia=(.03,.06),orsanmichele=(.02,.03),palazzo_strozzi=(.012,.02),palazzo_medici=(.018,.04),palazzo_pitti=(.02,.04),innocenti=(.02,.05),palazzo_spini=(.03,.05),san_lorenzo=(.03,.08),santo_spirito=(.03,.07),ponte_santa_trinita=(.03,.05),ponte_carraia=(.03,.05),ponte_grazie=(.04,.08),torri_apostoli=(.07,.13),signoria_quarter=(.06,.13)).items(): R[k]['age']=v

@@ -28,10 +28,10 @@ export const TABLE = {
   grass_far: {"id": 32, "size": 15.0, "mean": [0.1, 0.125, 0.042], "rough": 0.809, "height": 0.541, "source": "aerial_grass_rock"},
   grass_dry: {"id": 33, "size": 2.0, "mean": [0.235, 0.19, 0.105], "rough": 0.808, "height": 0.44, "source": "withered_grass"},
   litter: {"id": 34, "size": 1.5, "mean": [0.14, 0.1, 0.055], "rough": 0.759, "height": 0.493, "source": "forest_leaves_04"},
-  wood_grey: {"id": 35, "size": 1.5, "mean": [0.15, 0.13, 0.105], "rough": 0.843, "height": 0.478, "source": "wood_planks_grey"},
-  wood_brown: {"id": 36, "size": 1.0, "mean": [0.13, 0.078, 0.045], "rough": 0.866, "height": 0.74, "source": "wood_shutter"},
+  wood_grey: {"id": 35, "size": 0.9, "mean": [0.15, 0.13, 0.105], "rough": 0.584, "height": 0.822, "source": "rough_wood"},
+  wood_brown: {"id": 36, "size": 1.25, "mean": [0.13, 0.085, 0.055], "rough": 0.847, "height": 0.558, "source": "wood_trunk_wall"},
   lichen: {"id": 37, "size": 3.0, "mean": [0.21, 0.195, 0.12], "rough": 0.805, "height": 0.553, "source": "mossy_rock"},
-  metal: {"id": 38, "size": 1.0, "mean": [0.2, 0.2, 0.2], "rough": 0.476, "height": 0.512, "source": "acg:Metal032"},
+  metal: {"id": 38, "size": 1.1, "mean": [0.2, 0.17, 0.14], "rough": 0.799, "height": 0.466, "source": "rust_coarse_01"},
   bark_pine: {"id": 39, "size": 1.6, "mean": [0.17, 0.115, 0.078], "rough": 0.707, "height": 0.549, "source": "pine_bark"},
   bark_grey: {"id": 40, "size": 1.0, "mean": [0.17, 0.145, 0.11], "rough": 0.902, "height": 0.343, "source": "bark_brown_02"},
 };

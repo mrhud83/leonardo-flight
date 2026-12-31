@@ -38,7 +38,7 @@ def put(m,W,outline,ops=(),inl=(),**k):
     if cut: face=face.difference(unary_union(cut))
     slabs(m,W,face,0)
     rng=np.random.default_rng(int(outline.area*10)%99991)
-    for it in keep: m.poly(it[0],it[1],-it[2],rng.uniform(.88,1.1))
+    for it in keep: relief(m,it[0],it[1],-it[2]) if m.cine and it[0] in MARBLE else m.poly(it[0],it[1],-it[2],rng.uniform(.88,1.1))
     if ops: wall(m,W,Polygon(),[dict(o) for o in ops],**k)
 def gallery(m,path,y,h=3.0,out=1.05,closed=False,pitch=1.15):
     """the ballatoio: arches on brackets, a slab and a pierced marble parapet"""
@@ -80,7 +80,7 @@ def tall_window(m,x,y,w,h,gable_h=2.2):
 def oculus(m,x,y,r0,r1,d=1.0,rings=3,mat=WM,wheel=False):
     """round window with a stepped, splayed moulding from r0 (outside) to r1 (glass)"""
     n=48 if m.near else 20
-    m.reveal(mat,circle(x,y,r1,n).exterior.coords,-d-.35,-d); m.poly('glass_dark',circle(x,y,r1,n),-d-.35)
+    m.reveal(mat,circle(x,y,r1,n).exterior.coords,-d-.35,-d); glaze(m,circle(x,y,r1,n),-d-.30,'stained') if m.cine else m.poly('glass_dark',circle(x,y,r1,n),-d-.35)
     st=rings if m.near else 1
     for i in range(st):
         a=r0+(r1-r0)*i/st; b=r0+(r1-r0)*(i+1)/st; z0=-d*i/st; z1=-d*(i+1)/st; mt=(mat,GM,mat,PM)[i%4] if m.near else mat
@@ -406,7 +406,7 @@ def portals(m,w):
                     o=tall_window(m,x,6.6,1.9,9.2,2.0); d=o['depth']; m.box('glass_dark',x-1.2,6.4,.0,x+1.2,16.4,.02) if False else None; window_box(m,o,x)
 def window_box(m,o,x):
     # shallow recess in front of the already closed wall: the reveal is built outwards in a marble surround .5 m deep
-    g=o['g']; fr=g.buffer(.3,join_style=2).difference(g); m.extrude(WM,fr,0,.52); m.poly('glass_dark',g,.015)
+    g=o['g']; fr=g.buffer(.3,join_style=2).difference(g); m.extrude(WM,fr,0,.52); pane(m,g,.03,'stained')
 def facade(m):
     """west front in 1505: Arnolfo's marble-faced lower part with three portals and statue niches, stopping unfinished a little above the side doors
     (about 18 m; the Opera museum model shows the same limit), bare rubble and brick above to the nave gable"""
@@ -447,8 +447,8 @@ def facade(m):
             with m.push(T(0,0,-.1)): portal(m,x,.0,w,h)
         # tabernacles with seated evangelists beside the main door and standing figures above (Donatello's St John and companions stood here)
         for n,x in enumerate((-7.45,-3.55,3.55,7.45)):
-            niche(m,x,5.5 if True else 0,.9,1.7,3.9); statue(m,x,5.75,1.15,2.5,WM,20+n,seated=True)
-        for n,x in enumerate((-18.7,-10.6,10.6,18.7,-6.4,6.4)): niche(m,x,11.2,.9,1.25,3.1); statue(m,x,11.4,1.12,1.95,WM,30+n)
+            niche(m,x,5.5 if True else 0,.9,1.7,3.9); carved_figure(m,('ev_luke','ev_john','ev_matthew','ev_mark')[n],x,5.95,1.28,2.75,WM,seed=n) or statue(m,x,5.75,1.15,2.5,WM,20+n,seated=True)
+        for n,x in enumerate((-18.7,-10.6,10.6,18.7,-6.4,6.4)): niche(m,x,11.2,.9,1.25,3.1); carved_figure(m,('philip','beardless','stephen','james','john_old','moses')[n],x,11.55,1.18,1.9,WM,seed=n+9,ry=.15*(-1)**n) or statue(m,x,11.4,1.12,1.95,WM,30+n)
 def niche(m,x,y,z,w,h):
     d=.55;
     with m.push(T(x,y,z)):

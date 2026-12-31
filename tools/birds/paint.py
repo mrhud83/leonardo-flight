@@ -97,15 +97,15 @@ def swallow(s):
     return dict(body=body,fringe=fr(lin(46,60,104),.35),relief=.5,size=lambda x,y: np.interp(x,[0,.1,.25,.5,1],[1.5,2.2,3.6,5.5,7]),covert=8.,down=.35,arm=lambda x,y,f: mix(lin(204,184,156),lin(188,170,146),y*1.) if f else mix(blue,lin(36,44,72),y*1.),armfringe=lambda x,y,f:(lin(60,76,124),.0 if f else .35),feather=feather)
 @look
 def dove(s):
-    g=lin(97,102,110); dark=lin(64,70,78); bk=lin(36,37,42); wh=lin(206,206,204); q=lambda t:T_(s,t); vin=lin(106,102,112)
+    g=lin(76,81,89); dark=lin(50,55,62); bk=lin(24,25,29); wh=lin(178,178,176); q=lambda t:T_(s,t); vin=lin(83,79,89)
     def body(x,y):
-        c=mix(g,lin(102,107,116),ss(.4,.7,y)); c=mix(c,vin,gau(x,q(82),.09)*ss(.4,.8,y)*.8); c=mix(c,dark,ss(q(74),q(50),x)); return mix(c,wh,ss(.36,.22,y)*gau(x,q(192),.045)*.85)
+        c=mix(g,lin(79,84,92),ss(.4,.7,y)); c=mix(c,vin,gau(x,q(82),.09)*ss(.4,.8,y)*.8); c=mix(c,dark,ss(q(74),q(50),x)); return mix(c,wh,ss(.36,.22,y)*gau(x,q(192),.045)*.85)
     def feather(k,i,f):
-        if k=='P': return dict(top=lambda u,v: mix(lin(92,94,100),lin(66,67,72),ss(.45,.95,u)),under=lambda u,v: mix(lin(168,170,174),lin(112,113,118),ss(.5,.95,u)),thin=.38-.08*f,wear=.3)
-        if k=='S': return dict(top=lin(102,106,113),under=lin(170,172,176),thin=.36,wear=.25,pattern=lambda u,v,face: (bk,ss(.70,.76,u)*ss(.95,.90,u)*(.97 if not face else .45)))
-        if k=='T': return dict(top=lin(108,112,120),under=lin(122,126,132),thin=.30,wear=.25,pattern=lambda u,v,face: (bk,ss(.78,.83,u)*ss(.99,.95,u)*(.92 if not face else .75)) if i<5 else (wh,ss(-.05,.25,v)*ss(.8,.7,u)*.8))
-        return dict(top=[lin(100,103,110),g,lin(106,110,117)][i],under=lin(188,190,192),thin=.2,wear=.2,pattern=(lambda u,v,face: (bk,ss(.70,.78,u)*(1-face))) if i==1 else None)
-    return dict(body=body,fringe=fr(lin(150,154,160),.12),relief=.6,size=lambda x,y: np.interp(x,[0,.08,.2,.4,.7,1],[3,4.5,8,13,17,20]),covert=20.,down=.3,arm=lambda x,y,f: lin(190,192,194) if f else mix(lin(100,105,113),lin(86,89,96),ss(.62,.85,x)),armfringe=lambda x,y,f:(lin(150,154,160),.14),feather=feather)
+        if k=='P': return dict(top=lambda u,v: mix(lin(72,74,80),lin(51,52,57),ss(.45,.95,u)),under=lambda u,v: mix(lin(124,126,131),lin(84,86,91),ss(.5,.95,u)),thin=.38-.08*f,wear=.3)
+        if k=='S': return dict(top=lin(80,84,91),under=lin(126,128,133),thin=.36,wear=.25,pattern=lambda u,v,face: (bk,ss(.70,.76,u)*ss(.95,.90,u)*(.97 if not face else .45)))
+        if k=='T': return dict(top=lin(82,86,93),under=lin(92,96,102),thin=.30,wear=.25,pattern=lambda u,v,face: (bk,ss(.78,.83,u)*ss(.99,.95,u)*(.92 if not face else .75)) if i<5 else (wh,ss(-.05,.25,v)*ss(.8,.7,u)*.8))
+        return dict(top=[lin(77,80,87),g,lin(80,84,91)][i],under=lin(138,140,143),thin=.2,wear=.2,pattern=(lambda u,v,face: (bk,ss(.70,.78,u)*(1-face))) if i==1 else None)
+    return dict(body=body,fringe=fr(lin(108,112,119),.12),relief=.6,size=lambda x,y: np.interp(x,[0,.08,.2,.4,.7,1],[3,4.5,8,13,17,20]),covert=20.,down=.3,arm=lambda x,y,f: lin(142,144,147) if f else mix(lin(79,84,92),lin(66,69,75),ss(.62,.85,x)),armfringe=lambda x,y,f:((lin(150,154,160) if f else lin(106,110,117)),.14),feather=feather)
 @look
 def kestrel(s):
     ch=lin(136,88,62); hd=lin(122,128,134); sp=lin(44,36,33); bf=lin(206,176,134); q=lambda t:T_(s,t)

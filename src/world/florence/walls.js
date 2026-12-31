@@ -2,9 +2,13 @@
 import * as THREE from 'three';
 import { createKit } from './kit.js';
 
-export const RING = [[1005,755],[1040,640],[1105,480],[1180,296],[1197,264],[1205,130],[1140,-110],[1062,-320],[975,-470],[895,-540],[760,-745],[610,-985],[459,-1177],[300,-1150],[60,-1105],[-200,-1035],[-360,-960],[-504,-877],[-690,-795],[-890,-700],[-1110,-610],[-1292,-535],[-1400,-415],[-1470,-290],[-1500,-165],[-1360,-60],[-1235,90],[-1223,146],[-1243,211],[-1274,288],[-1313,437],[-1350,565],[-1289,632],[-1221,712],[-1161,1353],[-1135,1373],[-1030,1390],[-658,1349],[-473,1313],[-355,1263],[-250,1200],[-84,1131],[62,1091],[106,1123],[182,1120],[354,1083],[452,1038],[526,1008],[543,1023],[659,997],[712,957],[735,900]];
+export const RING = [[1005,755],[1040,640],[1105,480],[1180,296],[1197,264],[1205,130],[1140,-110],[1062,-320],[975,-470],[895,-540],[760,-745],[610,-985],[459,-1177],[300,-1150],[60,-1105],[-200,-1035],[-360,-960],[-504,-877],[-690,-795],[-890,-700],[-1110,-610],[-1292,-535],[-1400,-415],[-1470,-290],[-1490,-196],[-1232,104],[-1223,146],[-1243,211],[-1274,288],[-1313,437],[-1350,565],[-1289,632],[-1221,712],[-1161,1353],[-1135,1373],[-1030,1390],[-658,1349],[-473,1313],[-355,1263],[-250,1200],[-84,1131],[62,1091],[106,1123],[182,1120],[354,1083],[452,1038],[526,1008],[543,1023],[659,997],[712,957],[735,900],[757,846]];
+// the wall along the north bank from the Torre della Serpe to the Porticciuola by the Vagaloggia mills (Chain view, 1471-82)
+const BANK = [[-1490,-196],[-1455,-172],[-1395,-145],[-1335,-117],[-1275,-78],[-1235,-52],[-1194,-37]];
+// the great towers where the circuit meets the river: Serpe, Santa Rosa, Zecca, San Niccolo: x, z, turn, height
+const CORNER = [[-1490,-196,-0.45,1],[-1232,104,0.2,1],[1005,755,0.3,0.86],[757,846,-0.4,0.8]];
 export const GATES = { prato: [-1292, -535], faenza: [-504, -877], 'san gallo': [459, -1177], pinti: [935, -505], croce: [1197, 264], 'san niccolo': [713, 957], 'san miniato': [452, 1038], 'san giorgio': [-84, 1131], romana: [-1135, 1373], 'san frediano': [-1274, 288] };
-const LOW = { 'san miniato': 0.62, 'san giorgio': 0.55, faenza: 0.8, pinti: 0.72 }, REPLACES = ['7b940aca', '52f40c5e', 'c1766746', '5be91630', '1a6a2a18', '19ecb145', 'b24422c5', '3a4578c4'];
+const LOW = { 'san miniato': 0.62, 'san giorgio': 0.55, pinti: 0.72 }, REPLACES = ['7b940aca', '52f40c5e', 'c1766746', '5be91630', '1a6a2a18', '19ecb145', 'b24422c5', '3a4578c4'];
 const vary = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };      // no two stretches alike: spacing, breadth and height differ, some towers have lost their top
 const PANEL = 12, TOWER = 117;                                  // 117 m = 200 braccia
 
@@ -13,19 +17,20 @@ export async function createWalls(ctx) {
   const curtain = [], towers = [], gates = [], colliders = [], ditch = [], up = new THREE.Vector3(0, 1, 0), at = (x, z) => { const y = H(x, z); return Number.isFinite(y) ? y : 48; };
   const mtx = (x, y, z, ry, sx = 1, sy = 1, shear = 0) => { const c = Math.cos(ry), s = Math.sin(ry); return new THREE.Matrix4().set(c * sx, 0, s, x, shear * sx, sy, 0, y, -s * sx, 0, c, z, 0, 0, 0, 1); };
   // the two places where the river goes through are left open: between San Niccolo's bank and the Zecca, and at Santa Rosa
-  const open = (i) => i === RING.length - 1 || i === 25, GP = Object.entries(GATES);
+  const open = (i) => i === RING.length - 1 || i === 24, GP = Object.entries(GATES);
   let run = 40;
-  for (let i = 0; i < RING.length; i++) {
-    if (open(i)) continue; const a = RING[i], b = RING[(i + 1) % RING.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
+  const SEG = [...RING.map((a, i) => [a, RING[(i + 1) % RING.length], i]).filter((s) => !open(s[2])), ...BANK.slice(1).map((b, i) => [BANK[i], b, 100 + i])];
+  for (const [a, b, i] of SEG) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
     // the ring runs with the town on its left when seen from above with north up: outside is (-dz, dx) turned to face away from the middle
-    let nx = -dz, nz = dx; const cx = (a[0] + b[0]) / 2 + 80, cz = (a[1] + b[1]) / 2 - 60; if (nx * cx + nz * cz < 0) { nx = -nx; nz = -nz; } const ry = Math.atan2(nx, nz), n = Math.max(1, Math.round(L / PANEL)), w = L / n;
+    let nx = -dz, nz = dx; const cx = (a[0] + b[0]) / 2 + 80, cz = (a[1] + b[1]) / 2 - 60; if (i >= 100 ? nz < 0 : nx * cx + nz * cz < 0) { nx = -nx; nz = -nz; } const ry = Math.atan2(nx, nz), n = Math.max(1, Math.round(L / PANEL)), w = L / n;
     const rx = Math.cos(ry), sgn = rx * dx - Math.sin(ry) * dz > 0 ? 1 : -1;      // does the part's own x run along a -> b
     for (let j = 0; j < n; j++) {
       const s = (j + 0.5) * w, x = a[0] + dx * s, z = a[1] + dz * s; if (GP.some(([, g]) => Math.hypot(g[0] - x, g[1] - z) < 9)) continue;
       const y0 = at(x - dx * w / 2, z - dz * w / 2), y1 = at(x + dx * w / 2, z + dz * w / 2), sh = (y1 - y0) / w * sgn;
       curtain.push({ m: mtx(x, (y0 + y1) / 2, z, ry, w / PANEL * 1.012, 1, sh) }); colliders.push({ a: [x - dx * w / 2, z - dz * w / 2], b: [x + dx * w / 2, z + dz * w / 2], r: 1.1, y0: Math.min(y0, y1) - 3, y1: Math.max(y0, y1) + 11.7 });
-      if (s + a[1] < 1e9 && (a[1] + b[1]) / 2 < 200) ditch.push([x + nx * 15, z + nz * 15, nx, nz, i]);
-      run += w; if (run > TOWER * (0.84 + 0.34 * vary(towers.length)) && !GP.some(([, g]) => Math.hypot(g[0] - x, g[1] - z) < 48)) { run = 0; { const v = vary(towers.length + 40), sx = 0.92 + 0.2 * vary(towers.length + 80); towers.push({ m: mtx(x, at(x, z), z, ry, sx, v < 0.18 ? 0.72 : 0.9 + 0.16 * v) }); } colliders.push({ a: [x, z], b: [x, z], r: 4.4, y0: at(x, z) - 3, y1: at(x, z) + 25 }); }
+      if (i < 100 && (a[1] + b[1]) / 2 < 200) ditch.push([x + nx * 15, z + nz * 15, nx, nz, i]);
+      run += w; if (run > TOWER * (0.84 + 0.34 * vary(towers.length)) && !GP.some(([, g]) => Math.hypot(g[0] - x, g[1] - z) < 48) && !CORNER.some((g) => Math.hypot(g[0] - x, g[1] - z) < 45)) { run = 0; { const v = vary(towers.length + 40), sx = 0.92 + 0.2 * vary(towers.length + 80); towers.push({ m: mtx(x, at(x, z), z, ry, sx, v < 0.18 ? 0.72 : 0.9 + 0.16 * v) }); } colliders.push({ a: [x, z], b: [x, z], r: 4.4, y0: at(x, z) - 3, y1: at(x, z) + 25 }); }
     }
   }
   for (const [name, g] of GP) {
@@ -34,7 +39,8 @@ export async function createWalls(ctx) {
     const out = [0, 0]; for (const i of [best.i, (best.i + RING.length - 1) % RING.length, (best.i + 1) % RING.length]) { const a = RING[i], b = RING[(i + 1) % RING.length]; if (Math.min(Math.hypot(a[0] - g[0], a[1] - g[1]), Math.hypot(b[0] - g[0], b[1] - g[1])) > 12 && i !== best.i) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); let nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L; if (nx * ((a[0] + b[0]) / 2 + 80) + nz * ((a[1] + b[1]) / 2 - 60) < 0) { nx = -nx; nz = -nz; } out[0] += nx; out[1] += nz; }
     const ry = Math.atan2(out[0], out[1]); gates.push({ m: mtx(g[0], at(g[0], g[1]), g[1], ry, 1, LOW[name] ?? 1) }); colliders.push({ a: g, b: g, r: 7, y0: at(...g) - 3, y1: at(...g) + 37 * (LOW[name] ?? 1) });
   }
-  kit.add('curtain', curtain, { tiers: [['', 70], ['_mid', 420], ['_far', Infinity]] }); kit.add('wtower', towers, { tiers: [['', 80], ['_mid', 520], ['_far', Infinity]] }); kit.add('wgate', gates, { tiers: [['', 110], ['_mid', 800], ['_far', Infinity]] });
+  const corners = CORNER.map(([x, z, r, k]) => { const y = at(x, z); colliders.push({ a: [x, z], b: [x, z], r: 7, y0: y - 6, y1: y + 38 * k }); return { m: mtx(x, y, z, r, k < 1 ? 0.9 : 1, k) }; });
+  kit.add('wcorner', corners, { tiers: [['', 110], ['_mid', 800], ['_far', Infinity]] }); kit.add('curtain', curtain, { tiers: [['', 70], ['_mid', 420], ['_far', Infinity]] }); kit.add('wtower', towers, { tiers: [['', 80], ['_mid', 520], ['_far', Infinity]] }); kit.add('wgate', gates, { tiers: [['', 110], ['_mid', 800], ['_far', Infinity]] });
   // the ditch on the north side, fed from the Mugnone and the Arno: banks of earth with still water between
   const strip = (pick, mat) => {
     const p = [], n = [], u = [], c = [], ix = []; let prev = null, len = 0;

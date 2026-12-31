@@ -2,6 +2,8 @@
 // createWater({ engine, quality, flow, level }) -> { material, track(mesh), setDepth(), setWeirs(), update(dt), setTime(t), setWind(), dispose() }
 import * as THREE from 'three';
 import { hash3, h01 } from './materials/facade.js';
+import { surfGLSL } from './materials/surf.glsl.js';
+import { SHORE_GLSL } from './materials/shore.glsl.js';
 
 // one square of water, tileable: slopes in x and z, and their square for the ripples too small to see. 40 waves with whole numbers of crests per side
 function waveTexture() {
@@ -22,6 +24,10 @@ export const WATER_FRAG = /* glsl */`
 #include <nib_pars>
 in vec3 vP; layout(location=0) out vec4 outColor;
 uniform sampler2D tWave; uniform sampler2D tMirror; uniform sampler2D tDepth; uniform vec4 uDepthBox; uniform mat4 uMirrorM; uniform float uMirrorOn; uniform float uReach; uniform vec4 uBreeze; uniform vec4 uFlow; uniform vec4 uWeir[4]; uniform vec3 uDeep; uniform vec3 uShallow; uniform float uCalm;
+#ifdef BED
+${surfGLSL}
+${SHORE_GLSL}
+#endif
 uint wH(uvec2 q){ uint h=(q.x*0x9E3779B1u)^((q.y+0x7F4A7C15u)*0x85EBCA6Bu); h=(h^(h>>15))*0x2C1B3C6Du; h=(h^(h>>12))*0x297A2D39u; return h^(h>>15); }
 float wN(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*f*(f*(f*6.0-15.0)+10.0); ivec2 c=ivec2(i); vec4 h=vec4(float(wH(uvec2(c))&65535u),float(wH(uvec2(c+ivec2(1,0)))&65535u),float(wH(uvec2(c+ivec2(0,1)))&65535u),float(wH(uvec2(c+1))&65535u))/65535.0; return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
 float wF(vec2 p){ return wN(p)*0.5+wN(p*2.03+17.1)*0.3+wN(p*4.1+5.7)*0.2; }
@@ -39,12 +45,20 @@ void main(){
   float depth=6.0; if(uDepthBox.z>0.0){ vec2 uv=(p-uDepthBox.xy)/uDepthBox.zw; if(all(greaterThan(uv,vec2(0.0)))&&all(lessThan(uv,vec2(1.0)))) depth=texture(tDepth,uv).r*10.0; }
   // weirs (pescaie): white water below the sill, foam lines carried down the river
   float foam=0.0; for(int i=0;i<4;i++){ vec4 w=uWeir[i]; vec2 a=w.zw-w.xy; float l=length(a); if(l<1.0) continue; a/=l; vec2 r=p-w.xy, nn=vec2(-a.y,a.x); if(dot(nn,fl)<0.0) nn=-nn; float al=dot(r,a), dn=dot(r,nn); if(al<-3.0||al>l+3.0||dn<-1.0||dn>140.0) continue; 
-    float churn=exp(-max(dn,0.0)/7.0), lines=exp(-max(dn,0.0)/45.0); vec2 fp=p-fl*(uFlow.z*2.0)*t; float n1=wF(fp/1.1), n2=wF(vec2(dot(fp,a)/0.7,dot(fp,nn)/6.0)); foam=max(foam,smoothstep(0.62-0.5*churn,0.80-0.35*churn,n1+0.12*churn)*churn+smoothstep(0.60,0.80,n2*0.6+n1*0.4)*lines*0.55); s+=(vec2(n1,n2)-0.5)*0.5*churn; v+=0.02*churn; }
-  foam=max(foam,smoothstep(0.66,0.76,wF(vec2(q.x/2.6,q.y/0.30)-vec2(uFlow.z*t/2.6,0.0)))*0.10*smoothstep(0.5,0.62,slick)*(1.0-smoothstep(40.0,160.0,dist)));      // a few scum lines
+    float churn=exp(-max(dn,0.0)/7.0), lines=exp(-max(dn,0.0)/45.0); vec2 fp=p-fl*(uFlow.z*2.0)*t; float n1=wF(fp/1.1), n2=wF(vec2(dot(fp,a)+(wF(fp/7.0)-0.5)*5.0,dot(fp,nn)*0.11)/0.9)*0.62+wF(fp/0.31+4.0)*0.38; foam=max(foam,smoothstep(0.62-0.5*churn,0.80-0.35*churn,n1+0.12*churn)*churn+smoothstep(0.60,0.80,n2*0.6+n1*0.4)*lines*0.55); s+=(vec2(n1,n2)-0.5)*0.5*churn; v+=0.02*churn; }
+  if(dist<220.0){ vec2 fq=vec2(q.x-uFlow.z*t,q.y); float mw=(wF(fq/vec2(23.0,9.0)+17.0)-0.5)*3.2+(wF(fq/vec2(5.1,2.3)+3.0)-0.5)*0.9, th=abs(wF(vec2(fq.x/71.0,(fq.y+mw)/5.3)+5.0)-0.5), bub=wF(fq/0.23)*0.5+wF(fq/0.071+9.0)*0.5; foam=max(foam,(1.0-smoothstep(0.0,0.060,th))*smoothstep(0.50,0.72,wF(fq/vec2(19.0,7.0)+31.0))*smoothstep(0.42,0.66,bub)*0.13*(1.0-smoothstep(40.0,160.0,dist))); }      // threads of scum where two currents meet: long, meandering, full of holes
   vec3 N=normalize(vec3(-s.x,1.0,-s.y)); float rough=clamp(pow(2.0*v,0.25),0.05,0.75);
   // river water carries silt: brown where shallow and in fresh streaks, green over the deep
-  float silt=wF(vec2(q.x/210.0,q.y/19.0)); vec3 body=mix(uShallow,uDeep,1.0-exp(-depth*0.75))*mix(0.82,1.20,silt)*mix(vec3(1.0),vec3(1.10,0.98,0.80),smoothstep(0.45,0.7,silt)*0.6);
+  // In April the snow water of the Casentino makes it opaque: the bed shows only in the last hand's breadth, and shoals only as a paler, ragged stain drawn out down stream
+  float silt=wF(vec2(q.x/210.0,q.y/19.0)+vec2(wF(p/47.0+9.0)*0.5,wF(p/23.0+4.0)*0.35)-vec2(uFlow.z*t/210.0,0.0)), boil=wF((p-drift)/7.3+31.0), rag=wF(vec2(q.x/31.0,q.y/4.6)-vec2(uFlow.z*t/31.0,0.0))*0.65+boil*0.35; 
+  float dd=max(0.0,depth+(rag-0.5)*1.3*smoothstep(0.02,0.5,depth)); vec3 body=mix(mix(uDeep,uShallow,mix(0.18,0.85,smoothstep(0.38,0.66,rag))),uDeep,1.0-exp(-dd*1.9))*mix(0.84,1.18,silt)*mix(vec3(1.0),vec3(1.12,0.98,0.80),smoothstep(0.45,0.7,silt)*0.55)*mix(0.93,1.07,boil);
   body=mix(body,vec3(0.62,0.60,0.55),clamp(foam,0.0,1.0)*0.85); rough=mix(rough,0.7,clamp(foam,0.0,1.0)*0.8);
+#ifdef BED
+  // the last half metre: stones of the bed through brown water, shifted by the bending of light; lace of foam and floating bits along the edge
+  if(depth<0.95&&dist<420.0){ float d0=max(depth+(boil-0.5)*0.05,0.0); vec4 bg=vec4(dFdx(p),dFdy(p)); vec2 pb=p-V.xz/max(V.y,0.25)*d0*0.5-s*d0*1.6; Tex bd=shore(pb,bg,-d0,max(length(bg.xy),length(bg.zw))); float ca=wF((pp-s*0.8)/0.31+t*0.13); vec3 through=exp(-d0*vec3(3.4,3.7,4.9)); body=mix(body,bd.c*(0.90+0.35*smoothstep(0.45,0.75,ca)*(1.0-exp(-d0*9.0))),through);
+    float eb=wF(pp/0.9+3.0), lace=(1.0-smoothstep(0.0,0.020+0.05*eb,abs(d0-0.05-0.09*eb)))*smoothstep(0.44,0.66,wF(pp/0.10)*0.55+wF(pp/0.37+8.0)*0.45)*smoothstep(0.40,0.62,wF(p/5.3+21.0)); foam=max(foam,lace*0.55*(1.0-smoothstep(40.0,120.0,dist)));
+    float bits=smoothstep(0.70,0.76,wF(pp/vec2(0.13,0.07)))*exp(-pow((d0-0.12)/0.10,2.0))*smoothstep(0.45,0.65,eb); body=mix(body,vec3(0.050,0.037,0.022),bits*0.8*(1.0-smoothstep(20.0,60.0,dist))); s*=mix(0.35,1.0,smoothstep(0.02,0.30,d0)); N=normalize(vec3(-s.x,1.0,-s.y)); body=mix(body,vec3(0.52,0.49,0.42),clamp(lace*0.55,0.0,1.0)*0.8*(1.0-smoothstep(40.0,120.0,dist))); }
+#endif
   vec3 mir=vec3(0.0); float mk=0.0;
 #ifdef MIRROR
   if(uMirrorOn>0.004){ float sg=sqrt(v*0.5), n0=NIB_NOISE; for(int i=0;i<MIRROR;i++){ float a=6.2832*(n0+float(i)*0.618034), r=sg*sqrt(-2.0*log(1.0-min(0.96,(float(i)+fract(n0*7.3))/float(MIRROR)))); vec3 n=normalize(N+vec3(cos(a)*r,0.0,sin(a)*r)), R=reflect(-V,n); R.y=max(abs(R.y),0.012); vec4 c=uMirrorM*vec4(vP+R*26.0,1.0); vec2 uv=c.xy/c.w; vec4 m=textureLod(tMirror,clamp(uv,0.002,0.998),0.0); float hit=step(-0.5,m.a); mir+=min(m.rgb,vec3(60.0))*hit; mk+=hit; } mir/=max(mk,1.0); mk/=float(MIRROR); mk*=uMirrorOn*(1.0-smoothstep(uReach*0.6,uReach*0.95,distance(cameraPosition,vP))); }
@@ -55,10 +69,10 @@ const MIR = { low: 0, medium: 0, high: 3, ultra: 4, cine: 8 }, MSIZE = { high: 0
 // What the reflection may cost. reach: how far from the eye the water still mirrors the town (m); things: how far a mirrored thing may be (m); calls and triangles per pass;
 // age: frames one picture may be reused while the view moves less than move (m) and turn (radians). Films have no limits and get a new picture every frame.
 const COST = { high: { reach: 700, things: 1500, calls: 60, tris: 4e5, age: 3, move: 1.2, turn: 0.015 }, ultra: { reach: 1300, things: 3000, calls: 160, tris: 1.2e6, age: 2, move: 0.6, turn: 0.008 }, cine: { reach: 1e9, things: 1e9, calls: 1e9, tris: 1e12, age: 1, move: 0, turn: 0 } };
-export function createWater({ engine, quality = engine.quality, flow = [-0.97, -0.24], speed = 0.45, level = null, calm = 1 } = {}) {
+export function createWater({ engine, quality = engine.quality, flow = [-0.97, -0.24], speed = 0.45, level = null, calm = 1, textures = null } = {}) {
   const f = new THREE.Vector2(...flow).normalize(), taps = MIR[quality] ?? 3, blank = new THREE.DataTexture(new Uint8Array([153]), 1, 1, THREE.RedFormat); blank.needsUpdate = true;
-  const U = { tWave: { value: waveTexture() }, tMirror: { value: null }, tDepth: { value: blank }, uDepthBox: { value: new THREE.Vector4() }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uReach: { value: (COST[quality] || COST.high).reach }, uBreeze: { value: new THREE.Vector4(1.4, 0.4, 0.2, 0) }, uFlow: { value: new THREE.Vector4(f.x, f.y, speed, 0) }, uWeir: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uDeep: { value: new THREE.Color().setRGB(0.066, 0.063, 0.031) }, uShallow: { value: new THREE.Color().setRGB(0.128, 0.098, 0.055) }, uCalm: { value: calm } };
-  const material = engine.litShader({ name: 'water', glslVersion: THREE.GLSL3, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG, uniforms: U, defines: taps ? { MIRROR: taps } : {} });
+  const U = { tWave: { value: waveTexture() }, tMirror: { value: null }, tDepth: { value: blank }, uDepthBox: { value: new THREE.Vector4() }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uReach: { value: (COST[quality] || COST.high).reach }, uBreeze: { value: new THREE.Vector4(1.4, 0.4, 0.2, 0) }, uFlow: { value: new THREE.Vector4(f.x, f.y, speed, 0) }, uWeir: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uDeep: { value: new THREE.Color().setRGB(0.069, 0.063, 0.037) }, uShallow: { value: new THREE.Color().setRGB(0.092, 0.079, 0.049) }, uCalm: { value: calm } };
+  const material = engine.litShader({ name: 'water', glslVersion: THREE.GLSL3, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG, uniforms: { ...(textures || {}), ...U }, defines: { ...(taps ? { MIRROR: taps } : {}), ...(textures && quality !== 'low' ? { BED: 1 } : {}), ...(quality === 'cine' ? { WALL_MARCH: 32 } : {}) } });
   const W = { material, uniforms: U, mirror: taps > 0, mirrorHeight: quality === 'cine' ? 1e9 : 160, level };
   // ---- the town in the water: the scene drawn once more from below the surface
   let rt = null, busy = false, last = -1; const cam = new THREE.PerspectiveCamera(), pos = new THREE.Vector3(), m = new THREE.Matrix4(), flip = new THREE.Matrix4(), plane = new THREE.Vector4(), Q = new THREE.Vector4(), size = new THREE.Vector4(), old = new THREE.Color(), bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();

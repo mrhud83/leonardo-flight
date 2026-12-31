@@ -54,6 +54,55 @@ def badia(m):
         m.lathe('brick_medieval',[(R*.98,H),(R*.86,H+2.4),(.12,H+21)],6,0,2*pi,smooth=False); m.lathe('gold',[(0,H+21),(.25,H+21.3),(0,H+21.6)],8); m.tube('iron',[(0,H+21.5,0),(0,H+23,0)],.05,4)
 # ---------------------------------------------------------------------------------- Orsanmichele
 AT_OR=(-79,-265)
+# who stood where, left to right seen from the street, in 1505 (St Luke by Lamberti, the old marble St John; Giambologna and Montelupo came later)
+GUILD={0:('mark','james','madonna_rosa','john_old'),1:('baptist','christ_thomas','luke'),2:('peter','philip','coronati','george'),3:('matthew','stephen','eligius')}
+def guild(m,i,k,x,y,n):
+    nm=GUILD[i][k] if k<len(GUILD[i]) else 'peter'; br=nm in('baptist','christ_thomas','matthew','stephen'); h={'baptist':2.5,'matthew':2.6,'stephen':2.55,'christ_thomas':2.25,'coronati':2.15,'george':2.1,'madonna_rosa':2.6,'mark':2.38}.get(nm,2.3)
+    if not carved_figure(m,nm,x,y+.16,.36 if nm!='christ_thomas' else .30,h,'bronze_verdigris' if br else 'marble_aged',tint=(.95,.62,.46) if br else 1.,seed=n): statue(m,x,y,.32,2.35,'bronze_verdigris' if br else 'marble_aged',n+300)
+def tabernacle(m,x,y,seed):
+    """one guild's tabernacle: marble niche with a shell or a ribbed hood, colonnettes (some twisted), cusped arch, steep gable with crockets, pinnacles, the guild's roundel, a relief or tracery under the feet. No two alike"""
+    rng=np.random.default_rng(700+seed); rn=seed in(5,); w=1.35; h=3.7; g=round_arch(x,y,w,3.35,12) if rn else pointed(x,y,w,h,.95,10); D=.62; top=y+(4.15 if rn else 4.1)
+    m.extrude(WM,rect(x,y-.6,2.1,top-y+.62).difference(g),0,D,smooth=False)
+    if not m.cine: m.poly(GM,g,.03)
+    else:
+        a=np.linspace(-pi/2,pi/2,17); R=w/2; hs=y+(3.35-w/2 if rn else 2.55); yy=np.linspace(y-.01,hs,12); G=np.array([np.c_[x+R*np.sin(a),np.full(17,v),D-.02-.52*np.cos(a)] for v in yy[::-1]]); m.grid([WM,GM,WM][seed%3],G,tint=.86,flip=True)
+        ph=np.linspace(0,1,10); lob=np.abs(np.sin(a*4.5)); H=[]      # the hood: ribs of a shell or of a vault
+        for t in ph: q=1-t**2; hh=(y+h-.03-hs)*np.sin(t*pi/2) if not rn else R*np.sin(t*pi/2); r=np.sqrt(max(0,q)) if not rn else np.cos(t*pi/2); H.append(np.c_[x+R*np.sin(a)*r,np.full(17,hs+hh),D-.02-.52*np.cos(a)*(r if rn else .35+.65*r)*(1-.05*lob*(1-t))])
+        m.grid(WM,np.array(H[::-1]),tint=.9,flip=True)
+    if not m.near: m.extrude(WM,Polygon([(x-1.15,top),(x+1.15,top),(x,top+1.75)]),0,D-.04,smooth=False); return
+    for r0,z1,mt in((.07,D+.05,WM),(.15,D+.085,GM if seed%2 else WM),(.22,D+.03,WM)): m.extrude(mt,g.buffer(r0).difference(g.buffer(max(0,r0-.075))).intersection(sbox(x-9,y+1.9,x+9,99)),D-.05,z1,smooth=True)
+    if not rn:      # cusps hanging into the arch
+        c=unary_union([foil(x,y+2.72,.50,3,pi/2,9),rect(x,y+1.0,w*.90,1.75)]); m.extrude(WM,g.buffer(-.004).difference(c).intersection(sbox(x-9,y+2.25,x+9,99)),D-.16,D-.03,smooth=True)
+    for s in(-1,1):      # colonnettes with leaf capitals, some of them twisted
+        cx=x+s*.86; tw=seed%3!=1; yb,yt=y-.06,y+2.62; n=46 if m.cine else 9; t=np.linspace(0,1,n); a=np.linspace(0,2*pi,17 if m.cine else 8); rr=.075*(1+(.16*np.cos(3*(a[None]-t[:,None]*9*s)) if tw and m.cine else 0*a[None]+0*t[:,None])); G=np.stack([cx+rr*np.sin(a),np.broadcast_to((yb+(yt-yb)*t)[:,None],rr.shape),D+.09+rr*np.cos(a)],-1); m.grid(WM,G)
+        with m.push(T(cx,yt,D+.09)): leaf_cap(m,.085,.24,seed*2+(s>0))
+        with m.push(T(cx,yb-.16,D+.09)): m.lathe(WM,[(.13,0),(.135,.04),(.10,.07),(.12,.11),(.08,.16)],14)
+        # pinnacle over each column
+        px=x+s*1.0; m.box(WM,px-.13,y+2.9,D-.1,px+.13,y+4.35,D+.16,skip='b'); m.extrude(GM,pointed(px,y+3.15,.12,.85,1.,5),D+.158,D+.166,smooth=False)
+        with m.push(T(px,y+4.35,D+.03),RY(pi/4)): m.lathe(WM,[(.215,0),(.20,.05),(.16,.06),(.03,.92),(.055,.97),(.05,1.04),(0,1.10)],4,smooth=False)
+        if m.cine: [crocket(m,px+a_*(.13-.10*f),y+4.42+f*.85,D+.03+b_*(.13-.10*f),.045,seed+q) for q,(a_,b_) in enumerate(((1,1),(-1,1))) for f in(.05,.35,.65)]
+    e=1.15; gy=top+.0; ap=gy+1.95; tri=Polygon([(x-e,gy),(x+e,gy),(x,ap)]); 
+    if rn: tri=Polygon([(x-e,gy),(x+e,gy),(x+e,gy+.22),(x,gy+1.05),(x-e,gy+.22)]); ap=gy+1.05      # Donatello's classical pediment of the Mercanzia
+    m.extrude(WM,tri,0,D-.03,smooth=False); m.extrude(WM,tri.difference(tri.buffer(-.13)),D-.03,D+.10,smooth=False)
+    c_=(x,gy+(.62 if not rn else .45)); r_=.33 if not rn else .24; m.extrude(GM,circle(*c_,r_+.075,28).difference(circle(*c_,r_,28)),D-.03,D+.035,smooth=True); col=[(.78,.24,.17),(.27,.36,.74),(1.05,.99,.84),(.85,.62,.24),(.30,.52,.33)][seed%5]; m.poly('majolica',circle(*c_,r_,24),D-.02,tint=col); arms=[foil(c_[0],c_[1],r_*.62,4,pi/4,6),unary_union([sbox(c_[0]-.03,c_[1]-r_*.7,c_[0]+.03,c_[1]+r_*.7),sbox(c_[0]-r_*.6,c_[1]+.02,c_[0]+r_*.6,c_[1]+.08)]),unary_union([circle(c_[0]+dx*r_*.42,c_[1]+dy*r_*.42,r_*.26,10) for dx,dy in((0,1),(-.9,-.5),(.9,-.5))])][seed%3]; m.extrude('majolica',arms,D-.02,D+.012,tint=(1.12,1.06,.90) if seed%5!=2 else (.75,.2,.15),smooth=True)
+    if m.cine and not rn:
+        for s in(-1,1):
+            for f in np.linspace(.07,.90,7): crocket(m,x+s*e*(1-f),gy+(ap-gy)*f+.05,D+.03,.085*(1-.35*f),seed*7+int(f*20)+(s>0))
+        with m.push(T(x,ap-.05,D-.02)): m.lathe(WM,[(.05,0),(.045,.10),(.09,.15),(.12,.22),(.06,.30),(.08,.36),(.05,.44),(0,.50)],9)
+    # foot: mouldings, below them a row of quatrefoils or a relief
+    m.sweep(WM,[(0,-.62),(.05,-.60),(.12,-.52),(.12,-.44),(.06,-.40),(.04,-.12),(.11,-.05),(.13,.0),(0,.02)],[(x-1.09,y,D-.02),(x+1.09,y,D-.02)])
+    for q in range(4): m.extrude(GM if seed%2 else 'marble_pink',foil(x-.72+q*.48,y-.26,.115,4,pi/4 if seed%3 else 0,7),D+.02,D+.030,smooth=False)
+    m.box(ST,x-1.16,y-.95,0,x+1.16,y-.62,D+.02,skip='kb'); [m.extrude(ST,Polygon([(cx-.12,y-.95),(cx+.12,y-.95),(cx+.12,y-1.35),(cx-.12,y-1.45)]),0,D*.5,smooth=False) for cx in(x-.8,x+.8)]
+def crocket(m,x,y,z,r,seed):
+    """a curled leaf"""
+    rng=np.random.default_rng(seed); t=np.linspace(0,1,7); a=t*4.2; c=np.c_[x+rng.normal(0,.1)*r*t,y+r*1.5*np.sin(a*.55)*(1-.2*t)-r*.3*t,z+r*1.25*(1-np.cos(a*.62))*.8]; m.tube(WM,c,r*np.array([.30,.42,.50,.55,.52,.42,.12])*rng.uniform(.9,1.1),7)
+def leaf_cap(m,r,h,seed):
+    """small capital of eight curling leaves in two rows round a bell"""
+    rng=np.random.default_rng(seed); m.lathe(WM,[(r,0),(r*1.25,.01),(r*1.2,.03),(r*1.05,.04),(r*1.25,h*.6),(r*1.7,h*.86),(r*1.9,h*.88),(r*1.95,h),(0,h)],14)
+    if m.cine:
+        for row,(n,y0,k) in enumerate(((6,.04,1.0),(6,h*.42,1.15))):
+            for i in range(n):
+                a=(i+.5*row)/n*2*pi+rng.normal(0,.05); t=np.linspace(0,1,6); L=h*.52*rng.uniform(.92,1.08); rad=r*k*(1.12+.15*t+.75*t**4); yy=y0+L*np.sin(t*1.9)/1.0; w=r*.55*np.sin(np.clip(t*.8+.2,0,1)*pi)**.6; G=np.array([[(np.sin(a+u*w[j]/rad[j])*rad[j]*(1-.06*u*u),yy[j],np.cos(a+u*w[j]/rad[j])*rad[j]*(1-.06*u*u)) for u in(-1,-.5,0,.5,1)] for j in range(6)]); m.grid(WM,G)
 def orsanmichele(m):
     """grain loggia of 1337, closed about 1380 into a church below with two stores above; guild niches with their statues round the ground floor"""
     pts=[(-97,-276.5),(-62,-278),(-61,-254),(-96,-252.5)]; H=38.5
@@ -68,9 +117,8 @@ def orsanmichele(m):
         with m.push(wallframe(P[i],P[(i+1)%4],0)):
             for y in(13.6,24.8): m.sweep(ST,[(0,0),(.3,.1),(.42,.4),(0,.5)],[(0,y,0),(L,y,0)])
             for k in range(n+1):
-                x=np.clip(k*L/n,1.5,L-1.5); y=2.3; g=pointed(x,y,1.35,3.7,.95,8); m.extrude(WM,rect(x,y-.6,2.1,5.6).difference(g),0,.62,smooth=False); m.poly(GM,g,.03); m.extrude(WM,Polygon([(x-1.15,y+4.9),(x+1.15,y+4.9),(x,y+6.8)]),0,.66,smooth=False); m.extrude(PM,circle(x,y+5.45,.36,14),.66,.7)
-                [column(m,WM,x+s*.86,.7,y-.1,y+3.0,.1,seg=8) for s in(-1,1)] if m.near else None
-                statue(m,x,y+.02,.32,2.35,['bronze_verdigris','marble_aged','marble_aged'][k0%3],k0+300); k0+=1
+                x=np.clip(k*L/n,1.5,L-1.5); y=2.3; tabernacle(m,x,y,k0)
+                guild(m,i,k,x,y+.02,k0); k0+=1
         corbel_table(m,PF,P[i],P[(i+1)%4],H-1.9,1.9,.75,1.5)
     q=np.array(P); c=q.mean(0); hip(m,[tuple(c+(p-c)*1.0) for p in q],H+.4,3.4,1.2); m.prism(PF,[tuple(c+(p-c)*1.045) for p in q],H,H+.5)
 # ---------------------------------------------------------------------------------- San Lorenzo
@@ -96,7 +144,7 @@ def san_lorenzo(m):
         with m.push(T(L+7,0,0)): m.box(PF,-6.4,22,-6.4,6.4,27.0,6.4,skip='b'); hiprect(m,-6.4,6.4,-6.4,6.4,27.0,2.9,.7)
         # Old Sacristy on the left of the choir (south)
         with m.push(T(L+9,0,29.4)):
-            m.box('wall_plaster_cream',-6.6,-1,-6.6,6.6,13.4,6.6,skip='b'); hiprect(m,-6.7,6.7,-6.7,6.7,13.4,1.2,.6); m.lathe('wall_plaster_cream',[(6.0,13.4),(6.0,17.4)],24); [ (m.push(RY(k*pi/6),T(0,0,6.02)),m.poly(GD,circle(0,15.6,.55,14)),m.pop()) for k in range(12)]; m.lathe('roof_embrice',[(6.5,17.3),(4.8,19.1),(2.6,20.5),(.8,21.1)],24); m.lathe(WM,[(.8,21.0),(.8,23.3),(1.05,23.4),(1.05,23.7),(.6,24.4),(.5,25.2),(.05,26.0)],10); m.lathe('gold',[(0,25.9),(.22,26.15),(0,26.4)],8)
+            m.box('wall_plaster_cream',-6.6,-1,-6.6,6.6,13.4,6.6,skip='b'); hiprect(m,-6.7,6.7,-6.7,6.7,13.4,1.2,.6); m.lathe('wall_plaster_cream',[(6.0,13.4),(6.0,17.4)],24); [ (m.push(RY(k*pi/6),T(0,0,6.02)),pane(m,circle(0,15.6,.55,14)),m.pop()) for k in range(12)]; m.lathe('roof_embrice',[(6.5,17.3),(4.8,19.1),(2.6,20.5),(.8,21.1)],24); m.lathe(WM,[(.8,21.0),(.8,23.3),(1.05,23.4),(1.05,23.7),(.6,24.4),(.5,25.2),(.05,26.0)],10); m.lathe('gold',[(0,25.9),(.22,26.15),(0,26.4)],8)
         with m.push(T(L+18,0,-11)): belltower(m,0,0,4.2,31,[(24,29,'bif')],'brick_medieval','spire',6,seed=101)
         with m.push(T(0,0,0)): cloister(m,6,-54,38,36,m.lod)
 # ---------------------------------------------------------------------------------- Santo Spirito
@@ -115,14 +163,15 @@ def santo_spirito(m):
         with m.push(RY(-pi/2)):
             g=Polygon([(-16.6,-1.5),(16.6,-1.5),(16.6,13.4),(6.5,17.2),(6.5,24),(-6.5,24),(-6.5,17.2),(-16.6,13.4)]); ops=[dict(g=rect(x,.8,w,h),depth=.6,back='wood_dark',leaves=True,frame=(ST,.35,.12)) for x,w,h in((0,3.0,6.0),(-9.4,2.0,4.2),(9.4,2.0,4.2))]+[dict(g=circle(0,16.6,2.0,28),depth=.8,frame=(ST,.35,.1),open_bottom=False)]; m.push(T(0,0,.25)); wall(m,'stone_rubble',g,ops); m.pop()
         with m.push(T(68.5,0,0)):
-            m.box(PF,-7.4,23,-7.4,7.4,28.0,7.4,skip='b'); m.lathe('wall_plaster_cream',[(7.0,28),(7.0,32.6)],24); m.lathe('roof_embrice',[(7.6,32.4),(6.4,35.6),(3.9,38.2),(1.1,39.6)],24); [(m.push(RY(k*pi/6),T(0,0,7.02)),m.poly(GD,circle(0,30.4,.7,14)),m.pop()) for k in range(12)]; m.lathe(WM,[(1.1,39.4),(1.1,42.8),(1.4,43),(1.4,43.3),(.1,45.6)],10); m.lathe('gold',[(0,45.5),(.3,45.8),(0,46.1)],8)
+            m.box(PF,-7.4,23,-7.4,7.4,28.0,7.4,skip='b'); m.lathe('wall_plaster_cream',[(7.0,28),(7.0,32.6)],24); m.lathe('roof_embrice',[(7.6,32.4),(6.4,35.6),(3.9,38.2),(1.1,39.6)],24); [(m.push(RY(k*pi/6),T(0,0,7.02)),pane(m,circle(0,30.4,.7,14)),m.pop()) for k in range(12)]; m.lathe(WM,[(1.1,39.4),(1.1,42.8),(1.4,43),(1.4,43.3),(.1,45.6)],10); m.lathe('gold',[(0,45.5),(.3,45.8),(0,46.1)],8)
         with m.push(T(40,0,29)): m.lathe('wall_plaster_cream',[(8.4,-1),(8.4,16.4)],8,pi/8,2*pi+pi/8,smooth=False); m.lathe('roof_embrice',[(9.0,16.2),(4.6,20.0),(1.0,22.0)],8,pi/8,2*pi+pi/8,smooth=False); m.lathe(WM,[(.9,21.8),(.9,24),(.05,25.6)],8)
         with m.push(T(55,0,27)): m.box(PF,-3.7,-1,-3.7,3.7,9.5,3.7,skip='b'); [m.box(ST,-3.95,y,-3.95,3.95,y+.5,3.95) for y in(5.0,9.4)]; [m.tube('wood_dark',[(x,0,z),(x,13.5,z)],.07,5) for x in(-4.6,0,4.6) for z in(-4.6,4.6)]; [m.box('wood_shutter_brown',-4.8,y,z-.5,4.8,y+.06,z+.5) for y in(3.5,7,10.4) for z in(-4.6,4.6)]
         with m.push(T(0,0,0)): cloister(m,2,22,34,34,m.lod) if False else None
 # ---------------------------------------------------------------------------------- palaces
 def bifore_row(m,L,n,y,w,h,ST_=ST,depth=.6): return [bifora(m,(k+.5)*L/n,y,w,h,ST_,depth=depth,round_=True) for k in range(n)]
 def ring_(m,g,seed,w=.75): voussoirs(m,PF,g,15,w,.09,seed=seed)
-def palace3(m,pts,at,storeys,nb,seed,cornice_=None,doors=(),top='cornice',plain=(),rust=(1,.5,.12),loggia=None):
+def palace3(m,*a,**k): m.pane='rondel'; r=palace3_(m,*a,**k); m.pane=None; return r
+def palace3_(m,pts,at,storeys,nb,seed,cornice_=None,doors=(),top='cornice',plain=(),rust=(1,.5,.12),loggia=None):
     """rusticated palace: storeys [(y0,y1)], nb bays per side, rust = how far blocks stand out by storey"""
     H=storeys[-1][1]; P=loc(pts,at)
     for i in range(len(P)):
@@ -154,8 +203,8 @@ def strozzi(m):
         with m.push(wallframe(c,d,0)): m.box(ST,0,H,-.4,L,H+1.6,.12); m.sweep(ST,[(0,0),(.3,.1),(.35,.5),(1.5,.7),(1.9,1.15),(1.95,1.35),(0,1.4)],[(0,H+1.6,0),(L,H+1.6,0)]); [m.box(ST,x-.16,H+1.9,.1,x+.16,H+2.35,1.35,skip='k') for x in np.arange(.5,L,1.05)] if m.near else None
 AT_MD=(-27,240)
 def medici(m):
-    """Palazzo Medici, Michelozzo 1444-: rustic below, smooth above, the corner loggia still open, ten bays. The Signoria's since 1494; Donatello's bronzes gone. The Riccardi wing (1670) is left out"""
-    pts=[(-54.5,212.0),(-17,195),(-.6,232.3),(-38.2,249)]; P,H=palace3(m,pts,AT_MD,[(0,9.2),(9.2,16.0),(16.0,22.4)],(10,10,10,10),240,doors=((1,4),),loggia=((0,9),(1,0),(1,1)),rust=(1.25,.35,.08)); court_roof(m,pts,AT_MD,H+2.4,11.0,over=2.1,rise=2.6)
+    """Palazzo Medici, Michelozzo 1444-: rustic below, smooth above, the corner loggia still open (one arch on each street), three great arches on Via Larga as in Granacci's view of 1494 (Cento vedute LXXVII), ten bays. The Signoria's since 1494; Donatello's bronzes gone. The Riccardi wing (1670) is left out"""
+    pts=[(-54.5,212.0),(-17,195),(-.6,232.3),(-38.2,249)]; P,H=palace3(m,pts,AT_MD,[(0,9.2),(9.2,16.0),(16.0,22.4)],(10,10,10,10),240,doors=((1,4),),loggia=((0,9),(1,0),(1,8)),rust=(1.25,.35,.08)); court_roof(m,pts,AT_MD,H+2.4,11.0,over=2.1,rise=2.6)
     for i in range(4):
         a,b=P[i],P[(i+1)%4]; L=np.hypot(b[0]-a[0],b[1]-a[1])
         with m.push(wallframe(a,b,0)): m.box(ST,0,H,-.4,L,H+.9,.12); m.sweep(ST,[(0,0),(.3,.1),(.4,.45),(1.5,.6),(1.95,1.05),(2.0,1.35),(0,1.4)],[(-1.0,H+.9,0),(L+1.0,H+.9,0)]); [m.box(ST,x-.16,H+1.05,.1,x+.16,H+1.5,1.4,skip='k') for x in np.arange(.4,L,.95)] if m.near else None

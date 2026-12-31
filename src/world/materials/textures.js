@@ -4,8 +4,11 @@
 import * as THREE from 'three';
 import { makePass, runPass } from '../../render/pass.js';
 import { TABLE, H_LAYERS, S_LAYERS } from './table.js';
+// whole pieces of old wall, 8 x 8 m, put together from scans by tools/art/bake_walls.py: 0..7 plaster, 8 the sheet of rain stains, 9 small courses, 10 rough blocks, 11 rubble, 12 brick, 13 ashlar
+export const W_LAYERS = ['wall_00', 'wall_01', 'wall_02', 'wall_03', 'wall_04', 'wall_05', 'wall_06', 'wall_07', 'wall_stain', 'wall_09', 'wall_10', 'wall_11', 'wall_12', 'wall_13'];
 
 export const TIERS = { low: ['t512', 512, 't512', 512], medium: ['t1024', 1024, 't1024', 1024], high: ['t2048', 2048, 't1024', 1024], ultra: ['t2048', 2048, 't1024', 1024], cine: ['cine', 4096, 'cine', 2048] };
+const WALLS = { cine: ['t2048', 2048] };                     // the 8 m wall pieces: 4 mm a pixel, finer grain comes from the close scans; name a 4096 set here once it is baked
 const COL = /* glsl */`uniform sampler2D uA, uB; uniform ivec2 uN;
 vec3 toLin(vec3 s){ return mix(s/12.92, pow((s+0.055)/1.055, vec3(2.4)), step(0.04045, s)); }
 void main(){ vec2 h=(vUv*0.5)*vec2(1.0,1.0); vec2 half_=vec2(0.25)/vec2(uN)*2.0; vec2 q=clamp(h,half_,vec2(0.5)-half_)+vec2(0.5,0.0);
@@ -34,10 +37,11 @@ async function bitmap(url) {
 function temp(bmp) { const t = new THREE.Texture(bmp); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; }
 
 export function createTextures({ renderer, quality = 'high', base = new URL('../../../tex/city/', import.meta.url).href, onProgress }) {
-  const [hd, hn, sd, sn] = TIERS[quality] || TIERS.high, max = renderer.capabilities.maxTextureSize, aniso = Math.min(quality === 'low' ? 4 : quality === 'medium' ? 8 : 16, renderer.capabilities.getMaxAnisotropy());
+  const [hd, hn, sd, sn] = TIERS[quality] || TIERS.high, max = renderer.capabilities.maxTextureSize, [wd, wn] = WALLS[quality] || [hd, hn], aniso = Math.min(quality === 'low' ? 4 : quality === 'medium' ? 8 : 16, renderer.capabilities.getMaxAnisotropy());
   const T = {
     hC: arrayRT(hn, hn, H_LAYERS.length, true, aniso, 'city-hero-colour'), hD: arrayRT(hn / 2, hn / 2, H_LAYERS.length, false, aniso, 'city-hero-data'),
     sC: arrayRT(sn, sn, S_LAYERS.length, true, aniso, 'city-colour'), sD: arrayRT(sn / 2, sn / 2, S_LAYERS.length, false, aniso, 'city-data'),
+    wC: arrayRT(wn, wn, W_LAYERS.length, true, aniso, 'wall-colour'), wD: arrayRT(wn / 2, wn / 2, W_LAYERS.length, false, aniso, 'wall-data'),
     kC: arrayRT(hn, Math.min(max, hn * 1.5), 1, true, aniso, 'coppi-colour'), kD: arrayRT(hn / 2, hn * 0.75, 1, false, aniso, 'coppi-data'),
   };
   for (const k of ['kC', 'kD']) { T[k].texture.wrapS = T[k].texture.wrapT = THREE.ClampToEdgeWrapping; }
@@ -46,12 +50,12 @@ export function createTextures({ renderer, quality = 'high', base = new URL('../
   const keep = (f) => { const rt = renderer.getRenderTarget(), l = renderer.getActiveCubeFace(), ac = renderer.autoClear; renderer.autoClear = false; f(); renderer.setRenderTarget(rt, l); renderer.autoClear = ac; };
   keep(() => {                                                       // mean colours first: the city is the right tone before the photographs arrive
     runPass(renderer, mn, T.noise);
-    for (const [c, d, L] of [[T.hC, T.hD, H_LAYERS], [T.sC, T.sD, S_LAYERS], [T.kC, T.kD, ['coppi']]]) L.forEach((n, i) => {
-      const m = (TABLE[n] || { mean: [0.245, 0.142, 0.092], rough: 0.8 }), last = i === L.length - 1; c.texture.generateMipmaps = d.texture.generateMipmaps = last;
-      fill.uniforms.uC.value.set(...m.mean, 0.5); runPass(renderer, fill, c, i); fill.uniforms.uC.value.set(0.5, 0.5, m.rough, 0.5); runPass(renderer, fill, d, i);
+    for (const [c, d, L] of [[T.hC, T.hD, H_LAYERS], [T.sC, T.sD, S_LAYERS], [T.wC, T.wD, W_LAYERS], [T.kC, T.kD, ['coppi']]]) L.forEach((n, i) => {
+      const m = (n === 'wall_stain' ? { mean: [0, 0, 0], rough: 0 } : n.startsWith('wall_') ? { mean: +n.slice(5) > 8 ? n === 'wall_12' ? [0.22, 0.126, 0.082] : [0.25, 0.199, 0.133] : [0.43, 0.38, 0.29], rough: 0.95 } : TABLE[n] || { mean: [0.245, 0.142, 0.092], rough: 0.8 }), last = i === L.length - 1; c.texture.generateMipmaps = d.texture.generateMipmaps = last;
+      const h = n.startsWith('wall_') ? 1 : 0.5; fill.uniforms.uC.value.set(...m.mean, h); runPass(renderer, fill, c, i); fill.uniforms.uC.value.set(0.5, 0.5, m.rough, h); runPass(renderer, fill, d, i);
     });
   });
-  const jobs = [...H_LAYERS.map((n, i) => [T.hC, T.hD, i, hd, n]), [T.kC, T.kD, 0, hd, 'coppi'], ...S_LAYERS.map((n, i) => [T.sC, T.sD, i, sd, n])]; let done = 0;
+  const jobs = [...H_LAYERS.map((n, i) => [T.hC, T.hD, i, hd, n]), [T.kC, T.kD, 0, hd, 'coppi'], ...S_LAYERS.map((n, i) => [T.sC, T.sD, i, sd, n]), ...W_LAYERS.map((n, i) => [T.wC, T.wD, i, wd, n])]; let done = 0;
   jobs.sort((a, b) => (b[4] === 'coppi') - (a[4] === 'coppi'));
   const left = new Map(); for (const j of jobs) left.set(j[0], (left.get(j[0]) || 0) + 1);
   async function run() {
@@ -63,12 +67,12 @@ export function createTextures({ renderer, quality = 'high', base = new URL('../
         mc.uniforms.uA.value = ta; mc.uniforms.uB.value = tb; mc.uniforms.uN.value.set(d.width, d.height); runPass(renderer, mc, c, i);
         md.uniforms.uB.value = tb; md.uniforms.uN.value.set(d.width, d.height); runPass(renderer, md, d, i); ta.dispose(); tb.dispose();
       });
-      a.close(); b.close(); done++; if (onProgress) onProgress(done / (H_LAYERS.length + S_LAYERS.length + 1));
+      a.close(); b.close(); done++; if (onProgress) onProgress(done / (H_LAYERS.length + S_LAYERS.length + W_LAYERS.length + 1));
     }
   }
   T.ready = Promise.all([run(), run(), run()]).then(() => { mc.dispose(); md.dispose(); fill.dispose(); return T; });
-  T.uniforms = { tHC: { value: T.hC.texture }, tHD: { value: T.hD.texture }, tSC: { value: T.sC.texture }, tSD: { value: T.sD.texture }, tKC: { value: T.kC.texture }, tKD: { value: T.kD.texture }, tNoise: { value: T.noise.texture } };
-  T.bytes = 1.333 * 4 * (hn * hn * 1.25 * (H_LAYERS.length + 1.5) + sn * sn * 1.25 * S_LAYERS.length);
-  T.dispose = () => { for (const k of ['hC', 'hD', 'sC', 'sD', 'kC', 'kD', 'noise']) T[k].dispose(); };
+  T.uniforms = { tHC: { value: T.hC.texture }, tHD: { value: T.hD.texture }, tSC: { value: T.sC.texture }, tSD: { value: T.sD.texture }, tWC: { value: T.wC.texture }, tWD: { value: T.wD.texture }, tKC: { value: T.kC.texture }, tKD: { value: T.kD.texture }, tNoise: { value: T.noise.texture } };
+  T.bytes = 1.333 * 5 * (hn * hn * (H_LAYERS.length + 1.5) + wn * wn * W_LAYERS.length + sn * sn * S_LAYERS.length);
+  T.dispose = () => { for (const k of ['hC', 'hD', 'sC', 'sD', 'wC', 'wD', 'kC', 'kD', 'noise']) T[k].dispose(); };
   return T;
 }

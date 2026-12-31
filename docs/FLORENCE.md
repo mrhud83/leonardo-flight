@@ -35,6 +35,19 @@ Footprints from Overture (OpenStreetMap) fix place and direction. City frame: x 
 | Third wall circuit | walls 20 braccia, towers 40 every 200, gates 60 [G, said to be in Villani; two sites that may confirm it were blocked] | same figures | Gates not lowered yet; San Niccolo keeps its height today, 1324 [S]. Water in the ditch [E] |
 | Mercato Vecchio | column height [E] | | Donatello's Dovizia, about 1430/31, on its column [S] |
 
+## How it is built and shown
+Each landmark has four levels: far (one file for the whole city), mid, near, and `cine` for films. Film models carry their stones as records (`*.stones`) and their roofs as planes (`*.roofs.json`); the page cuts every stone, lays every tile, and leans, sags and wears the building when it loads (`stones.js`, `age.js`). Church and palace glass is made of single tilted panes (`glass.js`). Statues are cut from one block, so they carry no joints. Crowd, stalls, boats and smoke are in `life.js`, flags in `flags.js`, and who notices the flying machine in `notice.js`; all of it follows the passed time only.
+
+## Statues
+| Work | Place in April 1505 | State |
+|---|---|---|
+| David | left of the palace door, in Judith's place since June 1504; sling and stump gilded, a garland of gilded leaves [S]. The garland is shown round the hips; one museum page calls it a crown [uncertain] | pose from the known statue, size 4.7 m with base [E] |
+| Marzocco (the old lion) | on the ringhiera | form estimated: the medieval lion is lost [E] |
+| Guild saints | niches of Orsanmichele | order of the niches from general knowledge [G]; tabernacles varied by hand, not copies [E] |
+| Prophets and sibyl | bell tower; Solomon and a sibyl moved from west to north in 1464 [S] | [E] |
+| Seated evangelists | old cathedral front | [E] |
+| Dovizia | column in the Mercato Vecchio [S] | after descriptions; the original is lost [E] |
+
 ## Invented, in the manner of the time
 The hillside lane, its houses, garden walls, terrace, pergola and banner at Costa San Giorgio; the two corner houses at the south head of Ponte Vecchio (no footprint there); the sites of the wool sheds and tenter grounds; every stall, cart, boat, shrine, scaffold and person.
 

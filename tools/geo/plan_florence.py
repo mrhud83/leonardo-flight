@@ -207,10 +207,23 @@ def main():
         while d < ln:
             w = rnd.uniform(6, 10)
             for sd in (-1, 1):
-                if rnd.random() < .8 - d / ln * .45:
-                    a = np.array((gx, gz)) + u * d + n * sd * 4.2; q = Polygon([a, a + u * w, a + u * w + n * sd * rnd.uniform(8, 13), a + n * sd * rnd.uniform(8, 13)])
+                if rnd.random() < .93 - d / ln * .45:
+                    a = np.array((gx, gz)) + u * d + n * sd * 4.2; q = Polygon([a, a + u * w, a + u * w + n * sd * rnd.uniform(6, 13), a + n * sd * rnd.uniform(6, 13)])
                     if not river.buffer(12).intersects(q) and not wallclear.intersects(q): add(q, 'house', 'borgo')
             d += w + (rnd.uniform(2, 8) if rnd.random() < .25 else 0)
+    # deep plots: a house on the street and, behind it, a lower wing along one side of a light well
+    old_ = plots; G_ = shapely.STRtree([q['g'] for q in old_]); plots = []; wells = 0
+    for i, q in enumerate(old_):
+        g = q['g']; o = obb(g) if q['kind'] == 'house' and len(g.interiors) == 0 and q['src'] in ('osm', 'split', 'infill', 'mercato', 'street fill') and 55 < g.area < 330 else None
+        if o is None or o[2] < 11.5 or o[3] > 13 or rnd.random() < .16: plots.append(q); continue
+        c, u, la, lb = o; e = [len([j for j in G_.query(Point(*(c + u * s * (la / 2 + 1.4))), 'dwithin', .7) if j != i]) for s in (1, -1)]; s = 1 if e[0] < e[1] else -1 if e[1] < e[0] else rnd.choice((1, -1)); n = np.array((-u[1], u[0])); d = rnd.uniform(6.2, 9.8) if la < 19 else rnd.uniform(8, 12.5); P0 = c + u * s * (la / 2 - d)
+        h_ = lambda a0, a1, b0, b1: Polygon([c + u * s * x + n * y for x, y in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))]); skew = rnd.normal(0, .02); cutx = la / 2 - d; front = g.intersection(h_(cutx, la, -lb, lb)); back = g.intersection(h_(-la, cutx, -lb, lb)); r = rnd.random()
+        if r < .58 and lb > 4.6: sd_ = rnd.choice((-1, 1)); k = rnd.uniform(.42, .68); lim = sd_ * (lb / 2 - lb * k); back = back.intersection(h_(-la, cutx, *sorted((lim, sd_ * lb)))); wells += 1
+        front, back = clean(front), clean(back)
+        if front is None or front.area < 26: plots.append(q); continue
+        plots.append({**q, 'g': front})
+        if back is not None and back.area > 12: plots.append({**q, 'g': back, 'wing': True, 'floors': None})
+    print('light wells', wells, 'houses', len(old_), '->', len(plots))
     # no overlaps: later sources give way
     g = np.array([p['g'] for p in plots]); tr = shapely.STRtree(g); drop = set(); rank = {'osm': 0, 'split': 0, 'mercato': 1, 'uffizi': 1, 'infill': 2, 'street fill': 3, 'hill': 0, 'podere': 4, 'borgo': 4}
     for i, j in tr.query(g, predicate='intersects').T:
@@ -242,6 +255,28 @@ def main():
         zone = R4(-hw - 1, hw + 1, 3, d1 + 9); plots = [q for q in plots if not q['g'].intersects(zone)]
         for s0, s1, e0, e1 in ((-hw, -hw + th, d0, d1), (hw - th, hw, d0, d1), (-hw + th, -gate, d1 - th, d1), (gate, hw - th, d1 - th, d1)): plots.append(dict(g=R4(s0, s1, e0, e1), kind='tower', src='gate', id='', name='Antiporto ' + nm, H0=H, foot=at))
         plots.append(dict(g=R4(-gate, gate, d1 - th, d1), kind='arch', src='gate', id='', name='Antiporto ' + nm, dir=tuple(n), lift=3.4, H0=H - 3.4, foot=at))
+    # houses that stand with their feet in the Arno: Borgo San Jacopo, Via de' Bardi, a few on the north side (drawings in Ricci, Cento vedute; single lots invented)
+    from shore import Shore, BRIDGES
+    RV = pickle.load(open(f'{WORK}/florence_river.pkl', 'rb')); SH = Shore(RV['river'], RV['line']); have = unary_union([q['g'] for q in plots]).buffer(.04); n0 = len(plots); keepoff = unary_union([Point(*b).buffer(r + 5) for b, r in BRIDGES] + [box(30, 590, 136, 660), box(118, 650, 155, 702), box(345, 788, 383, 842)])
+    for r in SH.runs:
+        idx = np.flatnonzero(r['kind'] == 3)
+        for seg in np.split(idx, np.flatnonzero(np.diff(idx) > 1) + 1):
+            if len(seg) < 12: continue
+            i = seg[0]
+            while i < seg[-1] - 4:
+                w = int(np.clip(rnd.normal(6.6, 1.7), 4, 11)); j = min(i + w, seg[-1]); a, b = r['c'][i], r['c'][j]; na = r['n'][(i + j) // 2]; ni, nj = r['n'][i], r['n'][j]; out_ = rnd.uniform(.2, 1.5); dp = rnd.uniform(8.5, 13.5); i = j
+                if rnd.random() < .05: i += int(rnd.uniform(2, 5)); continue                                       # an alley down to the water
+                q = Polygon([a - ni * out_, b - nj * out_, b + nj * dp, a + ni * dp]).difference(have).difference(keepoff); q = max(polys(q), key=lambda z: z.area, default=None)
+                if q is None or q.area < 24 or q.distance(Point(*((a + b) / 2 - na * out_))) > .5: continue
+                plots.append(dict(g=q, kind='house', src='split', id='', name=None, river=True, foot=tuple((a + b) / 2 + na * min(dp, 9)))); have = have.union(q.buffer(.01))
+                if w > 4 and rnd.random() < .42:                                                                    # upper rooms carried out over the water on struts, as nearly every old drawing of these houses shows
+                    from terrain import River
+                    RL = globals().setdefault('_river', River('florence')); lv = float(RL.level(np.array([a[0]]), np.array([a[1]]))[0][0]); s0, s1 = (0, 1) if rnd.random() < .5 else (rnd.uniform(0, .3), rnd.uniform(.65, 1)); A_, B_ = a - ni * out_, b - nj * out_; A_, B_ = A_ + (B_ - A_) * s0, A_ + (B_ - A_) * s1; dj = rnd.uniform(.75, 1.5)
+                    plots.append(dict(g=Polygon([A_ - ni * dj, B_ - nj * dj, B_, A_]), kind='house', src='split', id='', name=None, river=True, jet=True, H0=rnd.uniform(2.7, 3.3) * (1 + (rnd.random() < .4)) + .3, y0=lv + rnd.uniform(5.2, 9.5)))
+    print('houses in the river', len(plots) - n0)
+    # mill houses on the bases that the bridges module builds: centre, size, turn about y, height of the flat top above the sea
+    for nm, cx, cz, L, W, ry, top, H in (('Mulini di San Niccolo, north', 962, 791, 19.5, 8.5, -.45 + math.pi, 49., 5.6), ('Mulini di San Niccolo, south', 836, 893, 13., 8.5, -.45, 49., 5.2), ('Mulini della Vagaloggia', -972, 99, 19.5, 8.5, -math.pi / 2 + .35, 45., 5.8)):
+        g = Polygon([(cx + a * math.cos(ry) + b * math.sin(ry), cz - a * math.sin(ry) + b * math.cos(ry)) for a, b in ((-L / 2, -W / 2), (L / 2, -W / 2), (L / 2, W / 2), (-L / 2, W / 2))]); plots = [q for q in plots if not q['g'].intersects(g.buffer(1))]; plots.append(dict(g=g, kind='house', src='mercato', id='', name=nm, H0=H, y0=top))
     pickle.dump(dict(plots=plots, ring=ring, gates=GATES, core=core, areas=areas, courts=courts, lined=lined, river=river, MV=MV, lanes=lanes, UF=UF), open(f'{WORK}/florence_plan.pkl', 'wb'))
     for k, v in sorted(log.items()): print(k, v)
     print('plots', len(plots), 'removed inside the ring', len(gone), 'dropped overlaps', len(drop))

@@ -1,7 +1,7 @@
 """Mesh library for the Florence landmarks. Metres. Builder frame: x right (east), y up, z towards the viewer (south).
 Every primitive takes a material name from docs/CONTRACT.md. UV0 is metres. Colour = tint/2 (RGB) + ambient occlusion (A)."""
 import numpy as np, shapely, shapely.affinity, shapely.prepared, json, os, subprocess, struct, sys, zlib
-from shapely.geometry import Polygon, box as sbox
+from shapely.geometry import Polygon, LineString, box as sbox
 from shapely.ops import unary_union
 pi=np.pi
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.abspath(HERE+'/../..')
@@ -19,7 +19,7 @@ def wallframe(a,b,y=0):
     a=np.asarray(a,float); b=np.asarray(b,float); d=(b-a)/np.linalg.norm(b-a)
     m=np.eye(4); m[:3,0]=(d[0],0,d[1]); m[:3,1]=(0,1,0); m[:3,2]=np.cross(m[:3,0],m[:3,1]); m[:3,3]=(a[0],y,a[1]); return m
 class Mesh:
-    def __init__(s,lod=0): s.lod=lod; s.near=lod<=0; s.cine=lod<0; s.d={}; s.M=np.eye(4); s.stack=[]; s.tint=np.ones(3)
+    def __init__(s,lod=0): s.lod=lod; s.near=lod<=0; s.cine=lod<0; s.d={}; s.M=np.eye(4); s.stack=[]; s.tint=np.ones(3); s.recs=[]; s.planes=[]; s.hip=False; s.fall=1.0; s.glass=True; s.pane=None
     def push(s,*ms):
         s.stack.append(s.M.copy())
         for m in ms: s.M=s.M@m
@@ -175,7 +175,7 @@ class Mesh:
         s.add(mat,P.reshape(-1,3),F,N.reshape(-1,3) if smooth else None,np.asarray(UV).reshape(-1,2),t)
     def tube(s,mat,pts,r,seg=6,tint=None,caps=False):
         pts=np.asarray(pts,float); d=np.gradient(pts,axis=0); d/=np.maximum(np.linalg.norm(d,axis=1),1e-9)[:,None]
-        ref=np.array([0,1.,0]) if abs(d[:,1]).mean()<0.8 else np.array([1.,0,0]); u=np.cross(d,ref); u/=np.linalg.norm(u,axis=1)[:,None]; w=np.cross(d,u)
+        ref=np.array([0,1.,0]) if abs(d[:,1]).mean()<0.8 and abs(d[:,1]).max()<.98 else np.eye(3)[int(np.argmin(abs(d).max(0)))]; u=np.cross(d,ref); u/=np.maximum(np.linalg.norm(u,axis=1),1e-9)[:,None]; w=np.cross(d,u)
         th=np.linspace(0,2*pi,seg+1); r=np.broadcast_to(r,(len(pts),)); 
         G=pts[:,None]+r[:,None,None]*(u[:,None]*np.cos(th)[None,:,None]+w[:,None]*np.sin(th)[None,:,None]); s.grid(mat,G,tint=tint)
 def area2(c): c=np.asarray(c); x,y=c[:,0],c[:,1]; return 0.5*np.sum(x*np.roll(y,-1)-np.roll(x,-1)*y)
@@ -206,22 +206,193 @@ def foil(x,y,r,k=4,rot=0,n=8):
     """k-foil inscribed in a circle of radius r"""
     q=r/(1+np.sin(pi/k)) ; rr=r-q; return unary_union([circle(x+q*np.cos(2*pi*i/k+rot),y+q*np.sin(2*pi*i/k+rot),rr*1.02,n*2) for i in range(k)]+[circle(x,y,q*0.9,16)])
 # ---------------------------------------------------------------- composite wall
-def slabs(m,mat,face,z=0,tint=None,sw=1.35,sh=.82,top=16.):
-    """marble facing in the film models: separate slabs with open 4 mm joints, each cut from another block and not quite in one plane"""
-    if not(m.cine and mat in('marble_white','marble_aged','marble_green','marble_pink')) or face.is_empty: return m.poly(mat,face,z,tint)
-    x0,y0,x1,y1=face.bounds
-    if (y1-y0)*(x1-x0)<1.2: return m.poly(mat,face,z,tint)
-    hi=face.intersection(sbox(x0-1,top,x1+1,y1+1)) if y1>top else None; rng=np.random.default_rng(int(abs(x0*7+y0*13+face.area*5)*10)%99991); t0=np.ones(3) if tint is None else np.asarray(tint)*np.ones(3)
-    if hi is not None and not hi.is_empty: m.poly(mat,hi,z,tint)
-    y=y0; pf=shapely.prepared.prep(face); m.poly(mat,face.intersection(sbox(x0-1,y0-1,x1+1,top)) if hi is not None else face,z-.006,t0*.42)
-    while y<min(y1,top)-.02:
-        h=min(sh*rng.uniform(.8,1.25),min(y1,top)-y); x=x0-rng.uniform(0,sw*.7)
+MARBLE=('marble_white','marble_aged','marble_green','marble_pink')
+def pieces(g,joint=.004,rng=None):
+    """plain outlines without holes: an outline with holes is cut from hole to edge, as a mason would lay it"""
+    out=[]; st=[q for q in (g.geoms if hasattr(g,'geoms') else [g]) if q.geom_type=='Polygon']
+    while st:
+        q=st.pop()
+        if q.area<2e-4: continue
+        if not len(q.interiors): out.append(q); continue
+        h=max((Polygon(i) for i in q.interiors),key=lambda i:i.area); x0,y0,x1,y1=q.bounds; a,b,c,d=h.bounds; j=joint/2
+        if (c-a)>=.75*(x1-x0) or (d-b)>=.75*(y1-y0) or h.area>.4*Polygon(q.exterior).area:      # a frame: two posts, and head and foot between them
+            L=[sbox(x0-1,y0-1,a-j,y1+1),sbox(c+j,y0-1,x1+1,y1+1),sbox(a+j,(b+d)/2,c-j,y1+1),sbox(a+j,y0-1,c-j,(b+d)/2)]
+        else: xm=(a+c)/2; L=[sbox(x0-1,y0-1,xm-j,y1+1),sbox(xm+j,y0-1,x1+1,y1+1)]
+        for k in L: r=q.intersection(k); st+=[t for t in (r.geoms if hasattr(r,'geoms') else [r]) if t.geom_type=='Polygon']
+    return out
+def crust(m,mat,g,z,p,tint,rng,style='marble',run=None,joint=.004,spread=.05):
+    """marble facing of a film model, piece by piece: each its own slab, tone and vein (stones.js), its face at z+p. run: (shortest, longest) piece"""
+    import arch; t0=np.ones(3) if tint is None else np.asarray(tint)*np.ones(3)
+    for q in pieces(g,joint):
+        x0,y0,x1,y1=q.bounds; W,H=x1-x0,y1-y0; L=[q]
+        if run and max(W,H)>run[1]*1.15:
+            c=[]; e=(x0,x1) if W>=H else (y0,y1); x=e[0]
+            while e[1]-x>run[1]: x+=rng.uniform(*run); c.append(x)
+            if c and e[1]-c[-1]<run[0]*.5: c.pop()
+            ed=[e[0]-1]+c+[e[1]+1]; L=[]
+            for u,v in zip(ed[:-1],ed[1:]): r=q.intersection(sbox(u+joint/2,y0-1,v-joint/2,y1+1) if W>=H else sbox(x0-1,u+joint/2,x1+1,v-joint/2)); L+=[t for t in (r.geoms if hasattr(r,'geoms') else [r]) if t.geom_type=='Polygon']
+        for t in L:
+            if t.area<2e-4: continue
+            r=np.array(shapely.geometry.polygon.orient(t.simplify(.0015)).exterior.coords)[:-1]
+            if len(r)>=3: arch.rec(m,mat,r,z,p+rng.normal(0,.0018),style,t0*rng.uniform(1-spread,1+spread),int(rng.integers(1<<30)))
+def slabs(m,mat,face,z=0,tint=None,sw=1.25,sh=.86,top=1e9):
+    """marble facing in the film models: separate slabs with open joints that wander a little, each cut from another block and not quite in one plane"""
+    if not(m.cine and mat in MARBLE) or face.is_empty: return m.poly(mat,face,z,tint)
+    from arch import n1
+    x0,y0,x1,y1=face.bounds; rng=np.random.default_rng(int(abs(x0*7+y0*13+face.area*5)*10+abs(m.M[0,3]*31+m.M[2,3]*57))%99991); t0=np.ones(3) if tint is None else np.asarray(tint)*np.ones(3); sd=int(rng.integers(9999))
+    pf=shapely.prepared.prep(face); m.poly(mat,face,z-.045,t0*.35); Y=[y0]
+    while Y[-1]<y1-.02:
+        h=sh*rng.uniform(.62,1.35)
+        if y1-Y[-1]-h<sh*.35: h=y1-Y[-1]
+        Y.append(Y[-1]+h)
+    ln=lambda i,x: Y[i]+(0 if i in(0,len(Y)-1) else .006*float(n1(x,sd+i,.7)+.4*n1(x,sd+i+50,2.3)))
+    for i in range(len(Y)-1):
+        x=x0-rng.uniform(0,sw*.7)
         while x<x1:
-            L=sw*rng.uniform(.65,1.4); c=sbox(max(x,x0)+.002,y+.002,min(x+L,x1)-.002,y+h-.002) if min(x+L,x1)-max(x,x0)>.03 else None; x+=L
-            if c is None: continue
+            L=sw*rng.uniform(.5,1.55); a,b=max(x,x0),min(x+L,x1); x+=L
+            if b-a<.03: continue
+            ta=0 if a==x0 else rng.normal(0,.003); tb=0 if b==x1 else rng.normal(0,.003); c=Polygon([(a+.002+ta,ln(i,a)+.002),(b-.002+tb,ln(i,b)+.002),(b-.002-tb,ln(i+1,b)-.002),(a+.002-ta,ln(i+1,a)-.002)])
+            if not c.is_valid or c.is_empty: continue
             g=c if pf.contains(c) else c.intersection(face)
-            if not g.is_empty: m.poly(mat,g,z+rng.uniform(-.0015,.0015),t0*rng.uniform(.9,1.05)*np.array([1,rng.uniform(.985,1.0),rng.uniform(.95,1.0)]))
-        y+=h
+            if g.is_empty: continue
+            crust(m,mat,g,z-.05,.05+rng.uniform(-.003,.003),t0*np.array([1,rng.uniform(.985,1.0),rng.uniform(.96,1.0)]),rng)
+def relief(m,mat,g,z=0,tint=None,sunk=None):
+    """one inlaid figure of a marble wall with its real depth: dark frames lie 2 to 3 cm back behind a raised white lip, thin lines a little back, small figures cut in and slightly swollen"""
+    rng=np.random.default_rng(int(abs(g.area*977+g.bounds[0]*131+g.bounds[1]*37+m.M[0,3]*11+m.M[2,3]*17)*10)%(1<<31)); x0,y0,x1,y1=g.bounds; hole=g.geom_type=='Polygon' and len(g.interiors); w=g.area/max(g.length/2,1e-6)
+    if mat in('marble_green','marble_aged') and hole and w>.07 and min(x1-x0,y1-y0)>.7:
+        d=sunk if sunk is not None else rng.uniform(.020,.034); crust(m,mat,g,z-.075,.075-d,tint,rng,run=(.45,1.15),spread=.10)
+        o=Polygon(g.exterior); q=Polygon(max(g.interiors,key=lambda i:Polygon(i).area)); js=2 if len(g.exterior.coords)<9 else 1; b=min(.052,w*.42)
+        for k,(ring,pr) in enumerate(((o.buffer(b,join_style=js).difference(o),rng.uniform(.040,.055)),(q.difference(q.buffer(-b*.8,join_style=js)),rng.uniform(.026,.036)))):
+            crust(m,'marble_white',ring,z-.03,.03+pr,None,rng,'bead',run=(.7,1.9),joint=.003)
+    elif hole or w<.07: crust(m,mat,g,z-.05,.05-rng.uniform(.006,.012),tint,rng,run=(.4,1.0),spread=.09)
+    else: crust(m,mat,g,z-.05,.05-rng.uniform(.002,.009),tint,rng,run=(.35,.9),spread=.12)
+def blob(rng,cx,cy,rx,ry,n=None):
+    """torn outline: no two alike, rough at every size down to a centimetre"""
+    from arch import n1
+    n=n or int(np.clip(2*pi*max(rx,ry)/.035,40,260)); a=np.linspace(0,2*pi,n,endpoint=False); sd=int(rng.integers(1<<20)); c=np.cos(a);s=np.sin(a); f=lambda k,q: .5*(n1(c*k+5,sd+q,1)+n1(s*k+9,sd+q+1,1))+.5*n1((c+s)*k,sd+q+2,1)*n1((c-s)*k,sd+q+3,1)
+    r=1+.42*f(1.3,0)+.22*f(3.1,7)+.10*f(8,14)+.05*f(21,21); g=Polygon(np.c_[cx+c*r*rx,cy+s*r*ry]); return g if g.is_valid else g.buffer(0)
+def fallen(m,mat,outline,face,cut,z,tint):
+    """where the lime plaster has come away: low down where water climbs, at knocked corners, under sills, here and there a sheet higher up. Leaves a broken edge 2 cm deep and shows the rubble or brick behind"""
+    import arch; x0,y0,x1,y1=outline.bounds; y0=max(y0,-.2) if y0<0<y1 else y0; W,H=x1-x0,y1-y0
+    if W<1.2 or H<1.5: return face
+    rng=np.random.default_rng((int(abs(m.M[0,3]*31+m.M[2,3]*17+m.M[1,3]*7+x0*13+W*101+H*37)*10)+7)%(1<<31)); B=[]; k=m.fall; low=y0<1.0+m.M[1,3]*0
+    if low:
+        x=x0+rng.uniform(-.5,1.5)
+        while x<x1:
+            w=rng.uniform(.4,1.9)
+            if rng.random()<.62*k: B.append(blob(rng,x+w/2,y0+rng.uniform(-.1,.25),w/2,rng.uniform(.18,.85)))
+            x+=w+rng.uniform(.1,2.4)
+    for sx in(x0,x1):
+        for _ in range(rng.poisson(H/7*k)): B.append(blob(rng,sx,rng.uniform(y0,y1),rng.uniform(.08,.30),rng.uniform(.15,.7)))
+    for g in cut:
+        a,b,c,d=g.bounds
+        if rng.random()<.22*k: B.append(blob(rng,rng.uniform(a-.1,c+.1),b-rng.uniform(.1,.5),rng.uniform(.12,.45),rng.uniform(.12,.5)))
+    for _ in range(rng.poisson(W*H/45*k)): r=.12+.55*rng.random()**2.2; B.append(blob(rng,rng.uniform(x0,x1),rng.uniform(y0,y1),r*rng.uniform(.8,1.8),r))
+    if not B: return face
+    keep=unary_union([c.buffer(.05) for c in cut]) if cut else None; L=unary_union(B).intersection(outline).intersection(sbox(x0-1,y0-2,x1+1,y1-.05)); L=L.difference(keep) if keep is not None else L; t0=np.ones(3) if tint is None else np.asarray(tint)*np.ones(3); under='brick_medieval' if rng.random()<.28 else 'stone_rubble'
+    for g in (L.geoms if hasattr(L,'geoms') else [L]):
+        if g.geom_type!='Polygon' or g.area<.004: continue
+        m.reveal('wall_plaster_white',g.exterior.coords,z-.024,z,t0*.8,smooth=False); m.poly(under,g.buffer(.02),z-.024,t0*.86)
+        if under=='stone_rubble' and g.area>.05: arch.blocks(m,'stone_rubble',g.buffer(-.012) if g.buffer(-.012).geom_type=='Polygon' and not g.buffer(-.012).is_empty else g,ch=(.10,.24),bl=(.14,.46),proud=(.002,.022),seed=int(rng.integers(1<<20)),z=z-.024,style='rubble',film=((.10,.24),(.14,.46)),joint=.022)
+    return face.difference(L)
+def glaze(m,g,z=0,style=None,seed=None):
+    """leaded glass of a film model: every pane its own piece, tilted a little and slightly bowed, so each throws back another bit of sky; lead between them, iron bars in front.
+    stained: painted pieces in panels, dull and dark from outside; rondel: small bull's-eye panes of the palaces"""
+    x0,y0,x1,y1=g.bounds; W,H=x1-x0,y1-y0; rng=np.random.default_rng(int(abs(x0*31+y0*17+m.M[0,3]*7+m.M[2,3]*13+m.M[1,3])*10)%99991 if seed is None else seed); style=style or('stained' if g.area>1.4 else 'rondel')
+    m.poly('iron',g.buffer(.004),z-.012,tint=(1.75,1.82,1.9)); pn=[]; q=[]
+    if style=='rondel':
+        r=rng.uniform(.047,.054); ry=r*1.74
+        for j in range(int(H/ry)+2):
+            for i in range(int(W/(2*r))+2): q.append(circle(x0+i*2*r+(j%2)*r,y0+j*ry,r-.003,9))
+        for j in range(int(H/ry)+1):      # the little triangles between
+            for i in range(int(W/(2*r))+2): c=(x0+i*2*r+(1-j%2)*r,y0+j*ry+ry*.5+(r*.29)*(1)); q.append(Polygon([(c[0]-.018,c[1]+.012),(c[0],c[1]-.018),(c[0]+.018,c[1]+.012)]))
+    else:
+        nb=max(2,int(round(H/rng.uniform(.62,.8)))); Y=np.linspace(y0,y1,nb+1); med=rng.integers(3)
+        for a,b in zip(Y[:-1],Y[1:]):
+            cy=(a+b)/2; R=min(W*.36,(b-a)*.46); cx=(x0+x1)/2; M_=circle(cx,cy,R,16) if med!=1 else foil(cx,cy,R*1.12,4,pi/4,5) if med==0 else Polygon([(cx-R,cy),(cx,cy-R),(cx+R,cy),(cx,cy+R)]); pts=np.c_[rng.uniform(x0-.05,x1+.05,int(W*(b-a)/.0105)+6),rng.uniform(a,b,int(W*(b-a)/.0105)+6)]
+            cel=shapely.voronoi_polygons(shapely.MultiPoint(pts),extend_to=sbox(x0-1,a-1,x1+1,b+1)); band=sbox(x0-1,a+.006,x1+1,b-.006); inn=M_.buffer(-.004); out=band.difference(M_.buffer(.004))
+            for c in cel.geoms: q+= [t for t in (c.intersection(inn),c.intersection(out)) if not t.is_empty]
+    pg=shapely.prepared.prep(g.buffer(-.003)); V=[];N=[];C=[];F=[];o=0; pal=np.array([(1,1,1.05),(1.25,1.2,1.0),(.8,.95,1.3),(1.25,.8,.75),(.85,1.15,.85),(.7,.7,.75)])
+    for t in q:
+        for t in (t.geoms if hasattr(t,'geoms') else [t]):
+            if t.geom_type!='Polygon' or t.area<6e-5: continue
+            t=t if pg.contains(t) else t.intersection(g.buffer(-.003)); 
+            for t in (t.geoms if hasattr(t,'geoms') else [t]):
+                if t.geom_type!='Polygon': continue
+                t=t.buffer(-.0032,join_style=2) if style!='rondel' else t
+                if t.is_empty or t.geom_type!='Polygon' or t.area<4e-5: continue
+                r=np.array(shapely.geometry.polygon.orient(t).exterior.coords)[:-1]; c=np.array(t.centroid.coords[0]); d=r-c; tl=rng.normal(0,.028 if style=='stained' else .045,2); bow=rng.uniform(-.25,.5) if style=='stained' else 1.6; k=len(r)
+                V.append(np.c_[np.vstack([r,c]),z+np.r_[d@tl,0]]); N.append(np.c_[-tl[0]+np.r_[d[:,0],0]*bow,-tl[1]+np.r_[d[:,1],0]*bow,np.ones(k+1)]); C.append(np.tile(pal[rng.integers(6)]*rng.uniform(.55,1.5) if style=='stained' else np.array([1.0,1.12,1.0])*rng.uniform(.7,1.7),(k+1,1))); i=np.arange(k); F.append(np.c_[i,(i+1)%k,np.full(k,k)]+o); o+=k+1
+    if V: m.add('glass_dark',np.vstack(V),np.vstack(F),np.vstack(N),np.vstack(V)[:,:2],np.vstack(C))
+    if H>.9:
+        for y in np.arange(y0+rng.uniform(.4,.6),y1-.2,.68 if style=='stained' else .5):
+            l=g.intersection(LineString([(x0-1,y),(x1+1,y)])); 
+            for l in (l.geoms if hasattr(l,'geoms') else [l]):
+                if l.geom_type=='LineString' and l.length>.12: a,b=l.bounds[0],l.bounds[2]; m.tube('iron',[(a-.02,y+rng.normal(0,.006),z+.022),((a+b)/2,y+rng.normal(0,.008),z+.03),(b+.02,y+rng.normal(0,.006),z+.022)],.010,4,tint=(1,.8,.65))
+        if style=='stained' and W>.7:
+            for x in np.linspace(x0,x1,max(2,int(W/.42))+1)[1:-1]: l=g.intersection(LineString([(x,y0-1),(x,y1+1)])); a,b=l.bounds[1],l.bounds[3]; m.tube('iron',[(x,a,z+.038),(x+rng.normal(0,.006),(a+b)/2,z+.042),(x,b,z+.038)],.009,4,tint=(1,.8,.65))
+STATUES='/home/user/data/florence/statues/'; _ST={}
+def carved_figure(m,name,x,y,z,h=2.4,mat='marble_aged',ry=0,tint=1.,plain=None,seed=0):
+    """one of the named statues of statues.py, h = height of a standing man of its size. False when it has not been carved yet"""
+    f=STATUES+name+'.npz'
+    if not m.near or not os.path.exists(f): return False
+    if name not in _ST: _ST[name]=dict(np.load(f))
+    D=_ST[name]; L='c' if m.cine else 'n'
+    with m.push(T(x,y,z),RY(ry),S(h/1.8)):
+        for k,mt in((0,mat),(1,'gold')):
+            if f'{L}V{k}' not in D: continue
+            V=D[f'{L}V{k}'].astype(float); F=D[f'{L}F{k}']; n=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); N=np.zeros_like(V)
+            for i in range(3):
+                for c in range(3): N[:,c]+=np.bincount(F[:,i],n[:,c],len(V))
+            if name=='david' and k==1:      # the leaves of the garland are thinner than their own two faces: light them as one skin round the hips
+                q=np.linalg.norm(N,axis=1); N=N/np.maximum(q,1e-12)[:,None]; g_=(V[:,1]>.72)&(V[:,1]<1.12); c_=V[g_].mean(0); r_=(V-c_)*[1,0,1]; r_/=np.maximum(np.linalg.norm(r_,axis=1),1e-6)[:,None]; N=np.where(g_[:,None],r_+N*.35+[0,.25,0],N); fn_=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); in_=g_[F].all(1)&((fn_*r_[F[:,0]]).sum(1)<0); F=np.where(in_[:,None],F[:,::-1],F)
+            m.add(mt+('' if getattr(m,'plain',False) else '__fig'),V,F,N,np.c_[V[:,0]+V[:,2]*.7+seed*.37,V[:,1]],np.clip(D[f'{L}C{k}'],.55,1.05)[:,None]*np.ones(3)*tint)
+    return True
+def grille(m,g,z,d,seed=0):
+    """small opening of a stone house in 1505: forged bars let into the jambs, behind them a board shutter half drawn or an oiled cloth, the room dark"""
+    rng=np.random.default_rng(seed); x0,y0,x1,y1=g.bounds; w,h=x1-x0,y1-y0; m.poly('interior',g,z-d-.25); m.reveal('interior',g.exterior.coords,z-d-.25,z-d)
+    k=rng.random(); zz=z-d*.92
+    if k<.45:      # shutter of two or three boards, ajar
+        s=rng.uniform(.35,.95)*w; nb=3
+        for i in range(nb): u=x0+i*s/nb; m.extrude('wood_shutter_brown',Polygon([(u+.004,y0+.01),(u+s/nb-.004,y0+.012+rng.uniform(0,.012)),(u+s/nb-.005,y1-.01),(u+.003,y1-.012)]).intersection(g),zz-.03,zz+rng.uniform(0,.006),tint=rng.uniform(.75,1.15),smooth=False)
+        for f in(.2,.78): m.box('wood_shutter_brown',x0+.02,y0+f*h-.035,zz,x0+s-.02,y0+f*h+.035,zz+.022,skip='k',tint=.8)
+    elif k<.75: G=np.array([[(x0+w*u,y0+h*v,zz-.010*np.sin(pi*u)*np.sin(pi*v)*(1+np.sin(9*u+seed)*.3)) for u in np.linspace(0,1,9)] for v in np.linspace(1,0,9)]); m.grid('cloth_oiled',G,tint=rng.uniform(.8,1.1)); [m.box('wood_dark',x0+f*w-.018,y0,zz-.03,x0+f*w+.018,y1,zz+.006,skip='k') for f in(.02,.5,.98)]
+    if d<.18: return
+    zb=z-min(.22,d*.45); nx=max(2,int(round(w/.17))-1); ny=max(2,int(round(h/.20))-1)
+    bend=lambda: rng.normal(0,.004)
+    for i in range(nx): u=x0+w*(i+1)/(nx+1)+bend(); m.tube('iron',[(u,y0-.03,zb),(u+bend(),(y0+y1)/2,zb+bend()),(u+bend(),y1+.03,zb)],.0125,7)
+    for i in range(ny): v=y0+h*(i+1)/(ny+1)+bend(); m.tube('iron',[(x0-.03,v,zb+.016),((x0+x1)/2,v+bend(),zb+.018),(x1+.03,v+bend(),zb+.016)],.0115,7)
+def door(m,g,z,seed=0):
+    """two heavy leaves of planks on a frame, plated with rows of forged nail heads, a wicket in one leaf, ring and lock; the foot grey from rain and mud"""
+    rng=np.random.default_rng(seed); x0,y0,x1,y1=g.bounds; w,h=x1-x0,y1-y0; cx=(x0+x1)/2; H=y1-w/2 if len(g.exterior.coords)>8 else y1; m.poly('interior',g,z)
+    big=w>1.7; leaves=((x0,cx-.006),(cx+.006,x1)) if big else ((x0,x1),)
+    for L0,L1 in leaves:
+        W=L1-L0; nb=max(3,int(W/.24)); q=np.cumsum(rng.uniform(.75,1.3,nb+1)); q=(q-q[0])/(q[-1]-q[0])
+        for i in range(nb):
+            a,b=L0+W*q[i],L0+W*q[i+1]; t=rng.uniform(-.004,.004,2); p=Polygon([(a+.0035,y0+rng.uniform(.004,.03)),((a+b)/2,y0+rng.uniform(.0,.03)),(b-.0035,y0+rng.uniform(.004,.03)),(b-.003+t[0],y1+.1),(a+.003+t[1],y1+.1)]).intersection(g)
+            if not p.is_empty: m.extrude('wood_grey' if rng.random()<.18 else 'wood_dark',p,z,z+.045+rng.uniform(0,.010),tint=rng.uniform(.50,.92)*np.array([1,.97,.92]),smooth=False)
+        rows=np.arange(y0+.16,y1-.08,.235 if big else .33); cols=np.linspace(L0+.09,L1-.09,max(3,int(W/.21)))
+        for r in rows:
+            for c in cols:
+                if rng.random()<.04 or not g.buffer(-.05).contains(shapely.Point(c,r)): continue
+                with m.push(T(c+rng.normal(0,.007),r+rng.normal(0,.006),z+.052),RX(pi/2)): e=rng.uniform(.017,.023); m.lathe('iron',[(e,0),(e*.92,.006),(e*.5,.014),(0,.017)],7)
+        for f in((.12,.82) if big else (.16,.80)):       # strap hinges behind the nails
+            yy=y0+f*(H-y0); o=L0 if L0==x0 else L1; s=1 if L0==x0 else -1; m.extrude('iron',Polygon([(o,yy-.035),(o+s*W*.72,yy-.020),(o+s*W*.80,yy),(o+s*W*.72,yy+.020),(o,yy+.035)]),z+.05,z+.062,smooth=False)
+    if big:
+        ww=min(.86,(cx-x0)*.72); wx=x0+(cx-x0-ww)/2; k=sbox(wx,y0+.06,wx+ww,y0+min(1.86,h*.62)); m.extrude('interior',k.buffer(.012).difference(k),z+.04,z+.058,smooth=False); m.extrude('iron',sbox(wx+ww-.13,y0+1.0,wx+ww-.02,y0+1.16),z+.055,z+.066,smooth=False)
+    c=cx+(.14 if big else w*.36); m.tube('iron',[(c+.055*np.sin(a),y0+1.22-.055*(1-np.cos(a))-.0,z+.075) for a in np.linspace(0,2*pi,17)],.008,6)
+def pane(m,g,z=0,style=None):
+    """a glazed opening drawn on a wall that is not cut"""
+    if m.cine and m.glass: glaze(m,g,z+.016,style)
+    else: m.poly('glass_dark',g,z)
+def set_window(m,x,y,w,h,mat,lights=1,out=.34):
+    """tall window of a wall that is not cut: a splayed stone surround stands before the wall, tracery and glass deep inside it"""
+    g=pointed(x,y,w,h)
+    if not m.cine: m.extrude(mat,g.buffer(.28).difference(g),0,.14); pane(m,g,.02); return
+    for d,o in((.30,out*.55),(.17,out*.85),(.09,out)): m.extrude(mat,g.buffer(d).difference(g.buffer(-.0)).intersection(sbox(x-99,y-.0,x+99,y+99)),0,o,smooth=True)
+    m.box(mat,x-w/2-.36,y-.22,0,x+w/2+.36,y,out+.10)
+    if lights>1: bifora(m,x,y,w,h,mat,depth=.3,z=out-.02,lights=lights,plate=.08)
+    glaze(m,g,.07,'stained')
 def wall(m,mat,outline,openings=(),depth=0.5,inlays=(),tint=None,back='glass_dark',reveal=None,z=0):
     """outline polygon at z=0 facing +z, with openings punched and lined. openings: polygon or dict(g,depth,back,frame)
     inlays: list of (material, polygon, inset depth, tint) sunk or flush in the face."""
@@ -234,16 +405,21 @@ def wall(m,mat,outline,openings=(),depth=0.5,inlays=(),tint=None,back='glass_dar
             continue
         inl.append(it)
     if cut or inl: face=face.difference(unary_union(cut+[i[1] for i in inl]))
+    if m.cine and mat.startswith('wall_plaster') and outline.area>5 and m.fall>0: face=fallen(m,mat,outline,face,cut,z,tint)
     slabs(m,mat,face,z,tint)
     for it in inl:
         dd=it[2] if len(it)>2 else 0; tt=it[3] if len(it)>3 else None
+        if m.cine and it[0] in MARBLE: relief(m,it[0],it[1],z-dd,tt); continue
         m.poly(it[0],it[1],z-dd,tt)
         if dd>0 and m.near: m.reveal(mat,it[1].exterior.coords,z-dd,z,tint)
     for o in ops:
         g=o['g']; d=o.get('depth',depth); m.reveal(o.get('reveal') or reveal or mat,g.exterior.coords,z-d,z,o.get('tint',tint))
         bk=o.get('back',back)
-        if bk: m.poly(bk,g,z-d)
-        if o.get('leaves') and m.near:   # wooden door boards and rails
+        if bk and m.cine and m.glass and (o.get('glaze') or bk=='glass_window' or bk=='glass_dark' and g.area>1.2 and len(g.exterior.coords)>7): glaze(m,g,z-d*.72 if not o.get('gz') else z+o['gz'],'rondel' if bk=='glass_window' else o.get('glaze') if isinstance(o.get('glaze'),str) else None); m.poly('glass_dark',g,z-d-.02,tint=.3)
+        elif bk and m.cine and m.glass and bk=='glass_dark' and g.area<1.7 and d>.12: grille(m,g,z,d,seed=int(abs(g.centroid.x*31+g.centroid.y*7))%9973)
+        elif bk: m.poly(bk,g,z-d)
+        if o.get('leaves') and m.cine: door(m,g,z-d,seed=int(abs(g.centroid.x*17+g.centroid.y*5+z*3))%9973)
+        elif o.get('leaves') and m.near:   # wooden door boards and rails
             x0,y0,x1,y1=g.bounds; w=x1-x0; nb=max(4,int(w/0.35))
             for i in range(nb): m.extrude('wood_dark',shapely.intersection(g,sbox(x0+i*w/nb+.012,y0,x0+(i+1)*w/nb-.012,y1)),z-d,z-d+0.05+0.012*(i%2),tint=0.9+0.2*((i*37)%7)/7)
         fr=o.get('frame')
@@ -360,18 +536,22 @@ def eave_tiles(m,a,b,mat='roof_coppo',pitch=0.34,r=0.1,L=0.5,slope=0.35,tint=Non
         Tn.append(np.full((11,3),rng.uniform(.82,1.12)))
     P=np.vstack(P); F=np.array(F); nr=np.cross(P[F[0,1]]-P[F[0,0]],P[F[0,2]]-P[F[0,0]]); 
     if nr@(P[F[0,0]]-C[0])<0: F=F[:,::-1]
-    m.add(mat,P,F,tint=np.vstack(Tn)*(np.ones(3) if tint is None else tint))
+    m.add(mat+('__edge' if m.cine else ''),P,F,tint=np.vstack(Tn)*(np.ones(3) if tint is None else tint))
 def ridge_tiles(m,a,b,mat='roof_coppo',r=0.14,L=0.45,tint=None):
     a=np.asarray(a,float); b=np.asarray(b,float); d=b-a; D=np.linalg.norm(d); d/=D; n=max(1,int(D/L)) if m.near else 1; s=np.cross([0,1.,0],d); s/=np.linalg.norm(s); up=np.cross(d,s); th=np.linspace(0,pi,6 if m.near else 3)
     ring=np.cos(th)[:,None]*s+np.sin(th)[:,None]*up; rng=np.random.default_rng(int(D*100)%9973)
     for i in range(n):
-        c0=a+d*(i*D/n); c1=a+d*((i+1)*D/n+(.04 if m.near else 0)); P=np.stack([c0+ring*r*1.08,c1+ring*r*.92]); m.grid(mat,P,tint=rng.uniform(.8,1.1)*(np.ones(3) if tint is None else np.asarray(tint)),flip=True)
+        c0=a+d*(i*D/n); c1=a+d*((i+1)*D/n+(.04 if m.near else 0)); P=np.stack([c0+ring*r*1.08,c1+ring*r*.92]); m.grid(mat+('__edge' if m.cine and mat.startswith('roof') else ''),P,tint=rng.uniform(.8,1.1)*(np.ones(3) if tint is None else np.asarray(tint)),flip=True)
 def slope(m,pts,mat='roof_coppo',tint=None,eave=(0,1),thick=.12,rake=()):
     """roof plane polygon (3D, ccw from outside), pts[eave[0]]->pts[eave[1]] is the eave edge; UV u along the eave, v up the slope"""
     P=np.asarray(pts,float); n=len(P); a,b=P[eave[0]],P[eave[1]]; u=(b-a)/np.linalg.norm(b-a); N=np.zeros(3)
     for i in range(1,n-1): N+=np.cross(P[i]-P[0],P[i+1]-P[0])
     N/=np.linalg.norm(N); v=np.cross(N,u); UV=np.c_[(P-a)@u,(P-a)@v]
-    m.add(mat,P,[[0,i,i+1] for i in range(1,n-1)],UV=UV,tint=tint)
+    m.add(mat,P-(N*.035 if m.cine else 0),[[0,i,i+1] for i in range(1,n-1)],UV=UV,tint=tint)
+    if m.cine and mat in('roof_coppo','roof_embrice'):      # true tiles are laid by the film page
+        W=P@m.M[:3,:3].T+m.M[:3,3]; q=list(range(n)); 
+        if np.linalg.det(m.M[:3,:3])<0: q=q[::-1]
+        q=q[q.index(eave[0]):]+q[:q.index(eave[0])]; m.planes.append(dict(pts=np.round(W[q],3).tolist(),uv=np.round(UV[q],3).tolist(),hip=bool(m.hip)))
     if m.near:
         dn=np.array([0,thick,0]); m.quad('wood_dark',a-dn,b-dn,b,a); m.quad('wood_dark',(a-dn),(a-dn)+v*1.2*0+np.array([-N[0],0,-N[2]])*1.0*0+v*.9,(b-dn)+v*.9,b-dn)
         for i,j in rake: m.quad('wood_dark',P[i]-dn,P[j]-dn,P[j],P[i]); 
@@ -385,14 +565,18 @@ def gable(m,x0,x1,z0,z1,y,h,over=.5,mat='roof_coppo',ends='wall_plaster_ochre',t
     if ends:
         if endz[0]: m.add(ends,[(x0,y,z0),(x0,y,z1),(x0,y+h-.05,zc)],[[0,1,2]])
         if endz[1]: m.add(ends,[(x1,y,z1),(x1,y,z0),(x1,y+h-.05,zc)],[[0,1,2]])
-def hip(m,pts,y,h,over=.5,mat='roof_coppo',tint=None,apex=None):
+def hip(m,*a,**k):
+    m.hip=True; hip_(m,*a,**k); m.hip=False
+def hiprect(m,*a,**k):
+    m.hip=True; hiprect_(m,*a,**k); m.hip=False
+def hip_(m,pts,y,h,over=.5,mat='roof_coppo',tint=None,apex=None):
     """pyramid (n-gon plan points, ccw seen from above in x,-z i.e. walked with the outside on +z of wallframe) up to an apex"""
     P=np.asarray(pts,float); c=P.mean(0) if apex is None else np.asarray(apex,float); n=len(P)
     r=np.linalg.norm(P-c,axis=1); Q=c+(P-c)*(1+over/r.mean()*1.1)[None] if False else c+(P-c)*(1+over/np.maximum(r,1e-6))[:,None]
     y0=y-h*over/r.mean()
     for i in range(n):
         a,b=Q[i],Q[(i+1)%n]; slope(m,[(a[0],y0,a[1]),(b[0],y0,b[1]),(c[0],y+h,c[1])],mat,tint); ridge_tiles(m,(a[0],y0,a[1]),(c[0],y+h,c[1]),mat,r=.12,tint=tint)
-def hiprect(m,x0,x1,z0,z1,y,h,over=.6,mat='roof_coppo',tint=None):
+def hiprect_(m,x0,x1,z0,z1,y,h,over=.6,mat='roof_coppo',tint=None):
     X0,X1,Z0,Z1=x0-over,x1+over,z0-over,z1+over; alongx=(x1-x0)>=(z1-z0); w=min(X1-X0,Z1-Z0)/2; yy=y-over*h/w; 
     if alongx:
         zc=(Z0+Z1)/2; a,b=(X0+w,y+h-over*h/w*0,zc),(X1-w,y+h,zc)
@@ -411,17 +595,23 @@ def bifora(m,x,y,w,h,mat='marble_white',depth=.45,lights=2,oculus='quatrefoil',c
     subs=[]
     for i in range(lights):
         cx=x-w/2+lw*(i+.5); ww=lw-cw; rr=(ww/2 if round_ else ww*.866); hh=(ys-y)+rr*.55; subs.append(round_arch(cx,y,ww,hh,10) if round_ else pointed(cx,y,ww,hh,1.0,5))
-    hol=list(subs)
+    hol=list(subs); vr=int(abs(x*13+y*7+m.M[0,3]*3.1+m.M[2,3]*5.7)*10)
+    if m.cine and not round_ and lw>.5:      # trefoil heads: two cusps cut into each light
+        for i,q in enumerate(list(hol)): cx=x-w/2+lw*(i+.5); ww=lw-cw; yh=q.bounds[3]-ww*.80; cu=unary_union([circle(cx+sd*ww*.545,yh+ww*.13,ww*(.185+.02*((vr+i)%3)),18) for sd in(-1,1)]); hol[i]=q.difference(cu.intersection(q)); hol[i]=max(hol[i].geoms,key=lambda t:t.area) if hasattr(hol[i],'geoms') else hol[i]
     if oculus and lights<=3:
         r=min(w*.17,rise*.3); oy=ys+rise*.52
-        hol.append(foil(x,oy,r,4,pi/4) if oculus=='quatrefoil' and m.near else circle(x,oy,r,16))
+        hol.append(foil(x,oy,r*(1.12 if m.cine else 1),(4,4,5,3,6)[vr%5] if m.cine and oculus=='quatrefoil' else 4,((pi/4,0,pi/2,pi/2,0)[vr%5] if m.cine else pi/4)) if oculus=='quatrefoil' and m.near else circle(x,oy,r,16))
     pl=big.difference(unary_union([g.intersection(big.buffer(-.04)) for g in hol]))
     zc=z-depth*.55
     if m.near: m.extrude(mat,pl,zc-plate,zc)
     else: m.poly(mat,pl,zc)
+    if m.cine:      # carved mouldings: two stepped orders round every hole and round the great arch
+        for g in hol:
+            for d_,h_ in((.028*min(1.6,w/1.6),.055),(.062*min(1.6,w/1.6),.028)): m.extrude(mat,g.buffer(d_).difference(g).intersection(big),zc-.02,zc+h_,smooth=True)
+        m.extrude(mat,big.difference(big.buffer(-.05)),zc-.05,zc+.09,smooth=True)
     if m.near:
         for i in range(1,lights): column(m,mat,x-w/2+lw*i,zc+.02,y,y+(ys-y)*.98,cw*.42,seg=8,cap='doric')
-    return dict(g=big,depth=depth,back=back,frame=frame)
+    return dict(g=big,depth=depth,back=back,frame=frame,gz=-depth*.55-plate*.55,glaze=m.pane or 'stained')
 # ---------------------------------------------------------------- finishing: subdivide, AO, weathering, GLB
 def merged(m):
     out={}
@@ -467,7 +657,12 @@ def bake(D,rays=40,dist=22.,ground=0.0,extra=None,seed=1):
         for s0 in range(0,len(p),20000):
             sl=slice(s0,s0+20000); h=H; dirs=(t[sl][:,None]*h[None,:,:1]+b[sl][:,None]*h[None,:,1:2]+n[sl][:,None]*h[None,:,2:]).reshape(-1,3); org=np.repeat(p[sl]+n[sl]*.03,rays,0)
             d=sc.run(org.astype(np.float32),dirs.astype(np.float32),query='DISTANCE',dists=np.full(len(org),dist,np.float32)); d=np.asarray(d); occ=np.where(d<dist*.999,1-np.clip(d/dist,0,1)**.6,0); ao[sl]=1-occ.reshape(-1,rays).mean(1)
-        a.append(np.clip(ao[inv],0.04,1))
+        av=ao[inv]
+        for _ in range(3):      # a corner hidden inside a moulding sees nothing and would draw a black fan over the open plate: it takes the light of its open neighbours
+            e=np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]); e=np.concatenate([e,e[:,::-1]]); ok=av[e[:,1]]>.16; s_=np.bincount(e[ok,0],av[e[ok,1]],len(P)); c_=np.bincount(e[ok,0],minlength=len(P)); bad=(av<.16)&(c_>0)
+            if not bad.any(): break
+            av=av.copy(); av[bad]=s_[bad]/c_[bad]*.88
+        a.append(np.clip(av,0.04,1))
     return D
 def weather(D,strength=1.0,base=0.0):
     """age: soot and lichen where rain does not wash (low AO), runs below ledges, damp foot, dull upward faces. Marble in 1505 had stood 70-200 years uncleaned"""
@@ -481,6 +676,35 @@ def weather(D,strength=1.0,base=0.0):
         else: grime=grime*.4; warm=np.ones(3); foot=foot*0
         g=(v*(1-np.clip(grime,0,.8))*(1-foot))[:,None]; mix=np.clip(grime+foot,0,1)[:,None]; a[3]=np.clip(C*g*(1-mix+mix*warm),0,2)
     return D
+def wetband(D):
+    """bridges: weed below the usual water line, dark damp stone over it, then the pale dry silt line of the spring floods; edges wander"""
+    for k,a in D.items():
+        if not k.startswith(('stone','brick','wall','trim')): continue
+        P,C=a[0],a[3]; y=P[:,1]+(vnoise(P*[1,.3,1],.9,21)-.5)*.7+(vnoise(P*[1,.12,1],.25,22)-.5)*.35; s=lambda q:np.clip(q,0,1)**2*(3-2*np.clip(q,0,1))
+        damp=1-s((y-.35)/.55); weed=1-s((y-.02)/.32); silt=s((y-.7)/.3)*(1-s((y-1.25)/1.1)); C=C*(1-.52*damp[:,None])*(1+silt[:,None]*[.13,.10,.04]); a[3]=np.clip(C*(1-weed[:,None]*[.42,.22,.55]),0,2)
+def snag(m,x,z,w,seed):
+    """what the last flood left on the nose of a pier: trunks, boughs, twigs and cane, all wedged one over the other; x,z = tip, w = half breadth"""
+    if not m.near: return
+    rng=np.random.default_rng(seed); big=int(rng.integers(2,5)); twig=int(rng.integers(26,60)) if m.cine else 5
+    def bough(L,r,y,ang,tilt,cx,cz,n,seg,mat,t):
+        d=np.array([np.cos(ang),np.tan(tilt),np.sin(ang)]); u=np.linspace(-.5,.5,n); P=np.array([cx,y,cz])+np.outer(u*L,d); k=np.cumsum(rng.normal(0,1,(n,3)),0); k-=np.outer(np.linspace(0,1,n),k[-1]); P+=k*L*.022*[1,.7,1]; rr=r*(1-.62*(u+.5))*rng.uniform(.88,1.12,n)
+        a=np.linspace(0,2*pi,seg+1); s=np.array([-d[2],0,d[0]]); s/=np.hypot(*s[[0,2]]); q=np.cross(s,d/np.linalg.norm(d)); G=P[:,None]+(np.cos(a)[None,:,None]*s+np.sin(a)[None,:,None]*q)*rr[:,None,None]*(1+.10*np.sin(3*a+seed)[None,:,None]); m.grid(mat,G,tint=t); return P,rr
+    y=-.05
+    for i in range(big):
+        L=rng.uniform(2.2,6.0); r=rng.uniform(.09,.24); P,rr=bough(L,r,y+r*.6,rng.normal(0,.35),rng.normal(0,.07),x+rng.normal(0,.7),z-r-rng.uniform(0,.35),14 if m.cine else 6,14 if m.cine else 6,'wood_grey',rng.uniform(.6,1.1)); y+=r*rng.uniform(.7,1.4)
+        for q in range(int(rng.integers(2,5)) if m.cine else 0):       # broken limbs
+            j=int(rng.integers(2,12)); bough(rng.uniform(.5,1.6),rr[j]*.45,P[j][1]+.2,rng.uniform(0,2*pi),rng.uniform(-.2,.9),P[j][0],P[j][2],7,8,'wood_grey',rng.uniform(.6,1.1))
+    for i in range(twig):
+        s=rng.choice((-1,1)); t=abs(rng.normal(0,.45)); bough(rng.uniform(.5,2.2),rng.uniform(.008,.03),rng.uniform(0,y+.25)*np.exp(-t),rng.normal(0,.8)+(0 if t<.3 else s*.9),rng.normal(0,.22),x+s*t*w*.8,z+t*w*.9-rng.uniform(.05,.4),6,5,'wood_grey' if rng.random()<.6 else 'rope',rng.uniform(.45,1.0))
+def write_stones(path,recs,D):
+    """film stones as records. header: 'STN1', n frames, n stones, n outline points; frames 12 f32 (rows of the 3x4 matrix); stones: 8 x f32-size = frame u16, style u8, material u8 | first point u32 | count u32 | z f32 | p f32 | seed u32 | rgb ao u8x4 | spare; points f32 x y"""
+    import arch; mats=[]; fr=[]; key={}; S_=[]; pts=[]; o=0; P,N,U,C,F,ao=D
+    for i,(mat,M,ring,z,p,st,sd) in enumerate(recs):
+        if mat not in mats: mats.append(mat)
+        k=M[:3].astype('<f4').tobytes(); 
+        if k not in key: key[k]=len(fr); fr.append(k)
+        c=C[i*4:i*4+4].mean(0); a=max(.34 if st in('marble','bead') else .22,float(np.sort(ao[i*4:i*4+4])[-2:].mean())); S_.append(struct.pack('<HBBIIffI4BI',key[k],arch.STYLE[st],mats.index(mat),o,len(ring),z,p,sd,*[int(np.clip(v/2*255,0,255)) for v in c],int(np.clip(a*255,0,255)),0)); pts.append(np.asarray(ring,'<f4').tobytes()); o+=len(ring)
+    h=json.dumps(mats).encode(); h+=b' '*((4-len(h)%4)%4); import gzip; b=b'STN1'+struct.pack('<IIII',len(h),len(fr),len(recs),o)+h+b''.join(fr)+b''.join(S_)+b''.join(pts); open(path,'wb').write(gzip.compress(b,9)); return len(recs)
 TIGHT=dict(p=16,n=10,uv=4096,c=1)      # live models are rounded harder (make.py); film models keep everything
 def write_glb(path,groups,extras):
     """groups: list of (name, D). float GLB, then gltfpack quantises and meshopt-compresses it"""

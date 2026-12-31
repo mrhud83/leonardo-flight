@@ -42,7 +42,8 @@ export function createBirds({ engine, quality = engine?.quality ?? 'high', windF
   const place = (b, p, v) => { for (let i = 0; i < 3; i++) { b.p[i] = p[i]; b.v[i] = v[i]; } };
 
   // ---- who is where. Each gives { x, z, reach, make(list) }
-  const make = (key, kind, n, set, keep = kind === 'swift' ? Lv.rows * .40 : 26) => { const L = []; for (let i = 0; i < n && free.length > keep; i++)  { const row = free.shift(), b = air.add(kind, { id: (hash(key, i, seed) * 1e6 | 0) + 1, row, i, key }); set(b, i); L.push(b); } return L; };
+  const make = (key, kind, n, set, keep = kind === 'swift' ? Lv.rows * .40 : 26) => { const L = []; for (let i = 0; i < n && free.length > keep; i++)  { const row = free.shift(), b = air.add(kind, { id: (hash(key, i, seed) * 1e6 | 0) + 1, row, i, key }); if (kind === 'dove') { const j = (i + floor(8 * hash(key, 88))) % clamp(n, 6, 8), u = hash(b.id, 89); b.seed = j === 5 ? .87 + .12 * u : j % 3 === 1 ? .59 + .26 * u : .57 * u; } set(b, i);      // in a flock of six to eight: two or three dark checkered, one reddish
+    L.push(b); } return L; };
   const drop = (L) => { for (const b of L) { free.push(b.row); const i = air.birds.indexOf(b); if (i >= 0) air.birds.splice(i, 1); } };
   // a party of swifts in line behind one another round a tower, screaming, now wide and low, now tight and high
   function party(key, [x, z, clear, H0, n], t) {

@@ -6,6 +6,13 @@ const { FRAME, SPARS, RIBS, CLOTH_WING, TAIL, PILOT, CORDS, HINGE, leadingCurve,
 export const BONE = { body: 0, pelvis: 1, waist: 2, chest: 3, neck: 4, head: 5, upperArm: [6, 7], foreArm: [8, 9], hand: [10, 11], thigh: [12, 13], shin: [14, 15], foot: [16, 17], upright: [18, 19], drum: [20, 21], wheel: [22, 23], lower: [24, 25], roller: [26, 27], count: 28 };
 export const ROPE = { cord: [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13]], butt: [14, 15], hang: [16, 17], count: 18 };
 export const rowOfV = (v, hem = CLOTH_WING.clothEnd) => (-.85 + Math.sqrt(.7225 + .6 * v / hem)) / .3 * (CLOTH_WING.nv - 1);
+/** Nothing on the machine is ruler-straight: slow bends of a few millimetres, different on each wing. Everything that rides on the wing or the tail (wood, rope, cloth, cords) takes the same bend, so all stays joined. p in the rest frame. */
+export function bendWood(p, tail, side, out = [0, 0, 0]) {
+  if (tail) { const A = .0065 * smooth(.30, .95, p[2]), a = p[2] * 1.7, b = p[0] * 1.3; out[0] = p[0] + A * noise(a, b, 41) + A * .4 * noise(a * 2.9, b, 43); out[1] = p[1] + A * noise(a, b, 47) + A * .4 * noise(a * 2.7, b, 49); out[2] = p[2]; return out; }
+  const x = Math.abs(p[0]), A = .0095 * smooth(.92, 1.5, x), q = side ? 60 : 20, a = x * 1.9, b = p[2] * .9; out[0] = p[0]; out[1] = p[1] + A * (noise(a, b, q) + .45 * noise(a * 2.6, b, q + 3)); out[2] = p[2] + A * (.8 * noise(a, b, q + 7) + .45 * noise(a * 2.3, b, q + 9)); return out;
+}
+/** Hand stitches are never evenly spaced: shift of stitch i on rib q, in pitches. The cloth picture (author_textures.py) uses the same rule for its holes and puckers. */
+export const stitchShift = (i, q, side) => .17 * Math.sin(i * 2.399 + q * 1.7 + side * 3.1) + .11 * Math.sin(i * 5.13 + q * .9 + side * 1.3);
 const tone = (r, k = .2) => { const a = 1 + (r() - .5) * k, w = 1 + (r() - .5) * k * .35; return [a * w, a, a / w]; }, tint = (t, k) => t.map(x => x * k);
 const RUST = [.98, .80, .74], DARK = [.52, .50, .50], PALE = [.92, .92, .92], CUT = [2.0, 1.95, 1.95], OLD = [.78, .76, .72];
 
@@ -24,7 +31,7 @@ function frame(b, lite) {
   if (!lite) for (let i = 0; i < 12; i++) { const x = -.142 + i * .0258 + (R() - .5) * .004, y = top - .018, z = B.frontZ, q = R() * .003; b.pole([[x + .011, y - .010, z + .004], [x + .0095, y - .009, z + .0002], [x - .0095 - q, y + .008, z + .0002], [x - .011 - q, y + .009, z + .004]], .0008, { rough: .5, knots: 0, m: 5, step: .006 }); }
   // the hand bar
   b.layer = LAYER.timber; b.tint = [1.18, 1.12, 1.02];
-  b.pole([[-cb.halfLength, cb.y, cb.z], [-.2, cb.y - .002, cb.z], [.2, cb.y + .001, cb.z], [cb.halfLength, cb.y, cb.z]], cb.radius, { m: 18, knots: 3, rough: .7, endTint: CUT });
+  b.pole([[-cb.halfLength, cb.y, cb.z], [-.2, cb.y - .002, cb.z], [.2, cb.y + .001, cb.z], [cb.halfLength, cb.y, cb.z]], cb.radius, { m: 18, knots: 3, rough: .7, endTint: CUT, marks: [1, -1].flatMap(s => [[[s * PILOT.joints.wrist[0], cb.y, cb.z], .062, .0006, .48], [[s * .5085, cb.y, cb.z], .02, .001, .5]]) });
   for (const s of [1, -1]) {
     b.set({ index: 0, layer: LAYER.timber, tint: [1.3, 1.25, 1.15] });
     b.dowel([s * .530, cb.y, cb.z], [.08, 1, .05 * s], .105, .0085); b.dowel([s * .436, cb.y, cb.z], [-.05, 1, .1], .10, .0085);
@@ -34,12 +41,12 @@ function frame(b, lite) {
     b.band([[s * .165, top - .05, B.backZ + .034], [s * .05, top - .05, B.backZ + .037], [s * .0, top - .05, B.backZ + .037]], [0, 1, 0], .050, .0055, { rough: 1.6 });
     for (const [x, z] of [[.1745, .19], [.1745, .16], [.19, .125]]) for (const dy of [-.014, .013]) b.nail([s * x, top - .05 + dy, z], [s, 0, 0], .0052);
   }
-  hoop(b, lite); saddle(b, lite); hangers(b, lite); bow(b, lite); wheels(b, lite);
+  hoop(b, lite); saddle(b, lite); hangers(b, lite); bow(b, lite); wheels(b, lite); looseEnds(b, lite);
 }
 function hoop(b) {
   const H = FRAME.hoop, w = H.halfWidth; b.set({ mode: 0, index: 0, layer: LAYER.iron, tint: [1.22, 1.18, 1.15], ao: 1 });
   const p = [[-.158, H.footY - .055, H.z + .006], [-.166, H.footY, H.z], [-w * 1.005, -.06, H.z - .002], [-w, .03, H.z - .003], [-w * .88, .105, H.z - .003], [-w * .56, .163, H.z - .002], [0, H.topY, H.z], [w * .56, .163, H.z - .002], [w * .88, .105, H.z - .003], [w, .03, H.z - .003], [w * 1.005, -.06, H.z - .002], [.166, H.footY, H.z], [.158, H.footY - .055, H.z + .006]];
-  b.band(spline(p, 90), [0, 0, 1], H.band * .9, H.thick * .86, { rough: .75, step: .02 });
+  b.band(spline(p, 90), [0, 0, 1], H.band * .9, H.thick * .86, { rough: .75, step: b.D < .5 ? .02 : .009 });
   for (const s of [1, -1]) {
     b.tint = [1, .9, .85]; for (const y of [-.170, -.192]) b.nail([s * .1665, y, H.z + .008], [s, 0, 0], .0055); b.nail([s * .06, H.topY - .006, H.z + .012], [s * .25, 1, 0], .0045); b.nail([s * .06, H.topY - .006, H.z - .012], [s * .25, 1, 0], .0045);
     b.eye([s * .172, .072, H.z], [s, .5, 0], [0, 0, 1], .0068, .0019);
@@ -97,16 +104,27 @@ function wheels(b, lite) {
     b.set({ index: 0, layer: LAYER.timber, tint: [.78, .75, .67] }); for (const q of [1, -1]) b.plank([x + q * .024 - s * .004 * q, -.212, Lw.z + .004], [x + q * .022, Lw.y + .030, Lw.z], [0, 0, 1], .040, .012, { edge: .004 }); b.plank([s * .150, -.222, Lw.z], [s * .240, -.223, Lw.z + .002], [0, 0, 1], .050, .026, { edge: .005 });
     b.tint = [.95, .9, .8]; b.dowel([x, Lw.y, Lw.z], [1, 0, 0], .082, .0085); b.dowel([s * .250, U.y, U.z], [.05, 1, .1], .040, .0045);
     // the rope where it lies in the grooves, and the straight run between the wheels
-    b.set({ layer: LAYER.rope, tint: [.92, .86, .76] }); b.rope([...P.upperArc, ...P.lowerArc], Wh.rope, { cap: [false, false], hairs: 200 });
+    b.set({ layer: LAYER.rope, tint: [.92, .86, .76] }); b.rope([...P.upperArc, ...P.lowerArc], Wh.rope, { cap: [false, false], hairs: 200, ...(b.D > .5 && b.D < 4 ? { m: 14, step: .0055 } : {}) });
     // hand drum: two plain turned flanges and a waist, pegged through
     b.set({ index: BONE.drum[k], layer: LAYER.timber, tint: [.88, .85, .74] }); const c = [s * FRAME.drums.x, FRAME.crossbar.y, FRAME.crossbar.z]; b.lathe(V.mad(c, [1, 0, 0], -.032), [1, 0, 0], [[0, .036], [.0015, .0395], [.0050, .0410], [.0125, .0405], [.0155, .0375], [.0185, .0325], [.030, .0305], [.044, .0325], [.0480, .0380], [.0510, .0408], [.0580, .0412], [.0625, .0395], [.064, .036]], { m: 28, sec: (i, a) => 1 + .012 * noise(a * 2.4, s * 3 + i * .3) });
   }
 }
 
+/** Small loose things in the pilot's sight: a strap end and a spare peg on a cord, tied to the hand bar. Free length in ring.a moves them in the air (AIR in shader.js). */
+function looseEnds(b, lite) {
+  const cb = FRAME.crossbar, R = b.rnd, ringed = (seed, from = 0) => { const f = u => ({ a: Math.max(1e-4, from + u), b: seed }); return f; };
+  for (const [x, len, w, seed] of [[.418, .115, .015, .31], [-.424, .082, .013, .77]]) {
+    b.set({ mode: 0, index: 0, layer: LAYER.leather, tint: [.86, .80, .74], ao: 1 }); const r = cb.radius + .0016, turn = (u) => Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283185; return [x + u, cb.y + Math.cos(a) * r, cb.z + Math.sin(a) * r]; }); b.band(turn(0), [1, .10, 0], w, .0021, { closed: true, raw: true, rough: 1.2 }); b.band(turn(w * .55), [1, -.16, 0], w, .0020, { closed: true, raw: true, rough: 1.2 });
+    const pts = spline([[x, cb.y - .010, cb.z + r], [x + .003, cb.y - .030, cb.z + r + .006], [x + .008, cb.y - .030 - len * .35, cb.z + r + .010], [x + .004, cb.y - .030 - len * .7, cb.z + r + .005], [x + .009, cb.y - .030 - len, cb.z + r + .013]], 26); b.band(pts, [1, .05, 0], w * .92, .0020, { rough: 1.3, step: .006, ring: t => ringed(seed)(t * (len + .02)), width: t => t > .86 ? 1 - .62 * (t - .86) / .14 : 1 });
+  }
+  { const x = .226, seed = -.43, L = .070, y0 = cb.y - cb.radius; b.set({ mode: 0, index: 0, layer: LAYER.rope, tint: [.80, .74, .66], ao: 1 }); b.lash(u => ({ c: [x + u, cb.y, cb.z], X: [0, 1, 0], Y: [0, 0, 1], T: [1, 0, 0] }), () => [[0, 0, cb.radius + .0004]], -.003, .003, .0017, { turns: 2, tail: 0 });
+    b.rope(spline([[x, y0 + .004, cb.z + .010], [x + .002, y0 - .016, cb.z + .008], [x - .001, y0 - .042, cb.z + .010], [x, y0 - L, cb.z + .009]], 20), .0016, { ring: u => ringed(seed)(u * L) }); const c = [x, y0 - L - .002, cb.z + .009], ring = { a: L, b: seed };
+    b.set({ layer: LAYER.timber, tint: [1.35, 1.25, 1.10] }); b.lathe([c[0], c[1] - .040, c[2]], [.04, 1, .02], [[0, .0042], [.002, .0052], [.018, .0062], [.034, .0070], [.036, .0056], [.040, .0056], [.042, .0078], [.049, .0080], [.051, .0062]], { m: 12, ring, loft: { cap: [true, true], endTint: CUT } }); }
+}
 /* ------------------------------------------------------------------ uprights */
 function uprights(b) {
-  b.tag = 'uprights'; for (const s of [1, -1]) { const k = s > 0 ? 0 : 1, zp = SPARS.root.z[s > 0 ? 'R' : 'L'], y = SPARS.root.y, U = upright(s); b.set({ mode: 0, index: BONE.upright[k], layer: LAYER.timber, tint: [1.06, 1, .9], ao: 1 });
-    b.pole([U.top, V.lerp(U.top, U.end, .3).map((v, i) => v + [.003, 0, -.002][i]), V.lerp(U.top, U.end, .7).map((v, i) => v + [-.003, 0, .003][i]), U.end], [.0215, .0225, .021, .020], { m: 16, knots: 3 });
+  b.tag = 'uprights'; for (const s of [1, -1]) { const k = s > 0 ? 0 : 1, zp = SPARS.root.z[s > 0 ? 'R' : 'L'], y = SPARS.root.y, U = upright(s); b.set({ mode: 0, index: BONE.upright[k], layer: LAYER.timber, tint: tone(b.rnd, .3).map((v, i) => v * [1.06, 1, .9][i]), ao: 1 });
+    b.pole([U.top, V.lerp(U.top, U.end, .3).map((v, i) => v + [.003, 0, -.002][i]), V.lerp(U.top, U.end, .7).map((v, i) => v + [-.003, 0, .003][i]), U.end], [.0215, .0225, .021, .020], { m: 16, knots: 3, marks: [[U.guide, .035, .0012, .5]] });
     // iron fork that takes the pole
     b.layer = LAYER.iron; b.tint = [.78, .66, .60]; const r = .0465, arc = []; for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + (i / 24 - .5) * 2 * 2.25; arc.push([s * .305, y + Math.sin(a) * r, zp + Math.cos(a) * r]); } b.band(arc, [1, 0, 0], .030, .0052, { rough: 1.8 });
     const D = V.norm(V.sub(U.end, U.top)); b.pole([V.mad(U.top, D, -.012), V.mad(U.top, D, .052)], .0262, { rough: .25, knots: 0, m: 16, bevel: .002 }); for (const a of [0, 2.1, 4.2]) b.nail(V.add(V.mad(U.top, D, .030), [0, 0, 0].map((_, i) => [Math.cos(a), 0, Math.sin(a)][i] * .0262)), [Math.cos(a), 0, Math.sin(a)], .0048); }
@@ -120,8 +138,9 @@ function wing(b, s, lite) {
   // --- root pole running on as the leading spar, with its kink at the lashing
   W({ tint: [.92, .90, .80] }); const root = [[-.62, y, zr], [-.3, y + .001, zr], [0, y, zr], [.32, y, zr], [.50, y - .001, mix(zr, -.41, .35)], [.62, y - .010, -.408]], le = SPARS.leading.pts.slice(0), path = spline([...root, ...le], 240).map(M);
   const LP = resample(path, .02), Lr = LP.L, rr = t => { const p = LP[Math.round(t * (LP.length - 1))], x = p[0] * s; return x < .6 ? SPARS.root.radius : table(SPARS.leading.radius, clamp(leadingCurve.solve(0, Math.max(x, le[0][0])), 0, 1)); };
-  b.pole(LP, t => rr(t) * (t > .985 ? .8 : 1), { m: 22, knots: 9, endTint: [1.7, 1.6, 1.5], rough: 1.15, bevel: .004 });
-  W({ tint: [.80, .78, .69] }); const mp = Array.from({ length: 60 }, (_, i) => M(midCurve.at(i / 59))), mrad = t => table(SPARS.mid.radius, t); b.pole(mp, mrad, { m: 20, knots: 7, endTint: [1.6, 1.5, 1.4], rough: 1.2, bevel: .004 });
+  const onX = x => LP.reduce((a, q) => Math.abs(q[0] * s - x) < Math.abs(a[0] * s - x) ? q : a), tn = tone(R, .22);
+  W({ tint: [.92, .90, .80].map((v, i) => v * tn[i]) }); b.pole(LP, t => rr(t) * (t > .985 ? .8 : 1), { m: 22, knots: 9, endTint: [1.7, 1.6, 1.5], rough: 1.15, bevel: .004, marks: [[onX(.714), .034, .0022, .62], [onX(.775), .034, .0022, .62], [onX(.335), .024, .0012, .45], [onX(.560), .022, .0012, .45], [onX(-FRAME.wheels.x), .016, .0024, .6], [onX(0), .05, .001, .45], ...CORDS.map(c => [onX(c.from.p[0]), .016, .0012, .5])] });
+  W({ tint: tone(R, .22).map((v, i) => v * [.80, .78, .69][i]) }); const mp = Array.from({ length: 60 }, (_, i) => M(midCurve.at(i / 59))), mrad = t => table(SPARS.mid.radius, t); b.pole(mp, mrad, { m: 20, knots: 7, endTint: [1.6, 1.5, 1.4], rough: 1.2, bevel: .004, marks: [[mp[0], .10, .0015, .5], ...RIBS.slice(1).map((_, i) => [M(SPARS.mid.pts[i + 2]), .012, .0016, .62])] });
   const leT = x => leadingCurve.solve(0, x), LE = t => { const a = leadingCurve.at(clamp(t - .004, 0, 1)), c = leadingCurve.at(clamp(t + .004, 0, 1)), p = leadingCurve.at(t), T = V.norm(M(V.sub(c, a))); return { c: M(p), T }; };
   const about = (P, T, up = [0, 1, 0]) => { const Y = V.norm(V.mad(up, T, -V.dot(up, T))); return { c: P, X: V.cross(Y, T), Y, T }; };
   // --- leather bands round the root pole, pinned
@@ -134,11 +153,11 @@ function wing(b, s, lite) {
   b.plank(M([.640, .232, -.412]), M([.800, .228, -.470]), [0, .1, 1], .048, .024, { edge: .008, shape: null });
   b.tint = [1.2, 1.15, 1.05]; b.dowel(M([.648, .196, -.40]), [.05 * s, -.10, 1], .150, .0145, { m: 14 }); b.dowel(M([.905, .178, -.52]), [.4 * s, .7, 1], .125, .013, { m: 14 }); b.dowel(M([.690, .250, -.415]), [.3 * s, 1, -.3], .06, .011, { m: 13 });
   const jf = x => ({ c: M([x, jy('l', x)[1], jy('l', x)[2]]), X: [0, 1, 0], Y: [0, 0, s], T: [s, 0, 0] }), jc = x => { const l = jy('l', x), m = jy('m', x); return [[0, 0, .041], [m[1] - l[1], (m[2] - l[2]) * s, .036], [.045, (-.44 - l[2]) * s, .012]]; };
-  W({ layer: LAYER.rope, tint: [1.12, 1.08, 1.05] }); b.lash(jf, jc, .692, .737, .0044, { turns: 5, tail: .018 }); b.tint = [1.05, 1.0, .95]; b.lash(jf, jc, .752, .797, .0044, { turns: 5, tail: .020 });
+  W({ layer: LAYER.rope, tint: tone(R, .22) }); b.lash(jf, jc, .690 + R() * .006, .735, .0044, { turns: 5, cross: true, tail: .030 + R() * .02 }); b.tint = tone(R, .3).map(x => x * .92); b.lash(jf, jc, .750, .793 + R() * .007, .0047, { turns: 5, cross: true, reverse: true, tail: .026 + R() * .03 });
   // --- rib crossings: a few turns of thin dark cord at the mid spar only, the front spar stays bare wood
   for (let i = 1; i < RIBS.length; i++) {
     const m = SPARS.mid.pts[i + 1], q = midCurve.solve(0, m[0]), a = midCurve.at(q - .01), c = midCurve.at(q + .01), T = V.norm(M(V.sub(c, a))), r = table(SPARS.mid.radius, q), f = about(M(m), T);
-    W({ layer: LAYER.rope, tint: tone(R, .3).map(x => x * .55) }); b.lash(u => ({ ...f, c: V.mad(f.c, T, u) }), () => [[0, 0, r + .0005], [0, r + .011, .012]], -.006, .006, .0020, { turns: 3, tail: lite ? 0 : .03 });
+    W({ layer: LAYER.rope, tint: tone(R, .3).map(x => x * .55) }); b.lash(u => ({ ...f, c: V.mad(f.c, T, u) }), () => [[0, 0, r + .0005], [0, r + .006, .0075]], -.006, .006, .0020, { turns: 3, tail: lite ? 0 : .03 });
   }
   { const t = .985, L = LE(t), g = about(L.c, L.T); W({ layer: LAYER.rope, tint: [.95, .9, .84] }); b.lash(u => ({ ...g, c: V.mad(L.c, L.T, u) }), () => [[0, 0, .0185]], -.020, .012, .0026, { turns: 5, tail: .05 }); }
   ribs(b, s, k, lite); lacing(b, s, k, lite, LE);
@@ -150,30 +169,31 @@ function ribs(b, s, k, lite) {
   for (const r of RIBS) {
     const n = Math.round(30 * Math.sqrt(b.D)) + 2, sd = R() * 99, [r0, r1] = r.radius, v0 = r.isTipPole ? 0 : .012, rings = [], cut = 1 - R() * .02; b.set({ mode: MODE.skin, index: k, layer: LAYER.timber, tint: tone(R, .25).map((x, i) => x * [.86, .76, .68][i]), ao: 1 });
     const rad = v => mix(r0, r1, v) * (1 + .5 * smooth(.86, .90, v) * 0) * (v > .985 ? mix(1, .72, (v - .985) / .015) : 1);
-    for (let i = 0; i < n; i++) { const v = mix(v0, cut, i / (n - 1)), z = v * r.length; rings.push({ c: [.0025 * noise(v * 7, sd), -(rad(v) + .0012) + .0015 * noise(v * 6, sd + 9), z], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1], sub: [0, 0, z], s: z, a: r.col, b: rowOfV(v), v, ao: mix(.72, 1, smooth(.80, .92, v)) }); }
+    for (let i = 0; i < n; i++) { const v = mix(v0, cut, i / (n - 1)), z = v * r.length; rings.push({ c: [.0025 * noise(v * 7, sd), -(rad(v) + .0042) + .0015 * noise(v * 6, sd + 9), z], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1], sub: [0, 0, z], s: z, a: r.col, b: rowOfV(v), v, ao: mix(.72, 1, smooth(.80, .92, v)) }); }
     b.loft(rings, (i, th) => { const v = rings[i].v, q = rad(v) * (1 + .10 * noise(v * 16, Math.cos(th) * 1.4 + sd, Math.sin(th) * 1.4) + .04 * Math.cos(5 * th + sd)); return [Math.cos(th) * q, Math.sin(th) * q]; }, { m: b.sides(10), cap: [true, true], bevel: r1 * .35, endTint: [2.6, 2.6, 2.6] });
     // whip stitching along the whole laced length
-    b.tag = 'stitches'; const pitch = r.isTipPole ? .040 : .036, len = r.length * CLOTH_WING.clothEnd, N = Math.floor(len / pitch), step = lite ? 2 : 1;
-    for (let i = 1; i < N; i += step) { const v = i * pitch / r.length; if (R() < .02) continue; stitch(b, r.col, rowOfV(v), rad(v), s, tone(R, .3).map((x, a) => x * [1.16, 1.02, .82][a]), lite, R() < .04); }
+    b.tag = 'stitches'; const pitch = r.isTipPole ? .040 : .036, len = r.length * CLOTH_WING.clothEnd, N = Math.floor(len / pitch), step = lite || r.isTipPole ? 2 : 1;
+    for (let i = 1; i < N; i += step) { const v = (i + stitchShift(i, RIBS.indexOf(r), k)) * pitch / r.length; if (R() < .02) continue; stitch(b, r.col, rowOfV(v), rad(v), s, tone(R, .3).map((x, a) => x * [1.16, 1.02, .82][a]), lite, R() < .04 && !r.isTipPole, r.isTipPole); }
     b.tag = 'ribs';
     // toggle and cord end near the bare point
     { const v = .975, q = rad(v); b.set({ layer: LAYER.rope, tint: [.95, .92, .88] }); const ring = () => ({ a: r.col, b: rowOfV(v) }); if (!r.isTipPole) { b.lash(u => ({ c: [0, -(q + .0012), u], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1] }), () => [[0, 0, q]], -.009, .008, .0026, { turns: 4, tail: .035, rope: { ring }, down: [0, -1, .4] });
         b.set({ layer: LAYER.timber, tint: [1.5, 1.4, 1.25] }); b.lathe([-.015, -(2 * q + .010), 0], [1, 0, .1], [[0, .0040], [.003, .0058], [.013, .0046], [.017, .0046], [.027, .0058], [.030, .0040]], { m: 12, ring: ring(), loft: { cap: [true, true], endTint: CUT } }); } }
   }
   // raw cut edge: no hem, only loose threads that have come out of the weave
-  b.tag = 'hem'; const n = Math.round((lite ? 60 : 420) * Math.sqrt(b.D)); b.set({ mode: MODE.skin, index: k, layer: LAYER.linen, ao: 1 });
-  for (let i = 0; i < n; i++) { const g = R() * 23, L = .004 + .014 * R() * R() + (R() < .06 ? .02 : 0), dx = (R() - .5) * 1.4, w = R() * 6, q = .00042 + R() * .0003; b.tint = tone(R, .2).map((x, a) => x * [1.0, .92, .78][a]); const p = [0, .35, .7, 1].map(t => [L * dx * t * t + .0016 * Math.sin(w + t * 4), -.004 * t * t * R(), -.003 + L * t]); b.loft(b.frames(p).map(f => ({ ...f, a: g, b: 12.98 })), (j, th) => { const e = q * (1 - .5 * j / 3); return [Math.cos(th) * e, Math.sin(th) * e]; }, { m: 3, cap: [false, false] }); }
+  b.tag = 'hem'; const n = Math.round((lite ? 40 : 230) * Math.sqrt(b.D)); b.set({ mode: MODE.skin, index: k, layer: LAYER.linen, ao: 1 });
+  for (let i = 0; i < n; i++) { const g = R() * 23, L = .004 + .014 * R() * R() + (R() < .06 ? .02 : 0), dx = (R() - .5) * 1.4, w = R() * 6, q = .00042 + R() * .0003; b.tint = tone(R, .2).map((x, a) => x * [1.0, .92, .78][a]); const long = i < (lite ? 1 : 3), LL = long ? .035 + .045 * R() : L; const p = (long ? Array.from({ length: 15 }, (_, j) => j / 14) : [0, .35, .7, 1]).map(t => [LL * dx * t * t * (long ? .35 : 1) + (long ? .0045 * t * Math.sin(w * 1.7 + t * 9) + .003 * t : .0016) * Math.sin(w + t * (long ? 6 : 4)), -(long ? .35 * LL : .004) * t * t * (long ? 1 : R()), -.003 + LL * t]); b.loft(b.frames(p).map(f => ({ ...f, a: g, b: 12.98 })), (j, th) => { const e = q * (1 - .5 * j / (p.length - 1)); return [Math.cos(th) * e, Math.sin(th) * e]; }, { m: 3, cap: [false, false] }); }
 }
-function stitch(b, col, row, r, s, tn, lite, loose) {
-  const R = b.rnd, w = .0175 + (R() - .5) * .004, d = .0095 + (R() - .5) * .005, y = .0018, cr = .0021; b.set({ layer: LAYER.rope, tint: tn, ao: 1 }); const h = 2 * r + .0035, ring = () => ({ a: col, b: row });
-  const p = [[-w, y, -d], [-r * 1.55, -r * .45, -d * .75], [-r * .95, -h * .86, -d * .4], [0, -h - .001, 0], [r * .95, -h * .86, d * .4], [r * 1.55, -r * .45, d * .75], [w, y, d], [w * .45, y + .0022, d * .55], [-w * .45, y + .0022, -d * .5], [-w, y, -d]];
+function stitch(b, col, row, r, s, tn, lite, loose, tip) {
+  const R = b.rnd, w = .0175 + (R() - .5) * .006, d = .0095 + (R() - .5) * .009, y = tip ? .0012 : .0034, up = tip ? .0008 : .0030, cr = tip ? .0014 : .0021; b.set({ layer: LAYER.rope, tint: tn, ao: 1 }); const h = 2 * r + .0065, ring = () => ({ a: col, b: row });
+  const p = [[-w, y, -d], [-r * 1.55, -r * .45, -d * .75], [-r * .95, -h * .86, -d * .4], [0, -h - .001, 0], [r * .95, -h * .86, d * .4], [r * 1.55, -r * .45, d * .75], [w, y, d], [w * .45, y + up, d * .55], [-w * .45, y + up, -d * .5], [-w, y, -d]];
+  if (tip) for (const q of p) if (q[0] * s > r * .9) { q[0] = s * (r + .0030 + .0006 * R()); q[1] = Math.min(q[1], -r * .25); }          // at the last pole the thread hugs the outside, there is no cloth beyond it
   if (loose) { p.length = 7; p.push([w + .004, y + .006, d + .004], [w + .012, y + .007, d + .013]); }
   if (lite) { b.pole(spline(p, 9), cr, { raw: true, rough: 0, knots: 0, m: 4, cap: [false, false], ring }); return; } b.rope(spline(p, Math.round(12 * Math.sqrt(b.D))), cr, { raw: true, m: b.D > 4 ? 16 : b.sides(4.4), cap: [false, false], ring, noHair: true });
 }
 function lacing(b, s, k, lite, LE) {
   // small stitches along the back edge of the front spar; they catch the edge of the cloth and a groove in the wood
   const R = b.rnd; b.tag = 'stitches'; const pitch = lite ? .10 : .034, L = leadingCurve.length, N = Math.floor(L * .97 / pitch);
-  for (let i = 2; i < N; i++) { if (R() < .03) continue; const t = i * pitch / L, f = LE(t), r = table(SPARS.leading.radius, t) + .0010, T = f.T, U = V.norm(V.mad([0, 1, 0], T, -T[1])), F = V.norm(V.mad([0, 0, 1], T, -T[2])), Z = V.norm(V.sub(F, V.mul(U, V.dot(F, U)))); b.set({ mode: MODE.wing, index: k, layer: LAYER.rope, tint: tone(R, .3).map((x, a) => x * [1.14, 1.0, .80][a]), ao: 1 });
+  for (let i = 2; i < N; i++) { if (R() < .03) continue; const t = (i + (R() - .5) * .5) * pitch / L, f = LE(t), r = table(SPARS.leading.radius, t) + .0010, T = f.T, U = V.norm(V.mad([0, 1, 0], T, -T[1])), F = V.norm(V.mad([0, 0, 1], T, -T[2])), Z = V.norm(V.sub(F, V.mul(U, V.dot(F, U)))); b.set({ mode: MODE.wing, index: k, layer: LAYER.rope, tint: tone(R, .35).map((x, a) => x * [.60, .52, .44][a]), ao: 1 });
     const n = lite ? 4 : 8, sk = .0055 + R() * .004, pts = []; for (let j = 0; j <= n; j++) { const a = mix(.10, 1.62 + R() * .06, j / n), q = j === 0 ? .93 : j === n ? 1.0 : 1 + .05 * Math.sin(Math.PI * j / n); pts.push(V.mad(V.mad(V.mad(f.c, U, Math.cos(a) * r * q), Z, Math.sin(a) * r * q + (j === n ? .010 : 0)), T, mix(-sk, sk, j / n))); }
     if (lite) b.pole(pts, .0016, { raw: true, rough: 0, knots: 0, m: 4, cap: [false, false] }); else b.rope(spline(pts, Math.round(9 * Math.sqrt(b.D))), .0016, { raw: true, m: b.D > 4 ? 16 : b.sides(4.4), cap: [false, false], noHair: true }); }
   // guide cord pegs on the spar
@@ -192,24 +212,26 @@ function tail(b, lite) {
   { const q = tailTopCurve.at(.965); S({ layer: LAYER.leather, tint: [.80, .66, .52] }); b.band(Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.283185; return [Math.cos(a) * .048, q[1] + .004 + Math.sin(a) * .029, q[2]]; }), [0, -.2, 1], .034, .0034, { closed: true, raw: true, rough: 1.5 }); }
   // long pale slanting stitches, evenly spaced: out of the cloth, over the pole, back into the cloth
   b.tag = 'stitches'; const st = (C, U, X, T, r, sk, a0, a1, th) => { const n = lite ? 6 : 12, pts = []; for (let j = 0; j <= n; j++) { const an = mix(a0, a1, j / n), e = j === 0 || j === n ? .96 : 1.02; pts.push(V.mad(V.mad(V.mad(C, U, Math.cos(an) * r * e), X, Math.sin(an) * r * e), T, mix(-sk, sk, j / n))); } S({ layer: LAYER.rope, tint: tone(R, .16).map((x, a) => x * [1.36, 1.22, 1.0][a]) }); if (lite) b.pole(pts, .0026, { raw: true, rough: 0, knots: 0, m: 4, cap: [false, false] }); else b.rope(spline(pts, Math.round(15 * Math.sqrt(b.D))), .0025, { raw: true, m: b.D > 4 ? 16 : b.sides(5), cap: [false, false], noHair: true }); };
-  for (const { c, s, rr, off, R: rad, t1 } of poles) { const L = c.length, pitch = lite ? .13 : .067, N = Math.floor(L * t1 / pitch); for (let i = 1; i <= N; i++) { const t = (i - .4) * pitch / L, p = c.at(t), a = c.at(Math.max(t - .01, 0)), d = c.at(Math.min(t + .01, 1)), T = V.norm([(d[0] - a[0]) * s, d[1] - a[1], d[2] - a[2]]), r = mix(rad[0], rad[1], t) + .0024, C = [(p[0] + off[0]) * s, p[1] + off[1], p[2]], U = V.norm(V.mad([0, 1, 0], T, -T[1])), X = V.mul(V.norm(V.cross(U, T)), V.cross(U, T)[0] * s > 0 ? 1 : -1); st(C, U, X, T, r, .017 + R() * .004, rr ? -1.0 : -2.1, rr ? 3.9 : 2.5); } }
-  { const c = tailCentreCurve, pitch = lite ? .11 : .062, N = Math.floor((c.length - .05) / pitch); for (let i = 1; i <= N; i++) { const t = i * pitch / c.length, p = c.at(t), T = V.norm(V.sub(c.at(t + .01), c.at(t - .01))), U = V.norm(V.mad([0, 1, 0], T, -T[1])); st([0, p[1] - .010, p[2]], U, [1, 0, 0], T, .0150, .012, 0, 6.283); } }
+  for (const { c, s, rr, off, R: rad, t1 } of poles) { const L = c.length, pitch = lite ? .13 : .067, N = Math.floor(L * t1 / pitch); for (let i = 1; i <= N; i++) { const t = (i - .4 + (R() - .5) * .34) * pitch / L, p = c.at(t), a = c.at(Math.max(t - .01, 0)), d = c.at(Math.min(t + .01, 1)), T = V.norm([(d[0] - a[0]) * s, d[1] - a[1], d[2] - a[2]]), r = mix(rad[0], rad[1], t) + .0024, C = [(p[0] + off[0]) * s, p[1] + off[1], p[2]], U = V.norm(V.mad([0, 1, 0], T, -T[1])), X = V.mul(V.norm(V.cross(U, T)), V.cross(U, T)[0] * s > 0 ? 1 : -1); st(C, U, X, T, r, .014 + R() * .010, rr ? -1.0 : -2.1, rr ? 3.9 : 2.5); } }
+  { const c = tailCentreCurve, pitch = lite ? .11 : .062, N = Math.floor((c.length - .05) / pitch); for (let i = 1; i <= N; i++) { const t = (i + (R() - .5) * .34) * pitch / c.length, p = c.at(t), T = V.norm(V.sub(c.at(t + .01), c.at(t - .01))), U = V.norm(V.mad([0, 1, 0], T, -T[1])); st([0, p[1] - .010, p[2]], U, [1, 0, 0], T, .0150, .012, 0, 6.283); } }
 }
 
 /* ------------------------------------------------------------------ moving ropes: position comes from the two ends */
 function ropes(b, lite) {
-  b.tag = 'ropes'; const line = (id, L, r, tn, pitch, n, m) => { b.set({ mode: MODE.rope, index: id, layer: LAYER.rope, tint: tn, ao: 1 }); const pts = Array.from({ length: n }, (_, i) => [0, 0, L * i / (n - 1)]); pts.L = L; const fr = pts.map((c, i) => ({ c, X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1], sub: c, s: c[2], a: i / (n - 1) })); const lob = b.D > 4 ? .24 : 0; b.loft(fr, (i, th) => { const phi = th - 2 * Math.PI * pts[i][2] / pitch, k = (1 - lob) + lob * Math.pow(Math.abs(Math.cos(1.5 * phi)), .62), rr = r * 1.06 * k * (1 + .05 * noise(i * .4, id)); return [Math.cos(th) * rr, Math.sin(th) * rr]; }, { m, twist: pitch, r, cap: [true, true], bevel: r * .3, shade: b.D < 4 ? null : (i, th) => { const phi = th - 2 * Math.PI * pts[i][2] / pitch; return .55 + .45 * Math.pow(Math.abs(Math.cos(1.5 * phi)), .5); } }); };
+  b.tag = 'ropes'; const line = (id, L, r, tn, pitch, n, m) => { b.set({ mode: MODE.rope, index: id, layer: LAYER.rope, tint: tn, ao: 1 }); const pts = Array.from({ length: n }, (_, i) => { const z = L * i / (n - 1), e = Math.sin(Math.PI * i / (n - 1)) ** .5; return [e * (.0022 * noise(z * 6, id * 3.7) + .0009 * noise(z * 23, id)), e * (.0022 * noise(z * 6, id * 3.7, 9) + .0009 * noise(z * 23, id, 9)), z]; }); pts.L = L; const fr = pts.map((c, i) => ({ c, X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1], sub: [0, 0, c[2]], s: c[2], a: i / (n - 1) })); const lob = b.D > 4 ? .24 : 0; b.loft(fr, (i, th) => { const phi = th - 2 * Math.PI * pts[i][2] / pitch, k = (1 - lob) + lob * Math.pow(Math.abs(Math.cos(1.5 * phi)), .62), rr = r * 1.06 * k * (1 + .05 * noise(i * .4, id)); return [Math.cos(th) * rr, Math.sin(th) * rr]; }, { m, twist: pitch, r, cap: [true, true], bevel: r * .3, tint: (i) => { const z = pts[i][2], k = .86 + .22 * noise(z * 12, id * 5) + .10 * noise(z * 60, id) - .25 * Math.max(0, noise(z * 5, id * 9)); return tn.map((v, a) => v * k * [1, .985, .94][a]); }, shade: b.D < 4 ? null : (i, th) => { const phi = th - 2 * Math.PI * pts[i][2] / pitch; return .55 + .45 * Math.pow(Math.abs(Math.cos(1.5 * phi)), .5); } }); };
   for (const k of [0, 1]) {
     CORDS.forEach((c, i) => { const p = c.from.p, e = RIBS[i].pts[12], L = V.len(V.sub(p, e)); line(ROPE.cord[k][i], L, lite ? .0034 : c.radius, [1.38, 1.24, 1.08], .024, b.D > 4 ? Math.round(L / .024 * 12) : lite ? 10 : Math.round(26 * Math.sqrt(b.D)), lite ? 4 : b.D > 4 ? 18 : b.sides(5)); });
-line(ROPE.butt[k], .17, FRAME.wheels.rope, [.92, .86, .76], .043, b.D > 4 ? 70 : 8, b.D > 4 ? 24 : b.sides(8)); line(ROPE.hang[k], .16, FRAME.wheels.rope, [.92, .86, .76], .043, b.D > 4 ? 70 : 8, b.D > 4 ? 24 : b.sides(8));
+line(ROPE.butt[k], .17, FRAME.wheels.rope, [.92, .86, .76], .043, b.D > 4 ? 70 : b.D > .5 ? 30 : 8, b.D > 4 ? 24 : b.D > .5 ? 14 : b.sides(8)); line(ROPE.hang[k], .16, FRAME.wheels.rope, [.92, .86, .76], .043, b.D > 4 ? 70 : b.D > .5 ? 30 : 8, b.D > 4 ? 24 : b.D > .5 ? 14 : b.sides(8));
   }
 }
 
 /* ------------------------------------------------------------------ pilot: the figure itself is sculpted offline (tools/craft/sculpt.py, loaded by pilot.js); here only his iron back loop and the stirrups */
 function pilot(b, lite) {
   const J = PILOT.joints; b.tag = 'pilot gear'; b.set({ mode: 0, index: BONE.chest, layer: LAYER.iron, tint: [.80, .70, .68], ao: 1 });
-  b.band(spline([[-.186, -.052, -.030], [-.196, -.010, -.024], [-.193, .045, -.018], [-.165, .100, -.010], [-.100, .140, -.006], [0, .153, -.005], [.100, .140, -.006], [.165, .100, -.010], [.193, .045, -.018], [.196, -.010, -.024], [.186, -.052, -.030]], 60), [0, 0, 1], .040, .0050, { rough: 1.4 });
+  b.band(spline([[-.186, -.052, -.030], [-.196, -.010, -.024], [-.193, .045, -.018], [-.165, .100, -.010], [-.100, .140, -.006], [0, .153, -.005], [.100, .140, -.006], [.165, .100, -.010], [.193, .045, -.018], [.196, -.010, -.024], [.186, -.052, -.030]], 60), [0, 0, 1], .040, .0050, { rough: 1.4, step: lite ? .02 : .007 });
   b.tint = [.88, .78, .72]; b.band([[-.052, .1585, -.007], [0, .1615, -.006], [.052, .1585, -.007]], [0, 0, 1], .050, .0040); for (const s of [1, -1]) { b.band([[s * .040, .1640, -.028], [s * .040, .1645, .016]], [1, 0, 0], .016, .0040); for (const [x, y, z] of [[.1935, -.038, -.029], [.1985, -.012, -.024]]) b.nail([s * x, y, z], [s, 0, 0], .0050); }
+  // wooden stump in the collar: closes the chest when the view is through his own eyes and head and neck are not drawn
+  { const c = J.neck, T = V.norm(V.sub(J.head, J.neck)); b.set({ layer: LAYER.pilot, tint: [.72, .70, .66] }); b.lathe(V.mad(c, T, -.050), T, [[0, .030], [.012, .047], [.030, .0580], [.050, .0605], [.066, .0575], [.074, .0520], [.0765, .0440]], { m: 40, bevel: .0015, sec: (i, a) => 1 + .012 * noise(a * 2.2, i * .4, 5), loft: { cap: [false, true], endTint: [.95, .93, .90] } }); }
   for (const s of [1, -1]) stirrup(b, s, s > 0 ? 0 : 1, [J.ankle[0] * s, J.ankle[1], J.ankle[2]]);
 }
 /** Stirrup, from the side render: a short flat bar in front of the instep, a cord-wound shank, two cords that go round the ball of the foot and join behind the sole. */
@@ -226,15 +248,15 @@ export const REST_LIMB = LIMB;
 /* ------------------------------------------------------------------ cloth sheets */
 export function clothGeometry(THREE, which, div) {                                // which 0 right, 1 left, 2 tail
   const isT = which === 2, s = which === 1 ? -1 : 1, nu = isT ? 9 : 24, nv = isT ? 16 : 14, U = (nu - 1) * div, W = (nv - 1) * div, P = [], C = [], A = [], I = [];
-  for (let j = 0; j <= W; j++) for (let i = 0; i <= U; i++) {
-    const g = i / div; let r = j / div, lift = 0, uv, wv; if (!isT && j === W) r -= .10 * Math.max(0, .35 + noise(g * 5.3, which * 9) + .6 * noise(g * 17, which * 9 + 4)); if (isT && j === W) r -= .06 * Math.max(0, .35 + noise(g * 9, 31));
+  for (let j = 0; j <= W + 2; j++) for (let i = 0; i <= U; i++) {               // the two last rows turn the edge under: a sewn hem with real thickness
+    const g = i / div; let r = j / div, lift = 0, uv, wv; const edge = isT ? .035 * Math.max(0, .35 + noise(g * 9, 31)) : .055 * Math.max(0, .35 + noise(g * 5.3, which * 9) + .5 * noise(g * 17, which * 9 + 4)), fold = isT ? .085 : .115, gone = j - W; if (gone >= 0) r = nv - 1 - edge - (gone === 2 ? fold * (.8 + .35 * noise(g * 11, which * 5 + 2)) : 0);
     if (!isT) { const v = RIG.clothRowV(g, r), p = wingSurface(g, v, 1), t = clamp(leadingCurve.solve(0, clamp(p[0], .745, 2.767)), 0, 1), q = wingSurface(g, 0, 1), dist = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); lift = (table(SPARS.leading.radius, t) + .0025) * (1 - smooth(0, .085, dist)); const x = (p[0] - .55) / 2.85, y = (p[2] + .80) / 1.78125; uv = [x, y]; wv = [p[0] / .27, p[2] / .27 + which * .37]; }
     else { const t = r / (nv - 1), p = RIG.tailSurface(g, t); let q = RIG.tailSurface(4, t), a = 0; const m = Math.max(1, Math.round(Math.abs(g - 4) * 3)), d = g - 4; for (let k = 1; k <= m; k++) { const e = RIG.tailSurface(4 + d * k / m, t); a += Math.hypot(e[0] - q[0], e[1] - q[1], e[2] - q[2]); q = e; } a *= Math.sign(d); uv = [(p[2] - .15) / 2.25, .5 + a / 1.40625]; wv = [a / .27, p[2] / .27]; lift = .004 + .012 * (Math.exp(-(((g - 3) / .5) ** 2)) + Math.exp(-(((g - 5) / .5) ** 2))) * 0; }
-    P.push(g, r, 0); C.push(uv[0], uv[1]); A.push(wv[0], wv[1], which, lift);
+    P.push(g, r, gone > 0 ? -(gone === 1 ? .0021 : .0013) * (1 + .5 * noise(g * 21, which + 60)) : 0); C.push(uv[0], uv[1]); A.push(wv[0], wv[1], which, lift);
   }
-  for (let j = 0; j < W; j++) for (let i = 0; i < U; i++) { const a = j * (U + 1) + i, b = a + 1, c = a + U + 1, d = c + 1; const f = which === 0 ? [a, c, b, b, c, d] : which === 1 ? [a, b, c, b, d, c] : [a, c, b, b, c, d]; I.push(...f); }
+  for (let j = 0; j < W + 2; j++) for (let i = 0; i < U; i++) { const a = j * (U + 1) + i, b = a + 1, c = a + U + 1, d = c + 1; const f = which === 0 ? [a, c, b, b, c, d] : which === 1 ? [a, b, c, b, d, c] : [a, c, b, b, c, d]; I.push(...f); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(P.length), 3, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(C, 2)); g.setAttribute('aW', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, .3), 5); g.boundingBox = new THREE.Box3(new THREE.Vector3(-4, -1, -2), new THREE.Vector3(4, 2, 3)); return g;
 }
 
 export const DETAIL = { low: .22, medium: .40, high: .65, ultra: .88, cine: 9 };
-export function buildSolids(quality = 'high') { const b = new Builder(DETAIL[quality] ?? 1, 1505), lite = quality === 'low'; frame(b, lite); uprights(b); wing(b, 1, lite); wing(b, -1, lite); tail(b, lite); pilot(b, lite); b.solidEnd = b.ni; ropes(b, lite); return b; }
+export function buildSolids(quality = 'high') { const b = new Builder(DETAIL[quality] ?? 1, 1505); b.warp = (p, mode, id) => mode === MODE.wing ? bendWood(p, false, id) : mode === MODE.tail ? bendWood(p, true, 0) : p; const lite = quality === 'low'; frame(b, lite); uprights(b); wing(b, 1, lite); wing(b, -1, lite); tail(b, lite); pilot(b, lite); b.solidEnd = b.ni; ropes(b, lite); return b; }

@@ -62,7 +62,7 @@ def face(m,i):
                 m.extrude(WM,g.buffer(.16,join_style=2).difference(g).intersection(sbox(-99,y,99,99)),0,.28); m.poly(GM if not fig else 'marble_aged',g,.012)
                 for s in(-1,1): column(m,WM,x+s*.66,.2,y,y+h*.7,.075,seg=8,cap='doric')
                 m.extrude(WM,Polygon([(x-.8,y+h*.72),(x,y+h+.75),(x+.8,y+h*.72),(x+.66,y+h*.72),(x,y+h+.5),(x-.66,y+h*.72)]),0,.3,smooth=False)
-                if fig: m.box(WM,x-.55,y-.25,0,x+.55,y,.5); statue(m,x,y,.27,2.15,'marble_aged',i*4+q)
+                if fig: m.box(WM,x-.55,y-.25,0,x+.55,y,.5); carved_figure(m,{'W':('baptist_young','zuccone','jeremiah','obadiah'),'E':('beardless','bearded','abraham','thinker'),'S':('moses','king','bearded','luke'),'N':('sibyl','king','baptist_young','sibyl')}[SIDE[i]][q],x,y+.13,.29,1.95+.06*(q%2),'marble_aged',seed=i*4+q,ry={'S':.10,'N':-.12}.get(SIDE[i],0)*(1 if q%2 else -1)) or statue(m,x,y,.27,2.15,'marble_aged',i*4+q)
     # 3, 4 paired two-light windows
     for z in(2,3):
         y0,y1=H[z],H[z+1]; ops=[]; inl=[]
@@ -84,7 +84,8 @@ def face(m,i):
     if m.near:
         for q in range(9): x=-2.0+q*.5; m.box(WM,x-.06,y0+4.6,-.6,x+.06,y0+5.6,-.48)
         m.box(WM,-2.15,y0+5.6,-.65,2.15,y0+5.75,-.43)
-def build(m):
+def build(m): m.glass=False; build_(m); m.glass=True      # open belfry
+def build_(m):
     fz=S0+BR*.62      # front plane of the walls
     for i in range(4):
         with m.push(RY(i*pi/2),T(0,0,fz)):

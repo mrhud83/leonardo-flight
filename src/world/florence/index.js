@@ -1,10 +1,13 @@
 // Florence landmarks, April 1505. build(ctx) -> { group, replaces, colliders, update, setCine, settled }
 // ctx: { heightAt(x,z), materials (createCityMaterials result) | null, quality:'low|medium|high|ultra|cine', base = './', camera?, waterLevel? }
+import { glassSurface } from './glass.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/meshopt_decoder.module.js';
 import { fallbackMaterials } from './fallback.js';
 import { readSet, unpack, geometry, oneMaterial } from './one.js';
+import { age, bend } from './age.js';
+import { loadStones, layStones, stoneSurface } from './stones.js';
 
 // Levels: cine (films), near (all relief, named surfaces, some twelve draws), mid and far (one draw each, tools/florence/lod.mjs). A level is good enough while
 // its measured error stays under SLIP pixels of a picture LINES high. FULL: how many places may be drawn in full at once.
@@ -17,7 +20,7 @@ export async function build(ctx) {
   const mats = ctx.materials ?? fallbackMaterials(base, q);
   if (q !== 'cine') MeshoptDecoder.useWorkers?.(1); const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   const H = ctx.heightAt, items = [], replaces = [], clear = [], colliders = [];
-  let hero = null, jobs = 0, waiting = [];
+  let hero = null, jobs = 0, waiting = []; const seen = new THREE.Vector3(0, 100, 0);
   const done = () => { if (--jobs === 0) { waiting.forEach(f => f()); waiting = []; } };
   // ground under a landmark: the median of a few samples, so that one bad terrain texel cannot lift a building
   const ground = (e) => {
@@ -25,6 +28,15 @@ export async function build(ctx) {
     const [x, , z] = e.origin, r = e.radius * 0.5, pts = e.samples?.length ? e.samples.map(s => [s[0], -s[1]]) : [[x, z], [x + r, z], [x - r, z], [x, z + r], [x, z - r]];
     const v = pts.map(p => H(p[0], p[1])).filter(Number.isFinite).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : e.origin[1];
   };
+  // films: every tile of a landmark's roof on its own when the lens comes within TILED metres; the plain eaves and ridges of the model then go
+  const TILED = 120;
+  async function tiles(it, scene, eye, warp, sag) {
+    const all = await (await fetch(`${base}data/florence/landmarks/cine/${it.name}.roofs.json`)).json(), P = new THREE.Vector3(), c = new THREE.Vector3(), t = new THREE.Triangle(), o = it.e.origin;
+    const near = all.filter(p => { let d = 1e9; for (let i = 1; i < p.pts.length - 1; i++) { t.a.fromArray(p.pts[0]); t.b.fromArray(p.pts[i]); t.c.fromArray(p.pts[i + 1]); d = Math.min(d, t.closestPointToPoint(eye, c).distanceTo(eye)); } return d < TILED; }); if (!near.length) return;
+    const g = mats.buildRoofTiles(near.map((p, i) => ({ pts: p.pts.map(q => new THREE.Vector3(q[0] + o[0], q[1] + it.y, q[2] + o[2])), uv: p.uv, seed: (i * 7919 + 13) & 65535, kind: 0, age: .45 + .5 * ((i * 37 % 11) / 11), hip: p.hip })));
+    const b = { warp, sag, seed: o[0] % 7 }, v = new Float32Array(3); g.traverse(m => { if (!m.isInstancedMesh) return; m.frustumCulled = false; const a = m.instanceMatrix.array; for (let i = 0; i < a.length; i += 16) { v[0] = a[i + 12] - o[0]; v[1] = a[i + 13] - it.y; v[2] = a[i + 14] - o[2]; bend(v, 0, b, it.e.abs || it.e.water ? it.e.box[0][1] : 0); a[i + 12] = v[0] + o[0]; a[i + 13] = v[1] + it.y; a[i + 14] = v[2] + o[2]; } });
+    g.position.set(-o[0], -it.y, -o[2]); scene.add(g); if (near.length > all.length * .5) for (const m of [...scene.children]) if (m.name === 'edge') m.removeFromParent();
+  }
   async function load(it, lod) {
     if (it.lods[lod] || !it.e.files[lod]) return it.lods[lod];
     jobs++;
@@ -33,9 +45,13 @@ export async function build(ctx) {
         const g = await loader.loadAsync(base + 'data/florence/landmarks/' + it.e.files[lod]);
         g.scene.traverse(o => {
           if (!o.isMesh) return;
-          const name = o.material.name; o.name = ''; o.material = mats.get(name); o.castShadow = o.receiveShadow = true; o.userData.material = name;
+          const [name, part] = o.material.name.split('__'); o.name = part ?? ''; if (part === 'fig') { o.userData.fig = true; const n = o.geometry.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = 9; a[i * 4 + 1] = 9; a[i * 4 + 2] = 0.37; } o.geometry.setAttribute('aStone', new THREE.BufferAttribute(a, 4)); } o.material = part === 'fig' && mats.make ? stoneSurface(mats, name) : name === 'glass_dark' && lod === 'cine' && mats.make ? glassSurface(mats) : mats.get(name) /* a figure is cut from one block: no joints */; o.castShadow = o.receiveShadow = true; o.userData.material = name;
           o.matrixAutoUpdate = false; o.updateMatrix();
         });
+        // films: worn edges, leaning walls, sagging roofs (age.js). WARP, SAG in metres for this place, from the registry
+        if (q === 'cine' && ctx.age !== false) { g.scene.updateMatrixWorld(true); const eye = seen.clone().sub(new THREE.Vector3(it.e.origin[0], it.y, it.e.origin[2])), [warp, sag] = it.e.age ?? [0.05, 0.10]; const L = [], keep = []; g.scene.traverse(o => { if (o.isMesh) L.push(o); }); for (const o of L) { if (o.userData.fig) continue; const old = o.geometry, was = old.index.count / 3; o.geometry = age(old, o.matrixWorld, { eye, kind: o.userData.material, warp, sag, base: it.e.abs || it.e.water ? it.e.box[0][1] : 0, seed: it.e.origin[0] % 7 }); if (ctx.log) console.warn('aged', it.name, o.userData.material, was | 0, o.geometry.index.count / 3 | 0); old.dispose(); o.removeFromParent(); g.scene.add(o); o.matrix.identity(); await new Promise(r => setTimeout(r)); } g.scene.traverse(c => { if (c.userData.fig) keep.push(c); }); for (const c of keep) { const W = c.matrixWorld.clone(); g.scene.add(c); c.matrix.copy(W); } g.scene.children.filter(c => !c.isMesh && !c.userData.tiles).forEach(c => c.removeFromParent());
+          if (lod === 'cine' && it.e.planes && mats.buildRoofTiles) await tiles(it, g.scene, eye, warp, sag);
+          if (lod === 'cine' && it.e.stones) for (const p of layStones(await loadStones(base + 'data/florence/landmarks/cine/' + it.name + '.stones'), { eye, warp, sag, base: it.e.abs || it.e.water ? it.e.box[0][1] : 0, seed: it.e.origin[0] % 7 })) { if (ctx.log) console.warn('stones', it.name, p.name, p.geometry.index.count / 3 | 0); const o = new THREE.Mesh(p.geometry, mats.make ? stoneSurface(mats, p.name) : mats.get(p.name)); o.castShadow = o.receiveShadow = true; o.userData.material = p.name; o.matrixAutoUpdate = false; g.scene.add(o); } }
         g.scene.position.set(it.e.origin[0], it.y, it.e.origin[2]); g.scene.updateMatrixWorld(true); g.scene.visible = false; g.scene.name = it.name + ':' + lod; group.add(g.scene);
         it.ready[lod] = g.scene; return g.scene;
       } catch (err) { console.warn('landmark', it.name, lod, err); } finally { done(); }
@@ -67,7 +83,7 @@ export async function build(ctx) {
         // the measured error is the worst corner of the model, so live play may cap it
         const film = q === 'cine', errF = Math.min(film ? 9 : 0.5, it.ready.far?.userData.err ?? 0.5), errM = Math.min(film ? 9 : 0.085, it.ready.mid?.userData.err ?? 0.085), lead = 1.5; if (d < errF * f * lead) middle(it);
         want = d < errF * f * (was === 'far' ? 1 : 1.12) ? 'mid' : 'far'; if (d < errM * f * (was === 'near' ? 1.12 : 1) && full < (FULL[q] ?? 2)) { want = 'near'; full++; }
-        if (q === 'cine' && inHero(e) && e.files.cine) want = 'cine';
+        if (q === 'cine' && e.files.cine && (inHero(e) || want === 'near')) want = 'cine';
         if (d < errM * f * lead && full <= (FULL[q] ?? 2) && want !== 'cine') load(it, 'near');
       }
       if (want === 'near' || want === 'cine' || !one) load(it, want);
@@ -79,12 +95,14 @@ export async function build(ctx) {
   if (ctx.walls !== false && mats.make) { const { createWalls } = await import('./walls.js').catch(() => ({})); if (createWalls) { const w = await createWalls({ ...ctx, base, mats, loader }); group.add(w.group); replaces.push(...w.replaces); colliders.push(...w.colliders.map(c => ({ ...c, name: 'city wall' }))); parts.push(w); } }
   // trees that belong to the terrace at Costa San Giorgio: rows for plants.add (x, y, z, scale, turn, species)
   const tj = await fetch(`${base}data/florence/landmarks/terrace_trees.json`).then(r => r.ok ? r.json() : null).catch(() => null), trees = new Float32Array((tj?.trees ?? []).flat()), clearTrees = tj?.clear ?? [];   // clearTrees: polygons [x, z] where scattered trees must not stand
-  let t = 0, fresh = true; const cam = new THREE.Vector3();
+  let t = 0, fresh = true, stale = false; const cam = new THREE.Vector3();
   return {
     group, replaces, clear, colliders, items, trees, clearTrees, ready: first,
-    update(dt = 0, camera = ctx.camera) { t += dt; if (fresh) { fresh = false; for (const p of parts) p.dressed?.(); } if (camera) { camera.getWorldPosition(cam); pick(cam, camera.fov); } for (const p of parts) p.update?.(dt, camera, t); },
+    update(dt = 0, camera = ctx.camera) { t += dt; if (stale && camera) { stale = false; if (camera.getWorldPosition(cam).distanceTo(seen) > 12) for (const it of items) for (const l of ['cine', 'near']) { const o = it.ready[l]; if (q !== 'cine' || !it.lods[l] || (o && !o.isGroup)) continue; if (o) { o.traverse(m => { if (m.isMesh && !m.isInstancedMesh) m.geometry.dispose(); m.userData.dispose?.(); }); o.removeFromParent(); } delete it.ready[l]; delete it.lods[l]; if (it.shown === l) it.shown = null; } } if (fresh) { fresh = false; for (const p of parts) p.dressed?.(); } if (camera) { camera.getWorldPosition(cam); seen.copy(cam); pick(cam, camera.fov); } for (const p of parts) p.update?.(dt, camera, t); },
     setTime(v) { t = v; for (const p of parts) p.setTime?.(v); },
-    setCine(o) { hero = o?.hero ?? null; },
+    // the air, the flying machine and the wind: world.js tells them, life.js uses them
+    setAir(a) { for (const p of parts) p.setAir?.(a); }, setCraft(p, v) { for (const q of parts) q.setCraft?.(p, v); }, setWind(x, z) { for (const p of parts) p.setWind?.(x, z); },
+    setCine(o) { hero = o?.hero ?? null; stale = true; }     /* a new shot: the worn models are cut again for the new place of the lens */,
     async settled() { await first; if (jobs) await new Promise(r => waiting.push(r)); await Promise.all(parts.map(p => p.settled?.())); },
     async force(lod) { await first; for (const it of items) { if (!it.e.files.near) continue; const l = lod === 'mid' || it.e.files[lod] ? lod : 'near'; await (l === 'mid' ? middle(it) : load(it, l)); show(it, l); } },
   };

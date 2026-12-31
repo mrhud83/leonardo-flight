@@ -11,10 +11,11 @@ const FACE = /* glsl */`
 uniform vec4 uGale; uniform vec3 uEye; uniform float uNear;
 float tH(float n){ return fract(sin(n*12.9898)*43758.5453); }
 // no two trees alike: width and height by the tree's own number. A vine keeps its size, its garland must reach the next tree
+float kindOf(float z){ return mod(z,32.0); }      // iDat.z = kind + 32 x shape
 vec2 own(float r, float k){ return k>6.5&&k<7.5?vec2(1.0):vec2(mix(0.72,1.24,tH(r*17.0+1.0)),mix(0.76,1.22,tH(r*17.0+1.0)*0.55+tH(r*31.0+2.0)*0.45)); }
 float tV(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); vec4 a=vec4(0.0,1.0,57.0,58.0)+dot(i,vec3(1.0,57.0,113.0)), b=a+113.0; vec4 u=fract(sin(mod(a,6283.0))*4375.85), v=fract(sin(mod(b,6283.0))*4375.85), w=mix(u,v,f.z); vec2 q=mix(w.xy,w.zw,f.y); return mix(q.x,q.y,f.x); }
 // leaves as they are out of doors: duller and browner than the scans
-vec3 calm(vec3 c, float r, float k){ float l=dot(c,vec3(0.21,0.72,0.07)); vec3 t=k==0.0?vec3(1.02,1.0,0.80):k==1.0||k==8.0||k==11.0?vec3(0.90,1.0,0.62):vec3(1.04,1.0,0.50); return mix(c,l*t,0.42)*mix(vec3(0.60,0.68,0.70),vec3(1.02,0.90,0.80),r)*mix(0.80,1.05,tH(r*53.0)); }
+vec3 calm(vec3 c, float r, float k){ float l=dot(c,vec3(0.21,0.72,0.07)); vec3 t=k==0.0?vec3(1.04,1.0,0.70):k==1.0||k==8.0||k==11.0?vec3(0.90,1.0,0.62):vec3(1.04,1.0,0.50); return mix(c,l*t,0.42)*mix(vec3(0.60,0.68,0.70),vec3(1.02,0.90,0.80),r)*mix(0.80,1.05,tH(r*53.0)); }
 // share of the mesh in the cross-over: 1 near, 0 far
 float nearShare(vec3 p){ return uNear<1.0?0.0:1.0-smoothstep(uNear*0.80,uNear*0.97,distance(p,uEye)); }
 `;
@@ -22,7 +23,7 @@ const CALM = 'float tH(float n){ return fract(sin(n*12.9898)*43758.5453); }\n' +
 const NEAR_VERT = /* glsl */`
 in vec4 iPos; in vec4 iDat; in vec3 tint; ${FACE}
 out vec3 vP; out vec3 vN; out vec2 vT; out vec3 vC; out float vK; out float vY; flat out float vS; flat out float vR; out float vD;
-void main(){ float c=iDat.x, s=iDat.y; vec2 oz=own(iDat.w,iDat.z); vec3 p=position*iPos.w*oz.xyx; { float lump=tV(position*vec3(1.1,1.4,1.1)+iDat.w*37.0)-0.5, rr=length(position.xz); if(iDat.z!=7.0) p*=1.0+lump*0.46*smoothstep(0.25,1.2,rr); } vec3 w=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c), n=vec3(normal.x*c-normal.z*s,normal.y,normal.x*s+normal.z*c); vS=iDat.z; vR=iDat.w; vD=length(position.xz)*0.55+position.y*0.16;
+void main(){ float c=iDat.x, s=iDat.y; float kd=kindOf(iDat.z); vec2 oz=own(iDat.w,kd); vec3 p=position*iPos.w*oz.xyx; { float lump=tV(position*vec3(1.1,1.4,1.1)+iDat.w*37.0)-0.5, rr=length(position.xz); if(kd!=7.0) p*=1.0+lump*0.30*smoothstep(0.25,1.2,rr); } vec3 w=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c), n=vec3(normal.x*c-normal.z*s,normal.y,normal.x*s+normal.z*c); vS=kd; vR=iDat.w; vD=length(position.xz)*0.55+position.y*0.16;
   // the whole tree leans and swings, branches move against each other, leaves tremble
   float t=uGale.w, v=length(uGale.xy)+uGale.z, r=iDat.w*6.2832, hgt=max(p.y,0.0); vec2 d=uGale.xy/max(length(uGale.xy),0.1); float stiff=vS==1.0?0.7:vS==7.0?0.25:1.0; vec2 cr=iPos.xz*0.05;
   float swing=(0.45+0.55*sin(t*(1.1-0.02*min(hgt,12.0))+r+dot(cr,d)))*v*0.0011*hgt*hgt/(1.0+hgt*0.09)*stiff; float limb=sin(t*2.1+w.x*0.9+w.z*1.1+r)*0.6+sin(t*3.3+w.y*1.3+r*2.0)*0.4; float rad=length(p.xz);
@@ -42,7 +43,7 @@ void main(){ if(NIB_NOISE>=vK) discard; vec2 g=vec2(dFdx(vT.x),dFdy(vT.x)); floa
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP), F=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(F,V)<0.0) F=-F; vec3 q=texture(tTwigN,vT).xyz*2.0-1.0;
   vec3 dp1=dFdx(vP), dp2=dFdy(vP); vec2 du1=dFdx(vT), du2=dFdy(vT); float det=du1.x*du2.y-du2.x*du1.y; vec3 T=normalize((dp1*du2.y-dp2*du1.y)*(det<0.0?-1.0:1.0)+1e-9), B=normalize((dp2*du1.x-dp1*du2.x)*(det<0.0?-1.0:1.0)+1e-9);
   Surface s=nibSurface(vP,N,cameraPosition); vec3 L=normalize(F*max(q.z,0.3)+T*q.x-B*q.y); s.N=normalize(N*1.05+L*0.75); s.Ng=N;                      // crown shape first, single leaves second
-  bool pet=vS==2.0; s.albedo=pet?a.rgb*vC*mix(vec3(0.42,0.36,0.30),vec3(0.80,0.73,0.70),smoothstep(0.3,1.1,vD)):calm(a.rgb*vC,vR,vS); s.trans=s.albedo*(pet?vec3(0.42,0.38,0.35):vS==1.0||vS==8.0||vS==11.0?vec3(0.30,0.36,0.14):vS==0.0?vec3(0.45,0.50,0.28):vec3(0.72,0.80,0.30)); s.rough=vS==0.0||vS==11.0?0.46:0.60; s.spec=0.035; s.shadowSoft=0.02;
+  bool pet=vS==2.0; s.albedo=pet?a.rgb*vC*mix(vec3(0.42,0.36,0.30),vec3(0.80,0.73,0.70),smoothstep(0.3,1.1,vD)):calm(a.rgb*vC,vR,vS); s.trans=s.albedo*(pet?vec3(0.42,0.38,0.35):vS==1.0||vS==8.0||vS==11.0?vec3(0.30,0.36,0.14):vS==0.0?vec3(0.45,0.50,0.28):vec3(0.72,0.80,0.30)); s.rough=vS==0.0||vS==11.0?0.58:0.64; s.spec=0.035; s.shadowSoft=0.02;
   s.ao=clamp(mix(0.30,1.0,smoothstep(0.15,1.5,vD))*(0.42+0.40*dot(N,vec3(0.0,1.0,0.0))*0.5+0.30*smoothstep(0.0,1.6,vY)+0.12*dot(N,V)),0.12,1.0); outColor=litSurface(s,cameraPosition); }`;
 const BARK_FRAG = /* glsl */`
 #include <nib_pars>
@@ -52,9 +53,9 @@ void main(){ if(NIB_NOISE>=vK) discard; vec3 N=normalize(vN); vec4 g=vec4(dFdx(v
   vec3 c=t.c*(pine?vec3(1.0):vS==0.0?vec3(1.05,1.05,1.0):vS==5.0?vec3(1.7,1.7,1.55):vec3(0.85)); s.albedo=c; s.rough=0.92; s.ao=(0.55+0.45*t.h)*mix(0.7,1.0,smoothstep(0.0,0.5,vY)); s.spec=0.03; outColor=litSurface(s,cameraPosition); }`;
 // ---- far views: a card turned to the eye, showing the nearest of 16 photographs of the same mesh
 const FAR_VERT = /* glsl */`
-in vec4 iPos; in vec4 iDat; uniform vec4 uKind[12]; ${FACE}
-out vec3 vP; out vec2 vQ; out vec3 vF; flat out vec4 vD; flat out vec2 vH; out float vK; flat out vec3 vX; flat out vec3 vY; flat out vec3 vO;
-void main(){ int k=int(iDat.z+0.5); vec2 oz=own(iDat.w,iDat.z); float hf=uKind[k].x*iPos.w*oz.x, hh=uKind[k].y*iPos.w*oz.y, st=oz.y/oz.x; vec3 o=iPos.xyz+vec3(0.0,hh*0.5,0.0);
+in vec4 iPos; in vec4 iDat; uniform vec4 uKind[45]; ${FACE}
+out vec3 vP; out vec2 vQ; out vec3 vF; flat out vec4 vD; flat out vec2 vH; out float vK; flat out vec3 vX; flat out vec3 vY; flat out vec3 vO; flat out float vG;
+void main(){ int k=int(kindOf(iDat.z)+0.5); vec2 oz=own(iDat.w,float(k)); vec2 kh=uKind[k*3+int(iDat.z/32.0)].xy; float hf=kh.x*iPos.w*oz.x, hh=kh.y*iPos.w*oz.y, st=oz.y/oz.x; vec3 o=iPos.xyz+vec3(0.0,hh*0.5,0.0);
 #ifdef SHADOW
   vec3 f=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
 #else
@@ -62,14 +63,14 @@ void main(){ int k=int(iDat.z+0.5); vec2 oz=own(iDat.w,iDat.z); float hf=uKind[k
 #endif
   vec3 x=cross(vec3(0.0,1.0,0.0),f); float l=length(x); x=l>0.02?x/l:vec3(iDat.x,0.0,iDat.y); vec3 y=cross(f,x); vec2 q=position.xy; vec3 w=o+(x*q.x+y*q.y*st)*hf; float t=uGale.w, v=length(uGale.xy)+uGale.z, up=max(w.y-iPos.y,0.0); vec2 d=uGale.xy/max(length(uGale.xy),0.1);
   if(k!=10) w.xz+=d*(0.45+0.55*sin(t*(1.1-0.02*min(up,12.0))+iDat.w*6.2832+dot(iPos.xz*0.05,d)))*v*0.0011*up*up/(1.0+up*0.09)*(k==1?0.7:k==7?0.25:1.0);
-  vK=nearShare(iPos.xyz); if(k==10) vK=0.0; vP=w; vQ=q; vF=f; vD=iDat; vH=vec2(hf,hh); vX=x; vY=y; vO=o; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); if(vK>=1.0) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
+  vK=nearShare(iPos.xyz); if(k==10) vK=0.0; vP=w; vQ=q; vF=f; vD=vec4(iDat.xy,float(k),iDat.w); vG=float(k*3+int(iDat.z/32.0)); vH=vec2(hf,hh); vX=x; vY=y; vO=o; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); if(vK>=1.0) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
 const FAR_PICK = /* glsl */`
-in vec3 vP; in vec2 vQ; in vec3 vF; flat in vec4 vD; flat in vec2 vH; in float vK; flat in vec3 vX; flat in vec3 vY; flat in vec3 vO; uniform sampler2D tFar; uniform sampler2D tFarN;
+in vec3 vP; in vec2 vQ; in vec3 vF; flat in vec4 vD; flat in vec2 vH; in float vK; flat in vec3 vX; flat in vec3 vY; flat in vec3 vO; flat in float vG; uniform sampler2D tFar; uniform sampler2D tFarN;
 float f2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); vec4 a=fract(sin(mod(vec4(0.0,1.0,57.0,58.0)+dot(i,vec2(1.0,57.0)),6283.0))*4375.85); vec2 q=mix(a.xy,a.zw,f.y); return mix(q.x,q.y,f.x); }
 // which photograph: turn 0..7 and height 0..1, the choice between neighbours made by a random number so that they melt together
 vec4 pick(float r1, float r2, out float a, out float e){ vec3 f=vF; vec2 l=vec2(f.x*vD.x+f.z*vD.y,-f.x*vD.y+f.z*vD.x); float t=atan(l.x,l.y)/0.7853982; float b=floor(t+smoothstep(0.25,0.75,r1)); float el=asin(clamp(f.y,-1.0,1.0))*57.29578; float h=step(r2,clamp((el-20.0)/22.0,0.0,1.0)); b=mod(b,8.0); a=b*0.7853982; e=h>0.5?0.8726646:0.2094395; 
-  vec2 bend=vD.z==7.0||vD.z==1.0?vec2(0.0):(vec2(f2(vQ*2.6+vD.w*71.0),f2(vQ*2.6+vD.w*71.0+19.0))-0.5)*0.26*smoothstep(-0.75,-0.25,vQ.y);      // the same photograph, another outline on every tree
-  vec2 uv=clamp(vec2(vQ.x+bend.x,-vQ.y-bend.y),-0.999,0.999)*0.5+0.5; float px=max(length(dFdx(vQ)),length(dFdy(vQ)))*64.0, m=min(log2(max(px,1.0)),4.0), pad=0.5*exp2(m)/128.0; uv=clamp(uv,pad,1.0-pad); return vec4((vec2(b+h*8.0,floor(vD.z+0.5))+uv)/vec2(16.0,12.0),m,px); }`;
+  vec2 bend=vD.z==7.0||vD.z==1.0?vec2(0.0):(vec2(f2(vQ*2.6+vD.w*71.0),f2(vQ*2.6+vD.w*71.0+19.0))-0.5)*0.14*smoothstep(-0.75,-0.25,vQ.y);      // the same photograph, another outline on every tree
+  vec2 uv=clamp(vec2(vQ.x+bend.x,-vQ.y-bend.y),-0.999,0.999)*0.5+0.5; float px=max(length(dFdx(vQ)),length(dFdy(vQ)))*64.0, m=min(log2(max(px,1.0)),4.0), pad=0.5*exp2(m)/128.0; uv=clamp(uv,pad,1.0-pad); return vec4((vec2(b+h*8.0,floor(vG+0.5))+uv)/vec2(16.0,45.0),m,px); }`;
 const FAR_FRAG = /* glsl */`
 #include <nib_pars>
 layout(location=0) out vec4 outColor; ${FAR_PICK}
@@ -87,9 +88,9 @@ const NEAR_CAST = /* glsl */`in vec2 vT; in float vK; uniform sampler2D tTwig; l
 const FAR_CAST = /* glsl */`layout(location=0) out vec4 o; ${FAR_PICK}
 void main(){ if(vK>=0.5) discard; float a,e; vec4 q=pick(0.5,0.5,a,e); if(textureLod(tFar,q.xy,q.z).a<0.35) discard; o=vec4(1.0); }`;
 
-export function createPlants({ engine, mats = null, base = './', quality = engine.quality, dir = 'data/common/trees/' } = {}) {
+export function createPlants({ engine, mats = null, base = './', quality = engine.quality, dir = 'data/plants/' } = {}) {
   const [R, CAP, SH] = Q[quality] || Q.high, group = new THREE.Group(); group.name = 'plants'; const url = (f) => base + dir + f, blank = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
-  const U = { uGale: { value: new THREE.Vector4(1.4, 0.4, 0.2, 0) }, uEye: { value: new THREE.Vector3(1e9, 0, 0) }, uNear: { value: 0 }, tTwig: { value: blank(0, 0, 0, 0) }, tTwigN: { value: blank(128, 128, 255, 255) }, tFar: { value: blank(0, 0, 0, 0) }, tFarN: { value: blank(128, 128, 255, 255) }, uKind: { value: Array.from({ length: 12 }, () => new THREE.Vector4(1, 1, 0, 0)) } };
+  const U = { uGale: { value: new THREE.Vector4(1.4, 0.4, 0.2, 0) }, uEye: { value: new THREE.Vector3(1e9, 0, 0) }, uNear: { value: 0 }, tTwig: { value: blank(0, 0, 0, 0) }, tTwigN: { value: blank(128, 128, 255, 255) }, tFar: { value: blank(0, 0, 0, 0) }, tFarN: { value: blank(128, 128, 255, 255) }, uKind: { value: Array.from({ length: 45 }, () => new THREE.Vector4(1, 1, 0, 0)) } };
   const lit = (o) => engine.litShader({ glslVersion: THREE.GLSL3, ...o }), cast = (o) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, side: THREE.DoubleSide, ...o });
   const leaf = lit({ name: 'tree-leaf', vertexShader: NEAR_VERT, fragmentShader: LEAF_FRAG, uniforms: { ...U }, defines: { LEAF: 1 }, side: THREE.DoubleSide }), far = lit({ name: 'tree-far', vertexShader: FAR_VERT, fragmentShader: FAR_FRAG, uniforms: { ...U }, side: THREE.DoubleSide }), bark = mats ? lit({ name: 'tree-bark', vertexShader: NEAR_VERT, fragmentShader: BARK_FRAG, uniforms: { ...U, ...mats.uniforms } }) : null;
   leaf.userData.depthMaterial = cast({ name: 'tree-leaf-cast', vertexShader: NEAR_VERT, fragmentShader: NEAR_CAST, defines: { LEAF: 1 } }); far.userData.depthMaterial = cast({ name: 'tree-far-cast', vertexShader: FAR_VERT, fragmentShader: FAR_CAST, defines: { SHADOW: 1 } }); if (bark) bark.userData.depthMaterial = cast({ name: 'tree-bark-cast', vertexShader: NEAR_VERT, fragmentShader: NEAR_CAST });
@@ -100,22 +101,25 @@ export function createPlants({ engine, mats = null, base = './', quality = engin
   const tex = async (f, srgb) => { const b = await createImageBitmap(await (await need(f)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = srgb ? 4 : 2; t.needsUpdate = true; return t; };
   const need = async (f) => { const r = await fetch(url(f)); if (!r.ok) throw new Error('plants: ' + f + ' ' + r.status); return r; };
   P.ready = (async () => {
-    kinds = await (await need('trees_mesh.json')).json(); kinds.order.forEach((n, i) => { const k = kinds.species[n]; U.uKind.value[i].set(k.half, k.h, 0, 0); });
+    kinds = await (await need('plants.json')).json(); kinds.meshes.forEach((k, i) => { U.uKind.value[i].set(k.half, k.h, 0, 0); });
     const [fc, fn] = await Promise.all([tex('far_c.webp', true), tex('far_n.webp')]); U.tFar.value = fc; U.tFarN.value = fn;
-    if (R > 0) { const [tc, tn, raw] = await Promise.all([tex('twigs_c.webp', true), tex('twigs_n.webp'), need('trees_mesh.bin').then((r) => r.arrayBuffer())]); U.tTwig.value = tc; U.tTwigN.value = tn;
-      const h = new Uint8Array(raw, 0, 2), b = h[0] === 31 && h[1] === 139 ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw; meshes = kinds.order.map((n, i) => (n === 'clump' ? null : near(b, kinds.species[n], i))); }                // some servers unpack .gz content on the way
+    if (R > 0) { const [tc, tn, raw] = await Promise.all([tex('twigs_c.webp', true), tex('twigs_n.webp'), need('plants.bin').then((r) => r.arrayBuffer())]); U.tTwig.value = tc; U.tTwigN.value = tn;
+      const h = new Uint8Array(raw, 0, 2), b = h[0] === 31 && h[1] === 139 ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw; meshes = kinds.meshes.map((k, i) => (Math.floor(i / 3) === 10 ? null : near(b, k, i))); }                // some servers unpack .gz content on the way
     dirty = true; return P;
   })();
   function near(b, k, i) {
     const cap = Math.min(CAP, 4096), iPos = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), iDat = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); iPos.setUsage(THREE.DynamicDrawUsage); iDat.setUsage(THREE.DynamicDrawUsage);
-    const part = ([at, nv, nt], isLeaf, mat) => { const g = new THREE.InstancedBufferGeometry(), p = new Int16Array(b.slice(at, at += nv * 6)), n = new Int8Array(b.slice(at, at += nv * 3)); at += at % 2; const u = new Int16Array(b.slice(at, at += nv * 4)), ix = new Uint16Array(b.slice(at, at += nt * 6)); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(p, (v) => v / 500), 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(u, (v) => v / 4096), 2)); if (isLeaf) g.setAttribute('tint', new THREE.BufferAttribute(new Uint8Array(b.slice(at, at + nv * 3)), 3, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setAttribute('iPos', iPos); g.setAttribute('iDat', iDat); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.name = 'tree-' + kinds.order[i]; m.frustumCulled = false; m.visible = false; group.add(m); engine.addShadowCaster(m); return m; };
+    const part = ([at, nv, nt], isLeaf, mat) => { const g = new THREE.InstancedBufferGeometry(), p = new Int16Array(b.slice(at, at += nv * 6)), n = new Int8Array(b.slice(at, at += nv * 3)); at += at % 2; const u = new Int16Array(b.slice(at, at += nv * 4)), ix = new Uint16Array(b.slice(at, at += nt * 6)); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(p, (v) => v / 500), 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(u, (v) => v / 4096), 2)); if (isLeaf) g.setAttribute('tint', new THREE.BufferAttribute(new Uint8Array(b.slice(at, at + nv * 3)), 3, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setAttribute('iPos', iPos); g.setAttribute('iDat', iDat); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.name = 'tree-' + kinds.order[Math.floor(i / 3)]; m.frustumCulled = false; m.visible = false; group.add(m); engine.addShadowCaster(m); return m; };
     return { cap, iPos, iDat, parts: [part(k.leaf, true, leaf), ...(k.bark && bark ? [part(k.bark, false, bark)] : [])] };
   }
 
   // ---- placement
+  // which plant and which of its three shapes. Rows that only say `shrub` become stretches of thorn hedge, bramble, broom and evergreen scrub, with strays among them
+  const lump = (x, z, s) => { const h = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); }, i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
+  const look = (k, x, z, r) => { const a = r * 977.13, b = a - Math.floor(a), c = b * 613.7, d = c - Math.floor(c); if (k === 9) { const w = lump(x / 23, z / 23, 1) + (b - 0.5) * 0.45; k = w < 0.34 ? 13 : w < 0.56 ? 14 : w < 0.74 ? 9 : 12; } return k + 32 * Math.min(2, Math.floor(d * 3)); };
   P.add = (rows) => {
     const n = rows.length / 6; if (!n) return null; const pos = new Float32Array(n * 4), dat = new Float32Array(n * 4), box = new THREE.Box3(), v = new THREE.Vector3();
-    for (let i = 0; i < n; i++) { const o = i * 6, x = rows[o], y = rows[o + 1], z = rows[o + 2], s = rows[o + 3], t = rows[o + 4]; pos.set([x, y, z, s], i * 4); const r = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; dat.set([Math.cos(t), Math.sin(t), rows[o + 5], r - Math.floor(r)], i * 4); box.expandByPoint(v.set(x, y, z)); }
+    for (let i = 0; i < n; i++) { const o = i * 6, x = rows[o], y = rows[o + 1], z = rows[o + 2], s = rows[o + 3], t = rows[o + 4]; pos.set([x, y, z, s], i * 4); const q = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, r = q - Math.floor(q); dat.set([Math.cos(t), Math.sin(t), look(rows[o + 5], x, z, r), r], i * 4); box.expandByPoint(v.set(x, y, z)); }
     box.expandByScalar(32); const B = { mesh: null, pos, dat, n, box }, mx = (box.min.x + box.max.x) / 2, mz = (box.min.z + box.max.z) / 2, key = Math.floor(mx / SUPER) + ',' + Math.floor(mz / SUPER); B.block = Math.floor(mx / BLOCK) + ',' + Math.floor(mz / BLOCK); let C = blocks.get(key); if (!C) blocks.set(key, C = { list: [], mesh: null, box: null, stale: 0 });
     C.list.push(B); C.stale = 2; batches.push(B); P.stats.far += n; P.stats.batches++; dirty = true; B.remove = () => { if (B.mesh) { group.remove(B.mesh); B.mesh.geometry.dispose(); B.mesh = null; } C.list.splice(C.list.indexOf(B), 1); C.stale = 2; batches.splice(batches.indexOf(B), 1); P.stats.far -= n; P.stats.batches--; dirty = true; }; return B;
   };
@@ -126,8 +130,8 @@ export function createPlants({ engine, mats = null, base = './', quality = engin
     for (const L of by.values()) { const start = k, box = new THREE.Box3(); for (const b of L) { const from = k; for (let i = 0; i < b.n; i++, k++) for (let c = 0; c < 4; c++) { a[k * 8 + c] = b.pos[i * 4 + c]; a[k * 8 + 4 + c] = b.dat[i * 4 + c]; } b.mesh = patch(buf, from, b.n, b.box); box.union(b.box); } all.union(box); C.blocks.push({ list: L, box, mesh: patch(buf, start, k - start, box) }); } C.box = all; C.mesh = patch(buf, 0, n, all);
   }
   function gather(eye) {                                                              // nearest trees become meshes; when there are too many the circle shrinks, so none goes missing
-    const reach = R + 12, L = []; for (const b of batches) { if (b.box.distanceToPoint(eye) > reach) continue; for (let i = 0; i < b.n; i++) { const k = b.dat[i * 4 + 2]; if (k === 10) continue; const x = b.pos[i * 4] - eye.x, y = b.pos[i * 4 + 1] - eye.y, z = b.pos[i * 4 + 2] - eye.z, d = x * x + y * y + z * z; if (d < reach * reach) L.push([d, b, i, k]); } }
-    if (L.length > CAP) { L.sort((p, q) => p[0] - q[0]); goal = Math.max(10, Math.sqrt(L[CAP][0]) - 12); L.length = CAP; } else goal = R; const c = new Array(12).fill(0);
+    const reach = R + 12, L = []; for (const b of batches) { if (b.box.distanceToPoint(eye) > reach) continue; for (let i = 0; i < b.n; i++) { const z_ = b.dat[i * 4 + 2], k = (z_ % 32) * 3 + Math.floor(z_ / 32); if (z_ % 32 === 10) continue; const x = b.pos[i * 4] - eye.x, y = b.pos[i * 4 + 1] - eye.y, z = b.pos[i * 4 + 2] - eye.z, d = x * x + y * y + z * z; if (d < reach * reach) L.push([d, b, i, k]); } }
+    if (L.length > CAP) { L.sort((p, q) => p[0] - q[0]); goal = Math.max(10, Math.sqrt(L[CAP][0]) - 12); L.length = CAP; } else goal = R; const c = new Array(45).fill(0);
     for (const [d, b, i, k] of L) { const M = meshes[k]; if (!M) continue; if (c[k] >= M.cap) { goal = Math.min(goal, Math.max(10, Math.sqrt(d) - 12)); continue; } M.iPos.array.set(b.pos.subarray(i * 4, i * 4 + 4), c[k] * 4); M.iDat.array.set(b.dat.subarray(i * 4, i * 4 + 4), c[k] * 4); c[k]++; }
     meshes.forEach((M, k) => { if (!M) return; M.iPos.needsUpdate = M.iDat.needsUpdate = true; for (const m of M.parts) { m.geometry.instanceCount = c[k]; m.visible = c[k] > 0; } }); P.stats.near = L.length;
   }

@@ -44,7 +44,7 @@ def face(m,i,s):
             m.box('iron',-.012,0,.0,.012,5.3,.06)
         for q in(-1,1): column(m,'marble_pink' if i==2 else GM,s/2+q*1.95,.75,.35,6.0,.24,capmat=WM)       # the porphyry columns stand by the east door
         m.box(WM,s/2-2.3,6.0,0,s/2+2.3,6.35,.95); 
-        for q,x in enumerate((-1.25,0,1.25)): statue(m,s/2+x,6.35,.5,1.75 if q!=1 else 2.0,'marble_aged',70+i*3+q)
+        for q,x in enumerate((-1.25,0,1.25)): carved_figure(m,[('baptist_young','philip','sibyl'),('stephen','baptist','beardless'),('moses','john_old','king'),('sibyl','james','peter')][i%4][q],s/2+x,6.45,.5,1.65 if q!=1 else 1.9,'marble_aged',seed=i*3+q,ry=-.35*(q-1)) or statue(m,s/2+x,6.35,.5,1.75 if q!=1 else 2.0,'marble_aged',70+i*3+q)
     m.box(GM,0,H1-.75,0,s,H1-.45,.2,skip='kb')
     # storey 2: blind arcade of three round arches on octagonal piers, windows with aedicules
     ops=[]; 
@@ -104,7 +104,7 @@ def build(m):
     m.prism(WM,R(1.95),ho-.5,ho+.55); m.prism(WM,R(.95),ho+.5,ho+3.4)
     for i in range(8):
         p=corner(i,1.55); column(m,WM,p[0],p[1],ho+.55,ho+3.3,.15,seg=8 if m.near else 4)
-        with m.push(RY(i*pi/4),T(0,0,.95*np.cos(pi/8)+.01)): m.poly('glass_dark',round_arch(0,ho+.8,.42,2.1,8),0)
+        with m.push(RY(i*pi/4),T(0,0,.95*np.cos(pi/8)+.01)): pane(m,round_arch(0,ho+.8,.42,2.1,8),0)
     m.prism(WM,R(1.8),ho+3.3,ho+3.6); cornice(m,WM,R(1.7),ho+3.55,.4,.3,True); m.lathe('marble_aged',[(1.95,ho+3.95),(.16,ho+6.2)],8,pi/8,2*pi+pi/8,smooth=False)
     with m.push(T(0,ho+6.2,0)): m.lathe('gold',[(.12,0),(.1,.2),(.32,.45),(.4,.7),(.3,.98),(.06,1.1),(.05,1.4)],14); g=unary_union([sbox(-.05,1.3,.05,2.8),sbox(-.42,2.1,.42,2.2)]); m.extrude('gold',g,-.04,.04,back=True)
     # scarsella, the square chapel on the west side

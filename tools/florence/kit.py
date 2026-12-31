@@ -31,6 +31,17 @@ def wtower(m,H=23.3,W=8.2,D=6.4):
     Q=offs_(P,.0); ledge=offs_(P,.38)
     for i in range(4): corbel_table(m,PF,P[i],P[(i+1)%4],H-1.1,1.1,.38,.95); merlons(m,PF,ledge[i],ledge[(i+1)%4],H,w=1.2,gap=.95,h=1.5,t=.45,base=.9)
     m.poly('paving_brick',sbox(-W/2,-z1,W/2,-z0),H+.05,plane='xz') if False else m.quad('paving_brick',(-W/2,H+.05,z1),(W/2,H+.05,z1),(W/2,H+.05,z0),(-W/2,H+.05,z0))
+def wcorner(m):
+    """the great corner towers where the wall meets the river (Torre della Serpe, Santa Rosa, Zecca): far broader and higher than the others in the Chain view of 1471-82; closed on all sides, corbelled battlements"""
+    H,W,D=35.0,12.6,12.6; P=[(-W/2,D/2),(W/2,D/2),(W/2,-D/2),(-W/2,-D/2)]
+    for i in range(4):
+        a,b=P[i],P[(i+1)%4]
+        with m.push(wallframe(a,b,0)):
+            ops=[dict(g=rect(W/2+q,y,.4,1.5),depth=.9,back=GD) for y in(7,14,21.5) for q in(-2.6,2.6)]+[dict(g=round_arch(W/2+q,27.6,1.1,2.4,8),depth=.9) for q in(-2.6,2.6)]+([dict(g=round_arch(W/2,0,2.6,4.6,14),depth=1.0,back='wood_dark',leaves=True)] if i==2 else [])
+            wall(m,PF,sbox(0,-7,W,H),ops); blocks(m,PF,sbox(0,-3,W,H),[o['g'].buffer(.06) for o in ops],ch=(.32,.55),bl=(.5,1.4),proud=(.02,.08),seed=70+i); m.extrude(PF,Polygon([(0,-7),(W,-7),(W,1.2),(0,1.2)]),0,.45) ; m.sweep(PF,[(0,0),(.2,.06),(.2,.3),(0,.36)],[(0,25.6,0),(W,25.6,0)])
+    ledge=offs_(P,.7)
+    for i in range(4): corbel_table(m,PF,P[i],P[(i+1)%4],H-2.0,2.0,.7,1.4); merlons(m,PF,ledge[i],ledge[(i+1)%4],H,w=1.5,gap=1.15,h=1.9,t=.55,base=1.1)
+    m.quad('paving_brick',(-W/2,H+.05,D/2),(W/2,H+.05,D/2),(W/2,H+.05,-D/2),(-W/2,H+.05,-D/2))
 def offs_(P,o): c=np.mean(P,0); return [(p[0]+o*np.sign(p[0]-c[0]),p[1]+o*np.sign(p[1]-c[1])) for p in P]
 def wgate(m,H=34.0,W=13.0,D=9.5):
     """city gate at its first height (cut down only from the 1520s; San Niccolo kept its own). Great arch, painted lunette, timber leaves, lily shields; floors open to the town in stacked arches"""
@@ -164,16 +175,16 @@ def tiratoio(m):
         if m.near: [m.tube('wood_dark',[(x,y,-W/2),(x,y,W/2)],.11,5) for y in(4.7,8.2,11.8,15.2)]; [m.tube('wood_dark',[(x,y,s*W/2),(x+1.5,y+1.6,s*W/2)],.07,4) for y in(6.4,10.0) for s in(-1,1) if x<L/2-1]
     for y in(4.6,8.1,11.7): m.box('wood_dark',-L/2-.4,y,-W/2-.4,L/2+.4,y+.12,W/2+.4)
     for y in(5.6,9.1,12.7,15.3): [m.tube('wood_dark',[(-L/2,y,s*W/2),(L/2,y,s*W/2)],.06,5) for s in(-1,1)]
-    rng=np.random.default_rng(8); D=[(1.0,.2,.13),(.95,.27,.2),(.16,.24,.55),(.2,.33,.68),(1.1,.85,.2),(1.15,1.08,.92),(1.1,1.05,.95),(.35,.5,.2),(.5,.16,.3)]
+    rng=np.random.default_rng(8); D=[(1.0,.95,.84),(.92,.85,.7),(.8,.72,.57),(.62,.55,.44),(.5,.37,.3),(.4,.44,.48)]
     for s in(-1,1):
         for y in(8.1,11.7,15.3):
-            x=-L/2+.6; dye=6; run=0      # one dye lot hangs together; most of the cloth is still the white of the wool
-            while x<L/2-1.6:
-                if run<=0: run=rng.integers(4,10); dye=rng.choice([5,6,6,6,5,0,2,4,8]); gap=rng.random()<.22
+            x=-L/2+.6; dye=0; run=0      # one lot hangs together; nearly all of it is undyed wool, the rest in dull madder, brown and grey
+            while x<L/2-1.4:
+                if run<=0: run=rng.integers(5,12); dye=rng.choice(6,p=[.42,.27,.17,.06,.04,.04]); gap=rng.random()<.42
                 run-=1
-                if not gap: 
-                    w=rng.uniform(1.1,1.5); h=rng.uniform(2.6,3.2); G=np.array([[(x+w*u,y-.2-h*v,s*(W/2+.12)+.08*np.sin(u*6+v*2+x)*v) for u in np.linspace(0,1,6 if m.near else 2)] for v in np.linspace(0,1,5 if m.near else 2)]); m.grid(CL,G,tint=np.array(D[dye])*rng.uniform(.56,.66),flip=s>0)
-                x+=1.62 if run else 2.4
+                if not gap:
+                    w=rng.uniform(.8,1.15); h=rng.uniform(1.7,2.5); G=np.array([[(x+w*u,y-.3-h*v,s*(W/2-.35)+.07*np.sin(u*6+v*2+x)*v) for u in np.linspace(0,1,6 if m.near else 2)] for v in np.linspace(0,1,5 if m.near else 2)]); m.grid(CL,G,tint=np.array(D[dye])*rng.uniform(.54,.64),flip=s>0)
+                x+=1.28 if run else 2.6
     gable(m,-L/2,L/2,-W/2,W/2,H,2.8,1.4,ends=None)
 def washline(m):
     m.tube('rope',[(x,-.35*np.sin(pi*(x+3)/6),0) for x in np.linspace(-3,3,9)],.012,4); rng=np.random.default_rng(4); x=-2.6
@@ -257,7 +268,7 @@ def dovizia(m):
     for k in range(4 if m.near else 2): r=2.0-.38*k; m.box(ST,-r,k*.24-.5*(k==0),-r,r,(k+1)*.24,r,skip='b')
     column(m,'stone_travertine',0,0,.96,9.4,.44,seg=24 if m.near else 8,cap='ionic'); m.box(ST,-.55,9.4,-.55,.55,9.75,.55); 
     with m.push(T(0,9.75,0)): 
-        statue(m,0,0,0,2.5,'stone_serena',7); m.lathe('stone_serena',[(0,2.42),(.2,2.45),(.36,2.68),(.33,2.7),(.24,2.86),(0,2.92)],12); m.tube('stone_serena',[(.36,1.2,.2),(.5,1.7,.15),(.44,2.1,.1)],[.05,.12,.2],8)
+        carved_figure(m,'dovizia',0,.14,0,2.4,'trim_serena') or statue(m,0,0,0,2.5,'stone_serena',7); None if m.near and os.path.exists(STATUES+'dovizia.npz') else m.lathe('stone_serena',[(0,2.42),(.2,2.45),(.36,2.68),(.33,2.7),(.24,2.86),(0,2.92)],12); m.tube('stone_serena',[(.36,1.2,.2),(.5,1.7,.15),(.44,2.1,.1)],[.05,.12,.2],8)
     m.lathe('iron',[(.46,2.5),(.49,2.55),(.46,2.6)],16); m.tube('iron',[(.45,8.7,0),(1.1,8.8,0)],.03,5); m.push(T(1.0,8.2,0)); m.lathe('bronze_verdigris',[(.22,0),(.18,.1),(.13,.35),(0,.45)],10); m.pop()
 def well(m):
     m.lathe(ST,[(1.05,-.2),(1.05,.9),(1.12,.92),(1.12,1.05),(.78,1.05),(.78,.2),(0,.2)],16,smooth=False); [m.box('iron',s*.95-.05,1.0,-.05,s*.95+.05,3.0,.05) for s in(-1,1)]; m.box('iron',-1.0,2.95,-.05,1.0,3.05,.05); m.tube('rope',[(0,2.95,0),(0,1.2,0)],.018,4); m.lathe('wood_dark',[(.0,.95),(.14,.95),(.17,1.25)],8)
@@ -272,18 +283,19 @@ def bird(m,w=.62,L=.32,c=(.5,.55,.62)):
     """body and two flat wings; the runtime beats the wings with the vertex x distance"""
     m.tube('wood_dark',[(0,0,-L*.6),(0,0,-L*.1),(0,.01,L*.3),(0,.015,L*.5)],[L*.05,L*.17,L*.14,L*.03],6,tint=np.array(c)*4)
     for s in(-1,1): m.add('wood_dark',[(0,.01,-.05),(0,.01,.06),(s*w*.25,.02,.1),(s*w*.5,.01,-.03),(s*w*.25,.02,-.03)],[[0,1,2],[0,2,4],[4,2,3]] if s<0 else [[2,1,0],[4,2,0],[3,2,4]],tint=np.array(c)*4); m.add('wood_dark',[(0,.009,-.05),(0,.009,.06),(s*w*.25,.019,.1),(s*w*.5,.009,-.03),(s*w*.25,.019,-.03)],[[0,1,2],[0,2,4],[4,2,3]] if s>0 else [[2,1,0],[4,2,0],[3,2,4]],tint=np.array(c)*3)
-KIT=dict(curtain=(curtain,1),wtower=(wtower,1),wgate=(wgate,1),stall=(lambda m:stall(m,1),0),stall_big=(lambda m:stall(m,2,True),0),barrels=(barrels,0),wood=(wood,0),cart=(cart,0),mule=(mule,0),tenter=(tenter,0),hang=(hang,0),tiratoio=(tiratoio,1),washline=(washline,0),boat=(boat,0),boat_sand=(lambda m:boat(m,True),0),scaffold=(scaffold,0),crane=(crane,0),shrine=(shrine,0),dovizia=(dovizia,0),well=(well,0),beccherie=(beccherie,0),
+KIT=dict(curtain=(curtain,1),wtower=(wtower,1),wgate=(wgate,1),wcorner=(wcorner,1),stall=(lambda m:stall(m,1),0),stall_big=(lambda m:stall(m,2,True),0),barrels=(barrels,0),wood=(wood,0),cart=(cart,0),mule=(mule,0),tenter=(tenter,0),hang=(hang,0),tiratoio=(tiratoio,1),washline=(washline,0),boat=(boat,0),boat_sand=(lambda m:boat(m,True),0),scaffold=(scaffold,0),crane=(crane,0),shrine=(shrine,0),dovizia=(dovizia,0),well=(well,0),beccherie=(beccherie,0),
     dryline=(dryline,0),rack=(rack,0),vat=(vat,0),boat_up=(boat_up,0),reed=(reed,0),steps=(steps,1),raft=(raft,0),
     pigeon=(bird,0),swift=(lambda m:bird(m,.42,.17,(.12,.11,.11)),0),**{k:((lambda m,v=v:person(m,*v)),0) for k,v in PEOPLE.items()})
+import linens; KIT.update(linens.KIT)
 if __name__=='__main__':
     D0=OUT+'/kit'; os.makedirs(D0,exist_ok=True); IX=D0+'/kit.json'; J=json.load(open(IX)) if os.path.exists(IX) else {}; todo=sys.argv[1:] or list(KIT); tot=0
     for k in todo:
         f,stone=KIT[k]; J[k]={}
         for l,lod in(('near',0),('far',1)):
-            m=Mesh(lod); f(m); D=merged(m); 
+            m=Mesh(lod); m.plain=True; f(m); D=merged(m); 
             if stone and lod==0:
                 for q in D: D[q]=subdivide(D[q],3.0)
-            bake(D,24,ground=0.0 if k not in('hang','washline','pigeon','swift') else -50.); 
+            bake(D,24,ground=0.0 if not k.startswith(('hang','washline','pigeon','swift')) else -50.); 
             if stone: weather(D,1.0)
             fn=f'{D0}/{k}{"" if lod==0 else "_far"}.glb'; n=write_glb(fn,[(k,D)],{}); b=os.path.getsize(fn); tot+=b; J[k][l]=dict(tris=n,bytes=b); print(k,l,n,b)
     json.dump(J,open(IX,'w')); print('MB',tot/1e6)

@@ -60,6 +60,8 @@ def offs(pts,o):
         a=np.array(pts[i]); d1=a-np.array(pts[i-1]); d2=np.array(pts[(i+1)%n])-a; f=lambda d:np.array([-d[1],d[0]])/np.hypot(*d); n1,n2=f(d1),f(d2); R.append(a+(n1+n2)/(1+n1@n2)*o)
     return R
 def palazzo(m):
+    m.pane='rondel'; palazzo_(m); m.pane=None
+def palazzo_(m):
     pts=[NW,SW,SE,NE]      # walked with the outside on the right hand of wallframe: west front from its left (north) end
     L=[np.hypot(*(pts[(i+1)%4]-pts[i])) for i in range(4)]
     with m.push(wallframe(NW,SW,0)): palace_side(m,L[0],10,door=L[0]*.52,winx=[L[0]*(k+.5)/8 for k in range(8)],low=[L[0]*(k+.5)/8 for k in range(8) if k!=4 and k!=3])
@@ -77,6 +79,8 @@ def palazzo(m):
     m.poly('paving_brick',Polygon(K),.02,plane='xz')
     tower(m)
 def tower(m):
+    gl,m.glass=m.glass,False; tower_(m); m.glass=gl
+def tower_(m):
     """Arnolfo's tower on the front wall, off centre to the south; carried on the gallery"""
     d=(SW-NW)/np.hypot(*(SW-NW)); c0=NW+d*28.7; ang=np.arctan2(-d[1],d[0])     # local x along the front (north to south), z outwards (west)
     F=wallframe(NW,SW,0).copy(); F[:3,3]=(c0[0],0,c0[1])
@@ -145,6 +149,7 @@ def ringhiera(m):
         with m.push(T(-4.6,.98,D-1.2)): m.box(WM,-.55,0,-.9,.55,1.7,.9); m.box(WM,-.65,1.7,-1.0,.65,1.85,1.0); lion(m,0,1.85,0)
 def david(m,x,y,z):
     """5.17 m with its base: contrapposto figure, right arm hanging, left hand at the shoulder with the sling"""
+    if carved_figure(m,'david',x,y+.24,z,4.7,'marble_white'): return
     n=16 if m.cine else 11; mt=WM; t=(1.08,1.06,1.0); s=5.0/1.80
     with m.push(T(x,y,z),S(s)):
         import sculpt; m.lathe(mt,[(.26,0),(.25,.05),(.2,.09)],10,tint=t)
@@ -165,6 +170,16 @@ def david(m,x,y,z):
         with m.push(T(.03,1.66,.03),RY(.9)): m.lathe(mt,[(0,-.12),(.05,-.1),(.075,-.03),(.088,.04),(.075,.1),(.04,.135),(0,.145)],n,scale=(.88,1.08),tint=t); m.box(mt,-.012,-.03,.08,.012,.03,.11,tint=t); m.lathe(mt,[(.085,.0),(.105,.04),(.1,.1),(.06,.15),(0,.16)],n,pi*.45,pi*1.55,tint=np.array(t)*.92)
 def lion(m,x,y,z,mt=None):
     mt=mt or 'marble_aged'
+    if m.near:      # weathered seated lion of the fourteenth century, features worn soft; form estimated
+        import sculpt as sc
+        def f(P):
+            c,b,s=sc.cone,sc.ball,sc.smin; Q=P*[1,1,1]; d,_=c(Q,(0,.34,-.52),(0,1.02,.16),.33,.29); q,_=c(Q,(0,1.02,.16),(0,1.42,.30),.31,.27); d=s(d,q,.12); X=np.abs(Q[:,0]); A=np.c_[X,Q[:,1:]]
+            q,_=c(A,(.21,1.0,.36),(.20,.45,.50),.135,.095); d=s(d,q,.07); q,_=c(A,(.20,.45,.50),(.21,.07,.50),.092,.085); d=s(d,q,.05); d=s(d,b(A,(.215,.075,.60),(.115,.08,.17)),.04); q,_=c(A,(.27,.42,-.42),(.35,.40,.02),.23,.15); d=s(d,q,.08); q,_=c(A,(.35,.36,.0),(.33,.08,-.22),.12,.08); d=s(d,q,.05); d=s(d,b(A,(.35,.07,.08),(.10,.075,.24)),.04)
+            h=b(Q,(0,1.62,.48),(.215,.215,.24)); q,_=c(Q,(0,1.55,.62),(0,1.52,.79),.125,.095); h=s(h,q,.06); h=s(h,b(Q,(0,1.60,.84),(.055,.04,.03)),.02); h=s(h,b(A,(.10,1.70,.655),(.06,.032,.05)),.03); h=np.maximum(h,-b(A,(.092,1.655,.70),(.038,.024,.032))); q,_=c(A,(0,1.485,.86),(.09,1.47,.76),.016,.016); h=np.maximum(h,-q); h=s(h,b(A,(.185,1.80,.42),(.055,.07,.04)),.03)
+            mane=b(Q,(0,1.42,.30),(.37,.47,.35)); a=np.arctan2(Q[:,0],Q[:,1]-1.45); mane=mane+.035*np.sin(a*9+6*np.sin(Q[:,1]*7))*np.sin(Q[:,1]*17+a*3)+.012*np.sin(Q[:,1]*41+a*7); mane=np.maximum(mane,Q[:,2]-.60+.5*np.maximum(0,.30-np.hypot(Q[:,0],Q[:,1]-1.62))-.10*(Q[:,1]<1.35)); d=s(d,mane,.05); d=s(d,h,.04)
+            q,_=c(Q,(.05,.16,-.80),(.42,.10,-.40),.05,.045); d=s(d,q,.04); q,_=c(Q,(.42,.10,-.40),(.46,.14,-.05),.045,.07); d=s(d,q,.03); d=d+.006*np.sin(23*Q[:,0]+3)*np.sin(19*Q[:,1])*np.sin(21*Q[:,2]); return np.minimum(d,sc.bx(Q,(0,.0,-.05),(.55,.06,.88),.02))
+        with m.push(T(x,y+.05,z)): sc.nets(m,mt+'__fig',f,(-.62,-.08,-1.0),(.62,2.0,1.0),.024 if m.cine else .07,.92)
+        return
     with m.push(T(x,y,z)):
         m.tube(mt,[(0,.25,-.75),(0,.5,-.5),(0,.85,.0),(0,1.15,.35)],[.28,.36,.34,.3],10); m.lathe(mt,[(0,0),(.3,.02),(.34,.3),(.2,.5),(0,.6)],8) 
         with m.push(T(0,1.45,.5)): m.lathe(mt,[(0,-.4),(.3,-.25),(.4,.02),(.34,.26),(.15,.38),(0,.4)],12); m.tube(mt,[(0,-.08,.25),(0,-.1,.5)],[.18,.13],8)

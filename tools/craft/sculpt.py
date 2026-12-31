@@ -123,11 +123,11 @@ W_CH = np.array([.112, .164, .192, .203, .203, .194, .177, .154, .122]); T_CH = 
 @njit(cache=True)
 def p_chest(x, y, z):
     z0, z1 = -.236, .104; r = .040; zc = min(max(z, z0 + r), z1 - r); t = (zc - z0) / (z1 - z0); cy = -.024 + .010 * (1-t); w = tab(W_CH, t); h = tab(T_CH, t) if y > cy else tab(B_CH, t); k = 2.45
-    f = (abs(x/w)**k + abs((y-cy)/h)**k) ** (1/k); q = (f - 1) * min(w, h); d = np.sqrt(max(q + r, 0)**2 + (z - zc)**2) - r if abs(z-zc) > 1e-6 else q
+    f = (abs(x/w)**k + abs((y-cy)/h)**k) ** (1/k); q = (f - 1) * min(w, tab(B_CH, t) + (tab(T_CH, t) - tab(B_CH, t)) * ss(-.045, .045, y - cy)); d = np.sqrt(max(q + r, 0)**2 + (z - zc)**2) - r if abs(z-zc) > 1e-6 else q          # upper and lower half blend, or a step runs across the front
     d += carve(x, y, z, 1.35, 21.3); d += .0045 * np.exp(-(x/.022)**2) * ss(.10, .30, y - cy + .06) * ss(-.22, -.12, z)                    # hollow of the spine
     d = smin(d, ell(abs(x) - .092, y + .066, z + .115, .080, .070, .095) + .004, .035)                                                      # carved breast
     ys = cy + h * .50 + .010 * np.sin(z * 14)                                                                                                # the back is a separate lid: open joint all round
-    if y > cy: d = smax(d, -max(abs(y - ys) - .0024, -d - .010), .0012)
+    if y > cy: d = smax(d, -max(abs(y - ys) - .0032 - .0006*nz(x*40, z*40, 9.0) + .0075*(1 - ss(z0 + .030, z0 + .075, z)), -d - .0085), .0022)
     ax = abs(x); so = np.sqrt((ax - SH[0])**2 + (y - SH[1])**2 + (z - SH[2])**2); d = smax(d, -(so - .0560), .007); d = smax(d, -(cone(ax, y, z, SH[0], SH[1], SH[2], EL[0], EL[1] - .02, EL[2] + .03, .0575, .0700)), .007)                            # shoulder socket
     nk = np.sqrt(x*x + (y - NK[1])**2 + (z - NK[2])**2); d = smax(d, -(nk - .0700), .004)
     wa = np.sqrt((x/1.18)**2 + (y + .030)**2 + (z - .118)**2); d = smax(d, -(wa - .0800), .004)
@@ -218,18 +218,18 @@ def p_foot(x, y, z):
     return d, s
 
 # ------------------------------------------------------------------ meshing: dual grid, vertices drawn onto the surface
-def used(fn):
+def used(fn, amount=1.0):
     @njit(cache=False)
     def f(x, y, z):
         w, s = fn(x, y, z)
         if w > .02 or w < -.02: return w, s
-        n = nz(x*62 + 7.3, y*62, z*47); k = .0006 * ss(.62, .92, n); n = nz(x*150, y*150 + 3.1, z*95); k += .0003 * ss(.62, .90, n); w += k
+        n = nz(x*62 + 7.3, y*62, z*47); k = .0006 * ss(.62, .92, n); n = nz(x*150, y*150 + 3.1, z*95); k += .0003 * ss(.62, .90, n); w += k * amount
         if s < .025:
             w -= .0011 * np.exp(-((s - .0065) / .0040)**2); c = smax(w, .0006 - s, .0012); w = min(c, w + .0030)
         return w, s
     return f
-def mesher(fn):
-    fn = used(fn)
+def mesher(fn, amount=1.0):
+    fn = used(fn, amount)
     @njit(parallel=True, cache=False)
     def field(o, n, h, F, R, which):
         nx, ny, n_z = n; V = np.empty((nx, ny, n_z), np.float32)
@@ -325,9 +325,10 @@ def merge(lv, new):          # keep the other parts of the file as they are, byt
     assert at == len(raw); new[0][:0] = H; new[1][:0] = B
 def main():
     os.makedirs(OUT, exist_ok=True); out = {l: ([], []) for l in LEVELS}; cineH = 'cine' in LEVELS; tot = {l: 0 for l in LEVELS}
+    handAt = mesher(p_hand)[2]
     for name, fn, F, org, box, share, hf, G, sides in PARTS:
         if ONLY and name not in ONLY: continue
-        field, project, value = mesher(fn); h = hf if cineH else hf * 1.5; b = np.array(box, float); lo, hi = b[::2], b[1::2]; n = tuple(int(x) for x in np.ceil((hi-lo)/h) + 1); meshes = []
+        field, project, value = mesher(fn, .35 if name == 'head' else .6 if name == 'chest' else 1.0); h = hf if cineH else hf * 1.5; b = np.array(box, float); lo, hi = b[::2], b[1::2]; n = tuple(int(x) for x in np.ceil((hi-lo)/h) + 1); meshes = []
         for which, layer in ((0, WOOD), (1, WRITE_LEATHER)):
             V = field(lo, n, h, I3, np.zeros(3), which)
             if not (V < 0).any(): continue
@@ -354,11 +355,12 @@ def main():
                 if which == 0:
                     dirt = 1 - .38 * (1 - sm(.0, .017, dO + .004*fine)) if dO.min() < .5 else np.ones(len(P)); tone = (1 + .07*big + .045*fine) * dirt * (1 - .20*sm(.55, 1.1, 1 - ao + .25*fine)); hand = fbm(P, 22, share*700); tone = tone * (1 + .30*sm(.20, .70, -cur + .20*fine)) * (1 - .30*sm(.18, .55, hand)) * (1 - .35*sm(.25, .8, cur)); c = np.stack([tone, tone*(1 - .010*big), tone*(1 - .030*big)], 1)
                     if name == 'head': c *= np.where((-(P[:,2]-HC[2])*np.cos(.1) - (P[:,1]-HC[1])*np.sin(.1)) < -.0062, .55, 1.0)[:, None]
+                    if name == 'foreArm': dh = np.minimum(handAt(P @ F + org, 0), handAt(P @ F + org, 1)); c *= (1 - .58*sm(.0065, .0005, dh + .0015*fine) - .30*sm(.055, .004, dh + .012*fine + .010*big))[:, None] * np.array([1, .985, .95]) ** sm(.05, .0, dh)[:, None]          # dirt and a dark line where the cuff sits
                     if name == 'foot': c *= (1 - .35*sm(-.12, -.18, P[:,1]-AN[1] + .02*fine))[:, None]
                 else:
                     rub = sm(.10, .55, -cur + .25*fine); tone = (.86 + .20*big + .12*fine) + .80*rub*rub; c = np.stack([tone*1.0, tone*.985, tone*.96], 1)
                     if name == 'hand':                              # dark hide, greased black where it holds the bar, rubbed pale and brown on knuckles, folds and seams
-                        near = np.hypot(P[:,1]-BAR[1], P[:,2]-BAR[2]) - RB; tone = (.62 + .13*big + .09*fine) * (1 - .42*sm(.016, .001, near + .004*fine)); wear = sm(.12, .60, -cur + .30*fine + .10*big); tone = tone * (1 - .30*sm(.10, .55, cur)); c = tone[:, None] * np.array([1.06, .97, .88]) + (wear * .42)[:, None] * np.array([1.10, .92, .74])
+                        near = np.hypot(P[:,1]-BAR[1], P[:,2]-BAR[2]) - RB; tone = (.62 + .13*big + .09*fine) * (1 - .42*sm(.016, .001, near + .004*fine)); wear = sm(.12, .60, -cur + .30*fine + .10*big); tone = tone * (1 - .30*sm(.10, .55, cur)); c = tone[:, None] * np.array([1.04, .98, .92]) + (wear * (.80 + .25*fine) * sm(-.001, .012, near))[:, None] * np.array([1.12, .96, .80])
                 for s in ((1, -1) if sides else (1,)):
                     Q = P @ F if F is not I3 else P.copy(); Q = Q + org; Mn = Nn @ F if F is not I3 else Nn.copy(); fr = G.copy(); o = org if name in ('upperArm', 'foreArm', 'thigh', 'shin') else (HC if name == 'head' else AN if name == 'foot' else WR if name == 'hand' else np.zeros(3)); o = o.copy(); t = T
                     cs = c

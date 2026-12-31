@@ -13,7 +13,7 @@ from geo_io import load, polys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')); WORK = '/home/user/data/geo/work'
 
 # name, x0, z0, nx, nz, cell (m). Finer first. Samples sit on the corners: x = x0 + i*cell.
-LEVELS = {'florence': [('river', -1700, -760, 1025, 1025, 2.5), ('core', -2560, -1760, 1025, 1025, 5.0), ('ceceri', 2600, -4400, 513, 513, 5.0), ('mid', -10240, -10240, 1025, 1025, 20.0), ('far', -30720, -30720, 1025, 1025, 60.0)]}
+LEVELS = {'florence': [('shore', -1536, -256, 2049, 1025, 1.25), ('river', -1700, -760, 1025, 1025, 2.5), ('core', -2560, -1760, 1025, 1025, 5.0), ('ceceri', 2600, -4400, 513, 513, 5.0), ('mid', -10240, -10240, 1025, 1025, 20.0), ('far', -30720, -30720, 1025, 1025, 60.0)]}
 
 # Water level at low spring flow along the Arno: (x of the centreline, level m). Pools between weirs are nearly flat. Sources: docs/GEO.md.
 WEIR_SN = [(985, 790), (972, 808), (828, 879), (805, 905)]              # San Niccolo, standing today on the medieval line
@@ -21,10 +21,17 @@ WEIR_SR = [(-958, 92), (-912, 229), (-880, 300), (-874, 318)]            # Santa
 POOL_UP, POOL_MID, POOL_LOW = 45.0, 41.8, 38.0
 
 
+from scipy.ndimage import spline_filter
+
+
 def noise(x, z, scale, seed):
     """smooth value noise, -1..1"""
-    r = np.random.default_rng(seed); g = r.uniform(-1, 1, (256, 256)); u, v = np.asarray(x) / scale + 128, np.asarray(z) / scale + 128
-    return map_coordinates(g, [np.atleast_1d(v) % 256, np.atleast_1d(u) % 256], order=3, mode='grid-wrap').reshape(np.shape(u))
+    if seed not in _N: _N[seed] = spline_filter(np.random.default_rng(seed).uniform(-1, 1, (256, 256)), 3, mode='grid-wrap')
+    u, v = np.asarray(x) / scale + 128, np.asarray(z) / scale + 128
+    return map_coordinates(_N[seed], [np.atleast_1d(v) % 256, np.atleast_1d(u) % 256], order=3, mode='grid-wrap', prefilter=False).reshape(np.shape(u))
+
+
+_N = {}
 
 
 def sstep(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -133,7 +140,17 @@ def build(city):
             bank_top = np.maximum(h, lev + 2.4); w = 11 + 26 * (1 - inside_walls) * (.55 + .45 * noise(ch, sd * 0, 240, 9)) + inside_walls * 9 * np.clip(noise(ch, sd * 0, 130, 23) + .35, 0, 1)
             t = np.clip((sd + 6) / w, 0, 1); shore = bed + (lev + .25 - bed) * sstep(0, 1, np.clip((sd + 14) / 14, 0, 1))
             v = np.where(sd <= 0, np.minimum(shore, lev + .9), lev + .25 + (bank_top - lev - .25) * sstep(0, 1, np.clip(sd / w, 0, 1)))
-            v = np.where(sd <= -14, bed, v); on = np.exp(-((sd - w * .45) / (w * .5)) ** 2); v += on * (.34 * noise(xs[use], zs[use], 11, 24) - .55 * np.clip(noise(ch, sd * .12, 21, 25) - .35, 0, 1) * 1.5); tmp = H[near]; tmp[use] = v; H[near] = tmp
+            # stretches of wall and of houses in the water: the land behind stands at street height, the foot drops straight to the bed. Fine relief of the open shore: scarps, bars, hollows that hold water, wheel and foot paths
+            if s < 4:
+                from shore import Shore
+                S_ = Shore(R.poly, R.line); kd, dk = S_.at(xs[use], zs[use]); xx, zz = xs[use], zs[use]; hard = (kd >= 2) & (dk < 60) & (inside_walls > .5); raw = np.where(ins, -d, d)[use]
+                v = np.where(hard, np.where(raw > .9, lev + .25 + (np.maximum(bank_top, lev + 3.4) - lev - .25) * np.clip(.86 + .14 * sstep(0, 12, raw), 0, 1), np.where(raw < -.9, np.minimum(bed, lev - 1.1), lev - 1.1 + (raw + .9) / 1.8 * 3.6)), v)
+                low = (kd == 1) & (dk < 60) & (inside_walls > .5); v = np.where(low & (raw > .9), np.maximum(v, lev + 1.5 + .4 * noise(xx, zz, 14, 41)), v); v = np.where(low & (raw < -.9), np.minimum(v, lev - .7), v)
+                op = (1 - hard * 1.) * (1 - low * .6) * inside_walls; near_ = np.exp(-((raw - 5) / 13.) ** 2) * op
+                scarp = np.clip(noise(ch, raw * 0 + 7, 34, 42) + .25, 0, 1) * .75; line_ = 4.5 + 3.5 * noise(ch, raw * 0 + 3, 23, 43); v += op * scarp * (sstep(line_ - .7, line_ + .7, raw) - .55) * np.exp(-((raw - line_) / 6.) ** 2)          # a worn edge where high water bit into the bank
+                v += near_ * (.16 * noise(xx, zz, 5.2, 44) + .07 * noise(xx, zz, 2.3, 45)); v -= near_ * .42 * np.clip(noise(xx, zz, 8.5, 46) - .42, 0, 1) * 2                                      # hummocks and hollows
+                bar = np.clip(noise(ch * .8, raw * 1.6, 38, 47) + .45 * noise(xx, zz, 15, 48) - .12, 0, 1); k_ = op * np.exp(-((raw + 5.5) / 5.) ** 2) * bar; v = np.maximum(v, np.where(k_ > .05, lev - .9 + 2.6 * np.minimum(k_, .47), -99))                          # shoals just off the shore
+            v = np.where(sd <= -14, bed, v); on = np.exp(-((sd - w * .45) / (w * .5)) ** 2); v += (on * (1 - hard) if s < 4 else on) * (.34 * noise(xs[use], zs[use], 11, 24) - .55 * np.clip(noise(ch, sd * .12, 21, 25) - .35, 0, 1) * 1.5); tmp = H[near]; tmp[use] = v; H[near] = tmp
         else:
             near = (np.abs(X) < 11500) & (np.abs(Z) < 4800); pp = shapely.points(X[near], Z[near]); d = shapely.distance(R.line, pp); lev, _ = R.level(X[near], Z[near]); tmp = H[near]; k = d < 90; tmp[k] = np.minimum(tmp[k], lev[k] - 1); H[near] = tmp
         # 5. Monte Ceceri: open grey sandstone quarries, benches cut into the south and west brow
@@ -156,7 +173,7 @@ def build(city):
             if ok.any(): res[ok] = map_coordinates(h, [(zs[ok] - gz[0]) / s, (xs[ok] - gx[0]) / s], order=1)
         return res
     for n in order[:-1]:
-        gx, gz, h, s = out[n]; X, Z = np.meshgrid(gx, gz); e = np.minimum(np.minimum(X - gx[0], gx[-1] - X), np.minimum(Z - gz[0], gz[-1] - Z)); band = 160 if s < 10 else 800
+        gx, gz, h, s = out[n]; X, Z = np.meshgrid(gx, gz); e = np.minimum(np.minimum(X - gx[0], gx[-1] - X), np.minimum(Z - gz[0], gz[-1] - Z)); band = 60 if s < 2 else 160 if s < 10 else 800
         m = e < band; t = sstep(0, 1, e[m] / band); h[m] = h[m] * t + look(X[m], Z[m], order[:order.index(n) + 1]) * (1 - t)
     np.savez_compressed(f'{WORK}/{city}_terrain.npz', **{f'{n}_{k}': v for n in out for k, v in zip(('x', 'z', 'h', 's'), out[n])}); return out, R, ctl
 
@@ -169,7 +186,7 @@ def write(city, out):
     """int16 centimetre-ish steps, second-order delta along rows, gzip. header in terrain.json"""
     d = f'{ROOT}/data/{city}/terrain'; os.makedirs(d, exist_ok=True); meta = []
     for n, (gx, gz, h, s) in out.items():
-        q = {2.5: .05, 5.0: .05, 20.0: .1, 60.0: .25}[s]; a = np.round(h / q).astype(np.int32); p = a.copy(); p[:, 1:] -= a[:, :-1]; p[1:, 1:] -= a[:-1, 1:] - a[:-1, :-1]; p[1:, 0] -= a[:-1, 0]      # plane predictor
+        q = {1.25: .02, 2.5: .05, 5.0: .05, 20.0: .1, 60.0: .25}[s]; a = np.round(h / q).astype(np.int32); p = a.copy(); p[:, 1:] -= a[:, :-1]; p[1:, 1:] -= a[:-1, 1:] - a[:-1, :-1]; p[1:, 0] -= a[:-1, 0]      # plane predictor
         b = p.astype('<i2'); by = b.view(np.uint8).reshape(-1, 2); raw = by[:, 0].tobytes() + by[:, 1].tobytes(); z = gzip.compress(raw, 9, mtime=0); open(f'{d}/{n}.bin', 'wb').write(z)
         assert np.abs(p).max() < 32767; meta.append(dict(name=n, x0=float(gx[0]), z0=float(gz[0]), nx=len(gx), nz=len(gz), cell=s, step=q, bytes=len(z))); print(n, len(z) // 1024, 'KB')
     json.dump(dict(levels=meta), open(f'{d}/terrain.json', 'w'))

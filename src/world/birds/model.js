@@ -111,19 +111,24 @@ const FPARS = /* glsl */`
 varying vec4 vT; varying vec4 vC; varying vec4 vB; uniform sampler2D uFea; uniform sampler2D uFeaN; uniform vec4 uGlow[3];
 vec3 birdSlope(vec3 P, vec3 N, vec2 uv, vec2 s){ vec3 a = dFdx(P), b = dFdy(P); vec2 c = dFdx(uv), d = dFdy(uv); vec3 p = cross(b, N), q = cross(N, a), T = p * c.x + q * d.x, B = p * c.y + q * d.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-24)); return normalize(N + (T * s.x + B * s.y) * k); }`;
 const SURFACE = /* glsl */`
-  vec3 birdS = vec3(0.0); float birdSR = 0.5, birdC = 0.0, birdCR = 0.1; bool birdUp = gl_FrontFacing; vec2 bt = birdUp ? vT.xy : vT.zw; float seed = vB.z;
-  if (vB.x > 0.5) { s.albedo = vC.rgb; s.rough = mix(0.75, 0.10, vC.a); s.spec = 0.04; birdC = vC.a > 0.9 ? 1.0 : 0.0; birdCR = 0.06; s.trans = vec3(0.0); }
+  bool birdUp = gl_FrontFacing; vec2 bt = birdUp ? vT.xy : vT.zw; float seed = vB.z;
+  if (vB.x > 0.5) { s.albedo = vC.rgb; s.rough = mix(0.75, 0.10, vC.a); s.spec = 0.04; s.coat = vC.a > 0.9 ? 1.0 : 0.0; s.coatRough = 0.06; s.trans = vec3(0.0); }
   else {
     vec3 c = texture2D(uFea, bt).rgb; vec3 t = texture2D(uFeaN, bt).xyz; float near = 1.0 / (1.0 + dot(s.P - cameraPosition, s.P - cameraPosition) * 0.6); vec2 k = (vec2(0.5) - t.xy) * (0.25 + 0.95 * near); s.N = birdSlope(s.P, s.N, bt, k); s.albedo = c * vC.rgb * (0.92 + 0.16 * fract(seed * 7.31)) * mix(vec3(1.0), vec3(1.02, 1.0, 0.97), fract(seed * 3.77));
-    s.rough = 0.88; s.spec = 0.018; birdS = (vec3(nibLum(s.albedo)) * 0.16 + 0.0012) * uMat.x; birdSR = 0.75; s.trans = vec3(0.0);
+    if (uMat.z > 0.5) {      // town doves are not all alike. seed < 0.58 blue grey with two bars, then dark checkered, from 0.86 reddish brown
+      float L = nibLum(s.albedo); s.albedo *= 0.86 + 0.28 * fract(seed * 13.7);
+      if (seed >= 0.86) s.albedo = (L * 0.62 + 0.006) * vec3(1.28, 0.95, 0.80);
+      else if (seed >= 0.58) { float dark = L > 0.16 ? 0.85 : 0.52; if (bt.y > 0.25 && bt.y < 0.375 && bt.x < 0.5) { vec2 q = vec2(bt.x * 27.0, (bt.y - 0.25) * 36.0); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 r = fract(q) - vec2(0.5, 0.6); float n = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 437.5); dark = mix(0.42, 1.15, smoothstep(0.30, 0.16, abs(r.x) * (0.7 + 0.5 * n) + abs(r.y) * 0.8) * step(0.18, n)); } s.albedo *= dark; }
+    }
+    s.rough = 0.88; s.spec = 0.018; s.sheen = (vec3(nibLum(s.albedo)) * 0.16 + 0.0012) * uMat.x; s.sheenRough = 0.75; s.trans = vec3(0.0);
     if (vB.y > 0.5) { s.trans = (s.albedo * 0.60 + vec3(0.010, 0.008, 0.006)) * t.z * uMat.y; s.rough = mix(0.70, 0.80, t.z); } else s.ao *= t.z;
-    if (vB.w >= 0.0 && uGlow[0].w > 0.0) { float a = smoothstep(uGlow[0].x, uGlow[0].x + uGlow[0].z, vB.w) * (1.0 - smoothstep(uGlow[0].y - uGlow[0].z, uGlow[0].y, vB.w)) * uGlow[0].w, f = dot(s.N, normalize(s.V + uKeyDir)) * 0.6 + dot(s.N, s.V) * 0.5, w = smoothstep(0.45, 0.85, f + 0.10 * sin(vB.w * 60.0)); birdS += mix(uGlow[1].rgb, uGlow[2].rgb, w) * a; birdSR = mix(birdSR, 0.55, a); s.albedo *= mix(vec3(1.0), mix(uGlow[1].rgb, uGlow[2].rgb, w) * 3.0 + 0.35, a * 0.6); }
+    if (vB.w >= 0.0 && uGlow[0].w > 0.0) { float a = smoothstep(uGlow[0].x, uGlow[0].x + uGlow[0].z, vB.w) * (1.0 - smoothstep(uGlow[0].y - uGlow[0].z, uGlow[0].y, vB.w)) * uGlow[0].w, f = dot(s.N, normalize(s.V + uKeyDir)) * 0.6 + dot(s.N, s.V) * 0.5, w = smoothstep(0.45, 0.85, f + 0.10 * sin(vB.w * 60.0)); s.sheen += mix(uGlow[1].rgb, uGlow[2].rgb, w) * a; s.sheenRough = mix(s.sheenRough, 0.55, a); s.albedo *= mix(vec3(1.0), mix(uGlow[1].rgb, uGlow[2].rgb, w) * 3.0 + 0.35, a * 0.6); }
   }`;
 
 export function birdMaterial(engine, S, pose, textures) {
   const m = .001, W = S.wing, r = (a) => new THREE.Vector4(...a.map((x) => x * RAD), 0, 0).set(a[0] * RAD, a[1] * RAD, a[2] * RAD, 0), V = (...a) => new THREE.Vector4(...a), g = S.glow;
   const U = { uBird: { value: pose }, uBone: { value: V(W.bone[0] * m, W.bone[1] * m, W.bone[2] * m, W.lead * m) }, uAng: { value: [r(W.spread), r(W.fold), r(W.dir), r(W.dirFold)] }, uRootP: { value: V(W.at[0] * m, W.at[1] * m, (W.at[2] - S.cg) * m, (Math.max(...S.body.map((b) => b[1])) - W.at[0]) * .7 * m) }, uTail: { value: V(S.tail.y * m, (S.tail.t - S.cg) * m, (S.tail.root ?? 3) * m, S.tail.arch ?? 2) }, uNeck: { value: V(S.head.y * m, (S.head.t - S.cg) * m, S.legs ? S.legs.pts[0][1] * m : 0, S.legs ? (S.legs.pts[0][2] - S.cg) * m : 0) }, uMore: { value: V(S.span * m * .5 - W.at[0] * m, S.bow ?? .25, S.legs ? 1 : 0, W.spreadp ?? 1.3) },
-    uFea: textures.c, uFeaN: textures.n, uMat: { value: V(S.sheen ?? .5, S.through ?? 1, 0, 0) }, uGlow: { value: g ? [V(...g.at), V(...g.a, 0), V(...g.b, 0)] : [V(0, 0, 1, 0), V(0, 0, 0, 0), V(0, 0, 0, 0)] } };
+    uFea: textures.c, uFeaN: textures.n, uMat: { value: V(S.sheen ?? .5, S.through ?? 1, S.morphs ? 1 : 0, 0) }, uGlow: { value: g ? [V(...g.at), V(...g.a, 0), V(...g.b, 0)] : [V(0, 0, 1, 0), V(0, 0, 0, 0), V(0, 0, 0, 0)] } };
   const mat = engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), { vertexPars: PARS, vertexNormal: 'vec3 birdP; birdBend(position, objectNormal, birdP);', vertex: 'transformed = birdP;', fragmentPars: FPARS + '\nuniform vec4 uMat;', surface: SURFACE, uniforms: U, machine: !!engine.addMover });
   mat.userData.bird = U; return mat;
 }

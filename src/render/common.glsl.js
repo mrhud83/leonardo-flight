@@ -4,7 +4,7 @@
 import { ShaderChunk } from 'three';
 
 export const E_SUN = 20.0;          // irradiance of the sun above the atmosphere, in scene units
-export const MAX_CASCADES = 4;
+export const MAX_CASCADES = 6;
 
 // ---------------------------------------------------------------- small helpers
 export const UTIL = /* glsl */`
@@ -91,13 +91,13 @@ precision highp sampler2DShadow;
 #ifndef NIB_TAPS
 #define NIB_TAPS 8
 #endif
-uniform sampler2DShadow uShadowMap;       // all cascades in one 2 x 2 atlas
+uniform sampler2DShadow uShadowMap;       // all cascades in one atlas, 2 x 2 or 3 x 2
 #ifdef NIB_PCSS
 uniform highp sampler2D uShadowDist;      // same layout, quarter size: metres from the light's near plane to the nearest caster
 #endif
-uniform mat4 uShadowM[4];                 // world -> tile (0..1, 0..1, metres from the near plane)
-uniform vec4 uShadowTile[4];              // atlas offset xy, scale xy
-uniform vec4 uShadowInfo[4];              // texel (m), 1 / world width, depth range (m), 1 = in use
+uniform mat4 uShadowM[6];                 // world -> tile (0..1, 0..1, metres from the near plane)
+uniform vec4 uShadowTile[6];              // atlas offset xy, scale xy
+uniform vec4 uShadowInfo[6];              // texel (m), 1 / world width, depth range (m), 1 = in use
 uniform vec4 uShadowMeta;                 // reversed depth (1/0), atlas texel, softness tan, strength
 uniform sampler2D uCloudShadow; uniform vec4 uCloudShadowP;   // centre xz, 1 / width, strength
 uniform vec3 uSH[9];                      // irradiance of sky and lit ground (cosine-convolved, L2)
@@ -105,6 +105,13 @@ uniform samplerCube uSkyEnv; uniform float uSkyEnvLod;
 uniform vec4 uFrameJit;                   // noise offset xy, frame, time
 uniform float uNight;                     // 0 day … 1 night
 uniform vec3 uBounceAlb;                  // mean albedo of the ground round about
+uniform float uPixelTan;                  // width of a pixel at 1 m
+#ifdef NIB_BAKE
+uniform highp sampler3D uBake; uniform vec4 uBakeO[2]; uniform vec4 uBakeD[2]; uniform vec4 uBakeS;      // baked light: light.js
+#endif
+#ifdef NIB_GI
+uniform highp sampler3D uGI; uniform vec4 uGIO[3];      // bounce grids: origin and cell size (bounce.js)
+#endif
 
 struct Surface {
   vec3 P;         // world position
@@ -120,14 +127,55 @@ struct Surface {
   vec3 emissive;
   float sunVis;   // the surface's own shading of the sun (tile rolls, stone relief), 0..1, direct light only
   float shadowSoft; // extra softening of the sun's shadow in metres (0)
+  vec3 scatter;     // light that spreads under the surface: how far it wraps round the form, per colour (0 = none; skin about 0.35, 0.12, 0.06). Use the helpers below
+  vec3 sheen; float sheenRough;   // soft rim of raised fibres: wool, velvet
+  float open;       // share of the sky this place sees as a rule of thumb (1); only used where no light has been baked
+  float coat; float coatRough;    // clear layer on top: water, varnish, glaze (0..1)
 };
 Surface nibSurface(vec3 P, vec3 N, vec3 cam){
-  Surface s; s.P = P; s.N = N; s.Ng = N; s.V = normalize(cam - P); s.albedo = vec3(0.5); s.rough = 0.8; s.metal = 0.0; s.spec = 0.04; s.ao = 1.0; s.trans = vec3(0.0); s.emissive = vec3(0.0); s.shadowSoft = 0.0; s.sunVis = 1.0; return s;
+  Surface s; s.P = P; s.N = N; s.Ng = N; s.V = normalize(cam - P); s.albedo = vec3(0.5); s.rough = 0.8; s.metal = 0.0; s.spec = 0.04; s.ao = 1.0; s.trans = vec3(0.0); s.emissive = vec3(0.0); s.shadowSoft = 0.0; s.sunVis = 1.0; s.open = 1.0; s.scatter = vec3(0.0); s.sheen = vec3(0.0); s.sheenRough = 0.5; s.coat = 0.0; s.coatRough = 0.1; return s;
 }
+// ---- living and clear things. Set albedo, N, P first, then call one of these, then litSurface().
+// skin. curve: how tightly the form bends, 1/m (cheek 15, nose 60, ear or finger 100). thin: 0 solid, 1 an ear or a web of fingers with the sun behind
+void nibSkin(inout Surface s, float curve, float thin){ float k = nibSat(curve * 0.012); s.scatter = vec3(0.42, 0.15, 0.07) * (0.35 + 0.65 * k); s.spec = 0.028; s.rough = clamp(s.rough, 0.32, 0.75); s.trans = max(s.trans, vec3(0.55, 0.10, 0.035) * nibSat(thin)); s.coat = max(s.coat, 0.12); s.coatRough = 0.28; }
+// marble, alabaster, wax. polish: 0 weathered, 1 polished
+void nibMarble(inout Surface s, float polish){ s.scatter = vec3(0.16, 0.135, 0.10) * (0.6 + 0.4 * polish); s.shadowSoft = max(s.shadowSoft, 0.004); s.spec = 0.045; s.rough = mix(s.rough, min(s.rough, 0.22), polish); }
+// leaves and grass. thick: 0 young, 1 laurel or ilex
+void nibLeaf(inout Surface s, float thick){ vec3 t = s.albedo * vec3(1.15, 1.55, 0.45); s.trans = t * mix(1.05, 0.40, nibSat(thick)); s.scatter = vec3(0.10, 0.14, 0.05); s.coat = 0.35 * nibSat(thick); s.coatRough = 0.34; }
+// cloth. nap: 0 linen, 0.4 wool, 1 velvet. open: how much light the weave lets through (shift linen 0.5, wool 0.05)
+void nibCloth(inout Surface s, float nap, float open){ s.sheen = mix(vec3(nibLum(s.albedo)), s.albedo, 0.6) * (0.5 * nap) + vec3(0.02 * nap); s.sheenRough = mix(0.65, 0.30, nap); s.scatter = max(s.scatter, vec3(0.10 + 0.12 * nap)); s.spec = 0.03; s.rough = max(s.rough, 0.75); s.trans = max(s.trans, s.albedo * nibSat(open)); }
+// a film of water, 0..1: darkens what is porous and adds a clear top layer
+void nibWet(inout Surface s, float wet){ wet = nibSat(wet); s.albedo *= mix(1.0, 0.55, wet * s.rough); s.coat = max(s.coat, wet); s.coatRough = mix(0.30, 0.06, wet); }
+// roughness that makes up for a normal map blurred by distance: pass the filtered normal before normalising
+float nibToksvig(vec3 meanN, float rough){ float l = clamp(length(meanN), 0.05, 1.0), a = rough * rough; return sqrt(sqrt(clamp(a * a + (1.0 - l) / l * 0.5, 0.0, 1.0))); }
 vec3 nibIrradiance(vec3 n){
   vec3 r = uSH[0] + uSH[1] * n.y + uSH[2] * n.z + uSH[3] * n.x + uSH[4] * (n.x * n.y) + uSH[5] * (n.y * n.z) + uSH[6] * (3.0 * n.z * n.z - 1.0) + uSH[7] * (n.x * n.z) + uSH[8] * (n.x * n.x - n.y * n.y);
   return max(r, vec3(0.0));
 }
+#ifdef NIB_BAKE
+// baked light on a surface at P facing N: sky and all bounces, without the sun itself. a = 1 where a brick exists. Np: the plain normal, to step off the wall
+vec4 nibBaked(vec3 P, vec3 N, vec3 Np){
+  for (int l = 0; l < 2; l++) {
+    float h = uBakeO[l].w; if (h <= 0.0) continue; vec3 q = (P + Np * h * 0.40) / h, B = vec3(8.0, 4.0, 8.0), b = floor(q / B), i = b - uBakeO[l].xyz; if (any(lessThan(i, vec3(0.0))) || any(greaterThanEqual(i, uBakeD[l].xyz))) continue;
+    int n = int(uBakeD[l].w) + (int(i.z) * int(uBakeD[l].y) + int(i.y)) * int(uBakeD[l].x) + int(i.x), w = int(uBakeS.x), a = w * int(uBakeS.y); vec3 e = texelFetch(uBake, ivec3(n % w, (n % a) / w, int(uBakeS.w) + n / a), 0).rgb; if (e.x < 0.5) continue;
+    vec3 t = vec3((e.x - 1.0) * 54.0, e.y * 5.0, e.z * 9.0) + (q - b * B) + 0.5, k = N * N; vec3 s = vec3(uBakeS.xyz);
+    return vec4(textureLod(uBake, (t + vec3(N.x < 0.0 ? 9.0 : 0.0, 0.0, 0.0)) / s, 0.0).rgb * k.x + textureLod(uBake, (t + vec3(N.y < 0.0 ? 27.0 : 18.0, 0.0, 0.0)) / s, 0.0).rgb * k.y + textureLod(uBake, (t + vec3(N.z < 0.0 ? 45.0 : 36.0, 0.0, 0.0)) / s, 0.0).rgb * k.z, 1.0);
+  }
+  return vec4(0.0);
+}
+#endif
+#ifdef NIB_GI
+// sunlight thrown back by the town: rgb = irradiance on a surface at P facing N, a = how far the grids know this place
+vec4 nibBounce(vec3 P, vec3 N){
+  vec3 E = vec3(0.0); float left = 1.0;
+  for (int l = 0; l < 3; l++) {
+    float c = uGIO[l].w; if (c <= 0.0) continue; vec3 q = (P + N * c * 0.75 - uGIO[l].xyz) / c, e = abs(q / vec3(96.0, 32.0, 96.0) - 0.5) * 2.0; float w = left * (1.0 - smoothstep(0.78, 0.96, max(e.x, max(e.y, e.z)))); if (w <= 0.0) continue;
+    q = clamp(q, vec3(0.5), vec3(95.5, 31.5, 95.5)); vec3 a = vec3(q.x / 192.0, (q.y + 32.0 * float(l)) / 96.0, q.z / 96.0), c1; vec4 c0 = textureLod(uGI, a, 0.0); w *= smoothstep(0.02, 0.20, c0.a); if (w <= 0.0) continue; c0.rgb /= c0.a; c1 = textureLod(uGI, a + vec3(0.5, 0.0, 0.0), 0.0).rgb / c0.a;
+    E += w * c0.rgb * max(0.25 + 0.5 * dot(N, c1) / max(nibLum(c0.rgb), 1e-6), 0.02); left -= w; if (left < 0.01) break;
+  }
+  return vec4(E, 1.0 - left);
+}
+#endif
 float nibCloudShadow(vec3 P){
   float ly = max(uKeyDir.y, 0.03); vec2 uv = (P.xz - uKeyDir.xz * (P.y / ly) - uCloudShadowP.xy) * uCloudShadowP.z + 0.5;
   float e = max(abs(uv.x - 0.5), abs(uv.y - 0.5)); float s = texture(uCloudShadow, uv).r;
@@ -154,9 +202,17 @@ float nibSunShadow(vec3 P, vec3 Ng, float lift, float soft){
   if (c > 1) taps = min(taps, 4);                                                  // far tiles are coarser than any penumbra
 #endif
 #ifdef NIB_PCSS
+#ifdef NIB_FILM
+#define NIB_SEEK 14
+  if (c < 5) {                                                                     // film: the true half shadow of a sun half a degree wide, for casters up to 200 m off
+    float sr = clamp(uShadowMeta.z * 200.0, info.x * 2.0, info.x * 64.0),
+#else
+#define NIB_SEEK 6
   if (c < 2) {
-    float sr = clamp(uShadowMeta.z * 40.0, info.x * 2.0, info.x * 24.0), bd = 0.0, bn = 0.0; vec2 k = vec2(cos(noise * 6.2832), sin(noise * 6.2832)) * sr * info.y;
-    for (int i = 0; i < 6; i++) { float d = texture(uShadowDist, uShadowTile[c].xy + clamp(s.xy + k * sqrt((float(i) + 0.5) / 6.0), 0.002, 0.998) * uShadowTile[c].zw).r; if (d < s.z - info.x * 2.0) { bd += d; bn += 1.0; } k = GA * k; }
+    float sr = clamp(uShadowMeta.z * 40.0, info.x * 2.0, info.x * 24.0),
+#endif
+          bd = 0.0, bn = 0.0; vec2 k = vec2(cos(noise * 6.2832), sin(noise * 6.2832)) * sr * info.y;
+    for (int i = 0; i < NIB_SEEK; i++) { float d = texture(uShadowDist, uShadowTile[c].xy + clamp(s.xy + k * sqrt((float(i) + 0.5) / float(NIB_SEEK)), 0.002, 0.998) * uShadowTile[c].zw).r; if (d < s.z - info.x * 2.0) { bd += d; bn += 1.0; } k = GA * k; }
     if (bn > 0.5) r = clamp((s.z - bd / bn) * uShadowMeta.z, r, max(r, sr));
 #if NIB_TAPS < 16 && !defined(NIB_FULLTAPS)
     if (bn < 0.5 || bn > 5.5) taps = min(taps, 3);                                 // open sun or deep shade: only the edges need them all
@@ -188,7 +244,8 @@ vec3 nibLampGlow(float seed, float share){
 }
 // Outgoing light at the surface, before the air. ambientShare: how much of it comes from sky and bounce (screen-space occlusion acts on that part).
 vec3 nibShade(Surface s, out float ambientShare){
-  vec3 dN = dFdx(s.N), dM = dFdy(s.N); float ks = min(0.18, 0.5 * (dot(dN, dN) + dot(dM, dM)));      // fast-turning normals -> rougher, no sparkle
+  vec3 dN = dFdx(s.N), dM = dFdy(s.N); float ks = min(0.30, 0.6 * (dot(dN, dN) + dot(dM, dM))), foot = uPixelTan * distance(s.P, cameraPosition);      // fast-turning normals -> rougher, no sparkle
+  s.rough = mix(s.rough, max(s.rough, 0.62), 0.85 * smoothstep(0.015, 0.22, foot)); s.coatRough = mix(s.coatRough, 0.5, smoothstep(0.01, 0.15, foot));      // relief finer than a pixel has become roughness
   float rough = sqrt(sqrt(clamp(pow(max(s.rough, 0.045), 4.0) + ks, 0.0, 1.0)));
   vec3 F0 = mix(vec3(s.spec), s.albedo, s.metal), diff = s.albedo * (1.0 - s.metal);
   float ndl = dot(s.N, uKeyDir), gdl = dot(s.Ng, uKeyDir), NdV = max(dot(s.N, s.V), 1e-3);
@@ -197,9 +254,13 @@ vec3 nibShade(Surface s, out float ambientShare){
   vec3 sunHere = uKeyE * nibSunLow(s.P.y);
   if (uKeyE.g > 1e-5) {
     float cs = nibCloudShadow(s.P) * clamp(s.sunVis, 0.0, 1.0);
-    if (ndl > 0.0 && gdl > -0.05) {
-      float sh = nibSunShadow(s.P, s.Ng, through ? 0.09 : 0.0, through ? max(s.shadowSoft, 0.010) : s.shadowSoft) * cs * smoothstep(-0.05, 0.12, gdl);
-      direct += sunHere * (ndl * sh) * (diff / NIB_PI + nibSpec(s.N, s.V, uKeyDir, rough, F0));
+    float mw = max(s.scatter.r, max(s.scatter.g, s.scatter.b));
+    if (ndl > -mw && gdl > -0.05 - mw) {
+      float sh = nibSunShadow(s.P, s.Ng, through ? 0.09 : mw * 0.03, through ? max(s.shadowSoft, 0.010) : s.shadowSoft) * smoothstep(-0.05 - mw, 0.12, gdl);
+      vec3 wr = s.scatter, nl = mw > 0.0 ? max((ndl + wr) / ((1.0 + wr) * (1.0 + wr)), vec3(0.0)) : vec3(max(ndl, 0.0)), sh3 = mw > 0.0 ? pow(vec3(sh), 1.0 / (1.0 + 2.2 * wr)) : vec3(sh); float nls = max(ndl, 0.0);      // light creeps past the edge of shade, red furthest
+      direct += sunHere * cs * (nl * sh3 * diff / NIB_PI + nls * sh * nibSpec(s.N, s.V, uKeyDir, rough, F0));
+      if (s.sheen.r + s.sheen.g + s.sheen.b > 0.0) { vec3 H = normalize(s.V + uKeyDir); float sn = sqrt(max(1.0 - pow(nibSat(dot(s.N, H)), 2.0), 0.0)), ia = 1.0 / max(s.sheenRough, 0.08); direct += sunHere * cs * s.sheen * (nls * sh * (2.0 + ia) * pow(sn, ia) / (2.0 * NIB_PI) / (4.0 * (nls + NdV - nls * NdV) + 1e-3)); }
+      if (s.coat > 0.0) direct += sunHere * cs * nibSpec(normalize(mix(s.N, s.Ng, 0.6)), s.V, uKeyDir, max(s.coatRough, 0.05), vec3(0.04)) * (nls * sh * s.coat);
     }
     if (through && gdl < 0.15) {                                                  // sun on the far face, glowing through the weave
       float sh = nibSunShadow(s.P, s.Ng, 0.03, max(s.shadowSoft, 0.004)) * cs, back = nibSat(-ndl * 0.92 + 0.08);
@@ -207,17 +268,39 @@ vec3 nibShade(Surface s, out float ambientShare){
       direct += sunHere * s.trans * (sh * (back / NIB_PI) * (1.0 + 1.6 * fw));
     }
   }
-  float ao = clamp(s.ao, 0.0, 1.0);
+  vec3 irr = nibIrradiance(s.N); float known = 0.0; vec3 amb = vec3(0.0);
+#ifdef NIB_BAKE
+  vec4 bk = nibBaked(s.P, s.N, s.Ng); known = bk.a; irr = mix(irr, bk.rgb, known);
+#endif
+  float ao = clamp(s.ao * mix(s.open, 1.0, known), 0.0, 1.0);
   vec3 a = 2.0404 * diff - 0.3324, b = -4.7951 * diff + 0.6417, c = 2.7552 * diff + 0.6903;       // light between surfaces brightens creases of pale stone
   vec3 aoc = max(vec3(ao), ((ao * a + b) * ao + c) * ao);
-  vec3 amb = nibIrradiance(s.N) * (diff / NIB_PI) * aoc;
-  if (through) amb += nibIrradiance(-s.N) * (s.trans / NIB_PI) * aoc;
+#if defined(NIB_GI) && !defined(NIB_BAKE)
+  { vec4 g = nibBounce(s.P, s.N); known = g.a; irr = max(irr - uBounceAlb * uKeyE * (known * max(uKeyDir.y, 0.0) * 0.31 * (1.0 - s.N.y)), irr * 0.3);       // the sky map's own idea of sunlit ground makes way for the real thing
+    amb += g.rgb * diff / NIB_PI * (0.40 + 0.60 * ao); if (through) { vec4 gb = nibBounce(s.P, -s.N); amb += gb.rgb * s.trans / NIB_PI * (0.40 + 0.60 * ao); } }
+#endif
+  amb += irr * (diff / NIB_PI) * aoc;
+  if (through) { vec3 far = nibIrradiance(-s.N);
+#ifdef NIB_BAKE
+    vec4 bf = nibBaked(s.P, -s.N, -s.Ng); far = mix(far, bf.rgb, bf.a);
+#endif
+    amb += far * (s.trans / NIB_PI) * aoc; }
   // sunlit walls and paving opposite throw their warm light into closed-in places: strongest on walls that face away from the sun and on undersides
   vec2 Lh = uKeyDir.xz / max(length(uKeyDir.xz), 1e-3); float opp = nibSat(-dot(s.N.xz, Lh)) * length(uKeyDir.xz) * 0.55 + nibSat(0.35 - 0.65 * s.N.y) * max(uKeyDir.y, 0.0) * 0.5;
+  opp *= 1.0 - known;
+#ifdef NIB_MACHINE
+  opp *= 0.15;                                                                                       // up in the air no wall stands opposite; the light from below is in the sky's own map
+#endif
   amb += sunHere * uBounceAlb * (diff + s.trans) * (opp * (0.18 + 0.82 * (1.0 - ao)) * 0.95 / NIB_PI);
   vec3 R = reflect(-s.V, s.N); float hor = nibSat(1.0 + dot(R, s.Ng)); hor *= hor;
   float so = nibSat(pow(NdV + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao) * hor;
-  amb += nibSkyReflect(R, rough) * nibEnvBRDF(F0, rough, NdV) * so;
+  vec3 mir = nibSkyReflect(R, rough);
+#ifdef NIB_BAKE
+  { vec4 br = nibBaked(s.P, R, s.Ng); vec3 free = nibIrradiance(R); float see = nibSat(nibLum(br.rgb) / max(nibLum(free), 1e-6)); mir = mix(mir, mix(br.rgb / NIB_PI, mir, see * see), br.a); }      // in a lane the shine shows the lit wall opposite, not the open sky
+#endif
+  amb += mir * nibEnvBRDF(F0, rough, NdV) * so;
+  if (s.sheen.r + s.sheen.g + s.sheen.b > 0.0) amb += irr / NIB_PI * s.sheen * (pow(1.0 - NdV, 3.0) * 0.9 * ao);
+  if (s.coat > 0.0) { vec3 nc = normalize(mix(s.N, s.Ng, 0.6)); float fc = (0.04 + 0.96 * pow(1.0 - max(dot(nc, s.V), 0.0), 5.0)) * s.coat; amb = amb * (1.0 - fc) + nibSkyReflect(reflect(-s.V, nc), s.coatRough) * fc * so; direct *= 1.0 - fc * 0.5; }
   vec3 sum = direct + amb; ambientShare = nibLum(amb) / max(nibLum(sum), 1e-6);
   return sum + s.emissive;
 }
@@ -237,7 +320,11 @@ vec4 litWater(vec3 P, vec3 N, float rough, vec3 body, vec3 cam, vec3 mirror, flo
   vec3 V = normalize(cam - P); float NdV = max(dot(N, V), 0.02), F = 0.02 + 0.98 * pow(1.0 - NdV, 5.0) / (1.0 + 5.0 * rough * rough);
   vec3 R = reflect(-V, N); R.y = abs(R.y); vec3 sky = mix(nibSkyReflect(R, rough), mirror, mirrorMix);
   float sh = uKeyE.g > 1e-5 ? nibSunShadow(P, vec3(0.0, 1.0, 0.0), 0.0, 0.0) * nibCloudShadow(P) : 0.0;
-  vec3 c = sky * F + body * (nibIrradiance(vec3(0.0, 1.0, 0.0)) + uKeyE * (max(uKeyDir.y, 0.0) * sh)) / NIB_PI * (1.0 - F);
+  vec3 fill = nibIrradiance(vec3(0.0, 1.0, 0.0));
+#ifdef NIB_BAKE
+  { vec4 b = nibBaked(P, vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0)); fill = mix(fill, b.rgb, b.a); }
+#endif
+  vec3 c = sky * F + body * (fill + uKeyE * (max(uKeyDir.y, 0.0) * sh)) / NIB_PI * (1.0 - F);
   c += uKeyE * nibSunLow(P.y) * (max(dot(N, uKeyDir), 0.0) * sh) * nibSpec(N, V, uKeyDir, max(rough, 0.06), vec3(0.02));
   return vec4(min(nibAerial(c, P, cam), vec3(2000.0)), 0.0);
 }

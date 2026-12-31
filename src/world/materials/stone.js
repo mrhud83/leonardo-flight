@@ -1,29 +1,31 @@
 // Named materials for landmarks, props and streets (CONTRACT.md list). uv in metres. Every one is a photograph set to a measured albedo.
+import { RIVER_GLSL, TIDE_GLSL } from './shore.glsl.js';
 import { surfGLSL } from './surf.glsl.js';
-import { masonryGLSL, weatherGLSL } from './masonry.glsl.js';
+import { masonryGLSL, weatherGLSL, quarryGLSL } from './masonry.glsl.js';
+import { SKIN_GLSL } from './skin.glsl.js';
 
 // layer, albedo, contrast of the photograph, joints: [block w, block h, joint, bevel, jitter] or null, tone: per-block spread,
 // weather: 0..1 rain and soot, second: other layer mixed in patches (name, amount), rough: [offset, gain], relief depth in m, nrm: normal strength
 const S = {
   roof_coppo: null, roof_embrice: null,
   roof_lead:            { l: 'metal', c: [.185, .195, .205], k: .8, w: .6, r: [.42, .3], j: [.75, 2.4, .02, .04, 0], tone: .06 },
-  wall_plaster_ochre:   { l: 'plaster_a', c: [.43, .32, .18], k: .85, w: .7, two: ['plaster_b', .5], r: [.66, .3] },
-  wall_plaster_cream:   { l: 'plaster_a', c: [.49, .43, .32], k: .85, w: .7, two: ['plaster_b', .5], r: [.66, .3] },
-  wall_plaster_rose:    { l: 'plaster_a', c: [.42, .295, .215], k: .85, w: .7, two: ['plaster_b', .5], r: [.66, .3] },
-  wall_plaster_white:   { l: 'plaster_a', c: [.56, .53, .46], k: .85, w: .7, two: ['plaster_b', .4], r: [.66, .3] },
-  wall_plaster_grey:    { l: 'plaster_a', c: [.36, .33, .275], k: .85, w: .8, two: ['plaster_c', .6], r: [.66, .3] },
-  stone_pietraforte:    { l: 'stone_fine', c: [.305, .240, .158], k: .85, w: .7, two: ['stone_hewn', .5], j: [1.0, .46, .010, .022, .12], tone: .17, r: [.6, .32] },
+  wall_plaster_ochre:   { mixed: 100, l: 'plaster_a', c: [.43, .32, .18], k: .85, w: .7, two: ['plaster_b', .5], r: [.66, .3] },
+  wall_plaster_cream:   { mixed: 100, l: 'plaster_a', c: [.445, .388, .285], k: .85, w: .7, two: ['plaster_b', .5], r: [.66, .3] },
+  wall_plaster_rose:    { mixed: 100, l: 'plaster_a', c: [.42, .295, .215], k: .85, w: .7, two: ['plaster_b', .5], r: [.66, .3] },
+  wall_plaster_white:   { mixed: 100, l: 'plaster_a', c: [.50, .47, .40], k: .85, w: .7, two: ['plaster_b', .4], r: [.66, .3] },
+  wall_plaster_grey:    { mixed: 100, l: 'plaster_a', c: [.36, .33, .275], k: .85, w: .8, two: ['plaster_c', .6], r: [.66, .3] },
+  stone_pietraforte:    { l: 'stone_fine', c: [.250, .208, .155], k: .85, w: .75, two: ['stone_hewn', .5], j: [1.08, .49, .009, .022, .30], tone: .17, r: [.6, .32], quarry: 1 },
   stone_serena:         { l: 'stone_fine', c: [.215, .208, .190], k: .8, w: .6, two: ['stone_hewn', .25], tone: .1, r: [.55, .32] },
   stone_travertine:     { l: 'marble_cream', c: [.47, .42, .335], k: 1, w: .7, j: [1.4, .6, .006, .012, .05], tone: .08, r: [.45, .4] },
   stone_travertine_ruin:{ l: 'marble_cream', c: [.36, .31, .24], k: 1.1, w: 1, two: ['stone_hewn', .6], j: [1.5, .75, .02, .06, .15], tone: .15, r: [.6, .32] },
   stone_tufa:           { l: 'stone_hewn', c: [.24, .19, .13], k: 1, w: .8, j: [.7, .32, .015, .03, .1], tone: .15, r: [.66, .3] },
-  stone_rubble:         { l: 'rubble', c: [.285, .235, .17], k: 1, w: .6, r: [.68, .3], relief: .045, two: ['rubble', .5] },
-  brick_roman:          { l: 'brick', c: [.29, .17, .11], k: 1, w: .7, r: [.68, .3], relief: .018, two: ['brick_worn', .5] },
-  brick_medieval:       { l: 'brick', c: [.265, .15, .098], k: 1, w: .7, r: [.68, .3], relief: .018, two: ['brick_worn', .45] },
-  marble_white:         { l: 'marble_white', c: [.54, .515, .455], k: .75, w: .9, j: [1.15, .62, .005, .008, .06], tone: .10, r: [.32, .35], two: ['marble_cream', .55], stain: [.40, .35, .27] },
-  marble_green:         { l: 'marble_green', c: [.062, .080, .064], k: .8, w: .6, j: [.9, .5, .005, .008, .06], tone: .20, r: [.30, .35] },
-  marble_pink:          { l: 'marble_pink', c: [.31, .185, .150], k: .9, w: .7, j: [.9, .5, .005, .008, .06], tone: .16, r: [.34, .35] },
-  marble_aged:          { l: 'marble_white', c: [.43, .39, .32], k: .9, w: 1, j: [1.2, .6, .008, .014, .08], tone: .12, r: [.5, .35], two: ['plaster_streak', .55], stain: [.24, .20, .15] },
+  stone_rubble:         { mixed: 1, l: 'rubble', c: [.285, .235, .17], k: 1, w: .6, r: [.68, .3] },
+  brick_roman:          { mixed: 12, l: 'brick', c: [.29, .17, .11], k: 1, w: .7, r: [.68, .3], relief: .018, two: ['brick_worn', .5] },
+  brick_medieval:       { mixed: 12, l: 'brick', c: [.265, .15, .098], k: 1, w: .7, r: [.68, .3], relief: .018, two: ['brick_worn', .45] },
+  marble_white:         { l: 'marble_white', c: [.510, .492, .440], k: .8, w: .9, j: [1.35, 1.12, .004, .006, .14], tone: .10, r: [.36, .35], two: ['marble_cream', .55], stain: [.40, .35, .27], slab: 1 },
+  marble_green:         { l: 'marble_green', c: [.066, .084, .068], k: 1, w: .6, j: [.46, .36, .005, .007, .14], tone: .20, r: [.36, .35], slab: 2 },
+  marble_pink:          { l: 'marble_pink', c: [.30, .185, .150], k: 1, w: .7, j: [.62, .42, .005, .007, .14], tone: .16, r: [.38, .35], slab: 3 },
+  marble_aged:          { l: 'marble_white', c: [.42, .385, .32], k: .9, w: 1, j: [1.2, .6, .006, .010, .14], tone: .12, r: [.5, .35], two: ['plaster_streak', .55], stain: [.24, .20, .15], slab: 1 },
   concrete_roman:       { l: 'rubble', c: [.25, .205, .15], k: .9, w: .9, r: [.7, .28], relief: .05 },
   wood_dark:            { l: 'wood_brown', c: [.085, .058, .038], k: 1, w: .2, r: [.5, .4] },
   wood_grey:            { l: 'wood_grey', c: [.16, .135, .105], k: 1, w: .3, r: [.55, .4] },
@@ -39,7 +41,7 @@ const S = {
   paving_brick:         { l: 'paving_brick', c: [.225, .140, .095], k: 1, w: 0, r: [.6, .35], relief: .012, two: ['paving_brick', .5], ground: 1 },
   gravel:               { l: 'road', c: [.30, .25, .18], k: 1, w: 0, r: [.75, .25], two: ['river_bank', .3], ground: 1 },
   earth:                { l: 'road', c: [.265, .205, .138], k: 1, w: 0, r: [.75, .25], two: ['soil', .35], ground: 1 },
-  grass:                { l: 'grass_near', c: [.085, .115, .038], k: 1, w: 0, r: [.8, .2], two: ['grass_dry', .3], ground: 1 },
+  grass:                { l: 'grass_near', c: [.092, .101, .046], k: 1, w: 0, r: [.8, .2], two: ['grass_dry', .3], ground: 1 },
   limestone_cliff:      { l: 'stone_hewn', c: [.40, .37, .31], k: 1, w: .8, r: [.7, .28], two: ['lichen', .3] },
   limestone_wet:        { l: 'stone_hewn', c: [.16, .15, .125], k: 1, w: .3, r: [.25, .3] },
   sand:                 { l: 'road', c: [.36, .31, .22], k: .7, w: 0, r: [.8, .2], ground: 1 },
@@ -48,11 +50,11 @@ const S = {
   cloth_awning:         { l: 'plaster_a', c: [.50, .44, .33], k: .4, w: .4, r: [.85, .15], trans: [.22, .19, .13] },
   // parts of the kit
   trim_pietraforte:     { l: 'stone_fine', c: [.31, .245, .165], k: .8, w: .5, two: ['stone_hewn', .3], r: [.6, .32], nrm: .7 },
-  trim_serena:          { l: 'stone_fine', c: [.225, .217, .198], k: .8, w: .45, two: ['stone_hewn', .2], r: [.55, .32], nrm: .7 },
+  trim_serena:          { l: 'stone_fine', c: [.225, .206, .174], k: .8, w: .45, two: ['stone_hewn', .2], r: [.55, .32], nrm: .7 },
   terracotta:           { l: 'plaster_c', c: [.25, .145, .092], k: .9, w: .3, r: [.66, .3] },
   cured:                { l: 'stone_fine', c: [.17, .075, .045], k: 1, w: 0, r: [.42, .3] },
   interior:             { l: 'plaster_a', c: [.030, .026, .022], k: .6, w: 0, r: [.85, .15] },
-  cloth_oiled:          { l: 'plaster_a', c: [.40, .33, .21], k: .7, w: .2, r: [.42, .2], trans: [.10, .075, .035], lamp: [.30, .22, .12] },
+  cloth_oiled:          { l: 'plaster_a', c: [.225, .172, .098], k: .9, w: .2, r: [.42, .2], trans: [.10, .075, .035], lamp: [4.2, 3.9, 3.4] },
   cloth_canvas:         { l: 'plaster_a', c: [.50, .435, .315], k: .5, w: .35, r: [.85, .15], trans: [.20, .165, .105], sway: 1 },
   cloth_banner:         { l: 'plaster_a', c: [.60, .57, .49], k: .35, w: .15, r: [.85, .15], trans: [.5, .5, .5], transMul: 1, sway: 1, lily: 1 },
   cloth_dyed:           { l: 'plaster_a', c: [.50, .46, .38], k: .3, w: 0, r: [.85, .15], trans: [.55, .55, .55], transMul: 1, sway: 1 },
@@ -94,8 +96,49 @@ void main(){ vec4 p=vec4(position,1.0); vec3 nn=normal; vI=0.0; vC=vec4(1.0);
   { vec3 o=clothSway(w.xyz,aSway); w.xyz+=o; vN=normalize(vN+o*0.8); }
 #endif
   vP=w.xyz; vT=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
+// ordinary surfaces: one photograph, sometimes a second in patches, joints drawn from numbers
+function plain(d, name) { const id = L(d.l), two = d.two, j = d.j; return `vec3 tint=${V3(d.c)}; float tone=0.0, joint=0.0; vec2 bn=vec2(0.0); vec2 q=p; float cav=1.0;
+  ${j ? `Block bk=ashlar(p,uint(${name.length * 37 + 11}),vec2(${F(j[0])},${F(j[1])}),${F(j[4])}); Face fc=faceOf(bk,p,${F(j[2])},${F(j[3])},fw); q=p+fc.off; tone=fc.tone; joint=fc.joint; bn=fc.n; cav=fc.cav;` : ''}
+  Tex t=${two && two[0] === d.l ? `surf2(${id},q,g,m1.r,${d.ground ? '1.5708' : '3.1416'},1.0)` : j ? `surf(${id},q,g)` : `surf2(${id},q,g,m1.r,${/wood|brick|rubble|hewn/.test(d.l) ? '3.1416' : '2.2'},0.83)`};
+  vec3 c=tint*pat(${id},t,${F(d.k)})*(1.0+tone*${F(d.tone || 0)}); float r=t.r;
+  ${two && two[0] !== d.l ? `Tex t2=surf(${L(two[0])},q*0.83+3.0,g*0.83); { float w=smoothstep(0.42,0.66,m2.r*0.6+m1.g*0.4+(t2.h-0.5)*0.12)*${F(two[1])}; c=mix(c,tint*0.92*pat(${L(two[0])},t2,0.9),w); t.n=normalize(mix(t.n,t2.n,w)); t.h=mix(t.h,t2.h,w); r=mix(r,t2.r,w); }` : ''}
+  c*=mix(0.86,1.13,m1.r)*mix(0.94,1.06,m2.g);
+  ${/^wood/.test(d.l) ? `{ float b1=vn(vP.xz*2.3+vP.y*0.7,161u), b2=vn(vec2(p.x*9.0,p.y*0.8)+vP.xz*0.3,162u), up_=sat(N.y); t.n.xy*=1.35; c*=mix(0.70,1.30,b2)*mix(0.82,1.15,b1); c=mix(c,vec3(dot(c,vec3(0.3,0.55,0.15)))*vec3(1.22,1.14,1.02),0.45*smoothstep(0.35,0.75,b1*0.6+b2*0.4));      // boards: each strip its own tone, silvered by sun where the oil has gone
+    float gr=smoothstep(0.62,0.30,t.h); c*=1.0-0.45*gr; c=mix(c,vec3(0.235,0.200,0.150),up_*0.55*smoothstep(0.25,0.7,t.h*0.4+b1*0.6)); r=mix(r,0.95,0.5); }` : d.l === 'metal' ? `{ float ru=vn(p/0.11+vP.xz*3.0,163u)*0.5+vn(vP.xz*1.9+vP.y*1.3,164u)*0.5; c=mix(c*0.85,vec3(0.105,0.052,0.028)*pat(L_METAL,t,1.0),smoothstep(0.38,0.72,ru+(t.h-0.5)*0.3)*0.75); c=mix(c,vec3(0.22,0.185,0.14),sat(N.y)*0.35); r=mix(r,0.9,0.6); t.n.xy*=1.5; }` : /^trim/.test(name) ? `{ Tex hw=surf2(L_STONE_HEWN,q*1.6+vP.xz*0.21,g*1.6,m2.g,3.1416,0.8), li=surf(L_LICHEN,wp*1.9+3.0,g*1.9); float b1=vn(vP.xz*1.7+vP.y*1.9,165u), b2=vn(wp/vec2(0.31,0.47),166u), so=smoothstep(0.35,0.75,b2*0.55+b1*0.3+(0.5-hw.h)*0.35); c*=mix(0.62,1.30,hw.h)*mix(vec3(1.14,0.98,0.80),vec3(0.92,1.0,1.06),b1); t.n=normalize(vec3(t.n.xy*0.7+hw.n.xy*0.9,1.0)); t.h=mix(t.h,hw.h,0.6);        // tooled face, worn and flaked
+    c=mix(c,vec3(0.098,0.088,0.072),so*0.55); c=mix(c,li.c*vec3(1.1,1.03,0.94),0.45*smoothstep(0.50,0.72,li.h*0.5+(1.0-b2)*0.4+sat(N.y)*0.3)); c=mix(c,vec3(0.285,0.245,0.185),sat(N.y)*0.45*mix(0.5,1.0,b2)); r=mix(r,0.95,0.6); }` : ''}     // smith's iron: scale, rust, dust on top
+  ${j ? 'c=mix(c,c*0.45,joint);' : ''}`; }
+// Pietra forte. Stones modelled by the builder lean their normals out toward the edges by a known amount: from that the shader finds the middle of each stone, and
+// gives it its own colour and dressing. Plain walls get stones from numbers. Films march the photographed relief, so faces are really broken and throw shadows.
+const quarried = (d) => /* glsl */`vec3 tint=${V3(d.c)}; float cav=1.0, r=0.85; vec3 c; Tex t; vec2 bn=vec2(0.0); vec3 Ng=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(Ng,N)<0.0) Ng=-Ng; const uint QS=29u;
+  float mod_=0.0, rim=0.0; vec2 cm=p; { mat3 G=frameOf(Ng,vP,vT); vec2 ln=vec2(dot(vN,G[0]),dot(vN,G[1])), du=vec2(g.x,g.z), dv=vec2(g.y,g.w), k=vec2(dot(vec2(dFdx(ln.x),dFdy(ln.x)),du)/max(dot(du,du),1e-12),dot(vec2(dFdx(ln.y),dFdy(ln.y)),dv)/max(dot(dv,dv),1e-12));
+    mod_=smoothstep(0.02,0.05,min(k.x,k.y))*(1.0-smoothstep(0.03,0.08,fw)); cm=p-ln/max(k,vec2(0.02)); rim=smoothstep(0.28,0.45,max(abs(ln.x),abs(ln.y))); if(max(k.x,k.y)>3.0){ rim=1.0; mod_=1.0-smoothstep(0.03,0.08,fw); } }
+  mat3 G=frameOf(Ng,vP,vT); Work wk=stoneWork(p,g,fw,dist,vec3(dot(V,G[0]),dot(V,G[1]),max(dot(V,Ng),0.10)),vec3(dot(uKeyDir,G[0]),dot(uKeyDir,G[1]),dot(uKeyDir,Ng)),vec4(${F(d.j[0])},${F(d.j[1])},${F(d.j[4])},${F(d.j[2])}),vec2(${F(d.j[3])},0.030),mod_<0.5,cm,rim,tint,wp,QS,false);
+  c=wk.c; r=wk.r; cav=wk.ao; sun*=wk.sun; t.h=wk.h; t.n=wk.n; N=normalize(mix(N,Ng,mod_*0.55)); M=frameOf(N,vP,vT);`;
+// Walls of quays, gardens and old towers: rubble laid as it came, stretches rebuilt in squared stone or brick, skins of lime left on it. Films march the photographed relief
+const rubbled = (d) => /* glsl */`vec3 tint=${V3(d.c)}; float cav=1.0, r=0.85; vec3 c; Tex t; vec2 bn=vec2(0.0); vec3 vl=vec3(dot(V,M[0]),dot(V,M[1]),max(dot(V,N),0.10)), Ll=vec3(dot(uKeyDir,M[0]),dot(uKeyDir,M[1]),dot(uKeyDir,N));
+  float zn=vn(p/vec2(8.7,3.3),140u)*0.52+vn(p/vec2(3.1,1.7),141u)*0.30+vn(p/0.61,142u)*0.13+vn(p/0.17,143u)*0.05, zb=vn(p/vec2(1.9,1.3),149u)*0.62+vn(p/0.53,150u)*0.26+vn(p/0.15,151u)*0.12; bool sq=zn>0.605, br=!sq&&zb>0.765; float seam=1.0-smoothstep(0.004,0.013,min(abs(zn-0.605),abs(zb-0.765)));       // squared stone from a repair, a hole closed with bricks
+  vec2 ps=p+vec2(0.0,490.0); ${d.mixed === 1 ? 'int kind=sq?10:br?12:11; float deep=sq?0.055:br?0.018:0.045, wear=0.5;' : d.mixed === 12 ? 'int kind=12; float deep=0.018, wear=0.5; seam=0.0;' : `int kind=0; float deep=0.07, wear=${F(d.wear ?? .35)}; seam=0.0;`}      // 490 m up: clear of the damp foot that is part of the pieces
+  vec2 pq=marchSkin(ps,g,fw,dist,vl,Ll,deep,wear,31u,kind,sun); Skin k=skinAt(pq,g,wear,31u,kind); r=k.r; cav=mix(0.62,1.0,smoothstep(0.2,0.8,k.h)); c=k.c*mix(vec3(1.0),${d.mixed === 1 ? 'br?vec3(0.95,1.0,1.05):tint/vec3(0.300,0.238,0.160),0.8' : d.mixed === 12 ? 'tint/vec3(0.270,0.155,0.100),0.8' : 'tint/LIME,smoothstep(0.76,0.95,k.h)*0.94'}); t.c=c; t.n=k.n; t.r=r; t.h=k.h;
+  float near=1.0-smoothstep(0.0012,0.0045,fw); if(near>0.0){ Tex a=surf2(${d.mixed === 100 ? 'L_PLASTER_A' : 'L_STONE_FINE'},pq-vec2(0.0,490.0),g,m1.r,1.9,0.77); c*=mix(vec3(1.0),pat(${d.mixed === 100 ? 'L_PLASTER_A' : 'L_STONE_FINE'},a,0.7),near); t.n=normalize(vec3(t.n.xy+a.n.xy*0.5*near,t.n.z)); }
+  c=mix(c,vec3(0.300,0.262,0.198)*0.8,seam*0.6*(1.0-smoothstep(0.02,0.1,fw))); c*=mix(0.88,1.10,m1.r);`;
+// Marble of the cathedral: white of Carrara in big slabs with grey veins, serpentine of Prato in short pieces from near black to grey-green, red of Maremma with pale
+// clots. Four hundred kilos of a slab each: colour, veins and grain change from one to the next. Rain leaves black runs, dust lies under every moulding.
+const slabs = (d) => /* glsl */`vec3 tint=${V3(d.c)}; float cav=1.0; vec2 bn; Block bk=ashlar(p,41u,vec2(${F(d.j[0])},${F(d.j[1])}),${F(d.j[4])}); Face fc=faceOf(bk,p,${F(d.j[2])},${F(d.j[3])},fw); vec2 q=p+fc.off; float ta=fByte(bk.h,3)*6.2832; vec2 qr=rot2(p-bk.c,ta)+fc.off; vec4 gr_=vec4(rot2(g.xy,ta),rot2(g.zw,ta)); bn=fc.n*0.6; cav=mix(1.0,fc.cav,0.7);
+  float seen=1.0-smoothstep(0.02,0.12,fw), u0=fByte(bk.h,0), u1=fByte(bk.h,1), u2=fByte(bk.h,2); Tex t=surf(${L(d.l)},qr,gr_); vec3 c; float r=t.r; vec2 wv=vec2(vn(qr*1.9,21u),vn(qr*1.9,22u))-0.5;
+  ${d.slab === 1 ? `Tex t2=surf(L_MARBLE_CREAM,qr*0.83+3.0,gr_*0.83); vec3 tone=mix(vec3(0.98,1.0,1.03),vec3(1.02,1.0,0.94),smoothstep(0.2,0.8,u1)); tone=mix(tone,vec3(1.04,0.98,0.93),step(0.88,u2)); tone*=mix(0.91,1.06,u0); if(u2<0.07) tone*=vec3(0.84,0.86,0.87);
+  c=tint*tone*mix(pat(L_MARBLE_WHITE,t,1.0),pat(L_MARBLE_CREAM,t2,1.0),smoothstep(0.4,0.7,u1*0.7+m2.r*0.3)*0.8);
+  float cloudy=vn(vec2(qr.x*0.9,qr.y*3.1)+wv*2.2,23u), rid=1.0-abs(vn(vec2(qr.x*0.7,qr.y*2.6)+wv*3.4,24u)*2.0-1.0), hair=1.0-abs(vn(vec2(qr.x*2.1,qr.y*6.0)+wv*5.0,25u)*2.0-1.0), many=smoothstep(0.35,1.0,fByte(bk.h,2)*0.7+0.3*u0);
+  c*=1.0-(0.10*smoothstep(0.45,0.8,cloudy)+0.30*pow(rid,14.0)*(0.3+cloudy)+0.20*pow(hair,20.0)*seen)*mix(0.35,1.35,many)*mix(vec3(1.05,1.0,0.92),vec3(1.0),0.5);` : d.slab === 2 ? `vec3 tone=mix(vec3(0.42,0.44,0.46),vec3(1.12,1.15,1.10),pow(u0,1.3)); tone=mix(tone,tone*vec3(1.30,1.08,0.80),step(0.80,u1)*0.8); if(u2>0.88) tone*=1.65;
+  float mot=vn(qr*vec2(7.0,9.0)+wv*4.0,26u)*0.5+vn(qr*vec2(19.0,23.0)+wv*3.0,27u)*0.32+vn(qr*47.0,28u)*0.18, web=1.0-abs(vn(qr*vec2(5.5,8.0)+wv*5.0,29u)*2.0-1.0), web2=1.0-abs(vn(qr*vec2(16.0,21.0)+wv*4.0,30u)*2.0-1.0);
+  c=tint*tone*mix(vec3(1.0),pat(L_MARBLE_GREEN,t,1.0),0.75)*mix(1.0,0.42+1.16*mot,seen); c=mix(c,vec3(0.155,0.185,0.155),(pow(web,16.0)*0.45+pow(web2,14.0)*0.28*seen)*mix(0.3,1.2,u1)); c*=mix(0.86,1.18,m2.r);` : `vec3 tone=mix(vec3(0.86,0.72,0.72),vec3(1.10,1.10,1.06),u0); if(u2>0.78) tone*=vec3(1.18,1.38,1.42);
+  float clot=smoothstep(0.52,0.64,vn(qr*vec2(6.0,8.5)+wv*3.0,31u)*0.6+vn(qr*17.0,32u)*0.4), web=1.0-abs(vn(qr*vec2(3.5,6.0)+wv*4.0,33u)*2.0-1.0); c=tint*tone*mix(vec3(1.0),pat(L_MARBLE_PINK,t,1.0),0.8)*mix(1.0,0.72+0.56*vn(qr*11.0,34u),seen); c=mix(c,vec3(0.42,0.33,0.27),clot*0.38*mix(0.3,1.0,u1)); c=mix(c,vec3(0.20,0.085,0.07),pow(web,14.0)*0.45);`}
+  c=mix(c,vec3(0.21,0.185,0.145)*(0.7+0.5*m2.r),fc.joint*mix(0.35,0.85,u1)); { float d2=min(bk.d.x,bk.d.y); c*=1.0-0.16*(1.0-smoothstep(0.0,0.035,d2))*seen; }                        // joints; dust along the edges
+  // rain: thin black runs from every ledge, broad grey ones over the plain faces, washed streaks between them; dust in what the rain never reaches
+  if(abs(N.y)<0.5){ vec4 k1=mask(vec2(wp.x*1.0,wp.y*0.045)+1.7,1.9), k2=mask(vec2(wp.x,wp.y*0.10)+5.1,5.7); float big=smoothstep(0.34,0.66,m1.g*0.6+k2.r*0.4), run=smoothstep(0.50,0.74,k1.r*0.55+k2.g*0.45), under=sat((0.97-ao)*2.2); vec3 grime=vec3(0.100,0.092,0.076);
+    c=mix(c,min(c,grime*1.9+c*0.25),run*mix(0.18,0.78,big)); c=mix(c,min(c,grime*(0.7+0.8*m2.g)),sat(under*(0.35+0.75*run+0.25*m1.r))*0.80); c*=mix(1.0,0.86,big*0.6); r=mix(r,1.0,sat(run*big+under)*0.8); }
+  t.n.xy*=0.7;`;
 export function stoneFrag(name) {
-  const d = S[name]; if (!d) throw new Error('unknown surface ' + name); const id = L(d.l), two = d.two, j = d.j;
+  const d = S[name]; if (!d) throw new Error('unknown surface ' + name); const id = L(d.l);
   return /* glsl */`
 #include <nib_pars>
 in vec3 vP; in vec3 vN; in vec2 vT; in vec4 vC; flat in float vI;
@@ -103,6 +146,10 @@ layout(location=0) out vec4 outColor;
 ${surfGLSL}
 ${masonryGLSL}
 ${weatherGLSL}
+${RIVER_GLSL}
+${TIDE_GLSL}
+${d.quarry || d.mixed ? quarryGLSL : ''}
+${d.mixed ? SKIN_GLSL : ''}
 ${d.lily ? LILY_GLSL : ''}
 // light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
 vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.42,0.34,0.24)*albedo*(0.09*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
@@ -116,20 +163,16 @@ void main(){
     for(int i=0;i<WALL_MARCH;i++){ hh=surf(${id},p+dir*a,g).h; if(hh>=1.0-a) break; ph=hh; a+=da; } float t0=1.0-(a-da)-ph, t1=hh-(1.0-a); a=clamp(a-da*clamp(t1/max(t0+t1,1e-4),0.0,1.0),0.0,1.0); p+=dir*a;
     if(Lt.z>0.02){ vec2 dl=Lt.xy/Lt.z*dep; float h0=surf(${id},p,g).h, oc=0.0; for(int i=1;i<5;i++){ float f=float(i)/4.0*(1.0-h0); oc=max(oc,surf(${id},p+dl*f,g).h-(h0+f)-0.02); } sun*=1.0-smoothstep(0.0,0.10,oc); } }
 #endif` : ''}
-  vec3 tint=${V3(d.c)}; float tone=0.0, joint=0.0; vec2 bn=vec2(0.0); vec2 q=p; float cav=1.0;
-  ${j ? `Block bk=ashlar(p,uint(${name.length * 37 + 11}),vec2(${F(j[0])},${F(j[1])}),${F(j[4])}); Face fc=faceOf(bk,p,${F(j[2])},${F(j[3])},fw); q=p+fc.off; tone=fc.tone; joint=fc.joint; bn=fc.n; cav=fc.cav;` : ''}
-  Tex t=${two && two[0] === d.l ? `surf2(${id},q,g,m1.r,${d.ground ? '1.5708' : '3.1416'},1.0)` : j ? `surf(${id},q,g)` : `surf2(${id},q,g,m1.r,2.2,0.83)`};
-  vec3 c=tint*pat(${id},t,${F(d.k)})*(1.0+tone*${F(d.tone || 0)}); float r=t.r;
-  ${two && two[0] !== d.l ? `Tex t2=surf(${L(two[0])},q*0.83+3.0,g*0.83); { float w=smoothstep(0.42,0.66,m2.r*0.6+m1.g*0.4+(t2.h-0.5)*0.12)*${F(two[1])}; c=mix(c,tint*0.92*pat(${L(two[0])},t2,0.9),w); t.n=normalize(mix(t.n,t2.n,w)); t.h=mix(t.h,t2.h,w); r=mix(r,t2.r,w); }` : ''}
-  c*=mix(0.86,1.13,m1.r)*mix(0.94,1.06,m2.g);
-  ${j ? 'c=mix(c,c*0.45,joint);' : ''}
+  ${d.quarry ? quarried(d) : d.mixed ? rubbled(d) : d.slab ? slabs(d) : plain(d, name)}
   ${d.w ? `{ float up=sat(N.y*1.4), run=smoothstep(0.50,0.85,mask(wp*vec2(1.0,0.16)+2.0,3.3).r*0.6+m2.r*0.4)*(1.0-up); vec3 st=${d.stain ? V3(d.stain) : 'c*vec3(0.60,0.585,0.54)'}; float k=sat(run*0.75+(1.0-ao)*0.8+up*0.45*m1.g)*${F(d.w)}; c=mix(c,st${d.stain ? '*(0.7+0.6*t.h)' : ''},k*0.62); c=mix(c,vec3(0.075,0.068,0.058),smoothstep(0.62,0.9,(1.0-ao)*0.8+run*0.35)*${F(0.55 * d.w)}); }` : ''}
   ${d.ground ? '{ float dirt=smoothstep(0.45,0.75,m1.g*0.6+m2.r*0.4); c=mix(c,vec3(0.225,0.178,0.118)*(0.7+0.6*t.h),dirt*0.42); }' : ''}
+${name === 'grass' ? '{ Tex dy=surf2(L_GRASS_DRY,p,g,m2.g,2.4,0.87), er=surf2(L_ROAD,p,g,m1.r,1.9,0.8); float w=vn(p/7.3,150u)*0.45+vn(p/2.3,151u)*0.30+vn(p/0.7,152u)*0.15; c*=mix(0.72,1.24,vn(p/3.9,153u)); c=mix(c,dy.c*0.92,0.80*smoothstep(0.40,0.60,w+(dy.h-0.5)*0.22)); float wo=smoothstep(0.66,0.76,vn(p/5.1,154u)*0.6+vn(p/1.1,155u)*0.3+(0.6-t.h)*0.2); c=mix(c,er.c*0.9,wo*0.8); t.n=normalize(mix(t.n,er.n,wo)); }      // cut by sheep and scythe: dry tips, clover, worn spots' : ''}
+${d.trans || d.ground || d.spec || d.metal ? '' : 'tide(c,r,ao,bn,vP,N,wp,t.h,fw);'}
   vec3 n=normalize(vec3(t.n.xy*${F(d.nrm ?? 0.8)}+bn*0.7,1.0));
-  ${d.rui ? 'vec2 gr=p/vec2(0.118,0.102); gr.x+=0.5*mod(floor(gr.y),2.0); vec2 gf=(fract(gr)-0.5)*vec2(1.0,0.866); float gl=length(gf), lead=smoothstep(0.415-fw*3.0,0.445+fw*3.0,gl); uint gh=fHash(9u,uint(int(floor(gr.x))),uint(int(floor(gr.y)))); c=mix(vec3(0.050,0.066,0.052)*(0.7+0.6*fByte(gh,2)),vec3(0.06),lead); n=normalize(vec3((vec2(fByte(gh,0),fByte(gh,1))-0.5)*0.05+gf*0.22*(1.0-lead)*(1.0-smoothstep(0.01,0.05,fw)),1.0)); s.emissive=nibLampGlow(fract(vP.x*0.013+vP.z*0.017+floor(vP.y*0.3)*0.37),0.45)*vec3(0.2,0.17,0.10);' : ''}
+  ${d.rui ? 'vec2 gr=p/vec2(0.118,0.102); gr.x+=0.5*mod(floor(gr.y),2.0); vec2 gf=(fract(gr)-0.5)*vec2(1.0,0.866); float gl=length(gf), lead=smoothstep(0.415-fw*3.0,0.445+fw*3.0,gl); uint gh=fHash(9u,uint(int(floor(gr.x))),uint(int(floor(gr.y)))); c=mix(vec3(0.050,0.066,0.052)*(0.7+0.6*fByte(gh,2)),vec3(0.06),lead); n=normalize(vec3((vec2(fByte(gh,0),fByte(gh,1))-0.5)*0.05+gf*0.22*(1.0-lead)*(1.0-smoothstep(0.01,0.05,fw)),1.0)); s.emissive=nibLampGlow(fract(vP.x*0.013+vP.z*0.017+floor(vP.y*0.3)*0.37),0.20)*vec3(2.6,2.4,1.9);' : ''}
   ${d.lily ? 'float ink=lily(vec2(vT.x-0.5,vT.y-0.55)*vec2(1.0,2.0)*1.18,fw*1.5); vec3 red=vec3(0.36,0.050,0.035)*(0.8+0.4*t.h); c=mix(c,red,max(ink,1.0-smoothstep(0.035,0.038+fw,min(min(vT.x,1.0-vT.x),min(vT.y,1.0-vT.y)*2.0)-0.03)));' : ''}
-  s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=clamp(${F(d.r[0])}+${F(d.r[1])}*r,0.05,1.0); s.ao=ao*cav${d.relief ? '*mix(1.0,0.55+0.45*t.h,1.0-smoothstep(0.02,0.1,fw))' : ''}; s.sunVis=sun; ${d.spec ? `s.spec=${F(d.spec)};` : ''} ${d.metal ? 's.metal=1.0;' : ''} ${d.trans ? `s.trans=${V3(d.trans)}*${d.transMul ? 's.albedo' : 'vec3(1.0)'};` : ''} ${d.lamp ? `s.emissive=nibLampGlow(fract(floor(vP.x*0.4)*0.137+floor(vP.z*0.4)*0.173+floor(vP.y*0.35)*0.37),0.34)*${V3(d.lamp)}*(0.35+0.9*t.h)*mix(0.55,1.35,m2.r)*mix(0.6,1.2,smoothstep(0.2,0.8,fract(vT.y*0.55+0.3)));` : ''}
-  ${d.lamp || d.spec ? '' : 's.emissive+=streetLight(s.albedo,2.0*clamp(1.0-vC.a,0.0,0.5)*smoothstep(0.15,0.45,vC.a));'}
+  s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=clamp(${F(d.r[0])}+${F(d.r[1])}*r,0.05,1.0); s.ao=ao*cav${d.relief ? '*mix(1.0,0.55+0.45*t.h,1.0-smoothstep(0.02,0.1,fw))' : ''}; s.sunVis=sun; ${d.spec ? `s.spec=${F(d.spec)};` : ''} ${d.metal ? 's.metal=1.0;' : ''} ${d.trans ? `s.trans=${V3(d.trans)}*${d.transMul ? 's.albedo' : 'vec3(1.0)'};` : ''} ${d.lamp ? `s.emissive=nibLampGlow(fract(floor(vP.x*0.4)*0.137+floor(vP.z*0.4)*0.173+floor(vP.y*0.35)*0.37),0.13)*${V3(d.lamp)}*(0.35+0.9*t.h)*mix(0.55,1.35,m2.r)*mix(0.6,1.2,smoothstep(0.2,0.8,fract(vT.y*0.55+0.3)));` : ''}
+  ${d.lamp || d.spec ? '' : 's.emissive+=streetLight(s.albedo,0.9*clamp(1.0-vC.a,0.0,0.7)*smoothstep(0.10,0.40,vC.a));'}
   outColor=litSurface(s,cameraPosition);
 }`;
 }

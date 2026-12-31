@@ -1,0 +1,95 @@
+// The people of the town. Shapes, clothes and movements come from tools/people; here they are placed, set in motion and thinned out with distance.
+// Everything is a function of the passed time, so a film always comes out the same.
+import * as THREE from 'three';
+import { personMaterial } from '../materials/people.js';
+
+const LEVEL = {   // up to which distance (metres) each of the five weights of a person is drawn, and the share of people kept
+  low: { d: [0, 0, 9, 45, 240], keep: 0.4 }, medium: { d: [0, 0, 16, 70, 420], keep: 0.65 }, high: { d: [0, 7, 28, 110, 800], keep: 1 }, ultra: { d: [0, 12, 45, 170, 1400], keep: 1 }, cine: { d: [10, 34, 120, 420, 6000], keep: 1, full: true } };
+const TYPES = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, uint32: Uint32Array, float32: Float32Array }, ROWS = 24, BAND = 0.06;
+export const rnd = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+
+export async function loadPerson(url) {
+  const r = await fetch(url + '.bin'); if (!r.ok) throw new Error(url + ' ' + r.status); let b = await r.arrayBuffer(); const u = new Uint8Array(b, 0, 2);
+  if (u[0] === 0x1f && u[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), base = 4 + n; H.get = ([o, t, c]) => new TYPES[t](b, base + o, c); return H;
+}
+async function picture(url, scale, srgb) {
+  const b = await (await fetch(url)).blob(); let i = await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); if (scale < 1) i = await createImageBitmap(i, { resizeWidth: Math.round(i.width * scale), resizeHeight: Math.round(i.height * scale), resizeQuality: 'high' });
+  const t = new THREE.Texture(i); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+/** one model with its movements: draw(instances) puts any number of copies on the screen */
+export async function createModel({ base, name, engine, light = false }) {
+  const e = light ? '_l' : '', H = await loadPerson(base + name + e), maps = {}; [maps.tHead, maps.tHeadN, maps.tHand, maps.tHandN] = await Promise.all([...['h', 'hn', 'f', 'fn'].map((k, i) => picture(`${base}${name}_${k}${e}.webp`, 1, i % 2 === 0))]);
+  const NB = H.bones.length, MAXK = 14, sets = []; let bytes = 0; const own = [];
+  // the table of all movements, one row a frame; a loop has its first frame once more at the end, so that a place between two rows is always enough
+  const W = MAXK + NB * 3, all = H.clips.reduce((s, c) => s + c.frames + 1, 0), mv = new Float32Array(W * all * 4), clip = {}; let r0 = 0;
+  for (const c of H.clips) { const n = c.frames, co = H.get(c.co), m = H.get(c.mat), sum = (a, k, put) => { let v = 0; for (let f = 0; f < n; f++) { v = (v + a[k * n + f]) << 16 >> 16; put(f, v); } };
+    for (let k = 0; k < H.K; k++) sum(co, k, (f, v) => { mv[((r0 + f) * W + k) * 4] = v / 32767; }); for (let q = 0; q < NB * 12; q++) { const u = (q % 4 === 3 ? 4 : 1.01) / 32767; sum(m, q, (f, v) => { mv[((r0 + f) * W + MAXK) * 4 + q] = v * u; }); }
+    const last = c.once ? n - 1 : 0; mv.copyWithin((r0 + n) * W * 4, (r0 + last) * W * 4, (r0 + last + 1) * W * 4); clip[c.name] = { ...c, at: r0, row: c.once ? (u) => clip[c.name].at + Math.min(Math.max(u, 0), 1) * (n - 1) : (u) => clip[c.name].at + (u - Math.floor(u)) * n * 0.999999 }; r0 += n + 1; }
+  const tMove = new THREE.DataTexture(mv, W, all, THREE.RGBAFormat, THREE.FloatType); tMove.needsUpdate = true; own.push(tMove); bytes += mv.byteLength;
+  H.lods.forEach((L) => { const li = L.level, K = L.K, g = new THREE.InstancedBufferGeometry(), SW = 2048, need = L.n * 2 * K, sh = new Int8Array(SW * Math.ceil(need / SW) * 4), a = H.get(L.shape), b = H.get(L.shapeN);
+    for (let k = 0; k < K; k++) for (let i = 0; i < L.n; i++) { const s = k * 3 * L.n + i, d = (k * L.n + i) * 8; for (let q = 0; q < 3; q++) { sh[d + q] = a[s + q * L.n]; sh[d + 4 + q] = b[s + q * L.n]; } }
+    const four = (v, T) => { const o = new T(L.n * 4); for (let i = 0; i < L.n; i++) for (let q = 0; q < 3; q++) o[i * 4 + q] = v[q * L.n + i]; return o; };
+    const tShape = new THREE.DataTexture(sh, SW, sh.length / 4 / SW, THREE.RGBAFormat, THREE.ByteType); tShape.internalFormat = 'RGBA8_SNORM'; tShape.needsUpdate = true; own.push(tShape); bytes += sh.byteLength;
+    const at = (n, v, k, norm) => { g.setAttribute(n, new THREE.BufferAttribute(v, k, norm)); bytes += v.byteLength; }; at('position', four(H.get(L.pos), Uint16Array), 4, true); at('aNor', four(H.get(L.nor), Int8Array), 4, true); at('aUv', H.get(L.uv), 2, true); at('aCol', H.get(L.col), 4, true); at('aKind', H.get(L.kind), 4, true); at('aMore', H.get(L.more), 4, true); at('aJoint', H.get(L.joint), 4, false); at('aWeight', H.get(L.weight), 4, true); const ix = H.get(L.index); g.setIndex(new THREE.BufferAttribute(ix, 1)); bytes += ix.byteLength;
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); const full = (v) => [...v, ...Array(MAXK).fill(0)].slice(0, MAXK);
+    const u = { tMove: { value: tMove }, tShape: { value: tShape }, uBox: { value: new THREE.Vector4(H.lo, H.hi - H.lo, H.uvm, H.cm) }, uK: { value: K }, uVerts: { value: L.n }, uShapeW: { value: SW }, uSm: { value: [...full(L.sm), ...full(L.nm)] }, uNeck: { value: new THREE.Vector3(...H.neck) }, uAge: { value: H.age ?? 40 }, uBlood: { value: new THREE.Vector3(1, 1, 1) } }; for (const k in maps) u[k] = { value: maps[k] };
+    const mesh = new THREE.Mesh(g, personMaterial(engine, H.bones, u)); mesh.frustumCulled = false; mesh.castShadow = true; mesh.visible = false; mesh.name = `${name}-${li}`; mesh.userData.shadowCascades = [[0, 1], [0, 2], [0, 3], [1, 4], [2, 5]][li]; sets.push({ mesh, li, cap: 0, buf: null, count: 0, tris: L.index[2] / 3 }); });
+  const grow = (S, n) => { const cap = Math.max(8, Math.ceil(n * 1.4)); S.cap = cap; S.arr = new Float32Array(cap * ROWS); S.buf = new THREE.InstancedInterleavedBuffer(S.arr, ROWS); S.buf.setUsage(THREE.DynamicDrawUsage); ['iPos', 'iAnim', 'iLook', 'iTint1', 'iTint2', 'iTint3'].forEach((k, i) => S.mesh.geometry.setAttribute(k, new THREE.InterleavedBufferAttribute(S.buf, 4, i * 4))); };
+  return { H, clip, sets, bytes: () => bytes, meshes: sets.map((s) => s.mesh), begin() { for (const s of sets) s.count = 0; },
+    set: (li) => sets.find((s) => s.li === li) ?? [...sets].sort((a, b) => Math.abs(a.li - li) - Math.abs(b.li - li))[0],
+    put(S, d) { if (S.count >= S.cap) { const old = S.arr; grow(S, S.count + 1); if (old) S.arr.set(old); } S.arr.set(d, S.count++ * ROWS); },
+    end() { for (const s of sets) { s.mesh.visible = s.count > 0; if (s.count) { s.mesh.geometry.instanceCount = s.count; s.buf.clearUpdateRanges(); s.buf.addUpdateRange(0, s.count * ROWS); s.buf.needsUpdate = true; } } },
+    dispose() { own.forEach((t) => t.dispose()); Object.values(maps).forEach((t) => t.dispose()); sets.forEach((s) => { s.mesh.geometry.dispose(); s.mesh.material.dispose(); }); } };
+}
+export { LEVEL, ROWS, BAND };
+
+const WHITE = [1, 1, 1], smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, wrap = (a) => a - Math.round(a / 6.283185) * 6.283185;
+/** the whole crowd. Same ctx as createLife: { base, heightAt, quality, engine, camera } */
+export async function createPeople(ctx) {
+  const { base = './', heightAt, quality = 'high', engine } = ctx, L = LEVEL[quality] ?? LEVEL.high, dir = base + 'data/florence/people/', group = new THREE.Group(); group.name = 'florence-people'; const H = heightAt ?? (() => 50), POOL = 41.8;
+  const none = { group, update() {}, setTime() {}, settled: async () => {}, dispose() {}, stats: () => ({}) }; if (!engine?.litShader) return none;
+  const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' ' + r.status); return r; }, crowd = await (async () => { let b = await (await get('crowd.json.gz')).arrayBuffer(); const u = new Uint8Array(b, 0, 2); if (u[0] === 0x1f && u[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return JSON.parse(new TextDecoder().decode(b)); })();
+  const names = [...new Set([...crowd.stand.map((s) => s[3]), ...crowd.walk.map((w) => w[0])])], models = {}; const load = (async () => { for (let i = 0; i < names.length; i += 4) await Promise.all(names.slice(i, i + 4).map(async (n) => { try { const m = models[n] = await createModel({ base: dir, name: n, engine, light: !L.full }); for (const o of m.meshes) group.add(o); } catch (e) { console.warn('people', n, e.message); } })); })();
+  // ---- one entry per person: everything that never changes is worked out once
+  const folk = [], tint = (who, seed) => { const d = models[who]?.H.dyes; if (!d) return null; const row = d[Math.floor(rnd(seed * 3.7 + 1) * d.length)], v = (k) => 0.82 + 0.36 * rnd(seed * 1.9 + k); return row.map((c, i) => c.map((x, q) => x * v(i * 5 + 2) * (0.96 + 0.08 * rnd(seed + i * 7 + q)))); };
+  crowd.stand.forEach((s, i) => { folk.push({ id: i, x: s[0], z: s[1], a: s[2], who: s[3], clip: s[4], seed: s[5] + i * 0.137, size: s[6], y: s[7] === null || s[7] === undefined ? null : POOL + s[7], go: s[8] ?? null, mate: s[9] ?? null, side: s[10] ?? 0, drawn: rnd(i * 3.1 + 5) <= L.keep }); });
+  crowd.walk.forEach((w, i) => { const p = Float32Array.from(w[4]), n = p.length / 2; for (let k = 2; k < p.length; k++) p[k] += p[k - 2]; for (let k = 0; k < p.length; k++) p[k] /= 100; const s = new Float32Array(n + 1); for (let k = 1; k <= n; k++) { const a = (k - 1) * 2, b = (k % n) * 2; s[k] = s[k - 1] + Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1]); } folk.push({ id: folk.length, who: w[0], clip: 'walk', seed: w[1] + i * 0.211 + 0.5, size: w[2], start: w[3], p, n, s, len: s[n], x: p[0], z: p[1], a: 0, go: null, mate: null, drawn: rnd(i * 2.7 + 9) <= L.keep }); });
+  const row = new Float32Array(ROWS), eye = new THREE.Vector3(), mach = new THREE.Vector3(), out = { drawn: 0, tris: 0, levels: [0, 0, 0, 0, 0], reacting: 0 }; let now = 0;
+  const A = [0, 0], B = [0, 0], S0 = { w: 0, name: null, u: 0, T: 0, D: 1, turn: 0, h: 0 }, HALT = 0.6;
+  const span = (f, e) => (e.D ??= models[f.who].clip[e.move].dur * (0.93 + 0.14 * rnd(f.seed + e.t0 * 1.3 + 3)));          // nobody takes exactly as long as somebody else
+  /** the movement a person is in at time t, or none; only the list of events and the time decide */
+  function event(f, t) { if (!f.ev) return S0; let e = null; for (const q of f.ev) if (q.t0 <= t) e = q; if (!e) return S0; const D = span(f, e), T = t - e.t0; if (T >= D) return S0; const w = smooth(0, 0.34, T) * (1 - smooth(D - 0.36, D, T)), h = smooth(0.24, 0.8, T) * (1 - smooth(D - 1.0, D - 0.25, T)); return { w, name: e.move, u: T / D, T, D, h, turn: e.turn * smooth(0.18, 0.95, T) * (e.move === 'run' || e.move === 'stumble' ? 1 : 1 - smooth(D - 0.95, D - 0.1, T)), up: e.up, e }; }
+  function place(f, t) {                      // a walker's place on the loop, looking a step ahead so that the turn is soft
+    const m = models[f.who]; f.speed ??= (m.clip.walk?.speed ?? 1.2) * f.size; let tw = t; if (f.ev) for (const e of f.ev) { const D = span(f, e), T = t - e.t0; if (T <= 0) continue; const stop = D - HALT, a = Math.min(T, HALT), b = Math.min(Math.max(T - stop, 0), HALT); tw -= Math.min(T, D) - (a - a * a / (2 * HALT)) - b * b / (2 * HALT); }          // stops to look, and goes on from there
+    const way = f.start * f.len + tw * f.speed, d = ((way % f.len) + f.len) % f.len, on = (d0, o) => { const e = ((d0 % f.len) + f.len) % f.len; let lo = 0, hi = f.n; while (hi - lo > 1) { const q = (lo + hi) >> 1; if (f.s[q] <= e) lo = q; else hi = q; } const u = (e - f.s[lo]) / Math.max(1e-6, f.s[lo + 1] - f.s[lo]), a = lo * 2, b = ((lo + 1) % f.n) * 2; o[0] = f.p[a] + (f.p[b] - f.p[a]) * u; o[1] = f.p[a + 1] + (f.p[b + 1] - f.p[a + 1]) * u; return o; };
+    on(d, A); f.x = A[0]; f.z = A[1]; on(d + 0.45, B); on(d - 0.45, A); f.a = Math.atan2(B[0] - A[0], B[1] - A[1]); f.phase = way / (f.speed * m.clip.walk.dur) + rnd(f.seed); }
+  function stood(f, t) {                      // somebody who ran stands where the run ended
+    f.home ??= [f.x, f.z, f.a]; [f.x, f.z, f.a] = f.home; if (f.ev) for (const e of f.ev) { const c = models[f.who].clip[e.move]; if (!c.way || e.t0 > t) continue; const D = span(f, e), u = Math.min(1, (t - e.t0) / D), q = u * (c.way.length - 1), i = Math.min(Math.floor(q), c.way.length - 2), s = (c.way[i] + (c.way[i + 1] - c.way[i]) * (q - i)) * f.size, a = e.go; f.x += Math.sin(a) * s; f.z += Math.cos(a) * s; if (u >= 1) f.a = a; } }
+  const can = (f, move) => !!models[f.who]?.clip[move] && (move !== 'run' && move !== 'stumble' ? true : !f.p && f.go !== null) && (move !== 'hold' || f.mate !== null);
+  /** somebody notices the machine. id: index in folk; move: look_up shade point cross kneel run stumble hold duck; t0: second at which it begins; to: { x, y, z } from the person towards the machine. False if that person cannot do it or is busy */
+  function react(id, move, t0, to) {
+    const f = folk[id]; if (!f || !can(f, move) || (f.y !== null && f.y !== undefined && (move === 'run' || move === 'stumble')) || f.clip === 'sit') return false; f.ev ??= []; const D = models[f.who].clip[move].dur * 1.07; if (f.ev.some((e) => t0 < e.t0 + D + 0.4 && e.t0 < t0 + D + 0.4)) return false;
+    if (f.p) place(f, t0); else stood(f, t0); const run = move === 'run' || move === 'stumble', b = to ? wrap(Math.atan2(to.x, to.z) - f.a) : 0; f.ev.push({ move, t0, go: run ? f.go : 0, turn: run ? wrap(f.go - f.a) : move === 'hold' || move === 'kneel' && Math.abs(b) < 0.6 ? 0 : Math.sign(b) * Math.max(0, Math.abs(b) - 0.55), up: to ? Math.atan2(to.y, Math.hypot(to.x, to.z)) : 0.6 }); f.ev.sort((a, b) => a.t0 - b.t0);
+    if (move === 'hold') { const q = folk[f.mate]; if (q && can(q, 'look_up')) react(f.mate, 'look_up', t0 + 0.12, to); } return true; }
+  function pose(t, camera) {
+    now = t; for (const k in models) models[k].begin(); if (camera) camera.getWorldPosition(eye); const mc = engine.machine; if (mc) mc.getWorldPosition(mach); out.drawn = out.tris = out.reacting = 0; out.levels.fill(0); const zoom = camera?.isPerspectiveCamera ? Math.max(0.35, Math.min(4, 40 / (camera.fov || 40))) : 1, far = L.d[4] * Math.max(1, zoom);
+    for (const f of folk) {
+      if (!f.drawn) continue; const m = models[f.who]; if (!m) continue; let d = Math.hypot(f.x - eye.x, f.z - eye.z); if (d > far + (f.p ? 130 : f.ev ? 20 : 0)) continue; if (f.p) place(f, t); else if (f.ev) stood(f, t); if (f.p || f.ev) d = Math.hypot(f.x - eye.x, f.z - eye.z);
+      let y; if (f.y !== null && f.y !== undefined) y = f.y; else if (f.p || f.ev) { y = H(f.x, f.z); if (!Number.isFinite(y)) y = 48; } else { y = f.g ??= H(f.x, f.z); if (!Number.isFinite(y)) y = f.g = 48; } d = Math.hypot(d, y + 1 - eye.y) / zoom; if (d > L.d[4]) continue;
+      if (!f.set) { f.set = true; f.tint = tint(f.who, f.seed) ?? [WHITE, WHITE, WHITE]; f.base = m.clip[f.clip] ?? Object.values(m.clip).find((c) => !c.once && c.name !== 'walk') ?? m.clip.walk; f.dur = f.base.dur * (0.93 + 0.14 * rnd(f.seed + 4)); f.mirror = f.side ? f.side : rnd(f.seed + 8) < 0.42 ? -1 : 1; if (f.go !== null && f.go !== undefined) f.mirror = 1; f.k = [0.25 + 0.7 * rnd(f.seed + 6), f.seed % 97, rnd(f.seed + 2), rnd(f.seed + 14) < 0.86 ? 1 : 0, 45 + 260 * Math.pow(rnd(f.seed + 12), 1.8), 0.62 + 0.25 * rnd(f.seed + 13)]; }
+      const E = event(f, t); if (E.w > 0) out.reacting++; const face = f.a + E.turn;
+      // the flying machine draws the eyes: how near it must come, and how fast the head follows, is each person's own. The eyes go first, the head comes after
+      let yaw = 0, up = 0, ey = 0, ex = 0; const jump = Math.floor(t * 0.7 + f.k[2] * 7), gl = smooth(0, 0.06, (t * 0.7 + f.k[2] * 7) % 1), g0 = rnd(jump * 1.7 + f.seed), g1 = rnd((jump + 1) * 1.7 + f.seed); ex = ((g0 + (g1 - g0) * gl) - 0.5) * 0.36; ey = (rnd(jump + f.seed * 2.3) - 0.62) * 0.10;
+      if (mc) { const dx = mach.x - f.x, dy = mach.y - y - 1.5, dz = mach.z - f.z, q = Math.hypot(dx, dy, dz), flat = Math.hypot(dx, dz), w = smooth(f.k[4], f.k[4] * f.k[5], q) * f.k[3], see = Math.max(w, E.name ? 1 : 0), b = wrap(Math.atan2(dx, dz) - face), side = (1 - smooth(1.5, 2.6, Math.abs(b))) * smooth(0.5, 5, flat);
+        if (see > 0 && dy > 1) { const el = Math.atan2(dy, flat), own = E.name === 'cross' && (f.who === 'domenico' || f.who === 'antonio') || E.name === 'duck' ? 0 : 1, lead = E.name ? smooth(0.02, 0.16, E.T) * (1 - smooth(E.D - 0.8, E.D - 0.3, E.T)) * own : w, head = E.name ? (E.name === 'run' || E.name === 'stumble' || E.name === 'hold' ? 0 : E.h * own) : w, given = E.name && own && E.name !== 'cross' && E.name !== 'kneel' ? 0.62 : 0.3 * (E.name ? 1 : 0), aim = Math.max(-1.0, Math.min(1.0, b)) * side, lift = E.name ? Math.max(-0.35, Math.min(0.30, el - given)) : Math.min(0.72, el * 0.72) * (0.35 + 0.65 * side); yaw = aim * head * f.mirror; up = lift * head; if (f.who === 'lapa' || f.who === 'beppe') { yaw *= 0.35; up *= 0.15; }
+          const rx = Math.max(-0.5, Math.min(0.5, aim - yaw * f.mirror)) * f.mirror, ry = Math.max(-0.3, Math.min(0.42, (E.name ? Math.max(0, lift) : el * 0.6) - up)); ex += (rx - ex) * lead; ey += (ry - ey) * lead; } }
+      const c = m.clip, on = E.w > 0 && c[E.name];
+      row[0] = f.x; row[1] = y; row[2] = f.z; row[3] = face; row[4] = f.p ? c.walk.row(f.phase) : f.base.row(t / f.dur + f.k[2]); row[5] = f.size; row[6] = f.mirror; row[8] = yaw; row[9] = up; row[10] = f.k[0]; row[11] = f.k[1]; for (let i = 0; i < 3; i++) { const q = f.tint[i] ?? WHITE; row[12 + i * 4] = q[0]; row[13 + i * 4] = q[1]; row[14 + i * 4] = q[2]; } row[15] = on ? c[E.name].row(E.u) : 0; row[19] = on ? E.w : 0; row[23] = Math.round((ex + 1) * 128) + Math.min(0.999, Math.max(0, (ey + 1) / 2));
+      let l = 0; while (l < 4 && d > L.d[l]) l++; const put = (lv, fade) => { const S = m.set(lv); if (!S) return; row[7] = fade; m.put(S, row); out.drawn++; out.tris += S.tris; out.levels[S.li]++; };
+      const e = L.d[l], w = e * BAND, k = l < 4 && d > e - w ? (e - d) / w : 1; if (k >= 1 || m.set(l) === m.set(l + 1)) put(l, 1); else { put(l, Math.max(0.002, k)); put(l + 1, -Math.max(0.002, k)); }          // between two weights both are drawn, each in its share of the grains
+    }
+    for (const k in models) models[k].end();
+  }
+  return { group, folk, models, react, can: (id, move) => !!folk[id] && can(folk[id], move), forget() { for (const f of folk) f.ev = null; }, update(dt, camera = ctx.camera, t = now + dt) { pose(t, camera); }, setTime(t) { pose(t, ctx.camera); }, settled: () => load, stats: () => ({ ...out, people: folk.filter((f) => f.drawn).length, bytes: Object.values(models).reduce((s, m) => s + m.bytes(), 0) }), dispose() { for (const k in models) models[k].dispose(); group.clear(); } };
+}

@@ -15,7 +15,7 @@ vec2 toPicture(vec2 t){ float r2 = dot(t, t); vec2 q = t * 2.0 / (1.0 + sqrt(max
 
 export const skyVert = /* glsl */`uniform float uFarZ; uniform mat4 uInvP; varying vec3 vD; void main(){ gl_Position = vec4(position.xy, uFarZ, 1.0); vec3 v = vec3(position.xy * vec2(uInvP[0][0], uInvP[1][1]) + vec2(uInvP[3][0], uInvP[3][1]), -1.0); vD = transpose(mat3(viewMatrix)) * v; }`;
 export const skyFrag = UTIL + AERIAL + /* glsl */`
-varying vec3 vD; uniform sampler2D uSkyView; uniform vec3 uL; uniform vec3 uGroundRad; uniform vec3 uNightSky; uniform vec3 uSunDir; uniform vec3 uSunDisc; uniform vec3 uMoonDir; uniform vec3 uMoonE; uniform float uMoonPhase; uniform float uStars;
+varying vec3 vD; uniform sampler2D uSkyView; uniform vec3 uL; uniform vec3 uGroundRad; uniform vec3 uNightSky; uniform vec3 uSkyLook; uniform vec3 uSunDir; uniform vec3 uSunDisc; uniform vec3 uMoonDir; uniform vec3 uMoonE; uniform float uMoonPhase; uniform float uStars;
 uniform sampler2D uClouds; uniform vec2 uRes; uniform vec4 uFrameJit; uniform float uSpread;
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(nibHash(i), nibHash(i + vec2(1.0, 0.0)), f.x), mix(nibHash(i + vec2(0.0, 1.0)), nibHash(i + 1.0), f.x), f.y); }
 vec3 stars(vec3 d){
@@ -31,6 +31,10 @@ vec3 stars(vec3 d){
 }
 void main(){
   vec3 d = normalize(vD); vec4 sv = texture(uSkyView, nibSkyUV(d, uL)); vec3 c = sv.rgb + uGroundRad * sv.a;       // where the world ends the hazy land goes on
+  // the painter's sky: gold gathers towards a low sun, blue deepens overhead and away from it, a breath of rose opposite
+  { float m = dot(d, uL), up = smoothstep(0.0, 0.42, d.y), to = pow(nibSat(m * 0.5 + 0.5), 4.0), off = nibSat(-m) * (1.0 - smoothstep(0.02, 0.22, d.y));
+    c *= mix(vec3(1.0), vec3(1.10, 0.99, 0.76), uSkyLook.x * to * (1.0 - 0.75 * up)); c *= mix(vec3(1.0), vec3(0.72, 0.87, 1.08), uSkyLook.y * up * (1.0 - 0.7 * to)); c *= mix(vec3(1.0), vec3(1.06, 0.97, 1.01), uSkyLook.x * off); c *= mix(vec3(1.0), vec3(1.085, 0.955, 0.975), uSkyLook.x * (1.0 - smoothstep(0.0, 0.20, d.y)) * (1.0 - 0.6 * to));
+    c = max(mix(vec3(nibLum(c)), c, 1.0 + uSkyLook.z), vec3(0.0)); }
   if (d.y > -0.02) {
     vec3 ext = exp(-vec3(0.05, 0.10, 0.22) / max(d.y + 0.03, 0.03)); if (uStars > 0.0) c += stars(d) * uStars * ext;
     float mu = dot(d, uSunDir), r = acos(clamp(mu, -1.0, 1.0)); if (r < 0.02) { float x = nibSat(r / 0.00465), limb = 1.0 - 0.6 * (1.0 - sqrt(max(0.0, 1.0 - x * x))); c += min(uSunDisc, vec3(14000.0)) * limb * (1.0 - smoothstep(0.00465 - uSpread * 0.6, 0.00465 + uSpread * 0.6, r)); }
@@ -50,15 +54,43 @@ void main(){
   vec3 r = vp(vUv + vec2(uTexel.x, 0.0)) - p, l = p - vp(vUv - vec2(uTexel.x, 0.0)), t = vp(vUv + vec2(0.0, uTexel.y)) - p, b = p - vp(vUv - vec2(0.0, uTexel.y));
   vec3 dx = abs(r.z) < abs(l.z) ? r : l, dy = abs(t.z) < abs(b.z) ? t : b, n = normalize(cross(dx, dy)); if (dot(n, p) > 0.0) n = -n;
   float R = uRad * (1.0 + p.z * 0.012), px = clamp(R / (p.z * uLensB.y) * 0.5, uTexel.y * 3.0, 0.12), asp = uTexel.x / uTexel.y; R = px * 2.0 * uLensB.y * p.z;
-  float o = 0.0, ph = nibIGN(gl_FragCoord.xy + uFrameJit.xy) * 6.2832; const int N = 12;
+  float o = 0.0, ph = nibIGN(gl_FragCoord.xy + uFrameJit.xy) * 6.2832; const int N = AO_N;
   for (int i = 0; i < N; i++) { vec2 k = nibVogel(i, N, ph) * px; k.x *= asp; vec3 v = vp(vUv + k) - p; float d2 = dot(v, v), c = dot(v, n) * inversesqrt(d2 + 1e-6); o += max(0.0, c - 0.08 - 0.0008 * p.z / R) * nibSat(1.0 - d2 / (R * R)); }
   float a = nibSat(1.0 - o / float(N) * 2.6); outColor = vec4(mix(a, 1.0, smoothstep(900.0, 2500.0, p.z)), p.z, 0.0, 1.0);
+}`;
+// Film: light thrown from one surface to another, gathered from the picture itself. Each sample is a small lit patch: how much of it this point sees, and how squarely.
+// Written as a share of the sky light falling on the same point, so the resolve can scale the point's own ambient light with it.
+export const bounceFrag = UTIL + DEPTHFN + /* glsl */`
+uniform vec2 uLensB; uniform vec4 uCurSize; uniform vec4 uFrameJit; uniform sampler2D uCur; uniform vec3 uSH[9]; uniform mat4 uCamWorld; uniform vec3 uKeyDir;
+vec3 vp(vec2 uv){ float z = linZ(texture(uDepth, uv).r); return vec3((uv * 2.0 - 1.0) * uLensB * z, z); }
+vec3 nrm(vec2 uv, vec3 p){ vec2 e = uCurSize.zw; vec3 r = vp(uv + vec2(e.x, 0.0)) - p, l = p - vp(uv - vec2(e.x, 0.0)), t = vp(uv + vec2(0.0, e.y)) - p, b = p - vp(uv - vec2(0.0, e.y)); vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b) + 1e-20); return dot(n, p) > 0.0 ? -n : n; }
+// the last centimetres: a short walk towards the sun through the depth picture. 1 = open, 0 = something stands close by
+float contact(vec3 p, vec3 n){
+  vec3 L = uKeyDir * mat3(uCamWorld); L.z = -L.z; if (uKeyDir.y < 0.01 || dot(n, L) < 0.10 || p.z > 900.0) return 1.0; float len = clamp(p.z * 0.022, 0.10, 2.2), j = nibHash(gl_FragCoord.xy + uFrameJit.xy * 2.71 + 4.0); vec3 o = p + n * (p.z * uCurSize.w * uLensB.y * 3.0);
+  for (int i = 0; i < 16; i++) { float t = (float(i) + j) / 16.0; vec3 q = o + L * (len * t * t); if (q.z < 0.06) break; vec2 uv = q.xy / q.z / uLensB * 0.5 + 0.5; if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break; float z = linZ(textureLod(uDepth, uv, 0.0).r), g = q.z - z; if (g > q.z * 0.0006 + 0.004 && g < len * 0.35 + 0.02) return 0.0; }
+  return 1.0;
+}
+void main(){
+  outColor = vec4(0.0, 0.0, 0.0, 1.0); vec3 p = vp(vUv); if (p.z > 2500.0) return; vec3 n = nrm(vUv, p); float open = contact(p, n); outColor.a = open; const float REACH = 6.0;      // farther light comes from the grids of bounce.js
+  float r0 = 3.0 * uCurSize.w * 2.0 * uLensB.y, r1 = min(REACH / p.z, 0.8 * uLensB.y); if (r1 < r0 * 2.0) return;                 // radii on the lens plane
+  float ph = nibHash(gl_FragCoord.xy + uFrameJit.xy * 3.17), u0 = nibHash(gl_FragCoord.yx + uFrameJit.yx * 5.03 + 9.0), lr = log(r1 / r0); vec3 E = vec3(0.0);
+  for (int i = 0; i < BOUNCE; i++) {
+    float r = r0 * exp(lr * (float(i) + u0) / float(BOUNCE)), a = (float(i) * 0.381966 + ph) * 6.2831853; vec2 uv = vUv + vec2(cos(a), sin(a)) * r / uLensB * 0.5; if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
+    vec3 q = vp(uv), v = q - p; float d2 = dot(v, v); if (d2 > REACH * REACH * 1.5 || d2 < 1e-6) continue; vec3 w = v * inversesqrt(d2); float cr = dot(n, w); if (cr <= 0.02) continue;
+    vec3 m = nrm(uv, q); float cs = -dot(m, w); if (cs <= 0.02) continue; float face = max(-dot(m, normalize(q)), 0.12);
+    float area = q.z * q.z * 6.2831853 * r * r * lr / float(BOUNCE) / face; E += min(texture(uCur, uv).rgb, vec3(60.0)) * min(cr * cs * area / max(d2, area * 0.5), 0.5) * (1.0 - smoothstep(REACH * 0.6, REACH * 1.2, sqrt(d2)));
+  }
+  vec3 N = mat3(uCamWorld) * vec3(n.xy, -n.z), sky = max(uSH[0] + uSH[1] * N.y + uSH[2] * N.z + uSH[3] * N.x + uSH[4] * (N.x * N.y) + uSH[5] * (N.y * N.z) + uSH[6] * (3.0 * N.z * N.z - 1.0) + uSH[7] * (N.x * N.z) + uSH[8] * (N.x * N.x - N.y * N.y), vec3(1e-4));
+  outColor = vec4(min(E / sky, vec3(4.0)) * (1.0 - smoothstep(1200.0, 2500.0, p.z)), open);
 }`;
 export const aoBlurFrag = /* glsl */`uniform sampler2D uTex; uniform vec2 uTexel; void main(){ ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uTex, 0) - 1; vec4 c = texelFetch(uTex, p, 0); float s = 0.0, w = 0.0; for (int j = -1; j <= 2; j++) for (int i = -1; i <= 2; i++) { vec4 t = texelFetch(uTex, clamp(p + ivec2(i, j), ivec2(0), mx), 0); float k = exp(-abs(t.y - c.y) / (0.02 * c.y + 0.05)); s += t.x * k; w += k; } outColor = vec4(s / max(w, 1e-4), c.y, 0.0, 1.0); }`;
 
 // This frame's jittered, wide buffer -> the picture, through the lens curve; blended with history that is moved by camera (or machine) motion.
 export const resolveFrag = UTIL + DEPTHFN + LENSFN + /* glsl */`
 uniform sampler2D uCur; uniform sampler2D uAO; uniform vec4 uCurSize; uniform vec2 uJit; uniform float uEx; uniform float uAOk; uniform vec4 uOutSize; uniform float uSharpK;
+#ifdef BOUNCED
+uniform sampler2D uBounce;
+#endif
 #ifdef HISTORY
 uniform sampler2D uHist; uniform sampler2D uMotion; uniform mat4 uReproj; uniform mat4 uReprojM; uniform float uKeep;
 #endif
@@ -86,7 +118,13 @@ void main(){
     float z = texelFetch(uDepth, q, 0).r * dir; if (z < near) { near = z; ni = q; }
   }
   near = linZ(near * dir); vec3 cur = sum / w; a /= w; float mach = texelFetch(uCur, ni, 0).a > 1.0 ? 1.0 : 0.0, amb = a > 1.0 ? a - 2.0 : a;
-  if (uAOk > 0.0) { float ao = mix(1.0, texture(uAO, b).r, uAOk * clamp(amb, 0.0, 1.0)); cur = tm(itm(cur) * ao); m1 *= ao; m2 *= ao * ao; }
+  if (uAOk > 0.0) { float ao = mix(1.0, texture(uAO, b).r, uAOk * clamp(amb, 0.0, 1.0)); 
+#ifdef BOUNCED
+    vec3 lin = itm(cur); float k = clamp(amb, 0.0, 1.0); vec4 bo = texture(uBounce, b); cur = tm(lin * (1.0 - k) * mix(bo.a, 1.0, 0.08) + lin * k * (mix(1.0, texture(uAO, b).r, uAOk) + bo.rgb * 0.7));
+#else
+    cur = tm(itm(cur) * ao);
+#endif
+    m1 *= ao; m2 *= ao * ao; }
 #ifdef HISTORY
   vec2 t = (b * 2.0 - 1.0) * uLensB; vec4 v = vec4(t * near, -near, 1.0), o = (mach > 0.5 ? uReprojM : uReproj) * v; vec4 mo = mach > 0.5 ? texelFetch(uMotion, ni, 0) : vec4(0.0); vec2 pv = toPicture(mo.z > 0.5 ? t + mo.xy : o.xy / max(-o.z, 1e-3));
   if (uKeep > 0.0 && o.z < 0.0 && pv.x > 0.0 && pv.y > 0.0 && pv.x < 1.0 && pv.y < 1.0) {
@@ -108,14 +146,17 @@ float coc(float z){ return clamp(uDof.y * (1.0 / uDof.x - 1.0 / z) * uOutSize.y 
 void main(){
   vec4 c0 = texture(uTex, vUv); vec3 sum = c0.rgb; float z0 = zAt(vUv), n = nibIGN(gl_FragCoord.xy + uFrameJit.xy);
 #ifdef DOF
-  { float r0 = coc(z0), tot, R = abs(r0);
-    for (int i = 0; i < 8; i++) { vec2 k = nibVogel(i, 8, 0.7) * uDof.w / uOutSize.xy; R = max(R, -coc(zAt(vUv + k))); }                // something nearer and out of focus may spill over here
+  { float r0 = coc(z0), R = abs(r0), nearest = max(-r0, 0.0), turn = n * 6.2832; bool front = r0 < -1.0;
+    for (int i = 0; i < 12; i++) { vec2 k = nibVogel(i, 12, turn) * uDof.w / uOutSize.xy; nearest = max(nearest, -coc(zAt(vUv + k))); }                // something nearer and out of focus may spill over here
+    if (nearest > 1.0) R = max(R, nearest);
     if (R > 0.35) {
-      float base = 1.0 / max(1.0, r0 * r0); sum = c0.rgb * base; tot = base;
-      for (int i = 0; i < DOF; i++) { vec2 k = nibVogel(i, DOF, n * 6.2832) * R; float l = length(k); k.x *= uDof.z; vec2 uv = vUv + k / uOutSize.xy; float z = zAt(uv), r = coc(z);
-        float reach = z > z0 ? min(abs(r), abs(r0)) : abs(r);                                                                             // a blurred background never bleeds over what is sharp in front of it
-        float wt = smoothstep(-0.6, 0.6, reach - l) / max(1.0, r * r); sum += min(texture(uTex, uv).rgb, vec3(3000.0)) * wt; tot += wt; }
-      sum /= tot;
+      // two layers: what stands out of focus in front spreads its light over its whole circle, and lets as much of the scene behind show through as its circle leaves free
+      float base = front ? 0.0 : 1.0 / max(1.0, r0 * r0), tot = base, fs = 0.0, cover = 0.0; vec3 fore = vec3(0.0); sum = c0.rgb * base;
+      for (int i = 0; i < DOF; i++) { vec2 k = nibVogel(i, DOF, turn) * R; float l = length(k); k.x *= uDof.z; vec2 uv = vUv + k / uOutSize.xy; float z = zAt(uv), r = coc(z); vec3 q = min(texture(uTex, uv).rgb, vec3(3000.0));
+        if (r < -1.0) { float m = min(-r, R), w = smoothstep(-0.6, 0.6, m - l) / (m * m); fore += q * w; fs += w; cover += w * R * R / float(DOF); }
+        else { float reach = front ? R : z > z0 ? min(abs(r), abs(r0)) : abs(r), w = smoothstep(-0.6, 0.6, reach - l) / max(1.0, r * r); sum += q * w; tot += w; } }      // a blurred background never bleeds over what is sharp in front of it
+      cover = clamp(cover, 0.0, 1.0); if (tot <= 0.0) cover = 1.0; if (fs <= 0.0) { if (front) { fore = c0.rgb; fs = 1.0; } else cover = 0.0; }
+      sum = mix(sum / max(tot, 1e-6), fore / max(fs, 1e-6), cover);
     } }
 #endif
   outColor = vec4(sum, c0.a);
@@ -127,27 +168,29 @@ const VELFN = /* glsl */`
 uniform sampler2D uMotion; uniform mat4 uReproj; uniform vec2 uBlur; uniform vec4 uOutSize;
 vec2 vel(vec2 uv, out float z){
   vec2 b = toBuffer(uv), t = (b * 2.0 - 1.0) * uLensB; vec4 m = texture(uMotion, b); z = linZ(texture(uDepth, b).r); vec2 w;
-  if (m.z > 0.5) w = t + m.xy; else { vec4 o = uReproj * vec4(t * z, -z, 1.0); w = o.xy / max(-o.z, 1e-3); }
+  if (m.z > 0.5 && m.w < z * 1.03 + 0.08) w = t + m.xy; else { vec4 o = uReproj * vec4(t * z, -z, 1.0); w = o.xy / max(-o.z, 1e-3); }
   vec2 v = (uv - toPicture(w)) * uBlur.x * uOutSize.xy; float l = length(v); return l > uBlur.y ? v * (uBlur.y / l) : v;
-}`;
-export const velFrag = DEPTHFN + LENSFN + VELFN + /* glsl */`void main(){ float z; vec2 v = vel(vUv, z); outColor = vec4(v, z, 1.0); }`;      // half size: the taps of the shutter read this instead of working it out each time
+}
+// edge pixels hold a little of both sides: they go with whatever stands in front
+vec2 velEdge(vec2 uv, out float z){ vec2 e = 1.25 / uOutSize.xy, at = uv, mv = uv; float n = linZ(texture(uDepth, toBuffer(uv)).r), own = texture(uMotion, toBuffer(uv)).z, mw = 1e9;
+  for (int i = 0; i < 4; i++) { vec2 q = uv + e * vec2(i < 2 ? -1.0 : 1.0, (i & 1) == 0 ? -1.0 : 1.0), b = toBuffer(q); float d = linZ(texture(uDepth, b).r); if (d < n * 0.97) { n = d; at = q; } vec4 m = texture(uMotion, b); if (own < 0.5 && m.z > 0.5 && m.w < mw && m.w < d * 1.03 + 0.08) { mw = m.w; mv = q; } }
+  return vel(mw < n * 1.03 + 0.08 ? mv : at, z); }`;
+export const velFrag = DEPTHFN + LENSFN + VELFN + /* glsl */`void main(){ float z; vec2 v = velEdge(vUv, z); outColor = vec4(v, z, 1.0); }`;      // half size: the taps of the shutter read this instead of working it out each time
 export const velTileFrag = /* glsl */`uniform sampler2D uVel; uniform vec2 uTexel; void main(){ vec2 m = vec2(0.0); float b = 0.0; for (int j = 0; j < 6; j++) for (int i = 0; i < 6; i++) { vec2 v = texture(uVel, vUv + (vec2(float(i), float(j)) - 2.5) / 6.0 * uTexel).xy; float d = dot(v, v); if (d > b) { b = d; m = v; } } outColor = vec4(m, 0.0, 1.0); }`;
 export const velNearFrag = /* glsl */`uniform sampler2D uTex; void main(){ ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uTex, 0) - 1; vec2 m = vec2(0.0); float b = -1.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 v = texelFetch(uTex, clamp(p + ivec2(i, j), ivec2(0), mx), 0).xy; float d = dot(v, v); if (d > b) { b = d; m = v; } } outColor = vec4(m, 0.0, 1.0); }`;
 // gather along the strongest movement near by; each sample counts as far as it (if in front) or this point (if it is behind) really moved. What stands still to the camera stays sharp.
 export const shutterFrag = UTIL + DEPTHFN + LENSFN + VELFN + /* glsl */`
 uniform sampler2D uTex; uniform sampler2D uTile; uniform sampler2D uVel; uniform vec4 uFrameJit;
-float cone(float d, float v){ return clamp(1.0 - d / max(v, 0.5), 0.0, 1.0); }
 float cyl(float d, float v){ return 1.0 - smoothstep(0.95 * v, 1.05 * v + 1e-3, d); }
 void main(){
   vec4 c0 = texture(uTex, vUv); vec2 px = 1.0 / uOutSize.xy; float n = nibIGN(gl_FragCoord.xy + uFrameJit.xy); vec2 T = texture(uTile, vUv + (vec2(n, fract(n * 7.13)) - 0.5) * 12.0 * px).xy; float L = length(T);
   if (L < 0.75) { outColor = c0; return; }
-  float z0, z; float v0 = length(vel(vUv, z0)) * 0.5, w = 1.0 / max(v0 * 2.0, 1.0); vec3 s = min(c0.rgb, vec3(3000.0)) * w;
-  for (int i = 0; i < BLUR; i++) {
-    float t = (float(i) + n) / float(BLUR) - 0.5; vec2 uv = clamp(vUv + T * t * px, px, 1.0 - px); float d = abs(t) * L; vec3 q = texture(uVel, uv).xyz; z = q.z; float v = length(q.xy) * 0.5, k = 0.02 * min(z, z0) + 0.05;
-    float f = clamp(1.0 - (z - z0) / k, 0.0, 1.0), b = clamp(1.0 - (z0 - z) / k, 0.0, 1.0), a = (f * cone(d, v) + b * cone(d, v0) + cyl(d, v) * cyl(d, v0) * 2.0) / float(BLUR) * 2.0 * 0.5;
-    s += min(texture(uTex, uv).rgb, vec3(3000.0)) * a; w += a;
+  float z0, v0 = length(velEdge(vUv, z0)) * 0.5; vec3 own = min(c0.rgb, vec3(3000.0)), s = vec3(0.0);
+  for (int i = 0; i < BLUR; i++) {                                                  // every moment shows what passed here in front, or else what stands here
+    float t = (float(i) + n) / float(BLUR) - 0.5; vec2 uv = clamp(vUv + T * t * px, px, 1.0 - px); float d = abs(t) * L; vec3 q = texture(uVel, uv).xyz; float front = clamp(1.0 - (q.z - z0) / (0.02 * min(q.z, z0) + 0.05), 0.0, 1.0);
+    s += mix(own, min(texture(uTex, uv).rgb, vec3(3000.0)), mix(cyl(d, v0), cyl(d, length(q.xy) * 0.5), front));
   }
-  outColor = vec4(s / w, c0.a);
+  outColor = vec4(s / float(BLUR), c0.a);
 }`;
 export const bloomDownFrag = /* glsl */`uniform sampler2D uTex; uniform vec2 uTexel; uniform float uFirst; vec4 s(float x, float y){ vec4 c = texture(uTex, vUv + vec2(x, y) * uTexel); if (uFirst > 0.0) { float m = max(c.r, max(c.g, c.b)); c.rgb *= min(1.0, uFirst / max(m, 1e-4)); c.a = m; } return c; }
 void main(){ vec4 a = s(-1.0, -1.0) + s(1.0, -1.0) + s(-1.0, 1.0) + s(1.0, 1.0), b = s(-2.0, -2.0) + s(2.0, -2.0) + s(-2.0, 2.0) + s(2.0, 2.0), c = s(0.0, -2.0) + s(-2.0, 0.0) + s(2.0, 0.0) + s(0.0, 2.0); outColor = a * 0.125 + b * 0.03125 + c * 0.0625 + s(0.0, 0.0) * 0.125; }`;
@@ -163,13 +206,14 @@ void main(){ float s = 0.0, w = 0.0, hi = 0.0, hw = 0.0; for (int j = 0; j < 14;
 
 export const finalFrag = UTIL + /* glsl */`
 uniform sampler2D uTex; uniform sampler2D uBloom; uniform sampler2D uExpo; uniform vec4 uOutSize; uniform vec4 uFilm;   // bloom, grain, vignette, fringe
-uniform vec4 uGrade; uniform vec3 uWB; uniform vec4 uManual; uniform float uSeed; uniform float uSharp; uniform vec3 uShadeTint; uniform float uFade; uniform vec4 uShake;
+uniform vec4 uGrade; uniform vec3 uWB; uniform vec4 uManual; uniform float uSeed; uniform float uSharp; uniform vec3 uShadeTint; uniform float uFade; uniform vec4 uShake; uniform float uHalo; uniform sampler2D uHaloTex;
 // uGrade: contrast, saturation, half-way point, white; uManual: exposure (0 = metered), flat, flip
 vec3 film(vec3 v){
   const mat3 A = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
   const mat3 B = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
   // inset primaries (so bright colours drift to white as film does), an S curve through middle grey with a long gentle shoulder, then back out
-  v = pow(max(A * v, vec3(1e-7)), vec3(uGrade.x)); v = uGrade.w * v / (v + uGrade.z); v = B * v; return max(mix(vec3(nibLum(v)), v, uGrade.y), vec3(0.0));
+  v = max(A * v, vec3(1e-7)); v = mix(v, 0.9 + 0.9 * log(max(v, vec3(0.9)) / 0.9), step(vec3(0.9), v));      // stops over the middle are pressed together, so a sunlit wall keeps its drawing when the shade is exposed
+  v = pow(v, vec3(uGrade.x)); v = uGrade.w * v / (v + uGrade.z); v = B * v; return max(mix(vec3(nibLum(v)), v, uGrade.y), vec3(0.0));
 }
 float cct(float x){ return x <= 0.0078125 ? 10.5402377416545 * x + 0.0729055341958355 : (log2(x) + 9.72) / 17.52; }
 vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
@@ -181,10 +225,12 @@ void main(){
   if (fr > 0.0) { c.r = texture(uTex, uv + q * fr * 0.0008).r; c.g = texture(uTex, uv).g; c.b = texture(uTex, uv - q * fr * 0.0007).b; } else c = texture(uTex, uv).rgb;
   float e = uManual.x > 0.0 ? uManual.x : texture(uExpo, vec2(0.5)).r;
   if (uSharp > 0.0) { vec3 n = texture(uTex, uv + vec2(0.0, px.y)).rgb * e, s = texture(uTex, uv - vec2(0.0, px.y)).rgb * e, w = texture(uTex, uv - vec2(px.x, 0.0)).rgb * e, x = texture(uTex, uv + vec2(px.x, 0.0)).rgb * e;
-    vec3 k = c * e, tc = k / (1.0 + k), av = (n / (1.0 + n) + s / (1.0 + s) + w / (1.0 + w) + x / (1.0 + x)) * 0.25, lo = min(tc, min(min(n, s), min(w, x)) / (1.0 + min(min(n, s), min(w, x)))), hi = max(tc, max(max(n, s), max(w, x)) / (1.0 + max(max(n, s), max(w, x)))), sh = clamp(tc + clamp((tc - av) * uSharp, -0.05, 0.05), lo, min(hi, vec3(0.9998)));      // never beyond its neighbours: no outlines
-    c = sh / (1.0 - sh) / e; }
+    float k = nibLum(c) * e, tc = k / (1.0 + k), ln = nibLum(n), ls = nibLum(s), lw = nibLum(w), lx = nibLum(x), lm = min(min(ln, ls), min(lw, lx)), lM = max(max(ln, ls), max(lw, lx)), av = (ln / (1.0 + ln) + ls / (1.0 + ls) + lw / (1.0 + lw) + lx / (1.0 + lx)) * 0.25;
+    float sh = clamp(tc + clamp((tc - av) * uSharp, -0.05, 0.05), min(tc, lm / (1.0 + lm)), min(max(tc, lM / (1.0 + lM)), 0.9998));      // brightness only, so fine rows never turn green and magenta; never beyond its neighbours: no outlines
+    c *= sh / (1.0 - sh) / max(k, 1e-6); }
   c = mix(c, texture(uBloom, uv).rgb, uFilm.x) * e;
-  if (uManual.y > 0.5) { outColor = vec4(cct(c.r), cct(c.g), cct(c.b), 1.0); return; }
+  if (uHalo > 0.0) c += max(texture(uHaloTex, uv).rgb * e - c - 0.6, vec3(0.0)) * vec3(0.060, 0.016, 0.004) * uHalo;      // light that went through the film, came back from its base and glowed red round the brightest edges
+  if (uManual.y > 0.5) { c *= uWB; c *= 1.0 - 0.10 * r2; outColor = vec4(cct(c.r), cct(c.g), cct(c.b), 1.0); return; }
   c *= uWB; c *= 1.0 - uFilm.z * r2 * (0.35 + 0.65 * r2);
   c = film(c); float l = nibLum(c);
   c = mix(c * uShadeTint, c, smoothstep(0.0, 0.35, l)); c = srgb(clamp(c, 0.0, 1.0));

@@ -15,25 +15,38 @@ def body(m,L,spans,W,deck,ysp=1.0,mat=PF,parapet=1.05,cut=2.6,open_=(),pw=None,s
             if m.near:
                 for a,b,r in spans:      # voussoir ring
                     c=(a+b)/2; w=b-a; R=(w*w/4+r*r)/(2*r); cy=ysp+r-R; th=np.arcsin(w/2/R); n=int(2*th*R/.62)
-                    for k in range(n): t0,t1=-th+2*th*k/n+.0006,-th+2*th*(k+1)/n-.0006; m.extrude(mat,Polygon([(c+R*np.sin(t0),cy+R*np.cos(t0)),(c+(R+ring)*np.sin(t0),cy+(R+ring)*np.cos(t0)),(c+(R+ring)*np.sin(t1),cy+(R+ring)*np.cos(t1)),(c+R*np.sin(t1),cy+R*np.cos(t1))]),0,.10+.03*(k%3)/3,tint=.88+.24*((k*37)%11)/11,smooth=False)
+                    if m.cine:       # wedge stones of uneven breadth and depth, two rings where they are long
+                        rv=np.random.default_rng(seed*7+int(a)); q=np.cumsum(rv.uniform(.55,1.5,n+1)); q=(q-q[0])/(q[-1]-q[0]); P_=lambda t,rr: (c+rr*np.sin(-th+2*th*t),cy+rr*np.cos(-th+2*th*t)); j=.008/R/th/2
+                        for k in range(n):
+                            o=R+ring*rv.uniform(.86,1.12); u,v=q[k]+j,q[k+1]-j; tn=np.ones(3)*rv.uniform(.8,1.15); two=[(R,o)] if rv.random()<.8 else [(R,(R+o)/2-.008),((R+o)/2+.008,o)]
+                            for r0,r1 in two: rec(m,'stone_pietraforte',[P_(v,r0),P_(v,r1),P_(u,r1),P_(u,r0)],0,rv.uniform(.05,.12),'rustic',tn,int(rv.integers(1<<30)))
+                    else:
+                      for k in range(n): t0,t1=-th+2*th*k/n+.0006,-th+2*th*(k+1)/n-.0006; m.extrude(mat,Polygon([(c+R*np.sin(t0),cy+R*np.cos(t0)),(c+(R+ring)*np.sin(t0),cy+(R+ring)*np.cos(t0)),(c+(R+ring)*np.sin(t1),cy+(R+ring)*np.cos(t1)),(c+R*np.sin(t1),cy+R*np.cos(t1))]),0,.10+.03*(k%3)/3,tint=.88+.24*((k*37)%11)/11,smooth=False)
             for (x0,y0),(x1,y1) in zip(prof[:-1],prof[1:]):
                 if any(a<(x0+x1)/2<b for a,b in open_): continue
                 m.add(mat,[(x0,y0-.05,.16),(x1,y1-.05,.16),(x1,y1+.12,.16),(x0,y0+.12,.16),(x0,y0-.05,0),(x1,y1-.05,0),(x0,y0+.12,-.0),(x1,y1+.12,0)],[[0,1,2],[0,2,3],[4,5,1],[4,1,0]])
                 if parapet: m.add(mat,[(x0,y0,0),(x1,y1,0),(x1,y1+parapet,0),(x0,y0+parapet,0),(x0,y0,-.38),(x1,y1,-.38),(x1,y1+parapet,-.38),(x0,y0+parapet,-.38)],[[0,1,2],[0,2,3],[5,4,7],[5,7,6],[3,2,6],[3,6,7]])
     for a in ar: 
-        with m.push(T(0,0,hw)): m.reveal(mat,a.exterior.coords,-W,0)
+        with m.push(T(0,0,hw)):
+            m.reveal(mat,a.exterior.coords,-W,0)
+            if m.cine: m.reveal('interior',a.buffer(.22).exterior.coords,-W+.1,-.1)       # behind the vault: no light through its joints
     for (x0,y0),(x1,y1) in zip(prof[:-1],prof[1:]):
         if m.cine:      # great slabs of pietraforte laid across the way, worn hollow in the middle, with open joints
             a_=np.arctan2(y1-y0,x1-x0); Lp=np.hypot(x1-x0,y1-y0)
             with m.push(T(x0,y0-.05,hw),RZ(a_),RX(-pi/2)): m.poly('stone_pietraforte',sbox(0,0,Lp,2*hw),.0,.38); blocks(m,'paving_flag',sbox(0,0,Lp,2*hw),ch=(.55,.8),bl=(.8,1.7),proud=(.038,.056),bevel=.02,seed=int(x0*10)%9973,joint=.014)
         else: m.add('paving_flag',[(x0,y0,hw),(x1,y1,hw),(x1,y1,-hw),(x0,y0,-hw)],[[0,1,2],[0,2,3]])
     pz=[(spans[i][1],spans[i+1][0]) for i in range(len(spans)-1)]
+    for a,b in pz:
+        if (int((a+b)*7)+seed)%3: snag(m,(a+b)/2,-(hw+cut*1.25),(b-a)/2,int(a*10)+seed)
     for a,b in pz:       # piers with pointed cutwaters both sides, capped by stepped stone hoods
         c=(a+b)/2; h=min(cut_h or 99,ysp+1.7)
         for s in(1,-1):
             tip=cut*(1.25 if s<0 else 1.0); P=[(a-.05,s*hw),(c,s*(hw+tip)),(b+.05,s*hw)]; P=P if s>0 else P[::-1]; m.prism(mat,P,-3,h,top=False); 
             for (p,q) in zip(P[:-1],P[1:]):
                 e=[(p[0],h,p[1]),(q[0],h,q[1]),(c,h+1.9,s*hw)]; m.add(mat,e,[[0,1,2]],tint=.95)
+                if m.cine:       # the hood is laid in courses too
+                    A_,B_,C_=[np.array(v,float) for v in e]; X=(B_-A_)/np.linalg.norm(B_-A_); Z=np.cross(X,C_-A_); Z/=np.linalg.norm(Z); Y=np.cross(Z,X); Mx=np.eye(4); Mx[:3,0]=X; Mx[:3,1]=Y; Mx[:3,2]=Z; Mx[:3,3]=A_
+                    with m.push(Mx): blocks(m,mat,Polygon([(0,0),((B_-A_)@X,0),((C_-A_)@X,(C_-A_)@Y)]),seed=int(c)+5,proud=(.02,.06),ch=(.3,.45),bl=(.5,1.1),mend=0)
                 if m.near:
                     with m.push(wallframe(p,q,0)): blocks(m,mat,sbox(0,-.2,np.hypot(q[0]-p[0],q[1]-p[1]),h),seed=int(c),proud=(.01,.05))
     return prof,pz
@@ -119,6 +132,21 @@ def trinita(m):
 def carraia(m):
     F,L=frame(m,(-668,-259),(-731,-375.5),AT_CA)
     with m.push(F): body(m,L,equal(L,5,4.6,rise=.24),7.4,lambda x:7.4+2.7*np.sin(pi*np.clip(x/L,0,1))-1.0*x/L,ysp=1.2,cut=3.4,seed=31)
+    with m.push(F,T(L+1.6,6.4,7.4),RY(pi/2)): chiesino(m)
+def chiesino(m):
+    """little oratory of the 15th century at the Oltrarno head of the Ponte alla Carraia: whitewashed box, tiled hood over the door, eight-sided drum with round windows, bell lantern (plate XLIX; pulled down 1867)"""
+    W='wall_plaster_white'; w=5.0; t=(.96,.93,.87)
+    for i in range(4):
+        with m.push(RY(i*pi/2),T(-w/2,0,w/2)):
+            o=[dict(g=rect(w/2,.55,1.2,2.6),depth=.35,back='wood_dark',leaves=True,frame=(ST,.2,.08))] if i==0 else [dict(g=round_arch(w/2,2.6,1.5,2.3,10),depth=.12,back=W)]; wall(m,W,sbox(0,-3,w,5.4),o,tint=t); m.box(ST,-.08,5.2,0,w+.08,5.45,.18,skip='k'); m.box(PF,0,-3,0,w,.4,.08,skip='kb')
+            if i==1: m.box('wood_dark',w/2-.05,2.8,-.02,w/2+.05,4.6,.06); m.box('wood_dark',w/2-.45,4.0,-.02,w/2+.45,4.1,.06)
+    slope(m,[(-1.5,3.5,w/2+1.5),(1.5,3.5,w/2+1.5),(1.5,4.4,w/2),(-1.5,4.4,w/2)]); [m.tube('wood_dark',[(x,2.6,w/2),(x,3.45,w/2+1.2)],.06,4) for x in(-1.2,1.2)] if m.near else None
+    for k in range(2): m.box(ST,-1.5-.4*(1-k),-1,w/2,1.5+.4*(1-k),.18+.18*k,w/2+1.1-.4*k,skip='kb')
+    hiprect(m,-w/2,w/2,-w/2,w/2,5.4,.9,.45); R=2.0
+    m.lathe(W,[(R,5.6),(R,7.6)],8,pi/8,2*pi+pi/8,smooth=False,tint=t); m.lathe('roof_coppo',[(R+.45,7.5),(.5,8.7)],8,pi/8,2*pi+pi/8,smooth=False)
+    for k in range(8):
+        with m.push(RY(k*pi/4),T(0,0,R*np.cos(pi/8)+.015)): pane(m,circle(0,6.75,.3,12),0); m.extrude(ST,circle(0,6.75,.4,12).difference(circle(0,6.75,.3,12)),0,.05)
+    m.box(W,-.35,8.4,-.35,.35,9.6,.35,skip='b',tint=t); hiprect(m,-.35,.35,-.35,.35,9.6,.4,.15); m.tube('iron',[(0,9.9,0),(0,10.9,0)],.025,4); m.tube('iron',[(-.22,10.6,0),(.22,10.6,0)],.022,4)
 def grazie(m):
     F,L=frame(m,(243,-702),(198,-834),AT_GR)
     with m.push(F):
@@ -140,6 +168,14 @@ def grazie(m):
                         with m.push(RY(pi/2)): gable(m,-d,0,-w/2,w/2,y+H,1.4,.4,ends=mt)
                         with m.push(T(0,y+H+1.0,.35)): m.box(PF,-.55,0,-.2,-.35,1.3,.2); m.box(PF,.35,0,-.2,.55,1.3,.2); m.extrude(PF,Polygon([(-.65,1.3),(.65,1.3),(0,1.9)]),-.24,.24,back=True,smooth=False); m.lathe('bronze_verdigris',[(.24,.45),(.2,.55),(.14,.9),(0,1.0)],8)
                     else: hiprect(m,-w/2,w/2,0,d,y+H,1.0,.45); chimney(m,w*.2,y+H+.6,d*.35,rng) if m.near else None
+        # ladders of timber from the last piers down to the river bed: east and west side of the first pier towards Piazza de' Mozzi (plates XXXV, XXXVI), one more at the north end
+        for i,s,sx in((len(pz)-1,1,-1),(len(pz)-1,-1,-1),(0,-1,1)):
+            (a,b)=pz[i]; c=(a+b)/2; y=deck(c); 
+            with m.push(T(c,0,s*(W/2)),S(1,1,s)):
+                x0=sx*((b-a)/2+.9); yb=-1.2; ytop=y-1.0; n=17; dx=sx*7.2
+                for zz in(1.2,2.3): m.tube('wood_dark',[(x0,ytop,zz),(x0+dx,yb,zz)],.09,5)
+                for k in range(n+1): t=(k+.5)/(n+1); m.box('wood_dark',x0+dx*t-.16,ytop+(yb-ytop)*t-.03,1.2,x0+dx*t+.16,ytop+(yb-ytop)*t+.03,2.3) if m.near or k%3==0 else None
+                m.box('wood_dark',min(x0-sx*1.6,x0),ytop-.08,.0,max(x0-sx*1.6,x0),ytop,2.5); [m.tube('wood_dark',[(x0,ytop+h_,zz),(x0+dx,yb+h_,zz)],.04,4) for h_,zz in((.95,2.3),)] if m.near else None
         # the oratory of Santa Maria alle Grazie at the north head (1371), which gave the bridge its later name
         with m.push(T(-1.0,0,W/2+4.6)): 
             w,d,h,y=7.5,9.0,8.0,7.4; m.box(PF,-w/2,y-4,-d/2,w/2,y+h,d/2,skip='bt'); 
@@ -162,11 +198,15 @@ def weir(m,pts,at,yu,yl,seed=0):
                 q0,q1=a+n*(-1.2+w*t),b+n*(-1.2+w*t); y=(yu+.12)+(yl-.35-yu-.12)*max(0,(t-.1)/.9)**.8+.1; m.tube('wood_dark',[(q0[0],y,q0[1]),(q1[0],y,q1[1])],.16,6)
             for j in range(int(L/2.6)):
                 q=a+d*(j+.5)*2.6; s0,s1=q+n*(-.6),q+n*(w*.92-1.2); f=lambda t:(yu+.12)+(yl-.35-yu-.12)*max(0,(t-.1)/.9)**.8+.06; m.tube('wood_dark',[(q[0]+n[0]*(-1.2+w*t),f(t),q[1]+n[1]*(-1.2+w*t)) for t in(.05,.3,.6,.92)],.1,5)
-def mill(m,x,z,rot,yw,yg,seed,wheels=2):
+def mill(m,x,z,rot,yw,yg,seed,wheels=2,house=True):
     """river mill on piles: stone base with sluices, timber wheel house, tiled roof; wheels stand on the downstream side"""
     with m.push(T(x,0,z),RY(rot)):
-        W,D=6.5*wheels,8.5; H=yg+6.5; ops=[dict(g=round_arch(6.5*(i+.5),yw-1.5,3.4,yg-yw+.6,10),depth=2.5) for i in range(wheels)]+[dict(g=rect(6.5*(i+.5)+q,yg+2.2,.9,1.2),depth=.35) for i in range(wheels) for q in(-1.6,1.6)]
-        m.push(T(-W/2,0,D/2)); wall(m,'stone_rubble',sbox(0,yw-3,W,H),ops); m.pop(); m.box('stone_rubble',-W/2,yw-3,-D/2,W/2,H,D/2-.02,skip='ftb'); gable(m,-W/2,W/2,-D/2,D/2,H,1.6,.7,ends='stone_rubble')
+        W,D=6.5*wheels,8.5; H=yg+6.5 if house else yg; ops=[dict(g=round_arch(6.5*(i+.5),yw-1.5,3.4,yg-yw+.6,10),depth=2.5) for i in range(wheels)]+[dict(g=rect(6.5*(i+.5)+q,yg+2.2,.9,1.2),depth=.35) for i in range(wheels) for q in(-1.6,1.6) if house]
+        m.push(T(-W/2,0,D/2)); wall(m,'stone_rubble',sbox(0,yw-3,W,H),ops); m.pop(); m.box('stone_rubble',-W/2,yw-3,-D/2,W/2,H,D/2-.02,skip='ftb'); gable(m,-W/2,W/2,-D/2,D/2,H,1.6,.7,ends='stone_rubble') if house else m.quad('paving_flag',(-W/2,H,D/2),(W/2,H,D/2),(W/2,H,-D/2),(-W/2,H,-D/2))
+        for q in range(wheels+1):      # the races: low walls that lead the water from the arches under the wheels
+            x=-W/2+6.5*q; m.box('stone_rubble',x-.45,yw-3,D/2,x+.45,yw+1.5,D/2+7.5,skip='kb'); m.box('wood_dark',x-.5,yw+1.5,D/2+.2,x+.5,yw+1.62,D/2+7.6) if m.near else None
+        for i in range(wheels):      # sluice boards that shut the race
+            x=-W/2+6.5*(i+.5)-2.1; [m.box('wood_dark',x+k_,yw-1.0,D/2+.25,x+k_+.14,yw+3.0,D/2+.4) for k_ in(-.75,.62)] if m.near else None; m.box('wood_dark',x-.62,yw+.6,D/2+.27,x+.62,yw+2.1,D/2+.36)
         for i in range(wheels):
             with m.push(T(-W/2+6.5*(i+.5),yw+1.35,D/2+1.1)):
                 R=2.3; 
@@ -175,8 +215,8 @@ def mill(m,x,z,rot,yw,yg,seed,wheels=2):
                     with m.push(RZ(k*2*pi/(16 if m.near else 8))): m.box('wood_dark',R-.5,-.03,-.62,R+.18,.03,.62)
                 m.tube('wood_dark',[(0,0,-1.2),(0,0,.9)],.16,8)
 AT_SN=(900,-842); AT_SR=(-915,-215)
-def weir_sn(m): weir(m,[(985,790),(972,808),(828,879),(805,905)],AT_SN,45.0,41.8,1); mill(m,962-900,791-842,-.45+pi,42.0,49.0,1,3); mill(m,836-900,893-842,-.45,42.0,49.0,2,2)
-def weir_sr(m): weir(m,[(-958,92),(-912,229),(-880,300),(-874,318)],AT_SR,41.8,38.0,2); mill(m,-972+915,99-215,-pi/2+.35,38.2,45.0,3,3); mill(m,-884+915,322-215,-pi/2+.35,38.2,45.0,4,3)
+def weir_sn(m): weir(m,[(985,790),(972,808),(828,879),(805,905)],AT_SN,45.0,41.8,1); mill(m,962-900,791-842,-.45+pi,42.0,49.0,1,3,house=False); mill(m,836-900,893-842,-.45,42.0,49.0,2,2,house=False)
+def weir_sr(m): weir(m,[(-958,92),(-912,229),(-880,300),(-874,318)],AT_SR,41.8,38.0,2); mill(m,-972+915,99-215,-pi/2+.35,38.2,45.0,3,3,house=False); mill(m,-884+915,322-215,-pi/2+.35,38.2,45.0,4,3)
 def pv(m): ponte_vecchio(m); towers_pv(m)
 if __name__=='__main__':
     for f in(pv,trinita,carraia,grazie,weir_sn,weir_sr): m=Mesh(0); f(m); D=merged(m); print(f.__name__,sum(len(v[4]) for v in D.values()),max(v[0][:,1].max() for v in D.values()))

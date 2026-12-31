@@ -1,0 +1,220 @@
+"""How the people move. Every clip is a loop: clip(skel, t) with t = 0..1 gives a pose. Feet and hands are placed first, knees and elbows follow (two-bone reach).
+The walk follows the usual measured human figures (written from general knowledge): 62 % of the cycle on the ground, hips 4 to 5 cm up and down and side to side, heel first, roll over the ball, toes leave last."""
+import numpy as np
+from body import *
+relax = (.30, .26, .34, .42, .50)
+def nrm(a): a = np.asarray(a, float); return a / (np.linalg.norm(a) + 1e-12)
+def frame(d, n): x = nrm(d); z = nrm(np.asarray(n, float) - x * np.dot(n, x)); return np.stack([x, np.cross(z, x), z], 1)
+def turn(v, ax, deg): return rot(ax, deg) @ np.asarray(v, float)
+sm = lambda a, b, x: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
+class Skel:
+    def __init__(s, V):
+        s.V = V; s.H, s.T, _ = skeleton(V); H = s.H; s.W = weights(); s.leg = {}; s.arm = {}; s.hf = {}
+        for d in 'LR':
+            s.leg[d] = (np.linalg.norm(H['calf' + d] - H['thigh' + d]), np.linalg.norm(H['foot' + d] - H['calf' + d])); s.arm[d] = (np.linalg.norm(H['farm' + d] - H['uarm' + d]), np.linalg.norm(H['hand' + d] - H['farm' + d]))
+            a, b, c = H['hand' + d], H['index1' + d], H['pinky1' + d]; n = np.cross(b - a, c - a) * (-1 if d == 'L' else 1); s.hf[d] = (nrm(H['middle1' + d] - a), nrm(n))      # hand: way of the fingers, and out of the palm
+        s.sole = {}; bi = np.argmax(s.W, 1)
+        for d in 'LR':
+            m = np.where((bi == BI['foot' + d]) | (bi == BI['ball' + d]))[0]; m = m[m < 13380]; P = V[m]; an = H['foot' + d]; f = nrm((H['ball' + d] - an) * [1, 0, 1]); u = (P - an) @ f; low = P[:, 1] < .02; s.sole[d] = dict(f=f, heel=(u[low].min() + .018, an[1]), ball=((H['ball' + d] - an) @ f, an[1]), toe=u.max())
+        s.legl = sum(s.leg['L']); s.hip = (H['thighL'] + H['thighR']) / 2; s.tall = V[:13380, 1].max()
+    def solve(s, q):
+        """q: root (offset of the pelvis), pel, sp (3 turns), nk, hd as (x, y, z) degrees; foot: {side: (ankle position, matrix of the foot, knee pole)}; hand: {side: dict(pos | dirs, pole, fing, palm)}; curl; clav"""
+        H = s.H; g = {}; at = {}; E = lambda k: eul(*q.get(k, (0, 0, 0))); g['pelvis'] = E('pel'); at['pelvis'] = H['pelvis'] + q.get('root', np.zeros(3))
+        for b, k in (('spine1', 'sp1'), ('spine2', 'sp2'), ('spine3', 'sp3'), ('neck', 'nk'), ('head', 'hd')): pa = PAR[b]; g[b] = g[pa] @ E(k); at[b] = at[pa] + g[pa] @ (H[b] - H[pa])
+        for d in 'LR':
+            e = 1 if d == 'L' else -1; c = 'clav' + d; up = q.get('clav' + d, (0, 0)); at[c] = at['spine3'] + g['spine3'] @ (H[c] - H['spine3']); g[c] = g['spine3'] @ rot((0, 0, 1), e * up[0]) @ rot((0, 1, 0), -e * up[1])
+            u = 'uarm' + d; f = 'farm' + d; h = 'hand' + d; at[u] = at[c] + g[c] @ (H[u] - H[c]); a = q['hand' + d]; l1, l2 = s.arm[d]; C = g['spine3']
+            if 'pos' in a: t = np.asarray(a['pos'], float); t = at[u] + (C @ (t - (H[u] + 0)) if a.get('chest') else t - at[u])
+            else: t = at[u] + C @ (nrm(a['up']) * l1 + nrm(a['fore']) * l2)
+            pole = C @ nrm(a['pole']) if 'pole' in a else None; v = t - at[u]; L_ = np.linalg.norm(v); m = (l1 + l2) * .995
+            if L_ > m: v *= m / L_; L_ = m; t = at[u] + v
+            if 'pos' in a: x = (l1 * l1 - l2 * l2 + L_ * L_) / (2 * L_); y = np.sqrt(max(l1 * l1 - x * x, 1e-8)); w = nrm(v); pp = nrm(pole - w * np.dot(pole, w)); el = at[u] + w * x + pp * y
+            else: el = at[u] + C @ (nrm(a['up']) * l1)
+            n1 = np.cross(el - at[u], t - el); n1 = nrm(n1) if np.linalg.norm(n1) > 2e-3 else nrm(np.cross(nrm(el - at[u]), C @ np.array([0, 0, 1.]))); n0 = nrm(np.cross(H[f] - H[u], H[h] - H[f])); g[u] = frame(el - at[u], n1) @ frame(H[f] - H[u], n0).T; at[f] = el; F1 = frame(t - el, n1) @ frame(H[h] - H[f], n0).T
+            # hand: fingers point along fing, palm faces palm (chest frame); the forearm takes half of the roll
+            hd, hp = s.hf[d]
+            if 'fing' in a: tg = frame(C @ nrm(a['fing']), C @ nrm(a['palm'])) @ frame(hd, hp).T
+            else: r = a.get('roll', 0); tg = rot(t - el, e * r) @ F1 @ (rot(np.cross(hd, hp), a.get('bend', 0)))
+            rel = F1.T @ tg; ax = nrm(H[h] - H[f]); tw = 2 * np.arctan2(np.dot(np.array([rel[2, 1] - rel[1, 2], rel[0, 2] - rel[2, 0], rel[1, 0] - rel[0, 1]]), ax) / 2, 1 + np.trace(rel)) if np.trace(rel) > -.99 else 0; tw = (tw + np.pi) % (2 * np.pi) - np.pi; g[f] = F1 @ rot(ax, np.degrees(tw) * .5); at[h] = t; g[h] = tg
+            cl = a.get('curl', .35); cl = cl if isinstance(cl, (list, tuple)) else [cl] * 5; side = np.cross(hd, hp); spread = a.get('spread', 0)
+            for i, fn in enumerate(('thumb', 'index', 'middle', 'ring', 'pinky')):
+                for k in (1, 2, 3):
+                    b = f'{fn}{k}{d}'; pa = PAR[b]; dr = nrm(s.T[b] - H[b])
+                    if i: axs = nrm(np.cross(dr, hp)); R = rot(axs, cl[i] * (46, 62, 40)[k - 1]) @ (rot(hp, (i - 2) * spread * (1 if d == 'L' else -1)) if k == 1 else np.eye(3))
+                    else: axs = nrm(np.cross(dr, nrm(hp * .55 + side * (.9 if np.dot(side, H['pinky1' + d] - H['index1' + d]) > 0 else -.9)))); R = rot(axs, cl[0] * (22, 38, 48)[k - 1])
+                    g[b] = g[pa] @ R; at[b] = at[pa] + g[pa] @ (H[b] - H[pa])
+            # leg
+            th, ca, fo, ba = 'thigh' + d, 'calf' + d, 'foot' + d, 'ball' + d; at[th] = at['pelvis'] + g['pelvis'] @ (H[th] - H['pelvis']); t, Rf, pole = q['foot' + d][:3]; toe = q['foot' + d][3] if len(q['foot' + d]) > 3 else 0; l1, l2 = s.leg[d]; v = t - at[th]; L_ = np.linalg.norm(v); m = (l1 + l2) * .9985
+            if L_ > m: v *= m / L_; L_ = m; t = at[th] + v
+            x = (l1 * l1 - l2 * l2 + L_ * L_) / (2 * L_); y = np.sqrt(max(l1 * l1 - x * x, 1e-8)); w = nrm(v); pp = nrm(pole - w * np.dot(pole, w)); kn = at[th] + w * x + pp * y; n1 = np.cross(kn - at[th], t - kn); n1 = nrm(np.cross(w, pp)) * -1 if False else nrm(np.cross(pp, w)); n0f = np.array([0, 0, 1.]); n0 = nrm(np.cross(n0f - nrm(H[fo] - H[th]) * np.dot(n0f, nrm(H[fo] - H[th])), nrm(H[fo] - H[th])))
+            g[th] = frame(kn - at[th], n1) @ frame(H[ca] - H[th], n0).T; at[ca] = kn; g[ca] = frame(t - kn, n1) @ frame(H[fo] - H[ca], n0).T; at[fo] = t; g[fo] = Rf; g[ba] = Rf @ rot((1, 0, 0), -toe); at[ba] = at[fo] + g[fo] @ (H[ba] - H[fo])
+        M = np.zeros((len(ALL), 3, 4))
+        for b in ALL: M[BI[b], :, :3] = g[b]; M[BI[b], :, 3] = at[b] - g[b] @ H[b]
+        s.at = at; s.g = g; return M
+def wave(t, seed, harm=(1, 2, 3, 4), fall=1.2):
+    """slow wandering that closes on itself, about -1..1"""
+    r = np.random.default_rng(int(seed)); return sum(r.normal() / k ** fall * np.sin(2 * np.pi * (k * t + r.random())) for k in harm) * .62
+def bump(t, a, b, c, d): return sm(a, b, t) * (1 - sm(c, d, t))
+def walk(s, t, speed=1.25, stride=None, step_w=.085, bounce=1., sway=1., swing=1., lean=3., head=0., toe_out=7., stiff=0., seed=1, strides=2, arms=None, stoop=0., turnout=0., clear=1., slack=0.):
+    """t 0..1 covers `strides` double steps. Returns the pose with the person walking on the spot (the ground runs back at `speed`)."""
+    S = stride or .80 * s.tall * (speed / 1.35) ** .42; T = S / speed; ph = t * strides; c = ph % 1; W = 2 * np.pi; q = {}; e_ = lambda k, a: a * wave(t, seed * 31 + k)
+    yp = -.021 * bounce * np.cos(2 * W * (c - .055)) * (S / 1.36) ** 1.4; drop = -.012 - .030 * (S / 1.4) ** 2 - .02 * stiff - slack
+    xp = .019 * sway * np.sin(W * (c - .02)) * 1.; zp = .012 * np.sin(2 * W * (c + .18)); q['root'] = np.array([xp + e_(1, .004), yp + drop + e_(2, .002), zp])
+    ryaw = -5.5 * (S / 1.4) * np.cos(W * (c - .02)); rlist = 3.2 * sway * np.sin(W * (c + .02)) + 1.0 * np.sin(2 * W * c); q['pel'] = (lean * .35 + 1.2 * np.sin(2 * W * (c + .1)) + stoop * .15, ryaw, -rlist)
+    sh = 9.5 * swing * np.cos(W * (c - .05)) * (S / 1.4); q['sp1'] = (lean * .25 + stoop * .28, sh * .35 - ryaw * .3, rlist * .5); q['sp2'] = (lean * .2 + stoop * .3 + 1. * np.sin(2 * W * (c + .2)), sh * .4 - ryaw * .4, rlist * .45); q['sp3'] = (stoop * .32 + e_(3, .7), sh * .25 - ryaw * .3, rlist * .2 + e_(4, .6))
+    q['nk'] = (-stoop * .35 - lean * .3 + 2, -sh * .5 + e_(5, 1.6), -rlist * .1); q['hd'] = (head - stoop * .55 - lean * .4 - 1.3 * np.sin(2 * W * (c + .2)), -sh * .45 + e_(6, 3.), -rlist * .08 + e_(7, 1.2)); 
+    for d, off in (('L', 0.), ('R', .5)):
+        e = 1 if d == 'L' else -1; p = (c - off) % 1; so = s.sole[d]; h = so['heel'][1]; yaw = e * (toe_out + turnout) + e_(8 + off * 2, 1.); hx = s.H['thigh' + d][0] * .0 + e * step_w * .5 + e_(10 + off * 2, .004); st = .62; fwd = lambda a, b=0: np.array([hx, 0, .29 * S - speed * T * a + b])       # the place of the heel strike runs back with the ground
+        Fy = rot((0, 1, 0), yaw - np.degrees(np.arctan2(so['f'][0], so['f'][2]))); f = Fy @ so['f']; hl, bl = so['heel'][0], so['ball'][0]; toe = 0.
+        def foot(pitch, piv, a):      # ankle when the foot is turned by pitch (toes up +) about a point of its sole, piv metres in front of the ankle
+            R = rot(np.cross(f, [0, 1, 0]), pitch) @ Fy; base_ = fwd(a) + np.array([0, h, 0]); return base_ + f * piv + np.array([0, -h, 0]) + (rot(np.cross(f, [0, 1, 0]), pitch) @ (-f * piv + np.array([0, h, 0]))), R
+        lift = 24 * (1 - stiff * .6) * min(1, S / 1.3); push = 46 * min(1, S / 1.35) * (1 - stiff * .4)
+        if p < st:
+            a = lift * (1 - sm(0, .115, p)); b = push * (max(0, p - .36) / (st - .36)) ** 1.7
+            if b > 0: A, R = foot(-b, bl, p); toe = b * .82
+            else: A, R = foot(a, hl, p)
+        else:
+            u = (p - st) / (1 - st); b = push; A0, _ = foot(-b, bl, st); A0m, _ = foot(-push * (max(0, st - .004 - .36) / (st - .36)) ** 1.7, bl, st - .004); A1, _ = foot(lift, hl, 1.); A1 = A1 + np.array([0, 0, S]) ; v0 = (A0 - A0m) / .004 * (1 - st); v1 = np.array([0, -.10, -speed * T * .55 * (1 - st)])
+            u2, u3 = u * u, u ** 3; A = A0 * (2 * u3 - 3 * u2 + 1) + v0 * (u3 - 2 * u2 + u) + A1 * (3 * u2 - 2 * u3) + v1 * (u3 - u2); A[1] += .028 * clear * np.sin(np.pi * u) ** 1.5; pit = -b + (b + lift) * sm(-.10, .80, u) if u < 1 else lift; R = rot(np.cross(f, [0, 1, 0]), pit) @ Fy; toe = b * .82 * (1 - sm(0, .35, u))
+        kn = nrm(rot((0, 1, 0), yaw * .55) @ np.array([0, 0, 1.])); q['foot' + d] = (A, R, kn, toe)
+        # arm: against the leg of the same side
+        w = np.cos(W * (p - .08)); w2 = np.cos(W * (p - .17)); up = -4 - 19 * swing * w * (S / 1.4) + e_(12 + off * 2, 1.5) - lean * .5 + stoop * .5; el = 17 + 13 * swing * (1 - w2) * .5 * 1.5 + e_(14 + off * 2, 2.5); ab = 9 + 2 * w; a = turn(turn((0, -1, 0), (1, 0, 0), -up if False else up * -1 * -1), (0, 0, 1), e * ab)
+        fo = turn(turn((0, -1, 0), (1, 0, 0), up - el), (0, 0, 1), e * (ab - 7)); hd = turn(turn((0, -1, 0), (1, 0, 0), up - el * .8 + 5 * w2), (0, 0, 1), e * (ab - 13)); q['hand' + d] = dict(up=a, fore=fo, fing=hd, palm=(-e, 0, -.45), curl=relax, spread=-7); q['clav' + d] = (0, 2.5 * w)
+    if arms: arms(s, q, t, c)
+    return q
+def locals_(M):
+    """turns of each bone in its parent's frame, and the way of the pelvis"""
+    g = M[:, :, :3]; return {b: (g[BI[PAR[b]]].T if PAR[b] else np.eye(3)) @ g[BI[b]] for b in ALL}
+def easein(sk, M, a):
+    """from the rest pose (a = 0) to pose M (a = 1)"""
+    from scipy.spatial.transform import Rotation as Ro
+    R = {b: Ro.from_rotvec(Ro.from_matrix(r).as_rotvec() * a).as_matrix() for b, r in locals_(M).items()}; H = sk.H['pelvis']; root = (M[BI['pelvis']] @ np.r_[H, 1] - H) * a; return pose(sk.H, R, root)
+def stand_feet(s, q, seed, width=.17, open_=14, ahead=.07, shift=0.):
+    """feet that stay where they are"""
+    r = np.random.default_rng(int(seed) * 13 + 5); side = 1 if r.random() < .5 else -1
+    for d in 'LR':
+        e = 1 if d == 'L' else -1; so = s.sole[d]; yaw = e * (open_ + r.normal(0, 4)); Fy = rot((0, 1, 0), yaw - np.degrees(np.arctan2(so['f'][0], so['f'][2]))); q['foot' + d] = (np.array([e * width / 2, so['heel'][1], ahead * (.5 if e == side else -.5)]), Fy, nrm(rot((0, 1, 0), yaw * .7) @ np.array([0, 0, 1.])))
+    return side
+def stand(s, t, seed=1, width=.17, turn_=0., stoop=0., lively=1., look=0., open_=14, ahead=.07):
+    """weight wanders from one leg to the other, chest breathes, head follows its own thoughts"""
+    q = {}; stand_feet(s, q, seed, width, open_, ahead); w = lambda k, a: a * wave(t, seed * 37 + k, (1, 2, 3)); lean = np.tanh(1.6 * wave(t, seed * 37 + 90, (1, 2), 1.) + (.7 if seed % 2 else -.7)); br = np.sin(2 * np.pi * t * 3); x = lean * width * .30
+    q['root'] = np.array([x, -.012 - .010 * abs(lean) + .001 * br, w(1, .010)]); q['pel'] = (1 + stoop * .2 + w(2, 1.), turn_ * .3 + w(3, 3.), -4.2 * lean); q['sp1'] = (1 + stoop * .25 + w(4, 1.), turn_ * .25 + w(5, 1.5), 2.6 * lean); q['sp2'] = (-1 + stoop * .3 + .5 * br, turn_ * .25 + w(6, 1.5), 2.2 * lean + w(7, .7)); q['sp3'] = (stoop * .3 - .6 * br, turn_ * .2 + w(8, 1.5), 1.0 * lean); q['nk'] = (2 - stoop * .3 + w(9, 2.) * lively, w(10, 6) * lively, w(11, 1.8)); q['hd'] = (look - stoop * .5 + w(12, 3.) * lively, w(13, 9) * lively, w(14, 3.) * lively)
+    for d in 'LR': e = 1 if d == 'L' else -1; k = 20 + 10 * (d == 'R'); u = 4 + w(k, 2.5); q['hand' + d] = hang(e, u, 12 + w(k + 1, 4), 8 + w(k + 2, 1.5)); q['clav' + d] = (w(k + 3, 1.2) + .5 * br, 0)
+    return q
+def hang(e, up, el, ab):
+    a = turn(turn((0, -1, 0), (1, 0, 0), up), (0, 0, 1), e * ab); f = turn(turn((0, -1, 0), (1, 0, 0), up - el), (0, 0, 1), e * (ab - 6)); h = turn(turn((0, -1, 0), (1, 0, 0), up - el * .8), (0, 0, 1), e * (ab - 12)); return dict(up=a, fore=f, fing=h, palm=(-e, 0, -.45), curl=relax, spread=-7)
+def reach(s, d, pos, pole, fing, palm, curl=relax, spread=-6):
+    """hand at a place in the frame of the chest, metres from the shoulder: right/left, up, forward (scaled to the body)"""
+    k = s.tall / 1.7; e = 1 if d == 'L' else -1; return dict(pos=s.H['uarm' + d] + np.array([pos[0] * e, pos[1], pos[2]]) * k, chest=True, pole=(pole[0] * e, pole[1], pole[2]), fing=(fing[0] * e, fing[1], fing[2]), palm=(palm[0] * e, palm[1], palm[2]), curl=curl, spread=spread)
+def mixarm(s, a, b, w):
+    """between two ways of holding an arm: both turned into places first"""
+    if w <= 0: return a
+    if w >= 1: return b
+    def pl(x, d):
+        if 'pos' in x: return np.asarray(x['pos'])
+        l1, l2 = s.arm[d]; return s.H['uarm' + d] + nrm(x['up']) * l1 + nrm(x['fore']) * l2
+    raise NotImplementedError
+def talk(s, t, seed=1, right=1., left=.0, **k):
+    """speaks with the hands: the right goes up, opens, beats, and comes down again; the left holds the belt or joins in"""
+    q = stand(s, t, seed, **k); r = np.random.default_rng(int(seed) * 7 + 2); a0 = r.uniform(.05, .12)
+    act = bump(t, a0, a0 + .09, .52, .64) ; act2 = bump(t, .72, .80, .88, .97) * .7; g = max(act, act2); bt = np.sin(2 * np.pi * (t * 11)) * act * .022 + np.sin(2 * np.pi * (t * 7)) * .014 * act2; L_ = lambda a, b: np.asarray(a, float) * (1 - g) + np.asarray(b, float) * g; sw = wave(t, seed + 5, (3, 5, 7), .4)
+    q['handR'] = reach(s, 'R', L_((.07, -.50, .10), (-.05 + .05 * sw, -.20 + bt, .34 + .03 * sw)), L_((.6, -.2, -1), (.8, -.7, -.3)), L_((-.1, -1, .25), (-.15 + .25 * sw, .35 + bt * 6, 1.)), L_((-1, 0, -.4), (-.75, .75, .05)), curl=[.25, *(np.array([.30, .38, .46, .52]) * (1 - .55 * g))], spread=-6 + 5 * g); q['clavR'] = (3 * g, 3 * g)
+    j = left * bump(t, .30, .38, .55, .66); K = lambda a, b: np.asarray(a, float) * (1 - j) + np.asarray(b, float) * j; q['handL'] = reach(s, 'L', K((-.045, -.33, .155), (-.05, -.24, .33)), K((1, -.35, -.35), (.8, -.7, -.3)), K((-.95, -.15, .35), (-.2, .3, 1)), K((-.1, .25, -1), (-.8, .7, 0)), curl=[.3, .45, .55, .62, .66]); q['hd'] = (q['hd'][0] + 3.5 * np.sin(2 * np.pi * t * 5) * g, q['hd'][1], q['hd'][2] + 3 * g); return q
+def listen(s, t, seed=2, arms='fold', **k):
+    """stands and hears: hands joined at the waist, or thumbs in the belt, a nod now and then"""
+    q = stand(s, t, seed, lively=.8, **k); w = lambda n, a: a * wave(t, seed * 31 + n, (1, 2)); nod = sum(np.sin(np.pi * np.clip((t - a) / .035, 0, 1)) ** 2 for a in (.22, .27, .71)); q['hd'] = (q['hd'][0] + 5 * nod, q['hd'][1], q['hd'][2])
+    if arms == 'fold': 
+        q['handR'] = reach(s, 'R', (-.150, -.315 + w(1, .006), .245), (1, -.35, -.25), (-.95, -.12, .12), (-.10, .35, -1), curl=[.35, .5, .55, .6, .6]); q['handL'] = reach(s, 'L', (-.115, -.33 + w(1, .006), .210), (1, -.35, -.25), (-.95, -.10, .20), (-.05, .35, -1), curl=[.3, .45, .5, .5, .5])
+    elif arms == 'belt':
+        for d in 'LR': q['hand' + d] = reach(s, d, (-.03, -.36, .16), (1, -.2, -.5), (-.85, -.35, .25), (-.2, .1, -1), curl=[.1, .55, .65, .7, .75])
+    elif arms == 'hip': q['handL'] = reach(s, 'L', (.0, -.375, .06), (1, -.1, -.35), (-.75, -.45, .5), (-.8, .1, -.5), curl=[.2, .5, .6, .65, .7])
+    return q
+def lookup(s, t, seed=3, point=False, **k):
+    """head back, a hand over the eyes, or an arm stretched towards the sky"""
+    q = stand(s, t, seed, lively=.5, **k); g = bump(t, .10, .16, .80, .90); q['nk'] = (-12, q['nk'][1], 0); q['hd'] = (-20, q['hd'][1], q['hd'][2]); q['sp3'] = (-4, 0, 0); L_ = lambda a, b: np.asarray(a, float) * (1 - g) + np.asarray(b, float) * g; w = wave(t, seed, (2, 3), .4)
+    if point: q['handR'] = reach(s, 'R', L_((.07, -.50, .08), (.10 + .02 * w, .30 + .02 * w, .42)), L_((.6, -.2, -1), (.7, -.8, -.1)), L_((-.1, -1, .25), (.1, .62, .8)), L_((-1, 0, -.4), (-.5, -.75, .4)), curl=[.3, .30 - .25 * g, .4 + .35 * g, .46 + .35 * g, .52 + .3 * g])
+    else: q['handR'] = reach(s, 'R', L_((.07, -.50, .08), (-.085, .235, .215)), L_((.6, -.2, -1), (1, -.4, .1)), L_((-.1, -1, .25), (-.96, .22, .15)), L_((-1, 0, -.4), (.05, -.85, -.35)), curl=[.2, *(np.array([.30, .38, .46, .52]) * (1 - .6 * g))]); q['clavR'] = (4 * g, 8 * g)
+    return q
+def carry(s, t, how='shoulder', **k):
+    """walking under a load: sack over the shoulder, basket on the head, basket on the hip"""
+    q = walk(s, t, **k)
+    if how == 'shoulder': q['handR'] = reach(s, 'R', (-.02, .13, .17), (.9, -.7, .4), (-.1, .75, -.65), (.0, -.6, -.8), curl=[.4, .6, .65, .7, .7]); q['clavR'] = (4, 6); q['hd'] = (q['hd'][0], q['hd'][1] + 6, q['hd'][2] - 7); q['nk'] = (6, 0, -5)
+    elif how == 'head': q['handR'] = reach(s, 'R', (-.03, .46, .05), (1, .1, .1), (-.35, .85, -.1), (-.9, -.2, .1), curl=[.2, .35, .4, .45, .5]); q['clavR'] = (6, 12); q['hd'] = (-2, 0, 0); q['nk'] = (0, 0, 0)
+    elif how == 'hip': q['handL'] = reach(s, 'L', (.10, -.36, .13), (1, -.1, -.5), (-.35, -.2, .9), (-.85, -.3, -.1), curl=[.3, .5, .6, .6, .6]); q['sp1'] = (q['sp1'][0], q['sp1'][1], q['sp1'][2] - 4)
+    return q
+def sit(s, t, seed=1, seat=.44, hands='lap', **k):
+    """on a low stool: leans forward, elbows near the knees, looks up now and then"""
+    q = stand(s, t, seed, width=.30, ahead=.02, open_=20, **k); w = lambda n, a: a * wave(t, seed * 41 + n, (1, 2, 3)); hip = s.H['thighL'][1]; q['root'] = np.array([w(1, .006), -(hip - seat - .085), -.33 - .10 * (hip - .82)]); lean = 9 + w(2, 3); q['pel'] = (4 + w(3, 1), w(4, 2), w(5, 1)); q['sp1'] = (lean * .6, w(6, 1), 0); q['sp2'] = (lean * .7, w(7, 1.5), w(8, 1)); q['sp3'] = (lean * .4, w(9, 2), 0); q['nk'] = (4 + w(10, 3), w(11, 6), w(12, 2)); q['hd'] = (-6 + w(13, 5), w(14, 9), w(15, 3)); a = np.sin(2 * np.pi * 9 * t) * .012 * (.5 + .5 * np.sin(2 * np.pi * t * 2))
+    q['handR'] = reach(s, 'R', (-.10, -.34 + a, .30 + a * .5), (1, -.35, -.3), (-.75, -.35, .6), (-.3, -.85, -.2), curl=[.35, .5, .55, .6, .65]); q['handL'] = reach(s, 'L', (-.08, -.35 - a * .5, .27), (1, -.35, -.3), (-.85, -.25, .45), (-.2, .3, -.9), curl=[.3, .5, .55, .55, .6]); return q
+def bend(s, t, seed=1, **k):
+    """bends over a tub or basket, works with both hands, and straightens up"""
+    q = stand(s, t, seed, width=.26, lively=.6, **k); g = bump(t, .04, .16, .72, .86); w = lambda n, a: a * wave(t, seed * 43 + n, (2, 3, 5)); r = np.sin(2 * np.pi * 8 * t) * g; q['root'] = q['root'] + [0, -.055 * g, -.13 * g]; q['pel'] = (26 * g, 0, 0); q['sp1'] = (15 * g, w(1, 2), 0); q['sp2'] = (13 * g, w(2, 2) + 3 * r, 0); q['sp3'] = (8 * g, 2 * r, 0); q['nk'] = (4 - 4 * g, w(3, 4), 0); q['hd'] = (-4 * g + w(4, 4), w(5, 7), 0); L_ = lambda a, b: np.asarray(a, float) * (1 - g) + np.asarray(b, float) * g
+    for d, e in (('R', 1), ('L', -1)): q['hand' + d] = reach(s, d, L_((.05, -.50, .08), (-.06, -.45 + .015 * r * e, .30 + .05 * r * e)), L_((.6, -.2, -1), (1, .1, -.4)), L_((-.1, -1, .25), (-.35, -.85, .3)), L_((-1, 0, -.4), (-.6, .2, -.75)), curl=[.25, .35, .42, .5, .55])
+    return q
+
+# ---- one-time movements: people who notice the flying machine. t = 0..1 over D seconds, out of the person's own standing loop and back into it
+def arm_(s, d, a):
+    """any way of holding an arm, as a place in the frame of the chest"""
+    e = 1 if d == 'L' else -1; c = a.get('curl', relax); c = list(c) if isinstance(c, (list, tuple, np.ndarray)) else [c] * 5
+    if 'pos' in a: return dict(a, curl=c)
+    l1, l2 = s.arm[d]; u, f = nrm(a['up']) * l1, nrm(a['fore']) * l2; h = u + f; p = u - h * (np.dot(u, h) / np.dot(h, h)); p = p if np.linalg.norm(p) > .012 else np.array([e * .3, -.1, -1.]); return dict(pos=s.H['uarm' + d] + h, chest=True, pole=nrm(p), fing=a['fing'], palm=a['palm'], curl=c, spread=a.get('spread', 0))
+def mixarm(s, d, a, b, w):
+    a, b = arm_(s, d, a), arm_(s, d, b); L_ = lambda x, y: np.asarray(x, float) * (1 - w) + np.asarray(y, float) * w; return dict(pos=L_(a['pos'], b['pos']) + np.array([0, 0, .05]) * np.sin(np.pi * w), chest=True, pole=nrm(L_(nrm(a['pole']), nrm(b['pole'])) + 1e-4), fing=nrm(L_(nrm(a['fing']), nrm(b['fing'])) + 1e-4), palm=nrm(L_(nrm(a['palm']), nrm(b['palm'])) + 1e-4), curl=list(L_(a['curl'], b['curl'])), spread=float(L_(a['spread'], b['spread'])))
+def tip(s, d, at, pole, fing, palm, curl=(.25, .18, .2, .24, .3), hand=.165): f = nrm(fing); return reach(s, d, np.asarray(at, float) - f * hand, pole, fing, palm, curl=list(curl), spread=-7)
+REACT = dict(look_up=3.4, shade=3.6, point=3.8, cross=3.8, kneel=4.0, run=3.6, stumble=3.8, hold=3.4, duck=2.6)
+def addq(q, k, v): q[k] = tuple(np.asarray(q.get(k, (0, 0, 0)), float) + v)
+def travel(kind, D, V=2.9):
+    """way covered up to time T, for the two runs"""
+    T = np.linspace(0, D, 721); v = V * sm(.20, 1.05, T) * (1 - sm(D - 1.30, D - .30, T)); 
+    if kind == 'stumble': v = v * (1 - .22 * sm(1.6, 1.8, T) * (1 - sm(2.0, 2.4, T)))
+    return T, np.r_[0, np.cumsum((v[1:] + v[:-1]) / 2 * np.diff(T))], v / V
+def react(s, t, kind, base, bd, seed=1, bow=False, grip='cap', D=None, V=2.9):
+    D = D or REACT[kind]; T = t * D; q = base((T / bd) % 1); r = np.random.default_rng(int(seed) * 19 + len(kind)); j = r.uniform(-.05, .07, 6); B = lambda a, b, c, d: bump(T, a, b, c, d); side = 1 if r.random() < .5 else -1; k = r.uniform(.88, 1.1); arm = lambda d, a, w: q.__setitem__('hand' + d, mixarm(s, d, q['hand' + d], a, w))
+    w = B(.02, .40, D - .75, D - .04); q['root'] = np.asarray(q['root'], float) + np.array([side * .016, -.005, .010]) * w; addq(q, 'pel', (0, 0, -1.6 * side * w))
+    def up(h, c, a=1.):           # head goes back; neck, chest and loins follow later
+        addq(q, 'nk', (-13 * h * a * k, 0, 0)); addq(q, 'hd', (-19 * h * a * k, 0, 2.5 * side * h)); addq(q, 'sp3', (-5 * c * a, 0, 0)); addq(q, 'sp2', (-4.5 * c * a, 0, 0)); addq(q, 'sp1', (-3 * c * a, 0, 0)); q['root'] = q['root'] + np.array([0, 0, .016]) * c * a
+    h = B(.20 + j[0], .62 + j[0], D - 1.0 + j[1], D - .32); c = B(.42 + j[2], 1.0 + j[2], D - 1.05, D - .25)
+    if kind == 'look_up': up(h, c); 
+    elif kind == 'shade': g = B(.55 + j[3], 1.10 + j[3], D - 1.15 + j[4], D - .42); up(h, c, .9); arm('R', reach(s, 'R', (-.085, .235, .215), (1, -.4, .1), (-.96, .22, .15), (.05, -.85, -.35), curl=[.15, .1, .1, .14, .2]), g); q['clavR'] = (4 * g, 8 * g)
+    elif kind == 'point':
+        n = B(1.55 + j[5], 1.92 + j[5], 2.35 + j[5], 2.72 + j[5]); up(h * (1 - .75 * n), c, .95); addq(q, 'hd', (3 * n, 34 * n, 0)); addq(q, 'nk', (0, 14 * n, 0)); g = B(.48 + j[3], 1.02 + j[3], D - 1.30, D - .38); b = .012 * np.sin(T * 9) * g; arm('R', reach(s, 'R', (.10, .30 + b, .43), (.7, -.8, -.1), (.1, .62, .8), (-.5, -.75, .4), curl=[.3, .04, .75, .82, .84]), g); q['clavR'] = (5 * g, 9 * g); addq(q, 'sp3', (0, -6 * g, 0))
+    elif kind == 'cross':
+        f, ff = (-.62, .74, -.25), (-.92, .30, -.25); K = [(.34, None), (.86, tip(s, 'R', (-.160, .275, .150), (.9, -.8, .1), f, (.1, -.1, -1))), (1.02, tip(s, 'R', (-.160, .272, .148), (.9, -.8, .1), f, (.1, -.1, -1))), (1.42, tip(s, 'R', (-.160, -.150, .165), (.9, -.7, .0), ff, (.05, .1, -1))), (1.52, tip(s, 'R', (-.160, -.152, .162), (.9, -.7, .0), ff, (.05, .1, -1))), (1.90, tip(s, 'R', (-.330, -.045, .130), (.7, -.8, .3), (-.95, .22, -.25), (.0, -.1, -1))), (2.00, tip(s, 'R', (-.330, -.045, .127), (.7, -.8, .3), (-.95, .22, -.25), (.0, -.1, -1))), (2.36, tip(s, 'R', (.005, -.035, .120), (.8, -.9, .1), (-.25, .90, -.45), (-.2, -.4, -1))), (2.50, tip(s, 'R', (.005, -.037, .118), (.8, -.9, .1), (-.25, .90, -.45), (-.2, -.4, -1))), (3.35, None)]
+        K = [(a + (j[3] if 0 < i < len(K) - 1 else 0), b) for i, (a, b) in enumerate(K)]; b0 = q['handR']
+        for (a, x), (b, y) in zip(K, K[1:]):
+            if a <= T < b: q['handR'] = mixarm(s, 'R', x or b0, y or b0, float(sm(a, b, T)))
+        g = B(.5, .9, 2.5, 3.2); q['clavR'] = (3 * g, 6 * g)
+        if bow: a = B(.10, .75, D - 1.0, D - .20); addq(q, 'hd', (21 * a, 0, 0)); addq(q, 'nk', (10 * a, 0, 0)); addq(q, 'sp3', (6 * a, 0, 0)); addq(q, 'sp2', (4 * a, 0, 0))
+        else: a = B(.10 + j[0], .5, .75, 1.2); b = B(2.3, 2.8, D - .8, D - .2); addq(q, 'hd', (9 * a - 17 * b, 0, 0)); addq(q, 'nk', (5 * a - 10 * b, 0, 0))
+    elif kind == 'kneel':
+        d = float(sm(.30, 1.45, T) * (1 - sm(D - 1.35, D - .15, T))); st = float(sm(.12, .70, T) * (1 - sm(D - .62, D - .06, T))); hip = s.H['thighL'][1]; l1, l2 = s.leg['R']; low = hip - l1 - .062; rt = np.asarray(q['root'], float); q['root'] = np.array([rt[0] * (1 - d) - .01 * d, rt[1] * (1 - d) - low * d, rt[2] * (1 - d) + .02 * d + .05 * np.sin(np.pi * d)]); lean = 17 * np.sin(np.pi * min(1, d)) ** 1.2 + 4 * d
+        A, R, kn = q['footL'][:3]; A2 = np.array([A[0] + .015, A[1], .33]); q['footL'] = (A * (1 - st) + A2 * st + [0, .035 * np.sin(np.pi * st), 0], R, kn)
+        A, R, kn = q['footR'][:3]; so = s.sole['R']; pz = -.30; p = 62 * d; f = R @ so['f']; R2 = rot(np.cross(f, [0, 1, 0]), -p) @ R; toe = np.array([A[0] - .01, 0, pz + so['ball'][0] - .02]); toe0 = A + f * so['ball'][0]; tb = toe0 * (1 - st) + toe * st; h0 = so['heel'][1]; q['footR'] = (tb * [1, 0, 1] - (R2 @ (so['f'] * so['ball'][0] + np.array([0, -h0, 0]))) + [0, .03 * np.sin(np.pi * st), 0], R2, nrm(kn + np.array([0, -.9 * d, .15])), p * .9)
+        addq(q, 'pel', (lean * .5, 0, 0)); addq(q, 'sp1', (lean * .3, 0, 0)); addq(q, 'sp2', (lean * .3, 0, 0)); n = B(1.30, 1.95, D - 1.5, D - .7); addq(q, 'hd', (-15 * n, 0, 0)); addq(q, 'nk', (-8 * n, 0, 0)); g = B(1.05 + j[3], 1.75, D - 1.55, D - .55); H_ = lambda e, z: (-.140, -.16, .235 + z)
+        arm('R', reach(s, 'R', H_(1, 0), (.8, -1, -.1), (-.05, .95, .28), (-1, .05, .05), curl=[.05, .06, .06, .08, .1]), g); arm('L', reach(s, 'L', H_(1, .004), (.8, -1, -.1), (-.05, .95, .28), (-1, .05, .05), curl=[.05, .06, .06, .08, .1]), g)
+    elif kind in ('run', 'stumble'):
+        TT, SS, VV = travel(kind, D, V); S = lambda x: float(np.interp(x, TT, SS)); v = float(np.interp(T, TT, VV)); End = SS[-1]; dt = .36; so = s.sole; lead = 'R' if side > 0 else 'L'; ot = dict(L='R', R='L'); land = [.62 + dt * i for i in range(int((D - .40 - .62) / dt) + 1)]; q0, q1 = base(0.), base((D / bd) % 1); x = float(sm(0, 1, t))
+        if kind == 'stumble': land = [a + (.10 if abs(a - 1.70) < .01 else 0) for a in land]
+        for d in 'LR':
+            mine = [i for i in range(len(land)) if (lead if i % 2 == 0 else ot[lead]) == d]; A0, R0, kn = q0['foot' + d][:3]; A1 = q1['foot' + d][0]; P = [(-1., land[mine[0]] - .42, A0[2], A0[0])]
+            for i in mine: last = i >= len(land) - 2; e = 1 if d == 'L' else -1; vl = float(np.interp(land[i], TT, VV)); P.append((land[i], (land[i] + (.23 + .20 * (1 - vl)) if not last else 9.), A1[2] + End if last else S(land[i]) + .20 * vl + .02, A1[0] if last else e * .042))
+            pit, lift = 0., 0.
+            for (a0, a1, z, xx), nx in zip(P, P[1:] + [None]):
+                if a0 <= T <= a1:
+                    zz, X_ = z, xx; push = float(sm(a1 - .13, a1, T)) if nx else 0.; vv = float(np.interp(a1, TT, VV)) if nx else 0; pit = -42 * push * max(vv, .35); break
+                if nx and a1 < T < nx[0]:
+                    u = (T - a1) / (nx[0] - a1); vv = max(float(np.interp((a1 + nx[0]) / 2, TT, VV)), .25); uu = float(sm(-.05, 1, u)); uu = (uu - float(sm(-.05, 1, 0))) / (1 - float(sm(-.05, 1, 0))); zz, X_ = z * (1 - uu) + nx[2] * uu, xx * (1 - uu) + nx[3] * uu; trip = kind == 'stumble' and nx[0] > 1.7 and a1 < 1.7; lift = (.27 * np.sin(np.pi * min(1, u * 1.12)) ** 1.1 * vv + .035 * np.sin(np.pi * u)) * (.30 if trip else 1); pit = -42 * max(vv, .35) * (1 - float(sm(.25, .85, u))) - 24 * vv * np.sin(np.pi * min(1, u * 1.5)) * (0 if trip else 1) + 9 * vv * float(sm(.7, 1, u)); break
+            f = R0 @ so[d]['f']; bl = so[d]['ball'][0]; h0 = so[d]['heel'][1]; R2 = rot(np.cross(f, [0, 1, 0]), pit) @ R0; piv = bl if pit < 0 else so[d]['heel'][0]; A = np.array([X_, h0 + lift, zz - 0.]) + f * piv + [0, -h0, 0] + rot(np.cross(f, [0, 1, 0]), pit) @ (-f * piv + np.array([0, h0, 0])); q['foot' + d] = (A, R2, kn, max(0, -pit) * .7 if lift < .01 else 0)
+        ph = (T - .62) / dt; y = np.sin(2 * np.pi * (ph - .12)); q['root'] = np.array([q['root'][0] * (1 - v) + .012 * v * np.sin(np.pi * ph), q['root'][1] - .052 * v + .026 * v * y, S(T) + .01 + .05 * (sm(.05, .45, T) * (1 - sm(.6, 1.1, T)))]); sw = np.cos(np.pi * ph) * (1 if lead == 'R' else -1); pre = B(.05, .40, .7, 1.2) * 5; ln = 8 * v + pre - 5 * B(D - 1.2, D - .8, D - .6, D - .1); fall = B(1.72, 1.98, 2.10, 2.70) if kind == 'stumble' else 0.
+        addq(q, 'pel', (ln * .5 + 13 * fall, -7 * sw * v, 0)); addq(q, 'sp1', (ln * .25 + 8 * fall, 6 * sw * v, 0)); addq(q, 'sp2', (ln * .25 + 8 * fall, 6 * sw * v, 0)); q['root'] = q['root'] + np.array([0, -.075, .05]) * fall; o = B(.95 + j[0], 1.35 + j[0], 1.60 if fall or kind == 'stumble' else D - 1.45, 1.80 if kind == 'stumble' else D - .85) ; o2 = B(D - .95, D - .60, D - .40, D - .05) if kind == 'stumble' else 0
+        addq(q, 'sp3', (0, 11 * o, 0)); addq(q, 'nk', (-7 * o - 5 * o2, 22 * o, 0)); addq(q, 'hd', (-15 * o - 10 * o2 - 14 * fall, 36 * o, 4 * o)); m = float(np.clip(v * 1.25, 0, 1))
+        for d in 'LR': e = 1 if d == 'L' else -1; z = sw * e; arm(d, reach(s, d, (.045 - .06 * max(z, 0), -.275 + .10 * z, .13 + .20 * z), (.55, -.35, -1), (-.28, .25 + .35 * z, 1), (-.95, -.15, .05), curl=[.45, .6, .68, .72, .75]), m); arm(d, reach(s, d, (.10, -.20 + .05 * e, .42), (.9, -.5, -.3), (.05, .45, .9), (-.1, -.8, .5), curl=[.05, .12, .1, .14, .2]), fall)
+    elif kind == 'hold':
+        y = B(.18, .75, D - .95, D - .12); addq(q, 'sp1', (3 * y, 8 * y, 0)); addq(q, 'sp2', (3 * y, 10 * y, 0)); addq(q, 'sp3', (1 * y, 12 * y, 0)); q['root'] = q['root'] + np.array([.035, -.012, 0]) * y; n = B(.12 + j[0], .5, 1.05, 1.5); addq(q, 'nk', (3 * n, 12 * n, 0)); addq(q, 'hd', (4 * n, 22 * n, 0)); h = B(1.15 + j[1], 1.65, D - .95, D - .3); addq(q, 'nk', (-14 * h, -6 * h, 0)); addq(q, 'hd', (-20 * h, -8 * h, 0)); g = B(.40, .90, D - .95, D - .30); g2 = B(.55, 1.08, D - 1.05, D - .35)
+        arm('L', reach(s, 'L', (.120, -.165, .175), (.8, -.8, -.3), (.55, .10, .55), (.25, -.35, -.9), curl=[.3, .32, .38, .44, .5]), g); arm('R', reach(s, 'R', (-.235, -.235, .345), (.7, -1, .0), (-.75, .15, .62), (-.35, -.55, -.75), curl=[.3, .32, .38, .44, .5]), g2)
+    elif kind == 'duck':
+        y = bump(T, .10, .46, 1.05, 2.15); y2 = bump(T, .16, .55, 1.10, 2.05); q['root'] = q['root'] + np.array([side * .01, -.185, -.075]) * y; addq(q, 'pel', (20 * y, 0, 0)); addq(q, 'sp1', (10 * y, 3 * side * y, 0)); addq(q, 'sp2', (12 * y, 4 * side * y, 0)); addq(q, 'sp3', (8 * y2, 0, 0)); addq(q, 'nk', (12 * y2, 0, 4 * side * y2)); addq(q, 'hd', (10 * y2, 6 * side * y2, 5 * side * y2)); q['clavL'], q['clavR'] = (9 * y, 3 * y), (9 * y, 3 * y); g = bump(T, .12, .48, 1.55, 2.25); h = B(1.35, 1.75, 2.0, 2.45); addq(q, 'hd', (-22 * h, 0, 0)); addq(q, 'nk', (-14 * h, 0, 0))
+        if grip == 'cap': arm('R', reach(s, 'R', (-.075, .315, .085), (1, -.1, .35), (-.72, .45, -.45), (-.35, -.85, .05), curl=[.3, .3, .34, .38, .42]), g); arm('L', reach(s, 'L', (-.02, -.10, .26), (.9, -.7, .1), (-.5, .75, .2), (-.3, .1, -1), curl=[.3, .4, .45, .5, .5]), g * .9)
+        else:
+            for d in 'LR': arm(d, reach(s, d, (-.055, .075 + .02 * (d == 'L'), .165), (.8, -.9, .1), (-.42, .85, -.1), (-.75, .0, -.5), curl=[.45, .7, .75, .8, .8]), g)
+    return q

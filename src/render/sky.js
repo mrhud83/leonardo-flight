@@ -30,12 +30,12 @@ const dirFrom = (el, az, v = new THREE.Vector3()) => v.set(Math.cos(el * deg) * 
 
 // what each named time looks like: sun height that defines it, haze (aerosol extinction per km at sea level), mist, clouds, and the photographer's settings
 export const TIMES = {
-  dawn:    { el: 2.0, rising: true,  haze: 0.050, basin: 1.0, mist: 1.0, cover: 0.16, dens: 0.8, cirrus: 0.55, ev: -0.10, wb: 5500 },
-  morning: { el: 26,  rising: true,  haze: 0.047, basin: 0.65, mist: 0.03, cover: 0.25, dens: 0.9, cirrus: 0.35, ev: 0.0, wb: 5800 },
-  midday:  { hours: 12.2, haze: 0.042, basin: 0.35, mist: 0.0, cover: 0.32, dens: 1.0, cirrus: 0.34, ev: 0.25, wb: 5900 },
-  golden:  { el: 7.0, rising: false, haze: 0.036, basin: 1.0, mist: 0.0, cover: 0.28, dens: 0.9, cirrus: 0.65, ev: 0.0, wb: 5450, tint: 0.965 },
-  dusk:    { el: -3.4, rising: false, haze: 0.050, basin: 1.0, mist: 0.06, cover: 0.24, dens: 0.8, cirrus: 0.7, ev: -0.80, wb: 5100 },
-  night:   { hours: 23.0, haze: 0.040, basin: 0.6, mist: 0.10, cover: 0.17, dens: 0.8, cirrus: 0.3, ev: -1.6, wb: 5000 },
+  dawn:    { el: 2.0, rising: true,  haze: 0.050, basin: 1.0, mist: 1.0, cover: 0.16, dens: 0.8, cirrus: 0.55, ev: -0.10, wb: 5500, warm: 0.9, deep: 0.5, rich: 0.1 },
+  morning: { el: 26,  rising: true,  haze: 0.047, basin: 0.65, mist: 0.03, cover: 0.25, dens: 0.9, cirrus: 0.35, ev: 0.0, wb: 6000, con: 1.06, warm: 0.3, deep: 0.5, rich: 0.06 },
+  midday:  { hours: 12.2, haze: 0.042, basin: 0.35, mist: 0.0, cover: 0.32, dens: 1.0, cirrus: 0.34, ev: 0.25, wb: 6400, con: 1.12, warm: 0.1, deep: 0.45, rich: 0.06 },
+  golden:  { el: 7.0, rising: false, haze: 0.036, basin: 1.0, mist: 0.0, cover: 0.28, dens: 0.9, cirrus: 0.65, ev: 0.0, wb: 5450, tint: 0.965, warm: 1.0, deep: 0.9, rich: 0.16 },
+  dusk:    { el: -3.4, rising: false, haze: 0.050, basin: 1.0, mist: 0.06, cover: 0.24, dens: 0.8, cirrus: 0.7, ev: -0.80, wb: 5100, warm: 0.8, deep: 0.5, rich: 0.08 },
+  night:   { hours: 23.0, haze: 0.040, basin: 0.6, mist: 0.10, cover: 0.17, dens: 0.8, cirrus: 0.3, ev: -1.6, wb: 5000, warm: 0, deep: 0, rich: 0 },
 };
 
 const ATM = /* glsl */`
@@ -143,7 +143,7 @@ export function createSky({ lat = 43.7731, lon = 11.256, date = { y: 1505, m: 4,
   // uniforms of the sky picture itself
   const P = sky.pictureUniforms = {
     uSkyView: u(null), uL: u(new V3(0, 1, 0)), uGroundRad: u(sky.groundRadiance), uCloudAvg: u(new THREE.Vector4(0.3, 0.6, 0, 0)), uCloudLit: u(new V3()), uNightSky: u(new V3()),
-    uSunDir: u(sky.sunDir), uSunDisc: u(new V3()), uMoonDir: u(sky.moonDir), uMoonE: u(new V3()), uMoonPhase: u(0.93), uStars: u(0),
+    uSunDir: u(sky.sunDir), uSunDisc: u(new V3()), uMoonDir: u(sky.moonDir), uMoonE: u(new V3()), uMoonPhase: u(0.93), uStars: u(0), uSkyLook: u(new V3()),
   };
   const I = { uMie: u(0.06), uTrans: u(null), uMulti: u(null), uL: P.uL, uE: u(new V3()), uH: u(0.2), uSlice: u(0), uRange: u(60), uGroundAlb: u(new V3(...groundAlbedo)) };
   let R = null, dirtyAir = true, dirtySun = true, lastH = -1, envQueue = 0, buf = null;
@@ -169,7 +169,7 @@ export function createSky({ lat = 43.7731, lon = 11.256, date = { y: 1505, m: 4,
     else {
       h = ((t % 24) + 24) % 24; const l = Object.keys(TIMES).map((id) => [sky.hoursOf(id), TIMES[id], id]).sort((a, b) => a[0] - b[0]);
       let i = l.findIndex((x) => x[0] > h); const b = l[i < 0 ? 0 : i], a = l[(i < 0 ? 0 : i) - 1] || l[l.length - 1], span = ((b[0] - a[0]) + 24) % 24 || 24, k = (((h - a[0]) + 24) % 24) / span;
-      p = {}; for (const key of ['haze', 'basin', 'mist', 'cover', 'dens', 'cirrus', 'ev', 'wb', 'tint']) p[key] = lerp(a[1][key] ?? 1, b[1][key] ?? 1, k); sky.time = (k < 0.5 ? a : b)[2];
+      p = {}; for (const key of ['haze', 'basin', 'mist', 'cover', 'dens', 'cirrus', 'ev', 'wb', 'tint', 'con', 'warm', 'deep', 'rich']) p[key] = lerp(a[1][key] ?? 1, b[1][key] ?? 1, k); sky.time = (k < 0.5 ? a : b)[2];
     }
     sky.hours = h; sky.preset = p; const s = sunPosition(lat, lon, date, h, zone); sky.sunEl = s.el; sky.sunAz = s.az; dirFrom(s.el, s.az, sky.sunDir);
     I.uMie.value = p.haze * sky.haze; dirtyAir = dirtySun = true; light(); return sky;
@@ -194,13 +194,14 @@ export function createSky({ lat = 43.7731, lon = 11.256, date = { y: 1505, m: 4,
     P.uNightSky.value.set(0.00030, 0.00042, 0.00072).multiplyScalar(night); const Tm = transmittance(0.15, sky.moonDir.y); P.uMoonE.value.set(1.0 * Tm[0], 0.95 * Tm[1], 0.86 * Tm[2]).multiplyScalar(0.35 + 0.65 * (1 - night)); P.uMoonPhase.value = sky.moonPhase;
     sky.uniforms.uAir.value.x = I.uMie.value * 1e-3; const m = sky.mist; sky.uniforms.uMist.value.set(0.0034 * sky.preset.mist * m.strength, m.base, m.height, 0.75);
     const b = sky.basin; sky.uniforms.uBasin.value.set(0.000135 * sky.preset.basin * sky.haze * b.strength, b.base, b.height, 0);
+    P.uSkyLook.value.set(sky.preset.warm ?? 0, sky.preset.deep ?? 0, sky.preset.rich ?? 0);
     P.uCloudAvg.value.set(sky.preset.cover, 0.75, 0, 0);
   }
 
   function init(renderer) {
     R = {
-      trans: makeRT(256, 64), multi: makeRT(32, 32), view: makeRT(192, 128), read: makeRT(32, 16, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }),
-      aerial: new THREE.WebGL3DRenderTarget(32, 32, 32, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false }),
+      trans: makeRT(256, 64), multi: makeRT(32, 32), view: sky.fine ? makeRT(512, 384) : makeRT(192, 128), read: makeRT(32, 16, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }),
+      aerial: new THREE.WebGL3DRenderTarget(sky.fine ? 96 : 32, sky.fine ? 96 : 32, 32, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false }),
       env: new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }),
     };
     const at = R.aerial.texture; at.minFilter = at.magFilter = THREE.LinearFilter; at.wrapS = at.wrapT = at.wrapR = THREE.ClampToEdgeWrapping; at.generateMipmaps = false;
@@ -232,7 +233,7 @@ export function createSky({ lat = 43.7731, lon = 11.256, date = { y: 1505, m: 4,
   sky.update = () => {};                                       // others may call this each frame; the tables are redone by the engine
   sky.renderTables = (renderer, camera) => {
     if (!R) init(renderer);
-    const h = clamp((camera ? camera.position.y : 100) / 1000, 0.002, 4), moved = Math.abs(h - lastH) > 0.012 + lastH * 0.04;
+    const h = clamp((camera ? camera.position.y : 100) / 1000, 0.002, 4), moved = Math.abs(h - lastH) > (sky.fine ? 0.0002 : 0.012 + lastH * 0.04);
     if (!dirtyAir && !dirtySun && !moved) return false;
     const auto = renderer.autoClear; renderer.autoClear = false;
     if (dirtyAir) { runPass(renderer, R.mT, R.trans); runPass(renderer, R.mM, R.multi); }
@@ -241,6 +242,8 @@ export function createSky({ lat = 43.7731, lon = 11.256, date = { y: 1505, m: 4,
     if (dirtyAir || dirtySun) { ambient(renderer); env(renderer); sky.version++; }
     dirtyAir = dirtySun = false; renderer.autoClear = auto; renderer.setRenderTarget(null); return true;
   };
+  // film: finer tables of the air, redone with every change of height, so nothing steps in a slow climb or a long lens
+  sky.setFine = (on) => { if (!!on === !!sky.fine) return; sky.fine = !!on; if (R) { for (const k in R) if (R[k].dispose) R[k].dispose(); R = null; } lastH = -1; dirtyAir = dirtySun = true; };
   sky.invalidate = () => { dirtyAir = dirtySun = true; };
   sky.dispose = () => { if (R) for (const k in R) if (R[k].dispose) R[k].dispose(); R = null; };
   sky.setTime('golden'); if (engine) engine.setSky(sky);
