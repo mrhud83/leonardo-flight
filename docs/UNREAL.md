@@ -1,0 +1,34 @@
+# Unreal version: brief for a session on the Windows PC
+
+Goal: a downloadable app in which you fly Leonardo da Vinci's machine over Florence on 14 April 1505, as real as a photograph. The machine for it: Windows, NVIDIA RTX card with 12 GB. This file is all a new session needs to begin. The browser version and the Blender films go on in their own folders; do not change those.
+
+## First: a proof, not a rebuild
+One view, one street, one roofscape. Only when its frames clearly beat the present engine side by side does the rest move over.
+
+1. Look at what is installed: Unreal Engine version, graphics driver, free disk (150 GB wanted), Git, Node 20 or newer, Blender 5.x, Visual Studio with the C++ game workload. Report what is missing before installing anything; the owner decides on installs.
+2. Clone this repository next to the Unreal project, not inside it. Keep the Unreal project out of this repository at first (size).
+3. Bring over the block round the Duomo, about 700 x 900 m: `node tools/light/export.mjs florence <out dir> -250 -650 450 250 900` writes the city as plain triangles (layout in the last lines of that file). `tools/film/` is getting a better export with UVs, openings and materials: use it as soon as it is in.
+4. Set up: Nanite on all solid meshes, Lumen with hardware ray tracing (hit lighting for finals), virtual shadow maps, sky atmosphere with the sun of the real date and place (43.773 N, 11.256 E, 14 April 1505 Julian = 24 April Gregorian), TSR, 24 fps target at 2560 x 1440. Watch video memory: stay under 10 GB.
+5. Shoot the same views as the present engine and compare:
+   - the dome: camera x -17.5, y 131.5, z 34.5, 25 mm lens on 36 mm, looking at 90, 96, 78, golden hour and midday
+   - the street: x 82, z -361, 5 m above the paving, heading 213 degrees
+
+## Coordinates
+Here: metres, x east, y up, z south, origin at the Duomo, heading 0 north and clockwise. Unreal: centimetres, z up, left-handed. With Unreal x = east and y = south: (x, y, z) here becomes (100 x, 100 z, 100 y). That swaps two axes and so mirrors nothing in the world but turns triangle winding: check that faces point outwards and that the Arno lies south of the Duomo.
+
+## What must look right
+- Roofs: real separate tiles near (instances, each a little turned, broken, slipped, its own clay tone), Nanite all the way out. No stripes, no even orange.
+- Walls: plaster and stone from the CC0 scans in `tex/`, damage with depth, windows with real recess, shutters, sills.
+- Paving: large irregular slabs laid diagonally to the street, tight joints, a border course along the walls, dust and straw. The diagonal is taken from today's lanes; how it was in 1505 is not documented as far as we found.
+- Light: deep shade that can still be read, warm bounce in the streets, haze as real air. Glare, a little bloom, fine grain: a little.
+- Measured from photographs, linear: sunlit roof R:G:B 2.2:1:0.6 at noon and 1.8:1:0.47 at golden hour, roof 0.30 to 0.35 as bright as a sunlit white wall, shade 0.04 to 0.07 of a sunlit wall.
+- People: adults of 1505, clothed. No cars, no modern things.
+
+## The flight
+Do not write new physics by feel. `docs/PHYSICS.md` and `src/flight/` hold the tested model: wing sections, bending spars, cloth, gusts, the gust that turns you at the city's edge, the last-moment lift in streets, the knock against walls. Port it as C++ with the same numbers and check it against `tools/flight/*.mjs`: trimmed glide 12 m/s, sink 1.42 m/s, 118 kg, span 6.56 m. Two views: the pilot's own eyes (wide, arms visible, look all round) and straight behind and above. Calm air with occasional gusts, a slow heavy wing beat.
+
+## Rules
+- Only our own work and CC0 material in anything that ships. Bought or editorial models of the machine are never opened, copied, traced or measured. Assets from a store need their licence checked for this use, and written down, first.
+- Reference photographs are for looking only.
+- No personal names, no secrets, no machine paths in this repository.
+- Never report an improvement that was not seen in a frame. Say what was measured and what is assumed.
