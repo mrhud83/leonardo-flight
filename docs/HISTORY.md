@@ -83,3 +83,30 @@ Correct: the river must run between this hill and the city, not behind it. The d
 The real place that gives this view, measured on the terrain: the slope at Costa San Giorgio, x -240, z 1030, ground 108.3 m (usable area x -260 to -230, z 1000 to 1040; the higher ground behind it at z 1190 is blocked by the crest). From there Giotto's tower stands 5 degrees left of the dome and Palazzo Vecchio's tower 4 degrees right of it, with the Fiesole hills behind and the river as a strip in front. Use a terrace 3 to 5 m up and a lens of 85 to 100 mm. Trees and houses on the slope still have to be checked against the view.
 
 Both become film shots and review frames: `street` and `terrace`. Costa San Giorgio and the south end of Ponte Vecchio join the hero zones for close detail.
+
+## Lost Florence: "Cento vedute di Firenze antica" (Corrado Ricci, 1906)
+A hundred plates of the city before the clearances, with captions. Local copy `/home/user/data/refs/florence/cento/` (never shipped): `text.txt` holds the captions, `plates/` the plates by number. Most are drawings of 1820 to 1870, so check every feature against 1505 before use. Statements below are the captions' own.
+
+| Plate | Shows | Use for 1505 |
+|---|---|---|
+| X | Woodcut view, drawn between 1470 and 1482 | The best single source: full ring of walls with every tower, gates with outer guardhouses, chapels on the bridges, the Chiesino at Ponte alla Carraia, a gallows by Porta della Giustizia |
+| XI | Peruzzi's pen plan of walls and bridges (1481-1536) | Bastions, gates, mills; the fortified square at Porta San Niccolo; Porta Faenza (stood until 1534) |
+| XIV-XXIV, XXIX | Gates one by one | Porta alla Croce and Porta al Prato were lowered and roofed only in 1526: in 1505 they are full height, with battlements. Nearly every gate still has its outer guardhouse. Pieces of the Pisan harbour chains hang at San Frediano, San Gallo, al Prato and Romana |
+| XVIII | Walls from Porta San Giorgio to San Niccolo | The hill outline before the avenues and Piazzale Michelangelo |
+| XXX, L | Porticciuola and mills of the Vagaloggia, 14th century | Right bank below Ognissanti |
+| XXXI-XXXIII | Mills, weir and gate of San Niccolo | Mills there since the 13th century; low river wall with arches down to the gravel |
+| XXXIV-XXXIX | Ponte alle Grazie | Small houses and chapels on the piers, steps from the first pier down to the river bed; the Tiratoio (cloth-stretching hall) on the north bank |
+| XLI-XLIII | River gates (dei Renai, d'Arno) | Openings in the river wall with ramps to the water |
+| XLIX | Chiesino at the head of Ponte alla Carraia, 15th century | Stands in 1505 |
+| LIX | Signoria, 1498 | Square, platform and buildings seven years before our day |
+| LX | Piazza Santa Trinita, 1485 (Ghirlandaio) | Palazzo Spini with stone bench and roofs over shop fronts, the old bridge, houses beyond |
+| LXI | Signoria, 1515 (Vasari) | Same |
+| LXIII-LXIX | Corso degli Adimari | Narrow street with towers and shop canopies |
+| LXX-LXXVI | Mercato Vecchio | Column of Dovizia, tabernacle della Tromba, towers (Amieri), Linaioli hall, Via Lontanmorti with arches. The Loggia del Pesce is later: leave it out |
+| LXXVII | Via Larga, 1494 (Granacci) | Palazzo Medici with three open arches on the street |
+| LXXIX | Annunziata and Innocenti, early 16th century | Low roof on the rotunda |
+| XCIV-XCVI, XCVIII | Towers Gherardini, Baldovinetti, Acciaioli, Amidei; Chiasso Altoviti | Tower group by Ponte Vecchio, outside stairs, roofs on brackets |
+
+Later than 1505, seen in many plates, to leave out: Vasari's corridor and the Uffizi, the present Ponte Santa Trinita, Fortezza da Basso, Torrino del Maglio (1634), Santa Croce's present bell tower (1845), Palazzo Pitti wider than seven windows, San Frediano's church (rebuilt 1680-98), the lowered gates.
+
+Photographs: `/home/user/data/refs/florence/photos/` (Bollack-Killian slides, 1960-1999, CC BY 4.0, never shipped): use for stone, plaster, tiles, eaves, window depth and sunlight only.
