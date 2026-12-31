@@ -8,7 +8,7 @@
 
 About 30 s and 1.5 to 2 GB for one view. `--root <repo>` if the script is not in the repository it should read. Works the same on Windows, macOS and Linux: `scene.py` takes OPTIX, CUDA, HIP, ONEAPI or METAL, whichever is there. `--tex 2048` halves the pictures when video memory is short.
 
-A view in `views.json` is a list of cameras `[x, y, z, aim x, aim y, aim z, focal length in mm]` (36 mm wide sensor); several cameras along a path make one export for a moving shot. `"ground": true` counts y from the street. Reaches in metres, all optional: `kit` 150 (full joinery), `mid` 480 (reveals, stone frames, shutters), `far` 2600 (dark recesses; beyond that closed walls), `light` 430 (single tiles), `slabs` 380 (single paving slabs). Only what the cameras can see gets the fine level, so a free flight needs many cameras round about or larger reaches.
+A view in `views.json` is a list of cameras `[x, y, z, aim x, aim y, aim z, focal length in mm]` (36 mm wide sensor); several cameras along a path make one export for a moving shot. `"ground": true` counts y from the street. Reaches in metres, all optional: `kit` 150 (full joinery), `mid` 480 (reveals, stone frames, shutters), `far` 2600 (dark recesses; beyond that closed walls), `light` 430 (single tiles), `slabs` 380 (single paving slabs). `people` 260: how far people are posed; `more`: that many passers-by and small groups by rule, where the crowd file has nobody near the lens; `time`: seconds of the crowd's clock. Only what the cameras can see gets the fine level, so a free flight needs many cameras round about or larger reaches.
 
 ## Coordinates
 Metres, x east, y up, z south, origin at the Duomo: right-handed, as glTF wants. Faces run anticlockwise seen from outside.
@@ -22,9 +22,11 @@ Plain glTF 2.0, no extensions. One mesh, one node at the origin and one material
 |---|---|---|
 | ground | `ground` | position; colour it from the class maps |
 | water | `water` | position |
-| paving | `paving_slab` | uv, COLOR_0 = four random numbers of the slab |
+| paving | `paving_slab` | normal, uv, COLOR_0 = four random numbers of the slab; the ground lies up to 30 cm lower under it |
+| litter | `straw` | normal, COLOR_0 = colour (square it) |
+| people | `person_cloth`, `person_leather`, `person_flesh`, `person_eye`, `person_hair`, `person_lash`, and `person_head_<name>`, `person_hand_<name>` with the pictures `data/florence/people/<name>_h.webp` and `_f.webp` | normal, uv, COLOR_0 = linear colour (heads and hands: use the picture) |
 | walls | `wall_00`..`wall_07` old plaster, `wall_09` small courses, `wall_10` rough blocks, `wall_11` rubble, `wall_12` brick, `wall_13` ashlar | house values, see below |
-| roofs | `roof` (bed under single tiles near, seen itself far off) | house values |
+| roofs | `roof` (bed under single tiles near, then 10 cm lower; seen itself far off) | house values; here COLOR_0 a = 1 for a flat terrace |
 | openings | `trim` stone frames, sills and reveals, `boards` doors and shutters, `cloth_window` oiled cloth, `glass` leaded panes, `dark` the room behind | house values |
 | joinery | names of `src/world/materials/stone.js`: wood_grey, iron, trim_pietraforte, cloth_oiled ... | normal, uv, COLOR_0 |
 | landmarks, shore | the same names: marble_white, marble_green, stone_pietraforte, roof_embrice ... | normal, uv, COLOR_0 |
@@ -47,6 +49,16 @@ Holes are real: walls are cut open, reveals 9 to 27 cm deep (doors 24 cm, shops 
 - `trees.f32`, 8 numbers a tree: place, scale, turn, species (order in `trees.species`), random number. Meshes: `data/plants`.
 - `maps.u8`: surface classes of the ground, one byte a cell, row 0 in the north; sizes and boxes in `maps`.
 - `scene.json`: cameras, columns, colours of the named materials, sizes of the scans.
+
+## The look
+`grade.py` develops the linear frame with the numbers of `src/render/look.js` (exposure, white balance and curve of each hour), then adds bloom, glare, vignette and grain. `--look own` takes its own older numbers, `--ev` moves the exposure, `--shade 0..1` turns the white balance from sun towards open shade (a street at evening).
+
+## The flying machine
+    node tools/film/machine.mjs dome <shot dir> --from 2 --seconds 4 --fps 24
+    node --max-old-space-size=24000 tools/film/export.mjs <shot dir>/views.json dome <city dir>
+    blender -b --factory-startup -P tools/film/scene.py -- <city dir> <frames dir> --shot <shot dir> --frames 0:96 --hour golden
+
+The shots are those of `src/cine/shots.js`; pose, cloth and pilot come from the recorded take through the live machine's own code. Each `f_0000.bin` holds, for all corners in turn, positions from the machine's place (`craft` in shot.json), normals, grain directions and speeds in m/s (float32, y up), so the motion blur follows the beating wing. `scene.py` skips frames that are there already, so a long shot can be stopped and taken up again.
 
 ## Known limits
 - Only scans from CC0 sources and our own shapes are used. Reference photographs are never in here.

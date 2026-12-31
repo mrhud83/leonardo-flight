@@ -8,7 +8,7 @@ def nz(u,s,seed): return vnoise(np.c_[np.ravel(u),np.ravel(s),np.zeros(np.size(u
 def tones(rng,n,cu,cs,seed):
     """tone of every tile: a lottery between kiln colours, pulled together in patches as centuries of mending leave them"""
     patch=nz(cu/2.6,cs/3.4,seed)*.6+nz(cu/.9,cs/1.3,seed+3)*.4; r=rng.random(n); d=np.clip((.62-patch)*.55,-.06,.20)      # d: more dark tiles here
-    K=np.array([[1.0,.93,.88],[.70,.64,.62],[.40,.41,.47],[.27,.30,.36],[1.20,1.10,1.0]])[np.where(r<.055+d*.35,3,np.where(r<.12+d*.8,2,np.where(r<.33+d*1.6,1,np.where(r>.95,4,0))))]      # one even brown, single dark ones scattered in it, as on the photographs
+    K=np.array([[1.0,.93,.88],[.80,.75,.73],[.54,.53,.57],[.36,.38,.44],[1.20,1.10,1.0]])[np.where(r<.028+d*.30,3,np.where(r<.085+d*.7,2,np.where(r<.31+d*1.6,1,np.where(r>.95,4,0))))]      # one even brown, single dark ones scattered in it, as on the photographs
     return K*rng.uniform(.88,1.12,(n,1))*(.88+.24*patch)[:,None]*np.array([.76,.76,.76])
 def tiles(m,pos,hw,S_,du=.37,dv=.43,seed=0,holes=(),drip=(),edge=.0,lift=.034,shade=None,mat=None,start=0.):
     """pos(u,s) -> points, outward normals on the face; hw(s) half width. holes: (u,s,half size) cut out; drip: (u,s,width,length,strength) rain stains below openings"""

@@ -113,20 +113,20 @@ G ground(int cls, vec2 p, vec4 g, float fw, float dist, vec4 m1, vec4 m2, vec3 N
 #if defined(WALL_MARCH) && WALL_MARCH>8
     if(dist<PAVE_FAR&&fw<0.016){ vec3 V=normalize(cameraPosition-vP); float dep=0.030*(1.0-smoothstep(PAVE_FAR*0.6,PAVE_FAR,dist)), t=0.0, da=1.0/float(PAVE_MARCH), hh=0.0, ph=1.0; vec2 dir=-V.xz/max(V.y,0.10)*dep; for(int i=0;i<PAVE_MARCH;i++){ vec2 x=p+dir*t; hh=flagH(x,ly,g); if(hh>=1.0-t) break; ph=hh; t+=da; }
       float t0=1.0-(t-da)-ph, t1=hh-(1.0-t); t=clamp(t-da*clamp(t1/max(t0+t1,1e-4),0.0,1.0),0.0,1.0); p2=p+dir*t; float h0=flagH(p2,ly,g);
-      if(uKeyDir.y>0.02){ vec2 dl=uKeyDir.xz/max(uKeyDir.y,0.12)*dep; float oc=0.0; for(int i=1;i<PAVE_SHADE;i++){ float f=float(i)/float(PAVE_SHADE-1)*(1.0-h0); oc=max(oc,(flagH(p2+dl*f,ly,g)-(h0+f)-0.02)/(0.06+0.12*f)); } gSun=1.0-sat(oc); } hol=mix(0.6,1.0,smoothstep(0.15,0.55,h0)); }
+      if(uKeyDir.y>0.02){ vec2 dl=uKeyDir.xz/max(uKeyDir.y,0.12)*dep; float oc=0.0; for(int i=1;i<PAVE_SHADE;i++){ float f=float(i)/float(PAVE_SHADE-1)*(1.0-h0); oc=max(oc,(flagH(p2+dl*f,ly,g)-(h0+f)-0.02)/(0.06+0.12*f)); } gSun=1.0-sat(oc); } hol=mix(0.62,1.0,smoothstep(0.08,0.36,h0)); }
 #endif
     float turn; Slab bk=pavingAt(p2,ly,turn); uint hs=fHash(bk.h,3u,8u); float jw=jointOf(bk.h), seen=1.0-smoothstep(0.10,0.45,fw), near=1.0-smoothstep(0.010,0.05,fw); vec2 so=vec2(fByte(bk.h,0),fByte(bk.h,3))*9.0; float qa=turn+floor(fByte(hs,0)*4.0)*1.5708;
     a=surf(L_STONE_FINE,p2+so,g); Tex hw=surf(L_STONE_HEWN,rot2(p2,-qa)*0.55+so.yx,vec4(rot2(g.xy,-qa),rot2(g.zw,-qa))*0.55); a.n.xy=a.n.xy*0.85+rot2(hw.n.xy,qa)*0.50;
     float tone=fByte(hs,2)-0.5, odd=fByte(fHash(bk.h,8u,4u),0)<0.07?(fByte(hs,1)<0.5?-0.20:0.17):0.0;
-    c=vec3(0.238,0.209,0.163)*(1.0+(tone*0.27+odd)*mix(0.35,1.0,seen))*mix(vec3(1.045,1.0,0.93),vec3(0.985,1.0,1.03),fByte(hs,3))*min(pat(L_STONE_FINE,a,0.95)*pat(L_STONE_HEWN,hw,0.55*mix(0.5,1.0,near)),vec3(1.35));
+    c=vec3(0.232,0.210,0.177)*(1.0+(tone*0.27+odd)*mix(0.35,1.0,seen))*mix(vec3(1.045,1.0,0.93),vec3(0.985,1.0,1.03),fByte(hs,3))*min(pat(L_STONE_FINE,a,0.95)*pat(L_STONE_HEWN,hw,0.55*mix(0.5,1.0,near)),vec3(1.35));
     // where feet and tyres pass the crust is rubbed smooth and paler; at the walls it stays rough and dull
     float w1=vn(p/3.3,37u), w2=vn(p/0.9,38u), low=w1*0.55+w2*0.28+m2.r*0.17, walk=smoothstep(0.9,2.1,ly.wall+(w1-0.5)*1.2), worn=walk*smoothstep(0.30,0.62,1.0-low); c*=mix(0.92,1.15,worn); vec2 rn=bk.r/bk.half_; float dish=dot(rn,rn); 
     float e=bk.e+(a.h-0.5)*0.007*near, jt=(1.0-smoothstep(jw,jw+0.004+fw,e))*min(1.0,(2.0*jw+0.004)/max(fw,2.0*jw+0.004)), rnd=(1.0-smoothstep(jw,jw+0.042,bk.e))*(1.0-smoothstep(0.008,0.035,fw)), fill=smoothstep(0.24,0.52,vn(p/0.55,39u)*0.75+low*0.25);
     // earth and dust: in the joints, in the dished middles, thick against the walls, with chaff in it
-    vec3 mud=vec3(0.225,0.186,0.134)*(0.74+0.52*a.h); float foot=exp(-max(ly.wall,0.0)/0.24)*smoothstep(0.25,0.60,vn(p/0.8,42u)*0.6+low*0.4), dirt=smoothstep(0.46,0.90,low*0.70+(0.5-a.h)*0.36+0.22*rnd+m1.g*0.16)*mix(1.0,0.55,worn);
+    vec3 mud=vec3(0.215,0.185,0.143)*(0.74+0.52*a.h); float foot=exp(-max(ly.wall,0.0)/0.24)*smoothstep(0.25,0.60,vn(p/0.8,42u)*0.6+low*0.4), dirt=smoothstep(0.46,0.90,low*0.70+(0.5-a.h)*0.36+0.22*rnd+m1.g*0.16)*mix(1.0,0.55,worn);
     c=mix(c,mud*1.12,dirt*0.50); c*=(1.0+0.13*rnd*rnd*(1.0-0.6*fill))*(1.0+0.07*(min(dish,1.6)-0.7)*mix(0.5,1.0,near));      // the worn edge catches the light, the dished middle keeps the dust
-    c*=mix(0.93,1.07,m2.g); c=mix(c,mix(c*0.30,mix(mud,c,0.35)*0.72,fill),jt*0.94); c=mix(c,mud*mix(vec3(1.05),vec3(1.26,1.14,0.90),smoothstep(0.45,0.7,vn(p/0.12,43u)*0.6+a.h*0.4)),foot*0.85);
-    float gx=(ly.wall-BORDER-0.08)/0.11, gut=exp(-gx*gx)*step(0.05,ly.wall), wetg=gut*smoothstep(0.40,0.66,vn(p/2.1,44u)*0.65+w2*0.35); c=mix(c,mud*0.70,gut*0.40*near*smoothstep(0.35,0.6,w2)+gut*0.10); c*=1.0-0.30*wetg;
+    c*=mix(0.93,1.07,m2.g); c=mix(c,mix(c*0.42,mix(mud,c,0.35)*0.80,fill),jt*0.92); c=mix(c,mud*mix(vec3(1.05),vec3(1.26,1.14,0.90),smoothstep(0.45,0.7,vn(p/0.12,43u)*0.6+a.h*0.4)),foot*0.85);
+    float gx=(ly.wall-BORDER-0.08)/0.17, gut=exp(-gx*gx)*step(0.05,ly.wall), wetg=gut*smoothstep(0.40,0.66,vn(p/2.1,44u)*0.65+w2*0.35); c=mix(c,mud*0.70,gut*0.40*near*smoothstep(0.35,0.6,w2)+gut*0.10); c*=1.0-0.10*wetg;
     c=mix(c,vec3(0.075,0.080,0.034)*(0.6+0.8*a.h),max(jt*seen,foot*0.4)*0.6*smoothstep(0.66,0.80,vn(p/1.7,40u))*(1.0-0.8*walk));       // grass where nobody walks
     float miss=step(0.992,fByte(hs,3))*step(BORDER,ly.wall)*smoothstep(jw,jw+0.03,bk.e+(a.h-0.5)*0.03); if(miss>0.0){ Tex ro=surf2(L_ROAD,p2,g,m2.r,1.9,0.79); c=mix(c,mud*(0.62+0.55*ro.h),miss*0.95); a.n=normalize(mix(a.n,ro.n,miss)); }      // a slab gone, trodden earth in its bed
     vec2 gw=rot2(bk.dn,turn), tl=rot2(slabTilt(bk.h)+rn*0.030*(1.0+dish),turn); float dull=max(max(jt,foot),max(dirt*0.6,miss)); a.n=normalize(vec3(a.n.xy*mix(1.0,0.52,worn)*(1.0-0.5*jt)+(gw*rnd*rnd*0.85*(1.0-0.6*fill)-tl*1.3)*mix(0.5,1.0,near)*(1.0-miss)-ly.wn*gut*gx*0.10,1.0)); a.h=mix(0.62+0.38*a.h,mix(0.30,0.60,fill),jt)*hol;
@@ -162,14 +162,14 @@ void street(inout G a, int cls, vec2 p, vec4 g, float fw, float dist, vec4 m1, v
   for(int i=0;i<3;i++){ float o=abs(w-float(i-1)*0.83)-0.65; rt=max(rt,exp(-o*o/0.0110)*(i==1?1.0:0.55)); } rt*=on*smoothstep(0.30,0.60,n1*0.4+vn(p/9.0,168u)*0.6); float soft=cls==1?1.0:0.30; a.c*=1.0-0.34*rt*soft; a.h=mix(a.h,a.h*0.5,rt*soft); a.r=mix(a.r,cls==1?0.80:0.52,rt*0.7);
   float lo=vn(p/2.9,169u)*0.55+vn(p/0.83,170u)*0.28+vn(p/0.23,171u)*0.09+(0.5-a.h)*0.34+0.13*rt*soft, pud=smoothstep(0.725,0.860,lo)*(1.0-smoothstep(0.10,0.35,fw)), dampr=smoothstep(0.610,0.735,lo); a.c*=1.0-0.42*dampr; a.r=mix(a.r,0.50,dampr*0.7);          // last night's rain in the hollows
   a.c=mix(a.c,vec3(0.052,0.043,0.030),pud*0.70); a.n=normalize(mix(a.n,vec3(0.0,0.0,1.0),pud*0.80)); a.r=mix(a.r,0.44,pud*pud); gWet=pud; a.h=mix(a.h,0.75,pud);
-  if(fw<0.03&&dist<70.0){ vec2 q=p/1.7, i=floor(q); for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 ce=i+vec2(x,y)-vec2(fract(q.x)<0.5?1.0:0.0,fract(q.y)<0.5?1.0:0.0); uint h=fHash(uint(int(ce.x)),uint(int(ce.y)),172u); if(fByte(h,0)>0.10*smoothstep(0.35,0.6,vn(ce/7.0,173u))+0.012) continue; vec2 d=p-(ce+vec2(fByte(h,1),fByte(h,2)))*1.7; float rr=mix(0.055,0.15,fByte(h,3)), e=length(d*vec2(1.0,mix(1.0,1.6,fByte(h,1))))-rr+(vn(p/0.055,174u)-0.5)*0.055+(vn(p/0.017,175u)-0.5)*0.014, in_=1.0-smoothstep(-0.006,0.004+fw,e);
-      a.c=mix(a.c,vec3(0.058,0.043,0.022)*(0.6+0.9*vn(p/0.011,176u)),in_*0.95); a.n=normalize(mix(a.n,vec3(d/rr*0.7+(vec2(vn(p/0.02,177u),vn(p/0.02,178u))-0.5)*0.9,1.0),in_)); a.r=mix(a.r,0.72,in_); a.h=mix(a.h,0.9,in_); } } }
+  if(fw<0.03&&dist<70.0){ vec2 q=p/1.7, i=floor(q); for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 ce=i+vec2(x,y)-vec2(fract(q.x)<0.5?1.0:0.0,fract(q.y)<0.5?1.0:0.0); uint h=fHash(uint(int(ce.x)),uint(int(ce.y)),172u); if(fByte(h,0)>0.05*smoothstep(0.35,0.6,vn(ce/7.0,173u))+0.006) continue; vec2 d=p-(ce+vec2(fByte(h,1),fByte(h,2)))*1.7; float rr=mix(0.055,0.15,fByte(h,3)), e=length(d*vec2(1.0,mix(1.0,1.6,fByte(h,1))))-rr+(vn(p/0.055,174u)-0.5)*0.055+(vn(p/0.017,175u)-0.5)*0.014, in_=1.0-smoothstep(-0.006,0.004+fw,e);
+      a.c=mix(a.c,vec3(0.118,0.092,0.056)*(0.65+0.8*vn(p/0.011,176u)),in_*0.80); a.n=normalize(mix(a.n,vec3(d/rr*0.7+(vec2(vn(p/0.02,177u),vn(p/0.02,178u))-0.5)*0.9,1.0),in_)); a.r=mix(a.r,0.72,in_); a.h=mix(a.h,0.9,in_); } } }
 // light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
 // sky seen from the foot of a wall: the map is coarser than a wall is thick, so look from a step out in the street, or roofs shine through as a pale band
 #ifdef CITY_VIS
 float streetVis(vec2 p, out float fix){ Lay l=layAt(p); float a=cityVis(vP,vec3(0.0,1.0,0.0)), o=l.wall<3.4&&uCourseOn>0.5?min(a,cityVis(vP+vec3(l.wn.x,0.0,l.wn.y)*(3.6-l.wall),vec3(0.0,1.0,0.0))):a; fix=o/max(a,0.02); return o; }
 #endif
-vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.40,0.345,0.265)*albedo*(0.10*shut*smoothstep(0.0,0.14,uKeyDir.y)/3.14159); }
+vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.372,0.350,0.316)*albedo*(0.10*shut*smoothstep(0.0,0.14,uKeyDir.y)/3.14159); }
 void main(){
   vec3 N=normalize(vN); vec2 p=vP.xz; vec4 g=vec4(dFdx(p),dFdy(p)); float fw=max(max(length(g.xy),length(g.zw)),1e-5), dist=distance(cameraPosition,vP);
   // masks that never repeat: sums of hash noise across the whole plain

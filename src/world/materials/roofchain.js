@@ -14,7 +14,7 @@ export const CHAIN_VERT = /* glsl */`
 in vec4 aV; in vec3 aM; in uvec2 aI; uniform highp sampler2D tPlanes;
 out vec3 vP; out vec3 vNb; flat out uint vPl; out vec3 vPz;
 #if ROOF_CHAIN==1
-out vec2 vQ; out vec3 vNr; out float vWhere; flat out ivec4 vId;
+centroid out vec2 vQ; centroid out vec3 vNr; centroid out float vWhere; flat out ivec4 vId;
 #endif
 ${facadeGLSL.slice(facadeGLSL.indexOf('uint fHash'), facadeGLSL.indexOf('const vec4 FS_A'))}
 ${latticeGLSL}

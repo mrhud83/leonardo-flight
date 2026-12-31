@@ -267,8 +267,36 @@ def main(city):
         out.append(dict(p=p, rings=rings, cells=cells, pitch=0. if flat else pit, style=st, seed=int(h01(*sd, 7) * 65535), pal=7 if p['src'] == 'gate' or p.get('roofed') and k == 'tower' else palette(k, h01(*sd, 8)), flat=flat, c=cen[i], y=p['base']))
         if i % 4000 == 0: print(i, len(P), flush=True)
     pickle.dump([(Polygon(shapely.get_coordinates(o['p']['g'].exterior), [shapely.get_coordinates(h) for h in o['p']['g'].interiors]), o['y'] + o['p']['H'] + 1.) for o in out if o['p']['kind'] != 'arch'], open(f'{WORK}/{city}_heights.pkl', 'wb'))
-    write(city, out, ground); L = np.array([o['p']['H'] for o in out])
+    sporti(out); write(city, out, ground); L = np.array([o['p']['H'] for o in out])
     print('buildings', len(out), 'cells', cells_n, 'party wall share %.2f' % (nparty / (nparty + nfree)), 'eaves height pct', np.percentile(L, [5, 25, 50, 75, 95]).round(1))
+
+
+OLD = shapely.box(-335, -25, 175, 520)          # about the oldest walls: Via Tornabuoni, Via dei Cerretani, Via del Proconsolo, the river
+
+
+def sporti(out, share=1 / 7):
+    """upper floors carried out over the lane. That Florence had them is on record (the cathedral works had some taken down, 1429 to 1431). Which houses, how many and how deep is estimated here.
+    Marked on the eaves edge in steps of 5 cm; the plan of the house does not change."""
+    G = np.array([o['p']['g'] for o in out], object); T = shapely.STRtree(G); lanes = n = 0
+    for k, o in enumerate(out):
+        p = o['p']; o['jet'] = {}
+        if p['kind'] != 'house' or 'u' not in p or p['F'] < 3 or o['flat'] or not OLD.contains(G[k].centroid): continue
+        for ci, (c, ty) in enumerate(o['cells']):
+            for e in range(len(c)):
+                a, b = np.array(c[e][:2], float), np.array(c[(e + 1) % len(c)][:2], float); L = float(np.hypot(*(b - a)))
+                if ty[e] != EAVE or not 3.4 < L < 15: continue
+                if not any(r[i][2] == 0 and np.hypot(*((r[i][:2] + r[(i + 1) % len(r)][:2] - a - b) / 2)) < .08 and abs(np.hypot(*(r[(i + 1) % len(r)][:2] - r[i][:2])) - L) < .1 for r in map(np.asarray, o['rings']) for i in range(len(r))): continue          # one whole free wall
+                m = np.array((b[1] - a[1], a[0] - b[0])) / L; m = -m if G[k].contains(shapely.Point(*((a + b) / 2 + m * .3))) else m; w = 9.
+                for s in (.06, .28, .5, .72, .94):
+                    q = a + (b - a) * s; ray = shapely.LineString([q + m * .15, q + m * 9]); J = [j for j in T.query(ray, predicate='intersects') if j != k]
+                    if J: w = min(w, .15 + float(shapely.distance(shapely.Point(*(q + m * .15)), shapely.intersection(ray, shapely.union_all(G[J])))))
+                if not 2.5 < w < 5.6: continue                                               # a lane; the main streets had been cleared
+                cen = G[k].centroid; lanes += 1
+                if h01(round(cen.x * 4), round(cen.y * 4), e, 71) > share: continue
+                d = round(min(.9, max(.5, .17 * w + .3 * h01(round(cen.x * 4), round(cen.y * 4), 72))) * 20); strip = shapely.Polygon([a + (b - a) * .02, b + (a - b) * .02, b + (a - b) * .02 + m * (d / 20 + .3), a + (b - a) * .02 + m * (d / 20 + .3)])
+                if any(j != k and shapely.area(shapely.intersection(strip, G[j])) > .02 for j in T.query(strip, predicate='intersects')): continue
+                o['jet'][ci, e] = d; n += 1
+    print('fronts on lanes of the old core', lanes, 'with sporti', n)
 
 
 def write(city, out, ground):
@@ -288,9 +316,9 @@ def write(city, out, ground):
             for r in o['rings']:
                 head += struct.pack('<B', len(r)); gy = ground(r[:, 0], r[:, 1]) if 'y0' not in p else np.full(len(r), p['y0'])
                 for (x, z, h), y in zip(r, gy): pt(x, z); A.append(int(np.clip(round((y - o['y']) * 8) + 128, 0, 255))); A.append(0 if h == 0 else int(np.clip(round((h - o['y']) * 4) + 1, 1, 255)))
-            for c, ty in o['cells']:
+            for ci, (c, ty) in enumerate(o['cells']):
                 head += struct.pack('<B', len(c))
-                for (x, z), t in zip(c, ty): pt(x, z); cells.append(t)
+                for e, ((x, z), t) in enumerate(zip(c, ty)): pt(x, z); cells.append(t | o['jet'].get((ci, e), 0) << 2)
         X = np.array(X, '<i2'); Z = np.array(Z, '<i2'); b = lambda a: a.view(np.uint8).reshape(-1, 2).T.tobytes()
         body = struct.pack('<5I', len(L), len(head), len(X), len(A), len(cells)) + bytes(head) + b(X) + b(Z) + bytes(A) + bytes(cells); z = gzip.compress(body, 9, mtime=0)
         idx.append(dict(i=i, j=j, n=len(L), at=len(blob), size=len(z), y0=round(ymin, 1), y1=round(ymax, 1))); blob += z

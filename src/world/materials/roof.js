@@ -67,7 +67,7 @@ void rowsAt(Lat l, vec2 p, vec2 foot, vec3 L, vec3 v, out vec3 light, out ivec2 
   uint h0=fHash(l.seed,uint(id.x),90001u); float y=p.y+s.y*R*ym-(fByte(h0,1)-0.5)*0.14-lWob(l,float(id.x)*P), fy=mix(clamp(foot.y,0.008,E),E,smoothstep(0.6*E,1.1*E,foot.y)); id.y=int(floor(y/E));
   float mouth=min(0.036*max(-s.y,0.0),E*0.4), run=L.y>0.0?min(0.036*L.y/Lz,E*0.55):0.0, dk=boxLine(y,fy,E,min(mouth+run,E*0.7)); 
   if(L.y>0.0){ light.x*=1.0-0.86*dk; light.y*=1.0-0.45*dk; } else { light.x*=1.0+dk*(min(0.7*-L.y/Lz,1.2)*0.6-0.35); light.y*=1.0-0.30*dk; }
-  light.yz*=1.0; }
+  light.xy*=1.0+0.17*smoothstep(0.25,1.1,abs(s.x)); }      // measured against real tiles seen across the rows
 // colour (mean) and light (fl) of a tiled place whose tiles are only a few pixels wide, or less
 void farTile(Lat l, uint seed, RoofTone tone, vec2 uv, vec2 foot, vec3 L, vec3 v, out vec3 fl, out vec3 mean){ ivec2 id; float lost; rowsAt(l,uv,foot,L,v,fl,id,lost); uint h=fHash(seed,uint(id.x),uint(id.y)), g2=fHash(seed^0x5bd1u,uint(id.x),uint(id.y)); vec3 ct; mean=meanClay(tone); vec2 n0; float r0; 
       float one=(1.0-lost)*(1.0-smoothstep(0.5,1.2,foot.y/l.A.y)); if(one>0.0){ tilePhoto(tileCell(tone,h,g2),vec2(0.0,0.5),vec4(1.0,0.0,0.0,1.0),1.0,ct,n0,r0); mean=mix(mean,ct*tileTint(h,g2),one*0.85); }
@@ -105,7 +105,7 @@ uniform vec4 uChain; uniform vec3 uChainEye;      // where rows end and the flat
 // real tiles (1) or raised rows (2) from roofchain.js: the same surface, with the place on the roof handed over
 in vec3 vP; in vec3 vNb; flat in uint vPl; in vec3 vPz; uniform highp sampler2D tPlanes; uniform vec4 uBand;
 #if ROOF_CHAIN==1
-in vec2 vQ; in vec3 vNr; in float vWhere; flat in ivec4 vId;
+centroid in vec2 vQ; centroid in vec3 vNr; centroid in float vWhere; flat in ivec4 vId;
 #endif
 vec3 vN; vec2 vT; vec4 vEdge; vec4 vRoof; vec4 vC; mat3 cM; vec4 cE[4];
 #else
@@ -161,9 +161,9 @@ void main(){
 #endif
     #define EDGE(q) vec4(e.x+dot(ex,(q)-vT),e.y+dot(ey,(q)-vT),e.z+dot(ez,(q)-vT),e.w)
 #if ROOF_CHAIN==1
-    rel=1.0; p=vT; z=vPz.z; int part=vId.x; float at=vWhere; if(at<0.5&&dot(vNr,v)<-0.02) at=2.0; t.part=float(min(part,2)); t.q=vQ; t.c=vId.y; t.r=vId.z; t.h=uint(vId.w);
+    rel=1.0; p=vT; z=vPz.z; int part=vId.x; float at=vWhere; if(at<0.5&&dot(vNr,v)<-0.02) at=2.0; t.part=float(min(part,2)); t.q=clamp(vQ,vec2(-1.0,-0.4),vec2(1.0,1.7)); t.c=vId.y; t.r=vId.z; t.h=uint(vId.w);
 #elif ROOF_CHAIN==2
-    p=vPz.xy; vec4 gz=vec4(dFdx(p),dFdy(p)); foot=vec2(length(gz.xz),length(gz.yw)); rel=(1.0-smoothstep(0.055,0.110,min(foot.x,foot.y)))*(1.0-smoothstep(0.10,0.30,max(foot.x,foot.y)));      // the rows themselves are there: no walk down the line of sight
+    p=vPz.xy; vec4 gz=vec4(dFdx(p),dFdy(p)); foot=vec2(length(gz.xz),length(gz.yw)); rel=(1.0-smoothstep(0.055,0.110,min(foot.x,foot.y)))*(1.0-smoothstep(0.10,0.30,max(foot.x,foot.y)))*(1.0-0.5*smoothstep(0.25,1.1,abs(v.x)/v.z));      // the rows themselves are there: no walk down the line of sight
 #elif defined(ROOF_MARCH)
     if(rel>0.02&&(dist<90.0||ROOF_MARCH>30)){                                                       // the drawn plane is the top of the tiles; walk down the line of sight
       vec2 dir=-v.xy/v.z*TOP; float n=mix(float(ROOF_MARCH),6.0,sat(foot.x*12.0)), dt=1.0/n, a=0.0, za=TOP; bool hit=false;
@@ -171,7 +171,7 @@ void main(){
       float lo=a-dt, hi=a; for(int i=0;i<5;i++){ float m=0.5*(lo+hi); vec2 q=vT+dir*m; z=H(l,q,EDGE(q),q-vT,t); if(z>=TOP*(1.0-m)) hi=m; else lo=m; } p=vT+dir*hi; }
 #endif
 #if ROOF_CHAIN==1
-    vec3 nr=normalize(vNr); if(part<2){ Tile tz=t; float zl=H(l,p,EDGE(p),p-vT,tz); if(abs(zl-z)<0.05) z=zl; }
+    vec3 nr=dot(vNr,vNr)>1e-6?normalize(vNr):vec3(0.0,0.0,1.0); if(part<2){ Tile tz=t; float zl=H(l,p,EDGE(p),p-vT,tz); if(abs(zl-z)<0.05) z=zl; }
 #else
     z=H(l,p,EDGE(p),p-vT,t); Tile hitT=t; float eps=clamp(fw*0.7,0.0025,0.05); Tile q1=t; q1.q=t.q; 
     float zx=H(l,p+vec2(eps,0.0),EDGE(p+vec2(eps,0.0)),p-vT,q1)-H(l,p-vec2(eps,0.0),EDGE(p-vec2(eps,0.0)),p-vT,q1), zy=H(l,p+vec2(0.0,eps),EDGE(p+vec2(0.0,eps)),p-vT,q1)-H(l,p-vec2(0.0,eps),EDGE(p-vec2(0.0,eps)),p-vT,q1);

@@ -114,20 +114,37 @@ def mixarm(s, a, b, w):
         if 'pos' in x: return np.asarray(x['pos'])
         l1, l2 = s.arm[d]; return s.H['uarm' + d] + nrm(x['up']) * l1 + nrm(x['fore']) * l2
     raise NotImplementedError
-def talk(s, t, seed=1, right=1., left=.0, **k):
+def talk(s, t, seed=1, right=1., left=.0, load=False, **k):
     """speaks with the hands: the right goes up, opens, beats, and comes down again; the left holds the belt or joins in"""
     q = stand(s, t, seed, **k); r = np.random.default_rng(int(seed) * 7 + 2); a0 = r.uniform(.05, .12)
     act = bump(t, a0, a0 + .09, .52, .64) ; act2 = bump(t, .72, .80, .88, .97) * .7; g = max(act, act2); bt = np.sin(2 * np.pi * (t * 11)) * act * .022 + np.sin(2 * np.pi * (t * 7)) * .014 * act2; L_ = lambda a, b: np.asarray(a, float) * (1 - g) + np.asarray(b, float) * g; sw = wave(t, seed + 5, (3, 5, 7), .4)
     q['handR'] = reach(s, 'R', L_((.07, -.50, .10), (-.05 + .05 * sw, -.20 + bt, .34 + .03 * sw)), L_((.6, -.2, -1), (.8, -.7, -.3)), L_((-.1, -1, .25), (-.15 + .25 * sw, .35 + bt * 6, 1.)), L_((-1, 0, -.4), (-.75, .75, .05)), curl=[.25, *(np.array([.30, .38, .46, .52]) * (1 - .55 * g))], spread=-6 + 5 * g); q['clavR'] = (3 * g, 3 * g)
-    j = left * bump(t, .30, .38, .55, .66); K = lambda a, b: np.asarray(a, float) * (1 - j) + np.asarray(b, float) * j; q['handL'] = reach(s, 'L', K((-.045, -.33, .155), (-.05, -.24, .33)), K((1, -.35, -.35), (.8, -.7, -.3)), K((-.95, -.15, .35), (-.2, .3, 1)), K((-.1, .25, -1), (-.8, .7, 0)), curl=[.3, .45, .55, .62, .66]); q['hd'] = (q['hd'][0] + 3.5 * np.sin(2 * np.pi * t * 5) * g, q['hd'][1], q['hd'][2] + 3 * g); return q
-def listen(s, t, seed=2, arms='fold', **k):
+    j = left * bump(t, .30, .38, .55, .66); K = lambda a, b: np.asarray(a, float) * (1 - j) + np.asarray(b, float) * j; q['handL'] = reach(s, 'L', K((-.045, -.33, .155), (-.05, -.24, .33)), K((1, -.35, -.35), (.8, -.7, -.3)), K((-.95, -.15, .35), (-.2, .3, 1)), K((-.1, .25, -1), (-.8, .7, 0)), curl=[.3, .45, .55, .62, .66]); q['hd'] = (q['hd'][0] + 3.5 * np.sin(2 * np.pi * t * 5) * g, q['hd'][1], q['hd'][2] + 3 * g); hipload(s, q) if load else None; return q
+def hipload(s, q):
+    """a basket held against the left hip, the body leaning a little away from it"""
+    q['handL'] = reach(s, 'L', (.175, -.335, .135), (1, .1, -.6), (-.15, -.35, .92), (-.90, -.35, -.1), curl=[.3, .5, .6, .6, .6]); q['clavL'] = (2, 0); q['sp1'] = (q['sp1'][0], q['sp1'][1], q['sp1'][2] - 3); q['sp2'] = (q['sp2'][0], q['sp2'][1], q['sp2'][2] - 3); return q
+def leanon(s, t, seed=1, arms='cross', up=True, **k):
+    """back against a wall that stands .30 m behind the middle of the person, one foot up against it"""
+    q = listen(s, t, seed, arms=arms, look=5., **k); w = lambda n, a: a * wave(t, seed * 43 + n, (1, 2)); rt = q['root']; e = -1 if seed % 2 else 1; d = 'L' if e > 0 else 'R'; o = 'R' if e > 0 else 'L'; hip = s.H['thighL'][1]
+    q['root'] = np.array([-e * .045 + w(1, .006), -.030 + w(2, .002), -.115]); q['pel'] = (-5 + w(3, .4), w(4, 1.), 1.5 * e); q['sp1'] = (-2, w(5, .8), -1. * e); q['sp2'] = (0, w(6, .8), -.5 * e); q['sp3'] = (4, w(7, 1.), 0); x, Rf, pole = q['foot' + o][:3]; q['foot' + o] = (np.array([-e * .055, x[1], .10]), Rf, pole)
+    if up: so = s.sole[d]; F = rot((0, 1, 0), e * 9 - np.degrees(np.arctan2(so['f'][0], so['f'][2]))); q['foot' + d] = (np.array([e * .10, .285 * hip / .85, -.150]), rot((1, 0, 0), 52) @ F, nrm([e * .16, 0, 1.]))
+    return q
+def listen(s, t, seed=2, arms='fold', load=False, **k):
     """stands and hears: hands joined at the waist, or thumbs in the belt, a nod now and then"""
     q = stand(s, t, seed, lively=.8, **k); w = lambda n, a: a * wave(t, seed * 31 + n, (1, 2)); nod = sum(np.sin(np.pi * np.clip((t - a) / .035, 0, 1)) ** 2 for a in (.22, .27, .71)); q['hd'] = (q['hd'][0] + 5 * nod, q['hd'][1], q['hd'][2])
     if arms == 'fold': 
         q['handR'] = reach(s, 'R', (-.150, -.315 + w(1, .006), .245), (1, -.35, -.25), (-.95, -.12, .12), (-.10, .35, -1), curl=[.35, .5, .55, .6, .6]); q['handL'] = reach(s, 'L', (-.115, -.33 + w(1, .006), .210), (1, -.35, -.25), (-.95, -.10, .20), (-.05, .35, -1), curl=[.3, .45, .5, .5, .5])
     elif arms == 'belt':
         for d in 'LR': q['hand' + d] = reach(s, d, (-.03, -.36, .16), (1, -.2, -.5), (-.85, -.35, .25), (-.2, .1, -1), curl=[.1, .55, .65, .7, .75])
-    elif arms == 'hip': q['handL'] = reach(s, 'L', (.0, -.375, .06), (1, -.1, -.35), (-.75, -.45, .5), (-.8, .1, -.5), curl=[.2, .5, .6, .65, .7])
+    elif arms == 'cross': 
+        q['handR'] = reach(s, 'R', (-.300, -.215 + w(1, .005), .205), (1, -.45, -.10), (-.95, .22, -.15), (-.15, .15, -1), curl=[.3, .35, .40, .45, .5]); q['handL'] = reach(s, 'L', (-.225, -.262 + w(1, .005), .165), (1, -.45, -.10), (-.96, .10, -.20), (-.1, .1, -1), curl=[.3, .5, .55, .6, .6]); q['clavL'] = (1.5, 5); q['clavR'] = (1.5, 6)
+    elif arms == 'back':
+        q['handR'] = reach(s, 'R', (-.140, -.44 + w(1, .006), -.205), (1, .05, -.55), (-.80, -.55, .10), (-.05, .15, -1), curl=[.3, .5, .55, .6, .65]); q['handL'] = reach(s, 'L', (-.150, -.40 + w(1, .006), -.235), (1, .05, -.55), (-.85, -.40, .10), (.1, .1, 1), curl=[.3, .5, .6, .65, .7]); q['clavL'] = (0, -6); q['clavR'] = (0, -7)
+    elif arms == 'one': q['handL'] = reach(s, 'L', (-.01, -.295, .165), (1, -.2, -.5), (-.85, -.35, .25), (-.2, .1, -1), curl=[.1, .55, .65, .7, .75])
+    elif arms == 'skirt':          # one hand has picked up a fold of the skirt, the other lies under the breast
+        q['handL'] = reach(s, 'L', (.03, -.515 + w(1, .006), .115), (.8, -.1, -.8), (-.10, -1, .15), (-.65, 0, -.7), curl=[.45, .75, .8, .85, .85]); q['handR'] = reach(s, 'R', (-.135, -.275 + w(1, .006), .225), (1, -.5, -.2), (-.95, .10, .05), (-.05, .25, -1), curl=[.3, .35, .42, .48, .5])
+    if load: hipload(s, q)
+    elif arms == 'hip': q['handL'] = reach(s, 'L', (.030, -.325, .035), (1, -.1, -.45), (-.55, -.35, .75), (-.8, .1, -.5), curl=[.2, .5, .6, .65, .7])
     return q
 def lookup(s, t, seed=3, point=False, **k):
     """head back, a hand over the eyes, or an arm stretched towards the sky"""
@@ -140,7 +157,7 @@ def carry(s, t, how='shoulder', **k):
     q = walk(s, t, **k)
     if how == 'shoulder': q['handR'] = reach(s, 'R', (-.02, .13, .17), (.9, -.7, .4), (-.1, .75, -.65), (.0, -.6, -.8), curl=[.4, .6, .65, .7, .7]); q['clavR'] = (4, 6); q['hd'] = (q['hd'][0], q['hd'][1] + 6, q['hd'][2] - 7); q['nk'] = (6, 0, -5)
     elif how == 'head': q['handR'] = reach(s, 'R', (-.03, .46, .05), (1, .1, .1), (-.35, .85, -.1), (-.9, -.2, .1), curl=[.2, .35, .4, .45, .5]); q['clavR'] = (6, 12); q['hd'] = (-2, 0, 0); q['nk'] = (0, 0, 0)
-    elif how == 'hip': q['handL'] = reach(s, 'L', (.10, -.36, .13), (1, -.1, -.5), (-.35, -.2, .9), (-.85, -.3, -.1), curl=[.3, .5, .6, .6, .6]); q['sp1'] = (q['sp1'][0], q['sp1'][1], q['sp1'][2] - 4)
+    elif how == 'hip': hipload(s, q)
     return q
 def sit(s, t, seed=1, seat=.44, hands='lap', **k):
     """on a low stool: leans forward, elbows near the knees, looks up now and then"""

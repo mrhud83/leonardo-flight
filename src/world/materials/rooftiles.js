@@ -31,19 +31,20 @@ let GEO = null;
 const geos = () => GEO || (GEO = (() => { const K = KINDS[0], c = { ...K }; return { a: barrel({ ...c, seed: 1 }), b: barrel({ ...c, seed: 5, L: K.L }), chip: barrel({ ...c, seed: 9, chip: 0.055 }), chip2: barrel({ ...c, seed: 23, chip: 0.12 }), bed: barrel({ wb: 0.212, wh: 0.198, R: 0.110, L: RIDGE.L + 0.02, E: RIDGE.L, th: 0.03, seed: 31, seg: 16, rows: 6, lump: 0.24 }), pan: slab({ w: K.P * 0.5 * 0.985, L: 0.44, E: K.E }), ridge: barrel({ wb: RIDGE.w, wh: RIDGE.w * 0.87, R: RIDGE.R, L: RIDGE.L + 0.06, E: RIDGE.L, th: 0.018, seed: 13 }) }; })());
 
 export const TILE_VERT = /* glsl */`
-in float aWhere; in vec4 aTile; in vec4 aClip; out vec3 vP; out vec3 vN; out vec2 vT; out float vW; flat out vec4 vTile; out float vClip; flat out vec3 vX; flat out vec3 vY; flat out vec3 vR;
+in float aWhere; in vec4 aTile; in vec4 aClip; out vec3 vP; centroid out vec3 vN; centroid out vec2 vT; centroid out float vW; flat out vec4 vTile; out float vClip; flat out vec3 vX; flat out vec3 vY; flat out vec3 vR;
 void main(){ mat4 m=modelMatrix*instanceMatrix; vec4 w=m*vec4(position,1.0); vP=w.xyz; vN=normalize(mat3(m)*normal); vX=normalize(m[0].xyz); vY=normalize(m[1].xyz); vR=normalize(m[2].xyz); vT=uv; vW=aWhere; vTile=aTile; vClip=dot(aClip.xyz,w.xyz)+aClip.w; gl_Position=projectionMatrix*viewMatrix*w; }`;
 export const TILE_FRAG = /* glsl */`
 #include <nib_pars>
-in vec3 vP; in vec3 vN; in vec2 vT; in float vW; flat in vec4 vTile; in float vClip; flat in vec3 vX; flat in vec3 vY; flat in vec3 vR; layout(location=0) out vec4 outColor;
+in vec3 vP; centroid in vec3 vN; centroid in vec2 vT; centroid in float vW; flat in vec4 vTile; in float vClip; flat in vec3 vX; flat in vec3 vY; flat in vec3 vR; layout(location=0) out vec4 outColor;
 ${surfGLSL}
 ${roofColourGLSL}
-void main(){ if(vClip>0.0) discard; vec3 N=normalize(vN); vec4 g=vec4(dFdx(vT),dFdy(vT)); uint seed=uint(vTile.x+0.5); int c=int(floor(vTile.y+0.5)), r=int(floor(vTile.z+0.5)); int part=int(floor(vTile.w)); float age=fract(vTile.w);
-  uint h=part==0?fHash(seed^0x3a7du,uint(c),uint(r)):part==2?fHash(seed,uint(c),777u):fHash(seed,uint(c),uint(r)), gg=fHash(seed^0x5bd1u,uint(c),uint(r)); vec2 p=vec2(float(c)*0.3,(float(r)+vT.y)*0.355)+vec2(vT.x*0.09,0.0); RoofTone tone=roofTone(seed,age,p,vR);
-  vec3 col; vec2 nd; float rr; float cell=part==0?40.0+floor(fByte(h,3)*7.99):tileCell(tone,h,gg); tilePhoto(cell,vT,g,fByte(h,2)<0.5?-1.0:1.0,col,nd,rr); 
-  vec4 mm=mask(p+float(seed&255u)*0.37,2.3), mb=mask(p+float(seed>>8u)*0.53,9.0); float ao=1.0, moss=0.0, s=abs(vT.x);
-  if(part==0){ ao=mix(0.82,0.40,smoothstep(0.30,0.75,s))*mix(0.75,1.0,smoothstep(1.02,0.86,vT.y)*0.0+1.0); panDirt(col,nd,moss,ao,vT,p+vec2(0.15,0.0)+vec2(vT.x*0.06,0.0),vec4(dFdx(p),dFdy(p)),h,gg,tone,mm,mb,1.0); }
-  else { ao=mix(1.0,0.62,s*s*s)*mix(0.66,1.0,smoothstep(0.0,0.09,1.01-vT.y)); moss=smoothstep(0.80,0.92,mm.g*0.55+mb.r*0.45+tone.north*0.14)*smoothstep(0.2,0.7,s+0.2)*0.55; }
+void main(){ if(vClip>0.0) discard; vec3 N=dot(vN,vN)>1e-6?normalize(vN):vR; vec4 g=vec4(dFdx(vT),dFdy(vT)); vec2 tq=clamp(vT,vec2(-1.0,-0.4),vec2(1.0,1.7));      // a tile thinner than a pixel is asked beside itself
+  uint seed=uint(vTile.x+0.5); int c=int(floor(vTile.y+0.5)), r=int(floor(vTile.z+0.5)); int part=int(floor(vTile.w)); float age=fract(vTile.w);
+  uint h=part==0?fHash(seed^0x3a7du,uint(c),uint(r)):part==2?fHash(seed,uint(c),777u):fHash(seed,uint(c),uint(r)), gg=fHash(seed^0x5bd1u,uint(c),uint(r)); vec2 p=vec2(float(c)*0.3,(float(r)+tq.y)*0.355)+vec2(tq.x*0.09,0.0); RoofTone tone=roofTone(seed,age,p,vR);
+  vec3 col; vec2 nd; float rr; float cell=part==0?40.0+floor(fByte(h,3)*7.99):tileCell(tone,h,gg); tilePhoto(cell,tq,g,fByte(h,2)<0.5?-1.0:1.0,col,nd,rr); 
+  vec4 mm=mask(p+float(seed&255u)*0.37,2.3), mb=mask(p+float(seed>>8u)*0.53,9.0); float ao=1.0, moss=0.0, s=abs(tq.x);
+  if(part==0){ ao=mix(0.82,0.40,smoothstep(0.30,0.75,s))*mix(0.75,1.0,smoothstep(1.02,0.86,tq.y)*0.0+1.0); panDirt(col,nd,moss,ao,tq,p+vec2(0.15,0.0)+vec2(tq.x*0.06,0.0),vec4(dFdx(p),dFdy(p)),h,gg,tone,mm,mb,1.0); }
+  else { ao=mix(1.0,0.62,s*s*s)*mix(0.66,1.0,smoothstep(0.0,0.09,1.01-tq.y)); moss=smoothstep(0.80,0.92,mm.g*0.55+mb.r*0.45+tone.north*0.14)*smoothstep(0.2,0.7,s+0.2)*0.55; }
   if(part==3){ vec2 pm=vP.xz*1.0+vP.yy*vec2(0.6,0.8); Tex gm=surf(L_PLASTER_B,pm*1.7,vec4(dFdx(pm),dFdy(pm))*1.7); col=vec3(0.262,0.205,0.140)*pat(L_PLASTER_B,gm,1.0)*(0.45+0.85*gm.h)*mix(0.72,1.05,mb.r); nd=gm.n.xy*1.3; moss*=1.3; ao=mix(1.0,0.60,s)*(0.5+0.5*gm.h); } if(vW>1.5){ ao*=0.18; col=vec3(0.17,0.105,0.07); moss=0.0; } else if(vW>0.5){ col=mix(vec3(0.225,0.130,0.084),col,0.35)*(0.75+0.5*mm.b); ao*=0.8; moss*=0.4; }
   if(part!=3){ if(part!=0) col*=tileTint(h,gg); col*=tone.tint*sootCloud(mm,mb,9.0); col=aged(col,tone,0.72+0.75*mm.r*fByte(gg,1)); } float detail=1.0-smoothstep(0.001,0.006,max(length(dFdx(vP)),length(dFdy(vP))));
   Tex f=surf(L_LICHEN,p*3.1+float(h&31u),vec4(dFdx(p),dFdy(p))*3.1); col=mix(col,mossBrown(mm.b)*(0.6+0.8*f.h),moss*0.7*smoothstep(0.35,0.75,moss*0.5+f.h*0.7));

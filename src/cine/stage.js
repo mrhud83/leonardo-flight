@@ -14,7 +14,7 @@ async function build(place, quality) {
   const [{ createEngine }, { createSky }, { createWorld }, { createMachine }, rig, { createFlight }, { createCameras }] = await Promise.all([import('../render/engine.js'), import('../render/sky.js'), import('../world/world.js'), import('../craft/machine.js'), import('../craft/rig.js'), import('../flight/flight.js'), import('../flight/cameras.js')]);
   const [lat, lon] = CITY[place], engine = createEngine({ canvas, quality }), sky = createSky({ lat, lon, engine }); engine.setSky?.(sky);
   const world = createWorld({ engine, sky, city: place, quality, onProgress() {} }), machine = createMachine({ engine, quality });
-  await Promise.all([world.ready, machine.ready]); engine.scene.add(world.group, machine.group);
+  await Promise.all([world.ready, machine.ready]); engine.scene.add(world.group, machine.group); await engine.loadLight?.(`data/${place}/light/`);
   const flight = createFlight({ rig: rig.RIG ?? rig, heightAt: world.surfaceAt ?? world.heightAt, windField: world.windField, hit: world.hit, sunDir: sky.sunDir });
   return set = { place, engine, sky, world, machine, flight, cams: createCameras({ engine, machine, flight, surfaceAt: world.surfaceAt }), takes: {} };
 }
@@ -54,7 +54,7 @@ function draw(t) {
   sky.update?.(dt, engine.camera); world.update(engine.camera, dt, s); engine.render(dt);
 }
 // run up to the first frame so the air, cloth and light have a past, and let everything in view finish loading
-async function settle(t) { cur.last = null; engineReset(); draw(t); await set.world.settled?.(); worldClock(t - 1); birdsUpTo(t - 1); cur.last = null; for (let i = 24; i >= 0; i--) draw(t - i / 24); engineReset(); }
+async function settle(t) { cur.last = null; engineReset(); draw(t); await set.world.settled?.(); await set.engine.lightReady?.(); worldClock(t - 1); birdsUpTo(t - 1); cur.last = null; for (let i = 24; i >= 0; i--) draw(t - i / 24); engineReset(); }
 // one clock for river, leaves, smoke and people: the same moment of a shot looks the same wherever the recording starts
 const worldClock = (t) => set.world.setTime?.(t);
 // the birds have a memory: they always fly from one second before the shot, whatever moment the recording starts at

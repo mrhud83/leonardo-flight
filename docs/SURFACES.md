@@ -54,7 +54,7 @@ Use `mats.setGroundClasses(data, w, h, box)`, or `groundUniforms()` for a materi
 | no. | name | finish | albedo (linear) |
 |---|---|---|---|
 | 0 | greyed white | lime plaster | .485, .44, .355 |
-| 1 | straw | lime plaster | .48, .395, .25 |
+| 1 | straw | lime plaster | .475, .400, .275 |
 | 2 | pale earth | lime plaster | .43, .335, .205 |
 | 3 | old grey | lime plaster | .345, .305, .235 |
 | 4 | warm grey | lime plaster | .43, .365, .26 |
@@ -68,9 +68,9 @@ Use `mats.setGroundClasses(data, w, h, box)`, or `groundUniforms()` for a materi
 | 12 | brick | brick | .27, .155, .10 |
 | 13 | limewash new | lime plaster | .56, .53, .46 |
 | 14 | sgraffito | sgraffito plaster | .475, .43, .345 |
-| 15 | ochre earth | lime plaster | .445, .33, .18 |
+| 15 | ochre earth | lime plaster | .425, .345, .235 |
 
-Each house multiplies this by its own 0.62 to 1.14 and shifts it a little warm or cool.
+Each house multiplies this by its own 0.80 to 1.14 and shifts it a little warm or cool.
 
 ## E. Near joinery: `mats.buildFacades(walls)`
 wall = `{ L, H, floors, seed, style, palette, matrix, eave?: { over, slope }, jetty?: { y, out }, cloth?, awnings?, banner? }`. Matrix: x along the wall from its left end seen from outside, y up from the ground line, z out of the wall.

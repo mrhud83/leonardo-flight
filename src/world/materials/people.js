@@ -72,10 +72,11 @@ void main(){
     // seams and hems: a dent with puckers on both sides, a ridge at the fold
     float se = clamp(1.0 - more.z, 0.0, 1.0), hm = 1.0 - more.w; h += -se * se * 0.0011 + se * (n2(uv * vec2(130.0, 130.0)) - 0.5) * 0.0016 * (fab == 4 ? 0.3 : 1.0) + hm * (n2(uv * 90.0) - 0.5) * 0.0012; col *= 1.0 - 0.30 * se * se * se;
     float cr = fab == 2 ? 0.0032 : fab == 4 ? 0.0012 : fab == 1 ? 0.0022 : fab == 3 ? 0.0030 : 0.0027; float r1 = abs(fbm(uv * 13.0 + 5.0) - 0.47), r2 = abs(fbm(uv * vec2(31.0, 23.0) + 15.0) - 0.47); h += cr * (1.0 - smoothstep(0.0, 0.10, r1)) * 0.35 + cr * 0.6 * (mid - 0.5) + cr * 0.16 * (1.0 - smoothstep(0.0, 0.12, r2)); float fuzz = fbm(uv * 260.0 + 3.0); h += (fine - 0.5) * (fab == 4 ? 0.0004 : 0.0011) * (1.0 - smoothstep(0.0015, 0.006, foot)) + (fuzz - 0.5) * (fab == 4 ? 0.0 : 0.0005) * (1.0 - smoothstep(0.0006, 0.0022, foot)); if (fab != 4) col *= 1.0 + (fine - 0.5) * 0.24 * (1.0 - smoothstep(0.002, 0.008, foot)) + (fuzz - 0.5) * 0.30 * (1.0 - smoothstep(0.0008, 0.003, foot)); h += wv * 0.00022 * fade + slub * 0.00012 * (1.0 - smoothstep(0.0005, 0.002, foot));
+    col += max(0.0, 0.034 - nibLum(col)) * (0.7 + 0.6 * mid);          // black of 1505 is galls and iron, or woad under walnut: a very dark brown or blue, never a hole
     s.albedo = col; s.N = bump(N, h);
-    if (fab == 4) { s.rough = 0.55 + 0.25 * mid - 0.10 * big + 0.2 * dust; s.spec = 0.04; s.albedo *= 0.8 + 0.4 * fine; } else { s.rough = 0.93 - 0.05 * wv; nibCloth(s, nap, more.y); s.spec = 0.014; s.sheen *= 0.8 + 0.4 * fine; if (more.y > 0.0) s.trans = col * more.y * 0.8; }
+    if (fab == 4) { s.rough = 0.55 + 0.25 * mid - 0.10 * big + 0.2 * dust; s.spec = 0.04; s.albedo *= 0.8 + 0.4 * fine; } else { s.rough = 0.93 - 0.05 * wv; nibCloth(s, nap, more.y); s.spec = 0.014; { float dk = 1.0 - smoothstep(0.035, 0.11, nibLum(col)); if (fab != 2 && fab != 3) s.sheen += (col * 0.8 + 0.045) * dk; } s.sheen *= 0.8 + 0.4 * fine; if (more.y > 0.0) s.trans = col * more.y * 0.8; }
     if (mat == 6) { s.metal = 1.0; s.rough = 0.35; }
-    s.ao *= mix(1.0, 0.80, se * se); if (back) s.ao *= 0.6;
+    s.ao *= mix(1.0, 0.80, se * se); if (back) s.ao *= 0.6; s.ao *= min(1.0, 0.16 + 1.3 * s.ao);          // the hollows of the folds, so that they read in the shade too
   }
   outColor = litSurface(s, cameraPosition); { vec3 top = (uKeyE + nibIrradiance(vec3(0.0, 1.0, 0.0))) * 0.42; if (mat != 3) outColor.rgb = min(outColor.rgb, top); if (!(dot(outColor, outColor) < 1e30)) outColor = vec4(clamp(vTint, 0.0, 1.0) * top * 0.2, 1.0); outColor.a = clamp(outColor.a, 0.0, 1.0); }          // cloth and skin never shine brighter than white paper in the same light
 }`;

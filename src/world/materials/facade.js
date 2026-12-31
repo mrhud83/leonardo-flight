@@ -29,19 +29,27 @@ export const h01 = (h, byte) => ((h >>> (byte * 8)) & 255) / 255;
 export function bayCount(L, style) { const s = STYLES[style]; return s.pitch > 0 && L >= s.w + 1.1 ? Math.max(1, Math.floor((L - 0.6) / s.pitch + 0.5)) : 0; }
 export function defaultFloors(H, style) { const s = STYLES[style]; return Math.max(1, Math.min(15, Math.round(H / (style === 2 || style === 4 ? 4.6 : 3.35)))); }
 
-// floor f of F: [bottom, height]
-export function floorSpan(H, F, f, style) {
-  const s = STYLES[style]; if (F <= 1) return [0, H];
-  const unit = H / (s.ground + s.top + (F - 2));
-  if (f === 0) return [0, s.ground * unit];
-  if (f === F - 1) return [H - s.top * unit, s.top * unit];
-  return [(s.ground + f - 1) * unit, unit];
+// how tall the ground floor and the top floor are, in ordinary storeys: every house has its own, a shop below or a low attic above
+export function storeys(style, seed) { const s = STYLES[style]; if (seed === undefined) return [s.ground, s.top]; const h = hash3(seed, 913, 5), old = s.arch === 0; return [s.ground * mixN(old ? .90 : .95, old ? 1.32 : 1.12, h01(h, 0)), s.top * mixN(old ? .68 : .85, 1.06, h01(h, 1))]; }
+// floor f of F: [bottom, height]. The seed of the wall belongs to it
+export function floorSpan(H, F, f, style, seed) {
+  if (F <= 1) return [0, H];
+  const [g, t] = storeys(style, seed), unit = H / (g + t + (F - 2));
+  if (f === 0) return [0, g * unit];
+  if (f === F - 1) return [H - t * unit, t * unit];
+  return [(g + f - 1) * unit, unit];
+}
+// a moulding that runs along the front at floor f (1 and up): null or { y, h, out, plaster }. Palaces have one under every row of sills; a good third of the houses have one at the floor line or as one long sill (share estimated)
+export function stringCourse(wall, f) {
+  const { H, floors: F, seed, style } = wall, s = STYLES[style]; if (f < 1 || f >= F || !s.pitch || style === 7) return null; const [fy, fh] = floorSpan(H, F, f, style, seed); if (style === 2 || style === 4) return { y: fy + .65, h: .20, out: .085, plaster: false };
+  const h = hash3(seed, 914, 3), a = h01(h, 0), all = h01(h, 1) < .4; if (a > .40 || (f > 1 && !all)) return null; const t = mixN(.08, .15, h01(h, 2)), out = mixN(.045, .085, h01(h, 3)), plaster = h01(h, 2) * 7 % 1 < .45;
+  if (a < .26 || fh < s.sill + s.h * .8 + .4) return { y: fy - t * .5, h: t, out, plaster }; const l = hash3(seed, 0, f + 64); return { y: fy + s.sill + (h01(l, 1) - .35) * .20 - .135, h: .11, out, plaster };
 }
 
 // one opening, or null. kind: 'window' | 'door' | 'shop' | 'vent'. shutter: 0 none, 1 open flat on the wall, 2 half open, 3 closed.
 export function opening(wall, bay, floor) {
   const { L, H, floors: F, seed, style } = wall, s = STYLES[style], n = bayCount(L, style); if (!n || bay < 0 || bay >= n) return null;
-  const h = hash3(seed, bay, floor), p = L / n, [fy, fh] = floorSpan(H, F, floor, style), cx = (bay + 0.5) * p;
+  const h = hash3(seed, bay, floor), p = L / n, [fy, fh] = floorSpan(H, F, floor, style, seed), cx = (bay + 0.5) * p;
   if (floor === 0 && F > 1) {
     const door = hash3(seed, 911, 7) % n;
     if (bay === door) return { kind: 'door', x: cx, y: 0, w: Math.min(s.arch ? 1.9 : 1.25, p - 0.7), h: Math.min(fh - 0.45, s.arch ? 3.3 : 2.45), arch: s.arch, shutter: 0, lit: 0, tone: h01(h, 2) };
@@ -77,6 +85,7 @@ Opening facadeAt(vec2 uv, float L, float H, int F, uint seed, int style){
   Opening o; o.kind=0.0; o.rect=vec4(0.0); o.arch=0.0; o.shutter=0.0; o.lit=0.0; o.tone=0.0; o.trim=0.0; o.h=0u;
   vec4 A=FS_A[style], B=FS_B[style]; vec3 C=FS_C[style]; if(A.x<=0.0||L<A.y+1.1||uv.y<0.0||uv.y>H) return o;
   int n=max(1,int(floor((L-0.6)/A.x+0.5))); float p=L/float(n); int bay=clamp(int(floor(uv.x/p)),0,n-1);
+  { uint hs=fHash(seed,913u,5u); bool old=C.y<0.5; B.x*=mix(old?0.90:0.95,old?1.32:1.12,fByte(hs,0)); B.y*=mix(old?0.68:0.85,1.06,fByte(hs,1)); }
   float unit=H/(B.x+B.y+float(max(F-2,0))); int fl=0; float fy=0.0, fh=H;
   if(F>1){ if(uv.y<B.x*unit){ fh=B.x*unit; } else if(uv.y>=H-B.y*unit){ fl=F-1; fh=B.y*unit; fy=H-fh; } else { fl=clamp(1+int(floor((uv.y-B.x*unit)/unit)),1,F-2); fy=(B.x+float(fl-1))*unit; fh=unit; } }
   uint h=fHash(seed,uint(bay),uint(fl)); float cx=(float(bay)+0.5)*p; o.h=h; o.tone=fByte(h,2); o.lit=fByte(h,3); o.trim=B.z;
@@ -90,4 +99,8 @@ Opening facadeAt(vec2 uv, float L, float H, int F, uint seed, int style){
   if(old){ wh*=mix(0.80,1.03,fByte(l,3)); y+=(fByte(l,1)-0.35)*0.20+(fByte(k,1)-0.5)*0.05; } if(wh<0.45) return o;
   float ww=min(A.y,p-0.5)*(old?mix(0.78,1.06,fByte(v,2)):1.0), dx=old?(fByte(a,0)-0.5)*min(0.7,(p-ww)*0.35)+(fByte(k,0)-0.5)*0.06:0.0;
   float r=fByte(h,1); o.shutter=r>C.x?0.0:(r<C.x*0.55?1.0:(r<C.x*0.7?2.0:3.0)); o.kind=1.0; o.arch=C.y; o.rect=vec4(cx+dx,y,ww,wh); return o; }
+// moulding along the front nearest to height v: bottom, height, how far it stands out (0 none), 1 = of plaster. As stringCourse()
+vec4 courseAt(float v, float H, int F, uint seed, int style){ vec4 A=FS_A[style], B=FS_B[style]; vec3 C=FS_C[style]; vec4 no=vec4(-9.0,0.0,0.0,0.0); if(F<2||A.x<=0.0||style==7) return no; uint hs=fHash(seed,913u,5u); bool old=C.y<0.5; float g=B.x*mix(old?0.90:0.95,old?1.32:1.12,fByte(hs,0)), t=B.y*mix(old?0.68:0.85,1.06,fByte(hs,1)), unit=H/(g+t+float(F-2)), up=style==2||style==4?0.65:0.0; uint h=fHash(seed,914u,3u); float a=fByte(h,0); bool pal=up>0.0, sill=!pal&&a>=0.26; if(!pal&&a>0.40) return no;
+  float best=9.0; vec4 r=no; for(int k=0;k<2;k++){ int f=clamp(int(floor(v/unit-g+1.0))+k,1,F-1); float fy=f==F-1?H-t*unit:(g+float(f-1))*unit, fh=f==F-1?t*unit:unit; if(!pal&&f>1&&fByte(h,1)>=0.4) f=1, fy=F==2?H-t*unit:g*unit, fh=F==2?t*unit:unit; vec4 q; if(pal) q=vec4(fy+0.65,0.20,0.085,0.0); else { float th=mix(0.08,0.15,fByte(h,2)); q=vec4(fy-th*0.5,th,mix(0.045,0.085,fByte(h,3)),fract(fByte(h,2)*7.0)<0.45?1.0:0.0); if(sill&&fh>=A.w+A.z*0.8+0.4){ uint l=fHash(seed,0u,uint(f)+64u); q.x=fy+A.w+(fByte(l,1)-0.35)*0.20-0.135; q.y=0.11; } }
+    float e=abs(v-q.x-q.y*0.5); if(e<best){ best=e; r=q; } } return r; }
 `;

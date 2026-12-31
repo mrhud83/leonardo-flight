@@ -107,7 +107,7 @@ uniform float uNight;                     // 0 day … 1 night
 uniform vec3 uBounceAlb;                  // mean albedo of the ground round about
 uniform float uPixelTan;                  // width of a pixel at 1 m
 #ifdef NIB_BAKE
-uniform highp sampler3D uBake; uniform vec4 uBakeO[2]; uniform vec4 uBakeD[2]; uniform vec4 uBakeS;      // baked light: light.js
+uniform highp sampler3D uBake; uniform vec4 uBakeO[2]; uniform vec4 uBakeD[2]; uniform vec4 uBakeS; uniform float uBakeK;      // baked light: light.js
 #endif
 #ifdef NIB_GI
 uniform highp sampler3D uGI; uniform vec4 uGIO[3];      // bounce grids: origin and cell size (bounce.js)
@@ -159,7 +159,7 @@ vec4 nibBaked(vec3 P, vec3 N, vec3 Np){
     float h = uBakeO[l].w; if (h <= 0.0) continue; vec3 q = (P + Np * h * 0.40) / h, B = vec3(8.0, 4.0, 8.0), b = floor(q / B), i = b - uBakeO[l].xyz; if (any(lessThan(i, vec3(0.0))) || any(greaterThanEqual(i, uBakeD[l].xyz))) continue;
     int n = int(uBakeD[l].w) + (int(i.z) * int(uBakeD[l].y) + int(i.y)) * int(uBakeD[l].x) + int(i.x), w = int(uBakeS.x), a = w * int(uBakeS.y); vec3 e = texelFetch(uBake, ivec3(n % w, (n % a) / w, int(uBakeS.w) + n / a), 0).rgb; if (e.x < 0.5) continue;
     vec3 t = vec3((e.x - 1.0) * 54.0, e.y * 5.0, e.z * 9.0) + (q - b * B) + 0.5, k = N * N; vec3 s = vec3(uBakeS.xyz);
-    return vec4(textureLod(uBake, (t + vec3(N.x < 0.0 ? 9.0 : 0.0, 0.0, 0.0)) / s, 0.0).rgb * k.x + textureLod(uBake, (t + vec3(N.y < 0.0 ? 27.0 : 18.0, 0.0, 0.0)) / s, 0.0).rgb * k.y + textureLod(uBake, (t + vec3(N.z < 0.0 ? 45.0 : 36.0, 0.0, 0.0)) / s, 0.0).rgb * k.z, 1.0);
+    return vec4(textureLod(uBake, (t + vec3(N.x < 0.0 ? 9.0 : 0.0, 0.0, 0.0)) / s, 0.0).rgb * k.x + textureLod(uBake, (t + vec3(N.y < 0.0 ? 27.0 : 18.0, 0.0, 0.0)) / s, 0.0).rgb * k.y + textureLod(uBake, (t + vec3(N.z < 0.0 ? 45.0 : 36.0, 0.0, 0.0)) / s, 0.0).rgb * k.z, uBakeK);
   }
   return vec4(0.0);
 }

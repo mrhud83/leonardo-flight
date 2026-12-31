@@ -49,13 +49,13 @@ const S = {
   rope:                 { l: 'plaster_streak', c: [.25, .195, .12], k: .6, w: 0, r: [.8, .2] },
   cloth_awning:         { l: 'plaster_a', c: [.50, .44, .33], k: .4, w: .4, r: [.85, .15], trans: [.22, .19, .13] },
   // parts of the kit
-  trim_pietraforte:     { l: 'stone_fine', c: [.31, .245, .165], k: .8, w: .5, two: ['stone_hewn', .3], r: [.6, .32], nrm: .7 },
+  trim_pietraforte:     { l: 'stone_fine', c: [.295, .245, .182], k: .7, w: .5, two: ['stone_hewn', .3], r: [.6, .32], nrm: .7 },
   trim_serena:          { l: 'stone_fine', c: [.225, .206, .174], k: .8, w: .45, two: ['stone_hewn', .2], r: [.55, .32], nrm: .7 },
   terracotta:           { l: 'plaster_c', c: [.25, .145, .092], k: .9, w: .3, r: [.66, .3] },
   cured:                { l: 'stone_fine', c: [.17, .075, .045], k: 1, w: 0, r: [.42, .3] },
   interior:             { l: 'plaster_a', c: [.030, .026, .022], k: .6, w: 0, r: [.85, .15] },
   cloth_oiled:          { l: 'plaster_a', c: [.225, .172, .098], k: .9, w: .2, r: [.42, .2], trans: [.10, .075, .035], lamp: [4.2, 3.9, 3.4] },
-  cloth_canvas:         { l: 'plaster_a', c: [.50, .435, .315], k: .5, w: .35, r: [.85, .15], trans: [.20, .165, .105], sway: 1 },
+  cloth_canvas:         { l: 'plaster_a', c: [.50, .435, .315], k: .22, w: .35, r: [.85, .15], trans: [.20, .165, .105], sway: 1 },
   cloth_banner:         { l: 'plaster_a', c: [.60, .57, .49], k: .35, w: .15, r: [.85, .15], trans: [.5, .5, .5], transMul: 1, sway: 1, lily: 1 },
   cloth_dyed:           { l: 'plaster_a', c: [.50, .46, .38], k: .3, w: 0, r: [.85, .15], trans: [.55, .55, .55], transMul: 1, sway: 1 },
 };

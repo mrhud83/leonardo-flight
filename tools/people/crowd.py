@@ -183,8 +183,20 @@ for _ in range(4):          # twins that ended up near each other: one of them b
     for a, b in tw:
         k = next((q for q in (b, a) if len(stand[q]) <= 9), b); near = {stand[j][3] for j in T3.query_ball_point(XS[k], 14)}; o = [w for w in CL if w not in near and stand[k][4] in CL[w]] or [w for w in MIX if w in CL and w not in near]
         if o: w = str(o[rng.integers(len(o))]); stand[k][3] = w; stand[k][4] = stand[k][4] if stand[k][4] in CL[w] else st(w, ('listen', 'talk', 'look')); stand[k][:] = stand[k][:8]
+# standing is not all alike: many stand in their second way, and who is alone or at the end of a knot near a wall leans on it
+X = np.array([s[:2] for s in stand]); T5 = cKDTree(X); lean = rest = 0
+for i in rng.permutation(len(stand)):
+    s = stand[i]; c = CL[s[3]]
+    if s[7] is not None or len(s) > 8 and s[8] is None or s[4] == 'sit': continue
+    d, v = towall(s[0], s[1])
+    if 'lean' in c and d < 2.1 and rng.random() < .55:
+        q = np.array(s[:2]) + v * (d - .285); d2, v2 = towall(*q)
+        if abs(d2 - .285) < .05 and dot(DT, *q + 0) > .1 and T5.query(q, k=2)[0][1] > .62 and not (len(walk) and any(abs(w[4][0][0] - q[0]) < 110 and abs(w[4][0][1] - q[1]) < 110 and np.hypot(*(np.asarray(w[4]) - q).T).min() < .5 for w in walk)):
+            s[0], s[1] = round(float(q[0]), 2), round(float(q[1]), 2); s[2] = round(float(np.arctan2(-v2[0], -v2[1])) % 6.2832, 3); s[4] = 'lean'; s[:] = s[:8]; X[i] = q; T5 = cKDTree(X); lean += 1; continue
+    if 'rest' in c and s[4] in ('listen', 'talk', 'look') and rng.random() < (.55 if s[4] == 'listen' else .22): s[4] = 'rest'; rest += 1
+print(f'lean on a wall {lean}, stand in their second way {rest}; of all', {k: sum(s[4] == k for s in stand) for k in ('talk', 'listen', 'look', 'rest', 'lean', 'bend', 'sit')})
 # nobody in the line of flight: who still stands in the middle of a street goes to its wall, or goes away; people at a stall stay with it
-X = np.array([s[:2] for s in stand]); br = breadth(X[:, 0], X[:, 1]); dw = wall(X[:, 0], X[:, 1]); ds = TS.query(X)[0]; mid = (br < STREET) & (dw > EDGE) & np.array([s[7] is None and s[4] != 'sit' for s in stand]); stall_ = mid & (ds < 2.6); moved = lost = 0; kill = set()
+X = np.array([s[:2] for s in stand]); br = breadth(X[:, 0], X[:, 1]); dw = wall(X[:, 0], X[:, 1]); ds = TS.query(X)[0]; mid = (br < STREET) & (dw > EDGE) & np.array([s[7] is None and s[4] not in ('sit', 'lean') for s in stand]); stall_ = mid & (ds < 2.6); moved = lost = 0; kill = set()
 for i in np.where(mid & ~stall_)[0]:
     if i in kill: continue
     s = stand[i]; two = [i] + ([s[9]] if len(s) > 9 and s[9] is not None else []) + [j for j, q in enumerate(stand) if len(q) > 9 and q[9] == i]; d, v = towall(s[0], s[1]); ok = False
@@ -207,7 +219,7 @@ def side(x, z, a):
     return o
 X = np.array([s[:2] for s in stand]); sd = side(X[:, 0], X[:, 1], np.array([s[2] for s in stand])); T3 = cKDTree(X); steps = 0
 for i, s in enumerate(stand):
-    if not sd[i] or s[7] is not None or s[4] == 'sit' or (len(s) > 9): continue
+    if not sd[i] or s[7] is not None or s[4] in ('sit', 'lean') or (len(s) > 9): continue
     q = X[i] + np.array([np.cos(s[2]), -np.sin(s[2])]) * .85 * sd[i]
     if T3.query(q, k=2)[0][0] < .5 or (len(s) == 9 and sd[i] < 0): continue
     s += [None] * (11 - len(s)) + [int(sd[i])]; steps += 1

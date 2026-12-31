@@ -79,7 +79,8 @@ export function age(g, matrix, o) {
         let o1, i1; if (s === n1) { o1 = corner[q]; i1 = inner[q][0]; } else {
           const h = turn ? 1 - s / n1 : s / n1, z = turn ? 1 - h : h, X = turn ? b : a, Y = turn ? a : b, x = P[X] + (P[Y] - P[X]) * h, y = P[X + 1] + (P[Y + 1] - P[X + 1]) * h, zz = P[X + 2] + (P[Y + 2] - P[X + 2]) * h, r = gone(x, y, zz, S[k]);
           const j = noise(x * 23 + 5, y * 23, zz * 23) - .5, jj = noise(x * 23, y * 23 + 9, zz * 23) - .5; o1 = pt(...lerp3(bary[k], bary[q], z), -mx * r, -my * r, -mz * r, mx + j * .5, my + jj * .5, mz - j * .4, .85, 1 + (w[2] - 1) * (.5 + r / S[k]));
-          const ib = lerp3(inner[k][3], inner[q][2], z), deep = (noise(x * 11, y * 11, zz * 11 + t % 7) - .35) * .8, c3 = (k + 2) % 3, bb = [...ib]; bb[c3] = Math.max(.004, bb[c3] * (1 + deep)); const su = bb[k] + bb[q], ss = (1 - bb[c3]) / (su || 1); bb[k] *= ss; bb[q] *= ss; i1 = pt(...bb, 0, 0, 0, mx, my, mz, .10 + jj * .2, 1); ring.push(i1); }
+          const ib = lerp3(inner[k][3], inner[q][2], z), deep = (noise(x * 11, y * 11, zz * 11 + t % 7) - .35) * .8, c3 = (k + 2) % 3, bb = [...ib]; bb[c3] = Math.max(.004, bb[c3] * (1 + deep)); const su = bb[k] + bb[q], ss = (1 - bb[c3]) / (su || 1); bb[k] *= ss; bb[q] *= ss; i1 = pt(...bb, 0, 0, 0, 0, 0, 0, 0, 1);      // the plate's own normal: any tilt here would spread over the whole plate as a star of rays
+          ring.push(i1); }
         face(o0, o1, i1); face(o0, i1, i0); o0 = o1; i0 = i1; }
     }
     if (ring.length === 3) face(ring[0], ring[1], ring[2]); else if (rows < 2 && ring.length < 60) { let k0 = 0; if (S[0]) k0 = ring.length - 1; else if (S[1]) k0 = 0; else if (S[2]) k0 = ring.indexOf(inner[1][0]); for (let s = 1; s < ring.length - 1; s++) face(ring[k0], ring[(k0 + s) % ring.length], ring[(k0 + s + 1) % ring.length]); }

@@ -15,8 +15,8 @@ import * as G from './post.js';
 
 export const QUALITY = {
   low:    { mp: 1.3, dpr: 1.5, scale: 1.0, min: 0.6, msaa: 4, taa: false, ao: false, taps: 4, pcss: false, dof: 0, blur: 6, wide: 1.0, mips: 5, dyn: true },
-  medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.6, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 20, nearOnly: true, blur: 8, wide: 1.05, mips: 6, dyn: true },
-  high:   { mp: 5.6, dpr: 2, scale: 1.0, min: 0.6, msaa: 2, taa: true, ao: true, taps: 7, pcss: true, dof: 36, blur: 12, wide: 1.2, mips: 6, dyn: true, contact: true },
+  medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.6, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 20, nearOnly: true, blur: 8, wide: 1.05, mips: 6, dyn: true, light: { most: 2300, reach: 500, start: 200 } },
+  high:   { mp: 5.6, dpr: 2, scale: 1.0, min: 0.6, msaa: 2, taa: true, ao: true, taps: 7, pcss: true, dof: 36, blur: 12, wide: 1.2, mips: 6, dyn: true, contact: true, light: { most: 4600, reach: 900 } },
   ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.6, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 44, blur: 16, wide: 1.35, mips: 7, dyn: true, contact: true },
   max:    { mp: 14, dpr: 2, scale: 1.0, min: 0.7, msaa: 4, taa: true, ao: true, fineAO: true, taps: 16, pcss: true, dof: 56, blur: 16, wide: 1.5, mips: 8, dyn: true, bounce: 12, gi: 96 },      // the desktop app: 24 pictures a second on the best chips
   cine:   { mp: 40, dpr: 2, scale: 1.0, min: 1, msaa: 4, taa: true, ao: true, taps: 16, pcss: true, dof: 56, blur: 16, wide: 1.7, mips: 8, dyn: false, film: true, bounce: 24, gi: 160 },
@@ -71,9 +71,12 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   const skyGeo = new THREE.BufferGeometry(); skyGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const skyMesh = new THREE.Mesh(skyGeo, null); skyMesh.name = 'sky'; skyMesh.frustumCulled = false; skyMesh.renderOrder = 1e6; skyMesh.raycast = () => {}; scene.add(skyMesh);
 
-  // baked light of a city: dir holds near.json and its files (tools/light). Follows the time of day; await lightReady() before filming
-  E.loadLight = async (dir) => { const l = light ?? (light = createLight({ renderer, uniforms: shared, onReady: () => { if (!uniforms.defines.NIB_BAKE) defs(); keep = false; } })); try { l.setTime(E.sky.time); await l.open(dir); } catch (e) { console.warn('no baked light', e.message); light = null; } E.light = light; return light; };
-  E.lightReady = async () => { if (light) { light.setTime(E.sky.time); await light.wait(); } };
+  // baked light of a city: dir holds plan.json and its files (tools/light). Follows the time of day; await lightReady() before filming
+  E.loadLight = async (dir) => {
+    const l = light ?? (light = createLight({ renderer, uniforms: shared })); E.light = l; l.setBudget(q?.light ?? {}); if (!uniforms.defines.NIB_BAKE) { defs(); keep = false; }      // the shaders make room for it at once, so that nothing is built again in flight
+    l.setTime(E.sky.time); try { await l.open(dir); } catch (e) { console.warn('no baked light', e.message); if (light === l) { light = E.light = null; l.dispose(); defs(); } return null; } return l;
+  };
+  E.lightReady = async () => { if (light) { light.setTime(E.sky.time); await light.wait(camera.getWorldPosition(new V3())); } };
   E.setSky = (s) => {
     if (s === E.sky && shadows) return s;                         // createSky({engine}) has already done it
     if (E.sky && E.sky !== s) E.sky.dispose(); if (own !== s) own = null; E.sky = s; if (shadows) shadows.dispose(); if (clouds) clouds.dispose();
@@ -120,7 +123,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   E.setQuality = (id) => {
     if (!QUALITY[id]) return; q = { ...QUALITY[id] }; E.quality = id; scale = 1;
     E.sky?.setFine?.(!!q.film); if (shadows) { shadows.setQuality(id); clouds.setQuality(id); clouds.tune(true); } else E.setSky(sky || (own = createSky()));
-    grids(); defs(); passes(); keep = false; if (E.fixedSize || !outW) alloc(); else E.resize();
+    light?.setBudget(q.light ?? {}); grids(); defs(); passes(); keep = false; if (E.fixedSize || !outW) alloc(); else E.resize();
   };
   // Switch single parts of the picture live, to time them. Only the keys given change; tune(null) goes back to the level's own settings; returns what is in force.
   // msaa 0|2|4 · ao true|false · taps (soft shadow samples) · pcss true|false · clouds true|false|size 0.1..1 · dof, blur: samples, 0 = off · bloom true|false (off holds the exposure)
@@ -218,7 +221,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     timed('sky', () => { s.renderTables(renderer, viewer); if (s.version !== seenSky) { const n = E.nominalExposure(); if (seenSky >= 0 && Math.abs(Math.log2(n / seenNom)) > 0.3) { keep = false; clouds.reset(); shadows.refresh(); E.expoReset = true; } seenSky = s.version; seenNom = n; }      // a jump in time of day: start clean, or the meter and the clouds drag the old light along
       clouds.render(viewer, lensB, jitT.set((-2 * jx / bufW - shx) * lensB.x, (-2 * jy / bufH - shy) * lensB.y), bufW, bufH, dt, accum); }); skyU.uClouds.value = clouds.view.value;
     timed('shadows', () => shadows.render(scene, camera, mach, uniforms, !!accum || !!film, !!accum && accum.n > 0)); E.stats.shadowCalls = shadows.calls;
-    if (light?.active && light.time !== s.time) light.setTime(s.time);
+    if (light) { light.setTime(s.time); light.update(viewer.position, accum && accum.n > 0 ? 0 : dt); }
     if (gi && !light?.active && (accum ? accum.n === 0 : !gi.ready || E.frame % 24 === 0)) timed('grids', () => gi.update(scene, camera, mach, uniforms, shadows, clamp((F?.focalMm ?? 35) / 50 * 330, 330, 900)));
     timed('scene', () => { renderer.setOpaqueSort(q.order === false ? null : nearFirst); renderer.setRenderTarget(T.hdr); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false); renderer.render(scene, camera); renderer.setOpaqueSort(null); });
     timed('motion', () => motion(mach, q.motion !== false && seen && (keep || !!accum) && dt > 0 && (taa || !!T.mb)));
@@ -260,7 +263,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     if (F?.exposureEV !== undefined) P.uManual.value.x = ex;
     else {
       P.uManual.value.x = 0; if (noBloom && T.eOk) return finish(); T.ei = 1 - (T.ei ?? 0); if (E.expoReset || !T.eOk) { P.uRate.value.set(1, 1); E.expoReset = false; T.eOk = true; } else P.uRate.value.set(1 - Math.exp(-dt / LOOK.meter.up), 1 - Math.exp(-dt / LOOK.meter.down));
-      P.uTex.value = T.bloom[Math.min(3, T.bloom.length - 1)].texture; P.uPrevE.value = T.e[1 - T.ei].texture; P.uMeter.value.set(nom, ev, 0.85 - 0.45 * clamp((s.keyDir.y - 0.2) / 0.4, 0, 1), 0); runPass(renderer, mMeter, T.e[T.ei]); P.uExpo.value = T.e[T.ei].texture;
+      P.uTex.value = T.bloom[Math.min(3, T.bloom.length - 1)].texture; P.uPrevE.value = T.e[1 - T.ei].texture; P.uMeter.value.set(nom, ev, 1.6 * (1 - clamp((s.keyDir.y - 0.2) / 0.4, 0, 1)), 0); runPass(renderer, mMeter, T.e[T.ei]); P.uExpo.value = T.e[T.ei].texture;
     }
     finish();
     function finish() {

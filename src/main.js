@@ -38,7 +38,7 @@ async function build(keep) {
   const sky = createSky({ lat: c.lat, lon: c.lon, engine }); engine.setSky?.(sky); sky.setTime(S.time);
   const world = createWorld({ engine, sky, city: S.city, quality: S.quality, onProgress: progress }), machine = createMachine({ engine, quality: S.quality });
   await Promise.all([world.ready, machine.ready]);
-  engine.scene.add(world.group, machine.group);
+  engine.scene.add(world.group, machine.group); if (S.quality !== 'low') engine.loadLight?.(`data/${S.city}/light/`);      // baked bounce light, when the city has it; it comes in while one is already flying
   const flight = createFlight({ rig: rig.RIG ?? rig, heightAt: world.surfaceAt ?? world.heightAt, windField: world.windField, hit: world.hit, sunDir: sky.sunDir, city: S.city, edge: true, tuning: S.quality === 'low' ? { hz: 120 } : {} });
   flight.reset(from ?? world.spawn); const cams = createCameras({ engine, machine, flight, surfaceAt: world.surfaceAt }); cams.setView(S.view);
   if (flight.setAssist) flight.setAssist($('optAssist').checked);

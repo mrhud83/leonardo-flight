@@ -6,14 +6,14 @@ import { SKIN_GLSL } from './skin.glsl.js';
 
 // palette 0..15 -> finish and tint. finish: 0 plaster, 1 small coursed pietraforte, 2 bare rubble, 3 coursed stone below plaster above, 4 rusticated below ashlar above, 5 smooth ashlar, 6 brick, 7 sgraffito
 export const FLORENCE = [
-  { id: 'greyed white',  finish: 0, tint: [.485, .44, .355], wear: .45 }, { id: 'straw',        finish: 0, tint: [.48, .395, .25], wear: .40 },
+  { id: 'greyed white',  finish: 0, tint: [.485, .44, .355], wear: .45 }, { id: 'straw',        finish: 0, tint: [.475, .400, .275], wear: .40 },
   { id: 'pale earth',    finish: 0, tint: [.43, .335, .205], wear: .50 }, { id: 'old grey',     finish: 0, tint: [.345, .305, .235],   wear: .75 },
   { id: 'warm grey',     finish: 0, tint: [.43, .365, .26], wear: .55 }, { id: 'crumbling',    finish: 0, tint: [.435, .37, .262],   wear: 1.0 },
   { id: 'faded rose',    finish: 0, tint: [.43, .312, .205], wear: .50 }, { id: 'pietraforte',  finish: 1, tint: [.30, .238, .160], wear: .5 },
   { id: 'stone below',   finish: 3, tint: [.46, .40, .30],   wear: .45 }, { id: 'rubble',       finish: 2, tint: [.285, .235, .17], wear: .5 },
   { id: 'rusticated',    finish: 4, tint: [.305, .238, .155],wear: .4 },  { id: 'ashlar',       finish: 5, tint: [.315, .245, .16], wear: .4 },
   { id: 'brick',         finish: 6, tint: [.27, .155, .10],  wear: .5 },  { id: 'limewash new', finish: 0, tint: [.56, .53, .46],   wear: .15 },
-  { id: 'sgraffito',     finish: 7, tint: [.475, .43, .345],  wear: .3 },  { id: 'ochre earth',  finish: 0, tint: [.445, .33, .18],   wear: .45 },
+  { id: 'sgraffito',     finish: 7, tint: [.475, .43, .345],  wear: .3 },  { id: 'ochre earth',  finish: 0, tint: [.425, .345, .235],   wear: .45 },
 ];
 const F = (x) => { const t = String(+x); return /[.e]/.test(t) ? t : t + '.0'; };
 export const WALL_VERT = /* glsl */`
@@ -40,7 +40,8 @@ WallOut wallBody(int fin, vec3 tint, float wear, vec2 p, vec4 g, float fw, float
       float z=vn(p/1.55,uint(seed)+5u)*0.62+vn(p/0.47,uint(seed)+6u)*0.24+vn(p/0.12,uint(seed)+7u)*0.10+vn(p/0.035,uint(seed)+8u)*0.04, lv=z+(gCause-1.0)*0.34+(ruin-0.5)*0.12-0.560, loss=smoothstep(0.0,0.012+fw,lv);
       if(lv>-0.06){ Skin b=skinAt(pq+vec2(3.1+5.0*fByte(hs,1),1.7),g,0.5,seed+37u,fByte(hs,2)<0.45?13:10); vec3 bc=max(b.c,vec3(0.165,0.128,0.086))*vec3(1.06,1.03,0.98); bc=mix(bc,vec3(0.300,0.255,0.185)*(0.7+0.6*b.h),0.30*smoothstep(0.35,0.7,vn(p/0.21,uint(seed)+9u)));      // old mortar still sticking to it
         float rim=smoothstep(-0.050,-0.004,lv)*(1.0-loss); k.c*=1.0+0.16*rim; k.c=mix(k.c,bc,loss*0.94); k.n=normalize(mix(k.n,b.n,loss)); k.r=mix(k.r,b.r,loss); k.h=mix(k.h,min(b.h,0.74),loss); } } float on=smoothstep(0.76,0.95,k.h), gone=1.0-on, worn=0.0; k.c=mix(k.c,max(lum(k.c),0.165+0.07*vn(p/0.09,uint(seed)+22u))*vec3(1.17,1.0,0.77),gone*0.85); w.c=k.c*mix(vec3(1.0),tint/LIME,on*0.94);      // what shows behind lost plaster is rough lime and stone, never black
-    w.n=k.n; w.r=k.r; w.h=(k.h-1.0)*0.07; w.c=max(w.c,tint*0.30); w.ao=mix(0.70,1.0,smoothstep(0.30,0.90,k.h));
+    w.n=k.n; w.r=k.r; w.h=(k.h-1.0)*0.07; { float l=lum(w.c), hi=max(w.c.r,l*1.02)/l, k2=min(1.0,0.17/max(hi-1.0,0.001)); w.c=mix(vec3(l),w.c,mix(1.0,k2,on)); w.c=mix(w.c,l*mix(vec3(1.0),tint/lum(tint),0.92),0.45*on); }      // limewash is never a pure colour
+    w.c=max(w.c,tint*0.30); w.ao=mix(0.70,1.0,smoothstep(0.30,0.90,k.h));
     if(y<2.6){ uint s3=uint(seed), hp=fHash(s3,91u,3u), hc=fHash(s3,p.x<LH.x*0.5?92u:93u,3u);      // the foot of the house: a plinth of rough stone or brick, patched with lime, and corners knocked bare by carts
       float n1=vn(p/0.52,s3+31u)-0.5, n2=vn(p/0.12,s3+32u)-0.5, n3=vn(p/0.034,s3+33u)-0.5, lv=fByte(hp,0)<0.55?mix(0.38,1.0,fByte(hp,1))-y+n1*0.42+n2*0.13+n3*0.03:-1.0, lc=fByte(hc,0)<0.40?min(0.05+0.30*vn(vec2(y/0.55,1.0),s3+34u)-edge,1.9-y)+n2*0.10+n3*0.03:-1.0; lv=max(lv,lc); float foot=smoothstep(0.0,0.008+fw,lv); w.ao*=1.0-0.25*smoothstep(-0.03,0.0,lv)*(1.0-foot);
       if(foot>0.0){ Skin b=skinAt(pq+vec2(1.7,0.4),g,0.5,seed+53u,fByte(hp,2)<0.40?12:fByte(hp,2)<0.75?10:11); vec3 bc=mix(vec3(lum(b.c))*vec3(1.08,1.0,0.86),b.c,0.62); bc=max(bc,vec3(0.120,0.098,0.070)); float pm=smoothstep(0.52,0.58,vn(p/0.47,s3+35u)*0.72+vn(p/0.10,s3+36u)*0.22+n3*0.08+0.02); bc=mix(bc,mix(vec3(0.270,0.235,0.180),vec3(0.360,0.320,0.250),fByte(hp,3))*(0.85+0.3*vn(p/0.06,s3+37u)),pm*0.9); w.c=mix(w.c,bc,foot*0.96); w.n=normalize(mix(w.n,vec3(b.n.xy*(1.0-0.8*pm),1.0),foot)); w.r=mix(w.r,0.92,foot); w.h=mix(w.h,-0.012,foot); w.ao=mix(w.ao,mix(0.72,1.0,smoothstep(0.2,0.8,b.h)),foot*(1.0-pm)); } }
@@ -49,7 +50,7 @@ WallOut wallBody(int fin, vec3 tint, float wear, vec2 p, vec4 g, float fw, float
       Block bk=ashlar(p,seed,vec2(1.15,0.46),0.0); Face fc=faceOf(bk,p,0.022,0.03,fw); float dark=mix(fc.joint,orn,band)*(1.0-gone)*(1.0-worn*0.6); w.c=mix(w.c,vec3(0.13,0.115,0.10)*pat(L_PLASTER_A,a,0.5),dark*0.85); }
   } else if(f!=8){                                                                   // bare stone and brick, whole pieces from scans: small courses, rough blocks, rubble, brick, smooth ashlar
     int kind=f==2?11:f==6?12:f==5?13:fByte(hs,2)<0.62?9:10; float deep=f==5?0.022:f==6?0.018:kind==9?0.030:0.055; vec2 pq=marchSkin(p,g,fw,dist,v,L,deep,wear,seed,kind,w.sun); Skin k=skinAt(pq,g,wear,seed,kind); if(kind!=12) k.c=mix(vec3(lum(k.c))*vec3(1.04,1.0,0.88),k.c,0.50); if(kind!=12) k.c=mix(k.c,vec3(0.300,0.238,0.160)*0.72*(0.6+0.55*k.h),0.62*(1.0-smoothstep(0.05,0.17,lum(k.c)))*smoothstep(0.35,0.65,k.h));      // black crust on the faces of the scans washed back, joints stay dark
-    w.c=k.c*mix(vec3(1.0),tint/(f==6?vec3(0.270,0.155,0.100):vec3(0.300,0.238,0.160)),0.8); w.n=k.n; w.r=k.r; w.h=(k.h-1.0)*deep; w.ao=mix(0.62,1.0,smoothstep(0.2,0.8,k.h)); float near=1.0-smoothstep(0.0012,0.0045,fw);
+    w.c=k.c*mix(vec3(1.0),tint/(f==6?vec3(0.270,0.155,0.100):vec3(0.300,0.238,0.160)),0.8); w.n=k.n; w.r=k.r; w.h=(k.h-1.0)*deep; w.ao=mix(0.72,1.0,smoothstep(0.2,0.8,k.h)); float near=1.0-smoothstep(0.0012,0.0045,fw);
     if(near>0.0){ Tex a=surf2(L_STONE_FINE,pq+o,g,m1.r,1.9,0.77); w.c*=mix(vec3(1.0),pat(L_STONE_FINE,a,0.7),near); w.n=normalize(vec3(w.n.xy+a.n.xy*0.5*near,w.n.z)); }
     if(f==1||f==2){                                                                  // no rough wall is of one cast: stones from several loads, windows mended in brick, old plaster still holding in places
       uint s2=uint(seed); float st=smoothstep(0.50,0.85,k.h), hue=vn(p/0.31,s2+11u)*0.7+vn(p/0.13,s2+12u)*0.3; w.c*=mix(vec3(1.0),mix(vec3(0.88,0.94,1.0),vec3(1.14,1.0,0.80),smoothstep(0.58,0.74,hue))*mix(0.70,1.30,smoothstep(0.2,0.8,vn(p/vec2(0.27,0.17),s2+13u))),st*0.85); w.c*=mix(vec3(0.80,0.82,0.86),vec3(1.16,1.12,1.02),smoothstep(0.25,0.75,vn(p/2.9,s2+14u)));
@@ -75,13 +76,13 @@ ${quarryGLSL}
 ${SKIN_GLSL}
 ${wallGLSL}
 // light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
-vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.42,0.34,0.24)*albedo*(0.09*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
+vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.378,0.352,0.318)*albedo*(0.120*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
 void main(){
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP); vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5), dist=distance(cameraPosition,vP); vec2 p=vT;
   uint seed=uint(vStyle.x+0.5)+uint(vStyle.y+0.5)*256u; int style=int(vStyle.z+0.5), pal=int(vStyle.w+0.5)&15; float len=vWall.x, high=vWall.y; int floors=max(1,int(vWall.z+0.5));
   vec3 B=vec3(0.0,1.0,0.0), T=normalize(cross(B,N)); mat3 M=mat3(T,normalize(cross(N,T)),N); { float s_=dFdx(p.x)*dot(dFdx(vP),T)+dFdy(p.x)*dot(dFdy(vP),T); if(s_<0.0) M[0]=-M[0]; }
   vec3 v=vec3(dot(V,M[0]),dot(V,M[1]),max(dot(V,N),0.05)), L=vec3(dot(uKeyDir,M[0]),dot(uKeyDir,M[1]),dot(uKeyDir,N));
-  Surface s=nibSurface(vP,N,cameraPosition); int fin=FIN[pal]; vec4 pl=PAL[pal]; uint hs=fHash(seed&0xff7fu,77u,2u); vec3 tint=pl.rgb*mix(0.80,1.14,sqrt(fByte(hs,0)))*mix(vec3(1.08,1.0,0.84),vec3(0.96,1.0,1.10),fByte(hs,1));
+  Surface s=nibSurface(vP,N,cameraPosition); int fin=FIN[pal]; vec4 pl=PAL[pal]; uint hs=fHash(seed&0xff7fu,77u,2u); vec3 tint=pl.rgb*mix(0.80,1.14,sqrt(fByte(hs,0)))*mix(vec3(1.05,1.0,0.90),vec3(0.97,1.0,1.08),fByte(hs,1));
   Opening o=facadeAt(p,len,high,floors,seed,style); float d=o.kind>0.5?sdOpen(p,o.rect,o.arch):9.0, aa=max(fw*0.6,0.002); bool holes=vWall.w>0.5;
   if(holes&&d<0.0) discard;
   float y=p.y, rough=0.85, sun=1.0, ao=1.0; vec3 n=vec3(0.0,0.0,1.0), c;
@@ -92,6 +93,7 @@ void main(){
   // weather, each with its cause: the eaves keep a band dry and dark; where a tile leaks a run starts and fades on its way down; the middle is bleached by rain and sun;
   // smoke and hands darken the height of a man; the foot drinks from the street; masons have closed holes with newer lime
   vec2 q=p+vec2(float(seed&63u),float(seed>>10u)); vec4 m3=mask(q,3.1); float dn2=max(high-y,0.0); vec3 rs=stainAt(q*vec2(1.0,1.0)+vec2(fByte(hs,2)*8.0,0.0),(dn2-0.05)/mix(0.7,1.7,fByte(hs,3)),g); float run=rs.r*mix(0.35,1.0,fByte(hs,1));
+  c=mix(c,vec3(lum(c))*vec3(1.10,1.0,0.80)*1.10,lime*0.38*smoothstep(3.0,10.0,y+(vn(q/2.3,107u)-0.5)*4.0));      // rain has washed the colour out of the upper storeys
   float dry=1.0-smoothstep(0.25,0.60+0.55*vn(vec2(q.x*0.9,7.0),66u),dn2); c=mix(c,c*vec3(1.07,1.06,1.04),(1.0-dry)*smoothstep(2.6,5.5,y)*0.8); c*=mix(vec3(1.0),vec3(0.88,0.85,0.80),dry*0.8); c*=mix(vec3(1.0),vec3(0.46,0.44,0.40),sat(run)*0.80);
   c=damp(c,y,vn(vec2(q.x/1.9,0.0),72u)*0.6+vn(q/0.7,73u)*0.25,mix(0.55,0.12,lime),rough); c*=mix(0.78,1.0,smoothstep(0.0,0.35,y+(vn(q/0.31,74u)-0.5)*0.25));
   c=mix(c,c*vec3(0.60,0.575,0.54),(1.0-smoothstep(1.2,3.3+1.4*vn(vec2(q.x/3.1,2.0),75u),y))*(0.30+0.45*vn(q/vec2(2.3,1.5),76u))*mix(0.52,0.40,lime));
@@ -99,6 +101,9 @@ void main(){
     float hand=exp(-pow((y-1.18)/0.33,2.0))*smoothstep(0.35,0.65,vn(q/vec2(0.8,0.5),106u))*(0.35+0.65*exp(-max(d,0.0)/0.45)); c*=mix(vec3(1.0),vec3(0.70,0.655,0.585),hand*0.75); rough=mix(rough,0.62,hand*0.5); }      // grease of shoulders and hands, most beside doors
   ao*=mix(0.62,1.0,smoothstep(0.0,1.3,high-y))*mix(0.70,1.0,smoothstep(0.0,0.6,y)); 
   vec3 em=vec3(0.0); vec3 Ns=vec3(0.0); float spec=0.035;
+  { vec4 k=courseAt(y,high,floors,seed,style); float th=k.z*clamp(L.y/max(L.z,0.08),0.0,6.0), e=y-k.x, on=smoothstep(-aa,aa,e)*(1.0-smoothstep(k.y-aa,k.y+aa,e)); if(k.z>0.0&&e<k.y+0.3&&e>-1.0&&(o.kind<0.5||d>0.0)){      // a moulding along the front: near by it is built, further off painted here with its shadow
+      if(!holes){ Tex t=surf(L_STONE_FINE,p*1.3,g*1.3); c=mix(c,k.w>0.5?tint*0.95:(fByte(hs,2)<0.28?vec3(0.21,0.215,0.21):vec3(0.29,0.24,0.17))*pat(L_STONE_FINE,t,0.8)*mix(0.88,1.1,fByte(fHash(seed,uint(int(max(p.x,0.0)/1.4)),43u),0)),on); sun*=1.0-(1.0-on)*smoothstep(-th-aa-0.01,-th+aa+0.01,e)*(1.0-smoothstep(-aa,aa,e)); ao*=1.0-0.45*(1.0-on)*exp(min(e,0.0)/0.10)*(1.0-smoothstep(-aa,aa,e)); }
+      c*=1.0-0.22*exp(min(e,0.0)/0.35)*(1.0-smoothstep(-aa,aa,e))*vn(vec2(p.x/0.13,y/1.7),108u); c*=1.0-0.25*smoothstep(k.y,k.y+0.02,e)*exp(-max(e-k.y,0.0)/0.07); } }      // dust lies on it, drops run off its edge
   if(o.kind>0.5&&o.kind<1.5){ float dn=o.rect.y-0.10-p.y, hw=o.rect.z*0.5+0.10, ax=abs(p.x-o.rect.x); if(dn>-0.02){                 // rain runs off the ends of the sill and leaves its dirt
       float ends=exp(-pow((ax-hw)/0.07,2.0)), all=1.0-smoothstep(hw-0.10,hw+0.05,ax), run=stainAt(vec2(p.x+fByte(o.h,1)*8.0,0.0),max(dn,0.0)/mix(0.45,1.3,fByte(o.h,2)),g).g; float st=run*(all*0.75+ends*0.9)+ends*0.22*exp(-max(dn,0.0)/0.35); c*=mix(vec3(1.0),vec3(0.50,0.475,0.43),sat(st*0.85)); } }
   if(o.kind>0.5){

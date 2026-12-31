@@ -14,21 +14,24 @@ def star(x,y,r):
 def gallery(m,path,y,h=GH,out=1.05,closed=False,pitch=1.12,style='star'):
     """the ballatoio: pointed arches on brackets with little roundels, a frieze of dark quatrefoils, a slab, and a pierced parapet: six-lobed stars in square
     panels (tribunes) or a close row of small arches (aisles)"""
-    n=len(path)
+    n=len(path); Pq=[np.asarray(q,float) for q in path]
+    def mitre(i):      # how far slab and parapet run on past corner i, so that two sides meet in their outer edge
+        if not closed and i in(0,n-1): return 0.
+        d1=Pq[i%n]-Pq[(i-1)%n]; d2=Pq[(i+1)%n]-Pq[i%n]; return float(np.clip(np.tan(-np.arctan2(d1[0]*d2[1]-d1[1]*d2[0],d1@d2)/2),-.9,.9))
     for i in range(n if closed else n-1):
         a,b=np.asarray(path[i],float),np.asarray(path[(i+1)%n],float); L=np.hypot(*(b-a))
         if L<.3: continue
-        hc=h*.47; corbel_table(m,WM,a,b,y,hc,out,pitch,arch='pointed')
+        e0,e1=mitre(i),mitre(i+1); hc=h*.47; corbel_table(m,WM,a,b,y,hc,out,pitch,arch='pointed')
         with m.push(wallframe(a,b,y+hc)):
             k=max(1,int(round(L/pitch))); p=L/k
-            m.box(WM,0,0,-.3,L,.10,out+.10); m.box(WM,0,.10,0,L,.40,out,skip='b')
+            m.box(WM,-e0*(out+.10),0,-.3,L+e1*(out+.10),.10,out+.10); m.box(WM,-e0*out,.10,0,L+e1*out,.40,out,skip='b')
             if m.near:
                 for j in range(k*2): m.poly(GM,foil((j+.5)*p/2,.25,.105,4,0,3 if not m.cine else 6),out+.004,tint=.85)
                 if m.cine:
                     for j in range(k):
                         c=circle((j+.5)*p,-hc*.30,p*.24,16); m.extrude(WM,c.difference(circle((j+.5)*p,-hc*.30,p*.17,16)),0,.07); m.poly(GM,foil((j+.5)*p,-hc*.30,p*.15,6,0,4),.02)
-            m.box(WM,0,.40,-.3,L,.54,out+.16)
-            H=h-hc-.54-.17; face=sbox(0,0,L,H); y0=.54
+            m.box(WM,-e0*(out+.16),.40,-.3,L+e1*(out+.16),.54,out+.16)
+            H=h-hc-.54-.17; face=sbox(-e0*out,0,L+e1*out,H); y0=.54
             if m.near:
                 if style=='star': hol=[star((j+.5)*p,H*.5,min(p*.33,H*.35)) for j in range(k)]
                 else: kk=max(1,int(round(L/.40))); pp=L/kk; hol=[pointed((j+.5)*pp,.10,pp*.56,H-.22,1,4) for j in range(kk) if (j+.5)*pp%5.2>.55]
@@ -36,8 +39,8 @@ def gallery(m,path,y,h=GH,out=1.05,closed=False,pitch=1.12,style='star'):
                     m.extrude(WM,face.difference(unary_union(hol)),-.17,0,back=True,smooth=False)
                     if style=='star':
                         for j in range(k): q=sbox((j+.05)*p,H*.05,(j+.95)*p,H*.95); m.extrude(WM,q.difference(q.buffer(-.055,join_style=2)),0,.035)
-            else: m.box(WM,0,y0,out-.17,L,y0+H,out)
-            m.box(WM,0,y0+H,out-.26,L,h-hc,out+.12)
+            else: m.box(WM,-e0*out,y0,out-.17,L+e1*out,y0+H,out)
+            m.box(WM,-e0*(out+.12),y0+H,out-.26,L+e1*(out+.12),h-hc,out+.12)
 def strings(m,L,rows,x0=0):
     for y,h,o,mt in rows: m.box(mt,x0,y,0,L,y+h,o,skip='kb')
 def lozenges(x0,x1,y0,y1,step):

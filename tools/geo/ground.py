@@ -183,7 +183,7 @@ def h01c(c): return float(hsh(np.array([c[0] * 2]), np.array([c[1] * 2]))[0])
 
 # squares, from today's plan (all of these existed) and what the views of 1470-1584 show on the ground
 PIAZZE = {}
-PIAZZA_POLYS = [(FLAG, [(-150, -75), (95, -75), (130, -20), (110, 60), (-10, 62), (-150, 40)]), (BRICK, [(-75, 372), (45, 365), (62, 452), (-20, 470), (-70, 440)]), (EARTH, [(190, 460), (345, 505), (330, 585), (180, 545)]), (EARTH, [(-505, -145), (-425, -120), (-430, 20), (-500, 30)])]
+PIAZZA_POLYS = [(FLAG, [(-150, -75), (95, -75), (128, -42), (146, -20), (156, 62), (-10, 62), (-150, 40)]), (BRICK, [(-75, 372), (45, 365), (62, 452), (-20, 470), (-70, 440)]), (EARTH, [(190, 460), (345, 505), (330, 585), (180, 545)]), (EARTH, [(-505, -145), (-425, -120), (-430, 20), (-500, 30)])]
 from terrain import QUARRIES, noise as hill_noise
 QUARRY = [(q[0], q[1], q[2] * 1.25) for q in QUARRIES]
 

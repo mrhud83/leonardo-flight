@@ -79,7 +79,7 @@ def shade(s, run, rays=64):
     return ao / len(fr)
 SMILE = .1          # the targets are in decimetres
 def quant(a, bits): m = np.abs(a).max() + 1e-12; q = 2 ** (bits - 1) - 1; return np.round(a / m * q).astype({8: np.int8, 16: np.int16}[bits]), float(m)
-def build(s, runs, name, lods=((52000, .0012, 14000, 14), (11000, .008, 4000, 12), (3000, .05, 900, 8), (800, .1, 200, 4), (190, .3, 36, 2)), light=(0, 5, 4, 3, 2), extra=None):
+def build(s, runs, name, lods=((52000, .0012, 14000, 14), (14000, .006, 4000, 12), (3600, .05, 900, 8), (800, .1, 200, 4), (190, .3, 36, 2)), light=(0, 5, 4, 3, 2), extra=None):
     """runs: [(clip name, run)]. All movements of a person share one middle shape and one set of corrections, so that any movement can flow into any other"""
     K = max(l[3] for l in lods); k = np.cumsum([0] + [p_.n for p_ in s.parts]); n = int(k[-1]); T = np.concatenate([p_.T + o for p_, o in zip(s.parts, k)]); cat = lambda f: np.concatenate([f(p_) for p_ in s.parts]); W = cat(lambda p_: p_.W) @ FOLD; ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w /= w.sum(1, keepdims=True); wq = np.round(w * 255); wq[:, 0] += 255 - wq.sum(1); w = wq / 255; hairT = np.isin(cat(lambda p_: np.full(p_.n, p_.mat)), (MAT['hair'], MAT['lash']))
     order = np.argsort(hairT[T[:, 0]], kind='stable'); T = T[order]; ntO = int((~hairT[T[:, 0]]).sum()); F_ = sum(r['frames'] for _, r in runs); D = np.empty((F_, n, 6), np.float32); at_ = 0; clips = []
@@ -110,9 +110,10 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (11000, .008, 4000, 12
     under = cat(lambda p_: np.full(p_.n, dict(skin=18, hose=18, shirt=12, shift=10, doublet=8).get(p_.name, 0)))          # millimetres by which a layer gives way to the one over it (materials/people.js)
     # lighter meshes: made from the first pose
     f = CACHE + name
+    H_ = s.sk.H['head'] ; wh = np.asarray(W)[:, RUN.index('head')].clip(0, 1) * np.isin(mat, [MAT['head'], MAT['skin'], MAT['eye'], MAT['lash']]); wn = np.isin(mat, [MAT['hand']]); XL = clips[0]['X0'].astype(np.float64).copy(); hp_ = XL[mat == MAT['head']]; c_h = hp_.mean(0) if len(hp_) else H_; XL = c_h + (XL - c_h) * (1 + 1.9 * wh + .5 * wn)[:, None]          # a face is looked at more closely than a skirt: the simplifier sees it larger
     def lod(TT, tg, suf):
         h = json.dumps(dict(n=n, m=len(TT) * 3, targets=[[min(a, len(TT)), b] for a, b in tg])).encode() + b'\n'
-        with open(f + suf + '.in', 'wb') as o: o.write(h); o.write(clips[0]['X0'].astype(np.float32).tobytes()); o.write(np.c_[clips[0]['N0'], uv * .3].astype(np.float32).tobytes()); o.write(TT.astype(np.uint32).tobytes())
+        with open(f + suf + '.in', 'wb') as o: o.write(h); o.write(XL.astype(np.float32).tobytes()); o.write(np.c_[clips[0]['N0'], uv * .3].astype(np.float32).tobytes()); o.write(TT.astype(np.uint32).tobytes())
         subprocess.check_call(['node', HERE + '/lod.mjs', f + suf + '.in', f + suf + '.out'], stdout=subprocess.DEVNULL); b = open(f + suf + '.out', 'rb').read(); e = b.index(b'\n'); hd = json.loads(b[:e]); o = e + 1; r = []
         for q in hd: a = np.frombuffer(b, np.uint32, q['u'], o); o += 4 * q['u']; i = np.frombuffer(b, np.uint32, q['m'], o); o += 4 * q['m']; r.append((a, i))
         os.remove(f + suf + '.in'); os.remove(f + suf + '.out'); return r

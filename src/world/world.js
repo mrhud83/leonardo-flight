@@ -1,10 +1,11 @@
 // The city as one object: terrain, buildings, river, trees, landmarks.
 // createWorld({ engine, sky, city, quality, onProgress, base }) -> { ready, group, update(camera, dt), heightAt, surfaceAt, hit, spawn, windField, isWater, setCine, settled, setTime, stats, dispose }
+import { createHorizon } from './horizon.js';
 import * as THREE from 'three';
 import { createCityMaterials } from './materials.js';
 import { createTerrain, createBuildings, createClose, SKY, VIS_GLSL } from './tiles.js';
 import { scatterTrees } from './scatter.js';
-import { parse, cellHeight, inCell, overhang, KINDS } from './worker-geo.js';
+import { parse, cellHeight, inCell, overhang, jetty, KINDS } from './worker-geo.js';
 import { CLASSES } from './materials/ground.js';
 import { createWind } from '../flight/wind.js';
 import { createBirds } from './birds.js';
@@ -20,6 +21,7 @@ const inPoly = (Q, x, z) => { let c = false; for (let i = 0, j = Q.length - 1; i
 // which side of a weir line x, z lies on: > 0 upstream (east)
 const east = (s, x, z) => (x - s[0]) * (s[3] - s[1]) - (z - s[1]) * (s[2] - s[0]);
 
+const Q_HIDE = typeof location === 'undefined' || new URLSearchParams(location.search).get('hide') !== '0';      // ?hide=0 draws everything, to compare
 export function createWorld({ engine, sky, city = 'florence', quality = engine.quality, onProgress = () => {}, base = './', landmarks = true, trees: wantTrees = true, materials } = {}) {
   const group = new THREE.Group(); group.name = 'world-' + city; const place = PLACE[city] || PLACE.florence, mats = materials || createCityMaterials({ engine, quality, city });
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), wait = new Map(); let nid = 0; worker.onmessage = ({ data }) => { const w = wait.get(data.id); wait.delete(data.id); if (data.error) w[1](new Error(data.error)); else w[0](data); }; worker.onerror = (e) => console.error('world worker', e.message);
@@ -32,7 +34,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
   const [SN, , SR] = place.sills; W.waterAt = (x, z) => (x > 1000 || (x > 800 && -east(SN, x, z) > 0) ? 45 + Math.max(0, x - 900) * 0.00105 : x < -970 || (x < -860 && -east(SR, x, z) > 0) ? 38 - Math.max(0, -916 - x) * 0.00098 : 41.8);
   W.isWater = (x, z) => !!terrain && terrain.classAt(x, z) === 12 && W.heightAt(x, z) < W.waterAt(x, z) - 0.05;
   const solid = (x, z) => { const h = W.heightAt(x, z); return terrain && terrain.classAt(x, z) === 12 ? Math.max(h, W.waterAt(x, z)) : h; };
-  function roofAt(x, z, pad = 0, py = 1e9) { let y = -1e9; const i = Math.floor(x / TILE), j = Math.floor(z / TILE); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const L = recs.get((i + a) + ',' + (j + b)); if (!L || x < L.box[0] - 2 || x > L.box[2] + 2 || z < L.box[1] - 2 || z > L.box[3] + 2) continue; for (const r of L) { const q = r.box; if (r.gone || (r.kind === 11 && py < r.y + 1.2) || x < q[0] - 1.7 || x > q[2] + 1.7 || z < q[1] - 1.7 || z > q[3] + 1.7) continue; const out = overhang(r), ov = py < r.y + r.H - out * r.pitch - 0.3 ? 0 : out; for (const C of r.cells) if (inCell(C, x, z, pad, ov)) {        // below the eaves only the wall is solid
+  function roofAt(x, z, pad = 0, py = 1e9) { let y = -1e9; const i = Math.floor(x / TILE), j = Math.floor(z / TILE); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const L = recs.get((i + a) + ',' + (j + b)); if (!L || x < L.box[0] - 2 || x > L.box[2] + 2 || z < L.box[1] - 2 || z > L.box[3] + 2) continue; for (const r of L) { const q = r.box; if (r.gone || (r.kind === 11 && py < r.y + 1.2) || x < q[0] - 1.7 || x > q[2] + 1.7 || z < q[1] - 1.7 || z > q[3] + 1.7) continue; const out = overhang(r), ov = py < r.y + r.H - out * r.pitch - 0.3 ? 0 : out; const jet = r.jet && py > r.y + jetty(r) ? 1 : 0; for (const C of r.cells) if (inCell(C, x, z, pad, ov, jet)) {        // below the eaves only the wall is solid
       const h = r.y + (r.flat ? r.H + 1.1 : cellHeight(r, C, x, z)); if (h > y) y = h; } } } return y; }
   function markAt(x, z, y) { let t = -1e9; for (const g of tops) { const i = Math.floor(x - g.x0), j = Math.floor(z - g.z0); if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue; const c = j * g.w + i, v = g.d[c]; if (v > t && !(y !== undefined && y < g.lo[c] - 0.3)) t = v; } return t; }       // y given: only what is solid at that height
   // top of whatever is solid at (x, z): ground, water, roof, landmark
@@ -83,6 +85,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
     const s = place.spawn; W.spawn = { x: s.x, y: W.heightAt(s.x, s.z) + s.up, z: s.z, heading: s.heading, speed: s.speed }; W.windField = createWind({ heightAt: W.heightAt, city, sun: sky?.sunDir });       // bare ground, not roofs
     { const [bx, bz] = W.windField.breeze(12); mats.setWind?.(bx, bz, 0.3); plants?.setWind?.(bx, bz, 0.25); marks?.setWind?.(...W.windField.breeze(25)); marks?.setAir?.({ windField: W.windField, surfaceAt: W.surfaceAt }); }      // one air: everything below leans with the wind the machine flies in
     try { birds = createBirds({ engine, quality, windField: W.windField, surfaceAt: W.surfaceAt, heightAt: W.heightAt, base }); await birds.ready; if (cine) birds.setCine(cine); group.add(birds.group); } catch (e) { console.warn('birds', e); birds = null; }
+    if (Q_HIDE) (W.horizon = createHorizon({ records: recs, heightAt: W.heightAt })).prepare();
     await mats.ready; W.bytes = bytes; step('ready');
   })();
 
@@ -100,7 +103,9 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
 
   const eye = (c) => (c.getWorldPosition ? c.getWorldPosition(P) : P.copy(c));
   async function hills() { if (quality === 'low') return; const { parseLines, createFields } = await import('./fields.js'); fields = createFields({ lines: parseLines((await gunzip(await bin(`${D}terrain/lines.bin`))).buffer), heightAt: W.heightAt, mats, engine, quality }); if (fields) group.add(fields.group); }
-  W.update = (camera, dt = 0, craft = null) => { if (!buildings) return; const c = camera || engine.camera; eye(c); const now = quality === 'cine' || !!hero; terrain.update(P); buildings.update(P, dt, now); close.update(P, now, c); fields?.update(P, now, c); plants?.update(c, dt); if (craft) { marks?.setCraft?.(craft.pos, craft.vel); birds?.setCraft(craft.pos, craft.vel); } marks?.update?.(dt, c); birds?.update(dt, c); mats.update?.(dt, c); if (mats.river) mats.river.level = W.waterAt(P.x, P.z); };
+  // low between the houses: far trees, ground and streets that the roofs all round hide are not drawn. What throws a shadow stays
+  function behind() { const H = W.horizon; if (!H) return; H.look(P); if (!H.on) return; terrain.hide(H); buildings.hide(H); if (plants) for (const m of plants.group.children) if (m.visible && m.name === 'trees-far' && !m.castShadow && m.geometry.boundingBox) { const { min: a, max: b } = m.geometry.boundingBox; if (H.hides(a.x, a.z, b.x, b.z, b.y)) m.visible = false; } }
+  W.update = (camera, dt = 0, craft = null) => { if (!buildings) return; const c = camera || engine.camera; eye(c); const now = quality === 'cine' || !!hero; terrain.update(P); buildings.update(P, dt, now); close.update(P, now, c); buildings.chain?.update(c); fields?.update(P, now, c); plants?.update(c, dt); if (Q_HIDE) behind(); if (craft) { marks?.setCraft?.(craft.pos, craft.vel); birds?.setCraft(craft.pos, craft.vel); } marks?.update?.(dt, c); birds?.update(dt, c); mats.update?.(dt, c); if (mats.river) mats.river.level = W.waterAt(P.x, P.z); };
   W.setTime = (t) => { birds?.setTime(t); mats.setTime?.(t); plants?.setTime?.(t); marks?.setTime?.(t); };
   W.setCine = (o) => { cine = o; birds?.setCine(o ?? null); hero = o?.hero?.length ? o.hero : null; buildings?.setHero(hero); close?.setHero(hero); marks?.setCine?.(o); plants?.setCine?.(o); };
   // everything that belongs in view is there
