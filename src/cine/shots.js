@@ -28,8 +28,8 @@ export default {
     tall: { keys: [[0, -263.6, 56.2, 636, 44, 0, 0, 0, -196, 61, 500], [8, -262.8, 56.9, 633, 48, 0, 0, 0, -194, 63, 500]] } },
   // the two views of the flight itself. First: the wooden pilot's own eyes, his hands on the bar, looking ahead, down at his hands (they come into focus, the city goes soft), left, right along the wing, and ahead again
   eyes: { take: 'climb', from: 2, seconds: 24, place: 'florence', time: 'golden', view: 'gopro', hero: [HERO.croce, HERO.duomo],
-    birds: [[2.6, 'dove', 1, 15], [12.6, 'swift', -1, 9], [20.6, 'swallow', 1, 10]],      // [second, kind, side, metres]: who comes past
+    birds: [[3.4, 'swift', 1, 7], [4.6, 'swallow', -1, 7], [12, 'dove', -1, 10], [15.6, 'swift', 1, 7], [22, 'swift', 1, 7]],      // [second, kind, side, metres]: who comes past
     look: [[0, 0, 0], [3, 0, 0], [6, 0, -62], [8, 0, -62], [12, 58, -6], [13, 58, -6], [20, -66, -12], [21, -66, -12], [24, -20, -4]] },
   // second: straight behind and overhead, the whole machine under the camera
-  overhead: { take: 'arno', from: 4, seconds: 12, place: 'florence', time: 'golden', view: 'chase', fstop: 8, birds: [[4, 'dove', -1, 16], [9, 'swift', 1, 9]], hero: [HERO.vecchio] },
+  overhead: { take: 'arno', from: 4, seconds: 12, place: 'florence', time: 'golden', view: 'chase', fstop: 8, birds: [[4, 'dove', 1, 9], [8.5, 'swift', -1, 7]], hero: [HERO.vecchio] },
 };
