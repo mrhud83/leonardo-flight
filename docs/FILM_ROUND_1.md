@@ -24,3 +24,13 @@ Frames cost 1 to 3 s each at half size with 6 to 8 sub-frames, so there is a lot
 - **Cloud over the dome:** grey side is a smooth smear; needs detail. Birds read as dark specks; fewer, and with wing shape.
 - **Low plain towers and houses behind the Bargello** (climb) have blank walls and no roof detail.
 - **Bargello wall blocks** too large and too even.
+
+## The climb in motion (half size, 12 sub-frames, 8 s)
+- Steady: the change between frames never jumps, nothing pops or switches in view, no flicker, no smear.
+- The downstroke takes only 0.4 s, which the lift needs, but it makes the machine look light. Shots now have `pace`: climb and dome are filmed at 36 frames and shown at 24, spar and dive at about 30. The flight itself is unchanged.
+- Wing tips still show separate ghost edges at 12 sub-frames: record finals at 32.
+- Low houses: same roof slope, same size, same plain cream wall, all in one direction. This is the clearest pattern in the frame.
+- Roof surfaces look like flat cards at 100 to 300 m: no row relief, no sag, no patches.
+- Bargello: courses too tall and even; wall top perfectly straight.
+- Brown bands on the lit wing cloth read as a printed stripe.
+- Plain box towers behind the Bargello have no openings, corbels or uneven tops.

@@ -29,7 +29,8 @@ export const hand = (t, n) => 0.0042 * noise(t * 0.45, n) + 0.0016 * noise(t * 1
 export const vfov = (focal, aspect, long = 36) => 2 * Math.atan(long / Math.max(aspect, 1) / 2 / focal) * 180 / Math.PI;
 
 /* A shot:
-   { take, from, seconds, place, time, mount: 'world' | 'craft' | 'follow', keys, tall?, aim?, hand, fstop, ev, lens, hero, subs, shutter }
+   { take, from, seconds, place, time, mount: 'world' | 'craft' | 'follow', keys, tall?, aim?, hand, fstop, ev, lens, hero, subs, shutter, pace }
+     pace    film speed: .66 is a camera run at 36 frames and shown at 24, so great weight reads as weight; seconds and key times stay in flight time
    keys rows: [t, x, y, z, focalMm, rollDeg, screenX, screenY, aimX, aimY, aimZ]
      world   x y z in the city's metres
      craft   x y z fixed to the machine, so the camera banks with it (a clamp on a spar)
