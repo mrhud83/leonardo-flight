@@ -18,4 +18,8 @@ export default {
   climb: { take: 'climb', from: 2, seconds: 8, place: 'florence', time: 'dawn', fstop: 2, hand: 1.6, hero: [HERO.croce],
     keys: [[0, 5, -6, -15, 50, 0, 0, .1], [8, -4, -8, -9, 40, 4, 0, -.05]],
     tall: { keys: [[0, 4, -7, -17, 28, 0, 0, .1], [8, -3, -9, -11, 26, 4, 0, -.05]] } },
+  // the owner's terrace picture: Giotto's tower, dome and Palazzo Vecchio in one long-lens frame, the machine crossing in front
+  terrace: { take: 'duomo', from: 4, seconds: 10, place: 'florence', time: 'golden', mount: 'world', aim: 'world', focus: 900, fstop: 5.6, hand: .6, hero: [HERO.duomo, HERO.signoria, [-240, 1030, 90]],
+    keys: [[0, -246, 112.6, 1032, 70, 0, 0, 0, 60, 78, 0], [10, -237, 112.9, 1028, 76, 0, 0, 0, 66, 80, 0]],
+    tall: { keys: [[0, -246, 112.6, 1032, 90, 0, 0, 0, 70, 74, 0], [10, -237, 112.9, 1028, 96, 0, 0, 0, 74, 76, 0]] } },
 };
