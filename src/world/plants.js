@@ -1,0 +1,127 @@
+// Draws the trees of the Arno basin. Meshes, leaf cards and far views come from data/common/trees (tools/geo/trees_bake.py); this file lights them,
+// lets the sun through the leaves, moves them with the wind from the passed time, casts their shadows and crosses from mesh to far view without a jump.
+// createPlants({ engine, mats, base, quality }) -> { ready, group, add(rows), update(camera, dt), setTime(t), setWind(x, z, gust), stats, dispose() }
+// rows: Float32Array of [x, y, z, scale, turn, species], one call per ground square; every call is one culled batch.
+import * as THREE from 'three';
+import { surfGLSL } from './materials/surf.glsl.js';
+
+// mesh radius in metres, most trees drawn as meshes, radius of far trees that cast shadows
+const Q = { low: [0, 0, 0], medium: [70, 160, 350], high: [130, 420, 900], ultra: [220, 900, 1800], cine: [520, 9000, 5000] };
+const FACE = /* glsl */`
+uniform vec4 uGale; uniform vec3 uEye; uniform float uNear;
+float tH(float n){ return fract(sin(n*12.9898)*43758.5453); }
+// share of the mesh in the cross-over: 1 near, 0 far
+float nearShare(vec3 p){ return uNear<1.0?0.0:1.0-smoothstep(uNear*0.80,uNear*0.97,distance(p,uEye)); }
+`;
+const NEAR_VERT = /* glsl */`
+in vec4 iPos; in vec4 iDat; in vec3 tint; ${FACE}
+out vec3 vP; out vec3 vN; out vec2 vT; out vec3 vC; out float vK; out float vY; flat out float vS;
+void main(){ float c=iDat.x, s=iDat.y; vec3 p=position*iPos.w; vec3 w=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c), n=vec3(normal.x*c-normal.z*s,normal.y,normal.x*s+normal.z*c); vS=iDat.z;
+  // the whole tree leans and swings, branches move against each other, leaves tremble
+  float t=uGale.w, v=length(uGale.xy)+uGale.z, r=iDat.w*6.2832, hgt=max(p.y,0.0); vec2 d=uGale.xy/max(length(uGale.xy),0.1); float stiff=vS==1.0?0.7:vS==7.0?0.25:1.0; vec2 cr=iPos.xz*0.05;
+  float swing=(0.45+0.55*sin(t*(1.1-0.02*min(hgt,12.0))+r+dot(cr,d)))*v*0.0011*hgt*hgt/(1.0+hgt*0.09)*stiff; float limb=sin(t*2.1+w.x*0.9+w.z*1.1+r)*0.6+sin(t*3.3+w.y*1.3+r*2.0)*0.4; float rad=length(p.xz);
+  w.xz+=d*swing; w+=(vec3(d.x,0.0,d.y)*0.6+n*0.5)*limb*0.010*v*min(rad+0.2,3.0)*stiff;
+#ifdef LEAF
+  w+=n*sin(t*7.7+dot(position,vec3(5.1,3.7,4.3))+uv.x*23.0)*0.006*min(v,8.0)*iPos.w;
+  vC=tint*(255.0/42.0);
+#else
+  vC=vec3(1.0);
+#endif
+  w+=iPos.xyz; vP=w; vN=n; vT=uv; vY=p.y; vK=nearShare(iPos.xyz); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); }`;
+const LEAF_FRAG = /* glsl */`
+#include <nib_pars>
+in vec3 vP; in vec3 vN; in vec2 vT; in vec3 vC; in float vK; in float vY; flat in float vS; layout(location=0) out vec4 outColor; uniform sampler2D tTwig; uniform sampler2D tTwigN;
+void main(){ if(NIB_NOISE>=vK) discard; vec2 g=vec2(dFdx(vT.x),dFdy(vT.x)); float lod=max(length(dFdx(vT)),length(dFdy(vT)))*1024.0; vec4 a=texture(tTwig,vT); float cut=mix(0.42,0.36,clamp(log2(max(lod,1.0))*0.33,0.0,1.0)); if(a.a<cut) discard;
+  vec3 N=normalize(vN), V=normalize(cameraPosition-vP), F=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(F,V)<0.0) F=-F; vec3 q=texture(tTwigN,vT).xyz*2.0-1.0;
+  vec3 dp1=dFdx(vP), dp2=dFdy(vP); vec2 du1=dFdx(vT), du2=dFdy(vT); float det=du1.x*du2.y-du2.x*du1.y; vec3 T=normalize((dp1*du2.y-dp2*du1.y)*(det<0.0?-1.0:1.0)+1e-9), B=normalize((dp2*du1.x-dp1*du2.x)*(det<0.0?-1.0:1.0)+1e-9);
+  Surface s=nibSurface(vP,N,cameraPosition); vec3 L=normalize(F*max(q.z,0.3)+T*q.x-B*q.y); s.N=normalize(N*1.05+L*0.75); s.Ng=N;                      // crown shape first, single leaves second
+  bool pet=vS==2.0; s.albedo=a.rgb*vC; s.trans=s.albedo*(pet?vec3(0.75,0.72,0.70):vS==1.0||vS==8.0||vS==11.0?vec3(0.30,0.36,0.14):vS==0.0?vec3(0.45,0.50,0.28):vec3(0.95,1.10,0.38)); s.rough=vS==0.0||vS==11.0?0.46:0.60; s.spec=0.035; s.shadowSoft=0.02;
+  s.ao=clamp(0.42+0.40*dot(N,vec3(0.0,1.0,0.0))*0.5+0.30*smoothstep(0.0,1.6,vY)+0.12*dot(N,V),0.25,1.0); outColor=litSurface(s,cameraPosition); }`;
+const BARK_FRAG = /* glsl */`
+#include <nib_pars>
+in vec3 vP; in vec3 vN; in vec2 vT; in vec3 vC; in float vK; in float vY; flat in float vS; layout(location=0) out vec4 outColor;
+${surfGLSL}
+void main(){ if(NIB_NOISE>=vK) discard; vec3 N=normalize(vN); vec4 g=vec4(dFdx(vT),dFdy(vT)); bool pine=vS==8.0; Tex t; if(pine) t=surf(L_BARK_PINE,vT,g); else t=surf(L_BARK_GREY,vT,g); mat3 M=frameOf(N,vP,vT); Surface s=nibSurface(vP,N,cameraPosition); s.N=normalize(M*normalize(vec3(t.n.xy*1.1,1.0)));
+  vec3 c=t.c*(pine?vec3(1.0):vS==0.0?vec3(1.05,1.05,1.0):vS==5.0?vec3(1.7,1.7,1.55):vec3(0.85)); s.albedo=c; s.rough=0.92; s.ao=(0.55+0.45*t.h)*mix(0.7,1.0,smoothstep(0.0,0.5,vY)); s.spec=0.03; outColor=litSurface(s,cameraPosition); }`;
+// ---- far views: a card turned to the eye, showing the nearest of 16 photographs of the same mesh
+const FAR_VERT = /* glsl */`
+in vec4 iPos; in vec4 iDat; uniform vec4 uKind[12]; ${FACE}
+out vec3 vP; out vec2 vQ; out vec3 vF; flat out vec4 vD; flat out vec2 vH; out float vK; flat out vec3 vX; flat out vec3 vY; flat out vec3 vO;
+void main(){ int k=int(iDat.z+0.5); float hf=uKind[k].x*iPos.w, hh=uKind[k].y*iPos.w; vec3 o=iPos.xyz+vec3(0.0,hh*0.5,0.0);
+#ifdef SHADOW
+  vec3 f=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+#else
+  vec3 f=normalize(cameraPosition-o);
+#endif
+  vec3 x=cross(vec3(0.0,1.0,0.0),f); float l=length(x); x=l>0.02?x/l:vec3(iDat.x,0.0,iDat.y); vec3 y=cross(f,x); vec2 q=position.xy; vec3 w=o+(x*q.x+y*q.y)*hf; float t=uGale.w, v=length(uGale.xy)+uGale.z, up=max(w.y-iPos.y,0.0); vec2 d=uGale.xy/max(length(uGale.xy),0.1);
+  if(k!=10) w.xz+=d*(0.45+0.55*sin(t*(1.1-0.02*min(up,12.0))+iDat.w*6.2832+dot(iPos.xz*0.05,d)))*v*0.0011*up*up/(1.0+up*0.09)*(k==1?0.7:k==7?0.25:1.0);
+  vK=nearShare(iPos.xyz); if(k==10) vK=0.0; vP=w; vQ=q; vF=f; vD=iDat; vH=vec2(hf,hh); vX=x; vY=y; vO=o; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); if(vK>=1.0) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
+const FAR_PICK = /* glsl */`
+in vec3 vP; in vec2 vQ; in vec3 vF; flat in vec4 vD; flat in vec2 vH; in float vK; flat in vec3 vX; flat in vec3 vY; flat in vec3 vO; uniform sampler2D tFar; uniform sampler2D tFarN;
+// which photograph: turn 0..7 and height 0..1, the choice between neighbours made by a random number so that they melt together
+vec4 pick(float r1, float r2, out float a, out float e){ vec3 f=vF; vec2 l=vec2(f.x*vD.x+f.z*vD.y,-f.x*vD.y+f.z*vD.x); float t=atan(l.x,l.y)/0.7853982; float b=floor(t+smoothstep(0.25,0.75,r1)); float el=asin(clamp(f.y,-1.0,1.0))*57.29578; float h=step(r2,clamp((el-20.0)/22.0,0.0,1.0)); b=mod(b,8.0); a=b*0.7853982; e=h>0.5?0.8726646:0.2094395; 
+  vec2 uv=vec2(vQ.x,-vQ.y)*0.5+0.5; float px=max(length(dFdx(vQ)),length(dFdy(vQ)))*64.0, m=min(log2(max(px,1.0)),4.0), pad=0.5*exp2(m)/128.0; uv=clamp(uv,pad,1.0-pad); return vec4((vec2(b+h*8.0,floor(vD.z+0.5))+uv)/vec2(16.0,12.0),m,px); }`;
+const FAR_FRAG = /* glsl */`
+#include <nib_pars>
+layout(location=0) out vec4 outColor; ${FAR_PICK}
+void main(){ float n=NIB_NOISE; if(n<vK) discard; float a,e; vec4 q=pick(fract(n*7.13+vD.w),fract(n*13.7+vD.w*3.1),a,e); vec4 c=textureLod(tFar,q.xy,q.z); float need=mix(0.42,0.12+0.5*fract(n*3.77+0.31),smoothstep(1.0,4.0,q.w)); if(c.a<need) discard;
+  vec3 m=textureLod(tFarN,q.xy,q.z).xyz*2.0-1.0; float ca=cos(a), sa=sin(a), ce=cos(e), se=sin(e); vec3 f=vec3(sa*ce,se,ca*ce), x=vec3(ca,0.0,-sa), y=cross(f,x), k=normalize(x*m.x+y*m.y+f*m.z+1e-5), N=vec3(k.x*vD.x-k.z*vD.y,k.y,k.x*vD.y+k.z*vD.x);
+  int sp=int(vD.z+0.5); vec3 V=normalize(cameraPosition-vP), P=vP+N*vH.x*0.30+V*vH.x*0.15; Surface s=nibSurface(vP,N,cameraPosition); s.P=P; s.Ng=N; float r=vD.w; vec3 tone=mix(vec3(0.84,0.88,0.90),vec3(1.16,1.10,1.0),r);
+  s.albedo=c.rgb*tone; s.trans=s.albedo*(sp==2?vec3(0.7):sp==1||sp==8||sp==11?vec3(0.26,0.32,0.13):sp==0?vec3(0.40,0.45,0.25):vec3(0.80,0.95,0.34)); s.rough=0.72; s.spec=0.03; s.shadowSoft=0.02; float up=clamp((vP.y-vO.y)/vH.y+0.5,0.0,1.0);
+  s.ao=clamp(mix(0.45,1.0,up)*(0.78+0.22*N.y),0.25,1.0); outColor=litSurface(s,cameraPosition); }`;
+const NEAR_CAST = /* glsl */`in vec2 vT; in float vK; uniform sampler2D tTwig; layout(location=0) out vec4 o; void main(){ if(vK<0.5) discard;
+#ifdef LEAF
+  if(texture(tTwig,vT).a<0.35) discard;
+#endif
+  o=vec4(1.0); }`;
+const FAR_CAST = /* glsl */`layout(location=0) out vec4 o; ${FAR_PICK}
+void main(){ if(vK>=0.5) discard; float a,e; vec4 q=pick(0.5,0.5,a,e); if(textureLod(tFar,q.xy,q.z).a<0.35) discard; o=vec4(1.0); }`;
+
+export function createPlants({ engine, mats = null, base = './', quality = engine.quality, dir = 'data/common/trees/' } = {}) {
+  const [R, CAP, SH] = Q[quality] || Q.high, group = new THREE.Group(); group.name = 'plants'; const url = (f) => base + dir + f, blank = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
+  const U = { uGale: { value: new THREE.Vector4(1.4, 0.4, 0.2, 0) }, uEye: { value: new THREE.Vector3(1e9, 0, 0) }, uNear: { value: 0 }, tTwig: { value: blank(0, 0, 0, 0) }, tTwigN: { value: blank(128, 128, 255, 255) }, tFar: { value: blank(0, 0, 0, 0) }, tFarN: { value: blank(128, 128, 255, 255) }, uKind: { value: Array.from({ length: 12 }, () => new THREE.Vector4(1, 1, 0, 0)) } };
+  const lit = (o) => engine.litShader({ glslVersion: THREE.GLSL3, ...o }), cast = (o) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, side: THREE.DoubleSide, ...o });
+  const leaf = lit({ name: 'tree-leaf', vertexShader: NEAR_VERT, fragmentShader: LEAF_FRAG, uniforms: { ...U }, defines: { LEAF: 1 }, side: THREE.DoubleSide }), far = lit({ name: 'tree-far', vertexShader: FAR_VERT, fragmentShader: FAR_FRAG, uniforms: { ...U }, side: THREE.DoubleSide }), bark = mats ? lit({ name: 'tree-bark', vertexShader: NEAR_VERT, fragmentShader: BARK_FRAG, uniforms: { ...U, ...mats.uniforms } }) : null;
+  leaf.userData.depthMaterial = cast({ name: 'tree-leaf-cast', vertexShader: NEAR_VERT, fragmentShader: NEAR_CAST, defines: { LEAF: 1 } }); far.userData.depthMaterial = cast({ name: 'tree-far-cast', vertexShader: FAR_VERT, fragmentShader: FAR_CAST, defines: { SHADOW: 1 } }); if (bark) bark.userData.depthMaterial = cast({ name: 'tree-bark-cast', vertexShader: NEAR_VERT, fragmentShader: NEAR_CAST });
+  const quad = { position: new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3), index: new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1) }, batches = []; let kinds = null, meshes = null, dirty = true, scan = new THREE.Vector3(1e9, 0, 0), goal = R, clock = 0;
+  const P = { group, uniforms: U, stats: { near: 0, far: 0, batches: 0, radius: R } };
+
+  // ---- files
+  const tex = async (f, srgb) => { const b = await createImageBitmap(await (await need(f)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = srgb ? 4 : 2; t.needsUpdate = true; return t; };
+  const need = async (f) => { const r = await fetch(url(f)); if (!r.ok) throw new Error('plants: ' + f + ' ' + r.status); return r; };
+  P.ready = (async () => {
+    kinds = await (await need('trees_mesh.json')).json(); kinds.order.forEach((n, i) => { const k = kinds.species[n]; U.uKind.value[i].set(k.half, k.h, 0, 0); });
+    const [fc, fn] = await Promise.all([tex('far_c.webp', true), tex('far_n.webp')]); U.tFar.value = fc; U.tFarN.value = fn;
+    if (R > 0) { const [tc, tn, raw] = await Promise.all([tex('twigs_c.webp', true), tex('twigs_n.webp'), need('trees_mesh.bin').then((r) => r.arrayBuffer())]); U.tTwig.value = tc; U.tTwigN.value = tn;
+      const h = new Uint8Array(raw, 0, 2), b = h[0] === 31 && h[1] === 139 ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw; meshes = kinds.order.map((n, i) => (n === 'clump' ? null : near(b, kinds.species[n], i))); }                // some servers unpack .gz content on the way
+    dirty = true; return P;
+  })();
+  function near(b, k, i) {
+    const cap = Math.min(CAP, 4096), iPos = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), iDat = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); iPos.setUsage(THREE.DynamicDrawUsage); iDat.setUsage(THREE.DynamicDrawUsage);
+    const part = ([at, nv, nt], isLeaf, mat) => { const g = new THREE.InstancedBufferGeometry(), p = new Int16Array(b.slice(at, at += nv * 6)), n = new Int8Array(b.slice(at, at += nv * 3)); at += at % 2; const u = new Int16Array(b.slice(at, at += nv * 4)), ix = new Uint16Array(b.slice(at, at += nt * 6)); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(p, (v) => v / 500), 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(u, (v) => v / 4096), 2)); if (isLeaf) g.setAttribute('tint', new THREE.BufferAttribute(new Uint8Array(b.slice(at, at + nv * 3)), 3, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setAttribute('iPos', iPos); g.setAttribute('iDat', iDat); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.name = 'tree-' + kinds.order[i]; m.frustumCulled = false; m.visible = false; group.add(m); engine.addShadowCaster(m); return m; };
+    return { cap, iPos, iDat, parts: [part(k.leaf, true, leaf), ...(k.bark && bark ? [part(k.bark, false, bark)] : [])] };
+  }
+
+  // ---- placement
+  P.add = (rows) => {
+    const n = rows.length / 6; if (!n) return null; const pos = new Float32Array(n * 4), dat = new Float32Array(n * 4), box = new THREE.Box3(), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { const o = i * 6, x = rows[o], y = rows[o + 1], z = rows[o + 2], s = rows[o + 3], t = rows[o + 4]; pos.set([x, y, z, s], i * 4); const r = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; dat.set([Math.cos(t), Math.sin(t), rows[o + 5], r - Math.floor(r)], i * 4); box.expandByPoint(v.set(x, y, z)); }
+    const g = new THREE.InstancedBufferGeometry(); g.setIndex(quad.index); g.setAttribute('position', quad.position); g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 4)); g.setAttribute('iDat', new THREE.InstancedBufferAttribute(dat, 4)); g.instanceCount = n; box.expandByScalar(32); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(g, far); m.name = 'trees-far'; group.add(m); const B = { mesh: m, pos, dat, n, box }; batches.push(B); P.stats.far += n; P.stats.batches++; dirty = true; B.remove = () => { group.remove(m); g.dispose(); batches.splice(batches.indexOf(B), 1); P.stats.far -= n; P.stats.batches--; dirty = true; }; return B;
+  };
+  function gather(eye) {                                                              // nearest trees become meshes; when there are too many the circle shrinks, so none goes missing
+    const reach = R + 12, L = []; for (const b of batches) { if (b.box.distanceToPoint(eye) > reach) continue; for (let i = 0; i < b.n; i++) { const k = b.dat[i * 4 + 2]; if (k === 10) continue; const x = b.pos[i * 4] - eye.x, y = b.pos[i * 4 + 1] - eye.y, z = b.pos[i * 4 + 2] - eye.z, d = x * x + y * y + z * z; if (d < reach * reach) L.push([d, b, i, k]); } }
+    if (L.length > CAP) { L.sort((p, q) => p[0] - q[0]); goal = Math.max(10, Math.sqrt(L[CAP][0]) - 12); L.length = CAP; } else goal = R; const c = new Array(12).fill(0);
+    for (const [d, b, i, k] of L) { const M = meshes[k]; if (!M) continue; if (c[k] >= M.cap) { goal = Math.min(goal, Math.max(10, Math.sqrt(d) - 12)); continue; } M.iPos.array.set(b.pos.subarray(i * 4, i * 4 + 4), c[k] * 4); M.iDat.array.set(b.dat.subarray(i * 4, i * 4 + 4), c[k] * 4); c[k]++; }
+    meshes.forEach((M, k) => { if (!M) return; M.iPos.needsUpdate = M.iDat.needsUpdate = true; for (const m of M.parts) { m.geometry.instanceCount = c[k]; m.visible = c[k] > 0; } }); P.stats.near = L.length;
+  }
+  const eye = new THREE.Vector3();
+  P.update = (camera, dt = 0) => {
+    clock += dt; U.uGale.value.w = clock; camera.getWorldPosition(eye); U.uEye.value.copy(eye); const jump = scan.distanceTo(eye) > 60; if (meshes && (dirty || scan.distanceTo(eye) > 6)) { gather(eye); scan.copy(eye); }
+    if (meshes) { const now = U.uNear.value; if (goal < now) U.uNear.value = Math.max(goal, jump || quality === 'cine' ? goal : now - Math.max(40 * dt, 0)); else U.uNear.value = jump || dirty || quality === 'cine' || !dt ? goal : Math.min(goal, now + 12 * dt); if (goal < now - 12) U.uNear.value = goal; P.stats.radius = U.uNear.value; }
+    for (const b of batches) { const on = SH > 0 && b.box.distanceToPoint(eye) < SH; if (b.mesh.castShadow !== on) b.mesh.castShadow = on; } dirty = false;
+  };
+  P.setTime = (t) => { clock = t; U.uGale.value.w = t; }; P.setWind = (x, z, gust = 0) => U.uGale.value.set(x, z, gust, clock);
+  P.dispose = () => { for (const b of batches.slice()) b.remove(); meshes?.forEach((M) => M?.parts.forEach((m) => m.geometry.dispose())); for (const k of ['tTwig', 'tTwigN', 'tFar', 'tFarN']) U[k].value.dispose(); [leaf, far, bark].forEach((m) => { if (m) { m.userData.depthMaterial.dispose(); m.dispose(); } }); };
+  return P;
+}

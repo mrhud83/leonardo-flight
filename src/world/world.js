@@ -1,0 +1,96 @@
+// The city as one object: terrain, buildings, river, trees, landmarks.
+// createWorld({ engine, sky, city, quality, onProgress, base }) -> { ready, group, update(camera, dt), heightAt, surfaceAt, hit, spawn, windField, isWater, setCine, settled, setTime, stats, dispose }
+import * as THREE from 'three';
+import { createCityMaterials } from './materials.js';
+import { createTerrain, createBuildings, createClose, SKY, VIS_GLSL } from './tiles.js';
+import { scatterTrees } from './scatter.js';
+import { parse, cellHeight, inCell, KINDS } from './worker-geo.js';
+import { CLASSES } from './materials/ground.js';
+import { createWind } from '../flight/wind.js';
+
+const PLACE = {
+  // off Monte Ceceri toward the dome (docs/HISTORY.md); position tested by the flight role
+  florence: { spawn: { x: 3850, z: -3150, up: 14, heading: 4.05, speed: 12 }, sills: [[972, 808, 828, 879], [985, 790, 972, 808], [-912, 229, -880, 300], [-958, 92, -912, 229]] },
+};
+const gunzip = async (b) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+const undelta = (u, w, h) => { const o = new Uint8Array(w * h); for (let j = 0; j < h; j++) { let p = 0; for (let i = j * w; i < (j + 1) * w; i++) o[i] = p = (p + u[i]) & 255; } return o; };
+const unhex = (id) => parseInt(String(id).slice(0, 8), 16) >>> 0;
+const inPoly = (Q, x, z) => { let c = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) if ((Q[i][1] > z) !== (Q[j][1] > z) && x < (Q[j][0] - Q[i][0]) * (z - Q[i][1]) / (Q[j][1] - Q[i][1]) + Q[i][0]) c = !c; return c; };
+// which side of a weir line x, z lies on: > 0 upstream (east)
+const east = (s, x, z) => (x - s[0]) * (s[3] - s[1]) - (z - s[1]) * (s[2] - s[0]);
+
+export function createWorld({ engine, sky, city = 'florence', quality = engine.quality, onProgress = () => {}, base = './', landmarks = true, trees: wantTrees = true, materials } = {}) {
+  const group = new THREE.Group(); group.name = 'world-' + city; const place = PLACE[city] || PLACE.florence, mats = materials || createCityMaterials({ engine, quality, city });
+  const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), wait = new Map(); let nid = 0; worker.onmessage = ({ data }) => { const w = wait.get(data.id); wait.delete(data.id); if (data.error) w[1](new Error(data.error)); else w[0](data); }; worker.onerror = (e) => console.error('world worker', e.message);
+  const call = (m, tr) => new Promise((a, b) => { const id = ++nid; wait.set(id, [a, b]); worker.postMessage({ ...m, id }, tr || []); });
+  let bytes = 0, steps = 0; const step = (n) => onProgress(Math.min(1, ++steps / 17), n), get = async (p) => { const r = await fetch(base + p); if (!r.ok) throw new Error(p + ' ' + r.status); return r; }, bin = async (p) => { const b = await (await get(p)).arrayBuffer(); bytes += b.byteLength; return b; }, json = async (p) => (await get(p)).json();
+  let terrain = null, buildings = null, close = null, plants = null, marks = null, hero = null, TILE = 256, dead = false; const recs = new Map(), dropIds = new Set(), dropPolys = [], tops = [], P = new THREE.Vector3(), D = `data/${city}/`, W = { group, mats, spawn: { x: 0, y: 200, z: 0, heading: 0, speed: 12 } };
+
+  W.heightAt = (x, z) => (terrain ? terrain.heightAt(x, z) : 50);
+  // level of the Arno: three pools between two weirs (estimates, docs/GEO.md)
+  const [SN, , SR] = place.sills; W.waterAt = (x, z) => (x > 1000 || (x > 800 && -east(SN, x, z) > 0) ? 45 + Math.max(0, x - 900) * 0.00105 : x < -970 || (x < -860 && -east(SR, x, z) > 0) ? 38 - Math.max(0, -916 - x) * 0.00098 : 41.8);
+  W.isWater = (x, z) => !!terrain && terrain.classAt(x, z) === 12 && W.heightAt(x, z) < W.waterAt(x, z) - 0.05;
+  const solid = (x, z) => { const h = W.heightAt(x, z); return terrain && terrain.classAt(x, z) === 12 ? Math.max(h, W.waterAt(x, z)) : h; };
+  function roofAt(x, z, pad = 0) { let y = -1e9; const i = Math.floor(x / TILE), j = Math.floor(z / TILE); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const L = recs.get((i + a) + ',' + (j + b)); if (!L || x < L.box[0] - 2 || x > L.box[2] + 2 || z < L.box[1] - 2 || z > L.box[3] + 2) continue; for (const r of L) { const q = r.box; if (r.gone || x < q[0] - 1.7 || x > q[2] + 1.7 || z < q[1] - 1.7 || z > q[3] + 1.7) continue; for (const C of r.cells) if (inCell(C, x, z, pad)) { const h = r.y + (r.flat ? r.H + 1.1 : cellHeight(r, C, x, z)); if (h > y) y = h; } } } return y; }
+  function markAt(x, z, y) { let t = -1e9; for (const g of tops) { const i = Math.floor(x - g.x0), j = Math.floor(z - g.z0); if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue; const v = g.d[j * g.w + i]; if (v > t && !(g.open && y !== undefined && y < v - 5)) t = v; } return t; }       // open: bridges can be flown under
+  // top of whatever is solid at (x, z): ground, water, roof, landmark
+  W.surfaceAt = (x, z) => Math.max(solid(x, z), roofAt(x, z), markAt(x, z));
+  const nrm = (f, x, z, y) => { const e = 0.6, k = (v) => Math.max(y - 3, Math.min(y + 3, v)); return new THREE.Vector3(k(f(x - e, z)) - k(f(x + e, z)), 2 * e, k(f(x, z - e)) - k(f(x, z + e))).normalize(); };
+  // sphere against the city: null, or { depth, normal, kind }
+  W.hit = (p, r = 1) => {
+    let best = null; const g = solid(p.x, p.z), put = (depth, normal, kind) => { if (depth > 0 && (!best || depth > best.depth)) best = { depth, normal, kind }; }, top = (x, z) => Math.max(roofAt(x, z), markAt(x, z, p.y)); if (g + r > p.y) put(g + r - p.y, nrm(solid, p.x, p.z, p.y), W.isWater(p.x, p.z) ? 'water' : 'ground');
+    if (p.y - r > g + 130) return best; const c = top(p.x, p.z); if (c + r > p.y) put(Math.min(c + r - p.y, 2), nrm((u, v) => Math.max(top(u, v), g), p.x, p.z, p.y), 'roof');
+    else for (let k = 0; k < 8; k++) { const ca = Math.cos(k * 0.7853982), sa = Math.sin(k * 0.7853982); if (top(p.x + ca * r, p.z + sa * r) <= p.y) continue; let w = r; for (let q = r * 0.75; q > 0; q -= r * 0.25) if (top(p.x + ca * q, p.z + sa * q) > p.y) w = q; put(r - w + 0.05, new THREE.Vector3(-ca, 0, -sa), 'wall'); }
+    return best;
+  };
+  // height of a landmark read from its own far model, 1 m grid
+  function raster(o, open) {
+    o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); if (b.isEmpty() || b.max.x - b.min.x > 900) return; const x0 = Math.floor(b.min.x), z0 = Math.floor(b.min.z), w = Math.ceil(b.max.x - x0) + 1, h = Math.ceil(b.max.z - z0) + 1, d = new Float32Array(w * h).fill(-1e9), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    o.traverse((m) => { if (!m.isMesh) return; const p = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : p.count, v = (V, k) => V.fromBufferAttribute(p, ix ? ix.getX(k) : k).applyMatrix4(m.matrixWorld);
+      for (let i = 0; i < n; i += 3) { v(A, i); v(B, i + 1); v(C, i + 2); const D2 = (B.x - A.x) * (C.z - A.z) - (C.x - A.x) * (B.z - A.z), xa = Math.max(0, Math.floor(Math.min(A.x, B.x, C.x) - x0)), xb = Math.min(w - 1, Math.floor(Math.max(A.x, B.x, C.x) - x0)), za = Math.max(0, Math.floor(Math.min(A.z, B.z, C.z) - z0)), zb = Math.min(h - 1, Math.floor(Math.max(A.z, B.z, C.z) - z0));
+        for (let j = za; j <= zb; j++) for (let q = xa; q <= xb; q++) { let y; if (Math.abs(D2) < 1e-4) { if (xb - xa > 1 && zb - za > 1) continue; y = Math.max(A.y, B.y, C.y); } else { const x = x0 + q + 0.5, z = z0 + j + 0.5, s = ((x - A.x) * (C.z - A.z) - (C.x - A.x) * (z - A.z)) / D2, t = ((B.x - A.x) * (z - A.z) - (x - A.x) * (B.z - A.z)) / D2; if (s < -0.02 || t < -0.02 || s + t > 1.02) continue; y = A.y + (B.y - A.y) * s + (C.y - A.y) * t; } if (y > d[j * w + q]) d[j * w + q] = y; } } });
+    tops.push({ x0, z0, w, h, d, open, name: o.name });
+  }
+
+  W.ready = (async () => {
+    const [TJ, SJ, BI] = await Promise.all([json(D + 'terrain/terrain.json'), json(D + 'streets/streets.json'), json(D + 'tiles/index.json')]);
+    const lv = TJ.levels.map(async (l) => { const u = await gunzip(await bin(`${D}terrain/${l.name}.bin`)), w = l.nx, n = w * l.nz, h = new Float32Array(n), q = new Int32Array(n); for (let i = 0; i < n; i++) { const d = ((u[i] | u[n + i] << 8) << 16) >> 16, a = i % w ? q[i - 1] : 0, b = i >= w ? q[i - w] : 0, c = i % w && i >= w ? q[i - w - 1] : 0; q[i] = ((d + a + b - c) << 16) >> 16; h[i] = q[i] * l.step; } step('terrain'); return { ...l, h }; });
+    const map = async (n) => { const m = SJ[n], u = undelta(await gunzip(await bin(`${D}streets/${n}.bin`)), m.w, m.h); step('streets'); return { data: u, w: m.w, h: m.h, box: m.box }; };
+    const [levels, core, mid, far, vis, roofh, blob] = await Promise.all([Promise.all(lv), map('class_core'), map('class_mid'), map('class_far'), map('skyvis'), map('roofh'), bin(D + 'tiles/buildings.bin')]); if (dead) return;
+    terrain = createTerrain({ levels, classes: [core, mid, far], mats, engine, group }); const T = levels.find((l) => l.name === 'core');
+    call({ cmd: 'sky', vis: vis.data, roof: roofh.data, w: vis.w, h: vis.h, box: vis.box, terrain: { x0: T.x0, z0: T.z0, cell: T.cell, nx: T.nx, h: T.h } }).then((r) => { if (dead) return; const t = new THREE.DataTexture(r.data, vis.w, vis.h, THREE.RGBAFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; SKY.tSkyVis.value = t; SKY.uSkyBox.value.set(...vis.box); step('light'); });
+    TILE = BI.tile; for (const t of BI.tiles) { const L = parse((await gunzip(blob.slice(t.at, t.at + t.size))).buffer, (t.i + 0.5) * TILE, (t.j + 0.5) * TILE); L.box = [1e9, 1e9, -1e9, -1e9]; for (const r of L) { L.box[0] = Math.min(L.box[0], r.box[0]); L.box[1] = Math.min(L.box[1], r.box[1]); L.box[2] = Math.max(L.box[2], r.box[2]); L.box[3] = Math.max(L.box[3], r.box[3]); } recs.set(t.i + ',' + t.j, L); } step('houses');
+    if (landmarks) try { const { build } = await import(`./${city}/index.js`); marks = await build({ heightAt: W.heightAt, materials: mats, quality, base, camera: engine.camera, engine, waterLevel: W.waterAt }); group.add(marks.group); engine.addShadowCaster(marks.group); for (const r of marks.replaces || []) if (Array.isArray(r)) dropPolys.push(r); else dropIds.add(unhex(r)); dropPolys.push(...(marks.clear || [])); } catch (e) { console.warn('landmarks', e); } step('landmarks');
+    for (const L of recs.values()) for (const r of L) r.gone = (r.id && dropIds.has(r.id)) || dropPolys.some((Q) => inPoly(Q, r.cx, r.cz));
+    await call({ cmd: 'records', blob, index: BI }); await call({ cmd: 'drop', ids: [...dropIds], polys: dropPolys });
+    buildings = createBuildings({ index: BI, call, mats, engine, group, quality }); close = createClose({ buildings, mats, engine, group, quality }); if (hero) W.setCine({ hero });
+    await water(); narrowSky(); step('river');
+    if (wantTrees) try { const { createPlants } = await import('./plants.js'); plants = await createPlants({ engine, mats, base, quality }); await plants.ready; group.add(plants.group); W.treeCount = await scatterTrees({ plants, base, city, call, quality, bin }); } catch (e) { console.warn('trees', e); } step('trees');
+    if (marks) { await marks.ready; for (const it of marks.items || []) { const o = it.ready?.far || it.ready?.near; if (o) raster(o, !!it.e.water); } }
+    const s = place.spawn; W.spawn = { x: s.x, y: W.heightAt(s.x, s.z) + s.up, z: s.z, heading: s.heading, speed: s.speed }; W.windField = createWind({ heightAt: W.heightAt, city, sun: sky?.sunDir });       // bare ground, not roofs
+    await mats.ready; W.bytes = bytes; step('ready');
+  })();
+
+  // tiles, joinery and stone near the eye get the same narrow sky as the walls they belong to
+  function narrowSky() { const LIT = /outColor=litSurface\(\s*(\w+)\s*,\s*cameraPosition\s*\);/, names = ['wood_dark', 'stone_serena', 'stone_pietraforte', 'stone_rubble', 'iron', 'cloth_dyed', 'earth', 'glass_dark', 'wall_plaster_white']; for (const m of [mats.tiles, ...names.filter((n) => mats.names.includes(n)).map((n) => mats.get(n))]) { if (!m?.fragmentShader || m.userData.cityVis || !LIT.test(m.fragmentShader)) continue; m.userData.cityVis = true; m.fragmentShader = m.fragmentShader.replace('#include <nib_pars>', '#include <nib_pars>\n' + VIS_GLSL).replace(LIT, (a, s) => `${s}.ao*=cityVis(${s}.P,${s}.Ng); ${a}`); Object.assign(m.uniforms, SKY); m.needsUpdate = true; } }
+  async function water() {
+    const read = async (n, k) => { const u = await gunzip(await bin(`${D}terrain/${n}.bin`)), v = new DataView(u.buffer), nv = v.getUint32(0, true), nf = v.getUint32(4, true); return { nv, nf, a: Array.from({ length: k }, (_, i) => new Float32Array(u.buffer, 8 + i * nv * 4, nv)), f: new Uint32Array(u.buffer, 8 + k * nv * 4, nf * 3) }; };
+    const geo = (A) => { const p = new Float32Array(A.nv * 3); for (let i = 0; i < A.nv; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = A.a[k][i]; return new THREE.BufferAttribute(p, 3); };
+    const A = await read('water', 7), g = new THREE.BufferGeometry(); g.setAttribute('position', geo(A)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from({ length: A.nv * 3 }, (_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(new THREE.BufferAttribute(A.f, 1));
+    const river = new THREE.Mesh(g, mats.water); river.name = 'river'; if (mats.river) { mats.river.track(river); mats.river.setWeirs(place.sills); const w = 1024, h = 640, box = [-1900, -500, 3072, 1920], d = new Uint8Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = box[0] + (i + 0.5) * 3, z = box[1] + (j + 0.5) * 3; d[j * w + i] = Math.max(0, Math.min(255, (W.waterAt(x, z) - W.heightAt(x, z)) * 25.5)); } mats.river.setDepth(d, w, h, box); } group.add(river); W.river = river;
+    const B = await read('quay', 6), pos = geo(B), uv = new Float32Array(B.nv * 2), c = new Uint8Array(B.nv * 4).fill(118), face = [[], []]; for (let i = 0; i < B.nv; i++) { uv[i * 2] = B.a[3][i]; uv[i * 2 + 1] = B.a[4][i]; c[i * 4 + 3] = 255; } for (let i = 0; i < B.nf; i++) face[B.a[5][B.f[i * 3]] > 0.5 ? 1 : 0].push(B.f[i * 3], B.f[i * 3 + 1], B.f[i * 3 + 2]);
+    face.forEach((f, k) => { const o = new THREE.BufferGeometry(); o.setAttribute('position', pos); o.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); o.setAttribute('color', new THREE.BufferAttribute(c, 4, true)); o.setIndex(f); o.computeVertexNormals(); const m = new THREE.Mesh(o, mats.get(k ? 'earth' : 'stone_rubble')); m.name = 'quay'; engine.addShadowCaster(m); group.add(m); });
+  }
+
+  const eye = (c) => (c.getWorldPosition ? c.getWorldPosition(P) : P.copy(c));
+  W.update = (camera, dt = 0) => { if (!buildings) return; const c = camera || engine.camera; eye(c); const now = quality === 'cine' || !!hero; terrain.update(P); buildings.update(P, dt, now); close.update(P, now); plants?.update(c, dt); marks?.update?.(dt, c); mats.update?.(dt, c); if (mats.river) mats.river.level = W.waterAt(P.x, P.z); };
+  W.setTime = (t) => { mats.setTime?.(t); plants?.setTime?.(t); marks?.setTime?.(t); };
+  W.setCine = (o) => { hero = o?.hero?.length ? o.hero : null; buildings?.setHero(hero); close?.setHero(hero); marks?.setCine?.(o); plants?.setCine?.(o); };
+  // everything that belongs in view is there
+  W.settled = async () => { await W.ready; for (let i = 0; i < 4000; i++) { eye(engine.camera); terrain.update(P); buildings.update(P, 0, true); close.update(P, true); if (buildings.settled() && close.settled && SKY.tSkyVis.value) break; await new Promise((r) => setTimeout(r, 15)); } W.update(engine.camera, 0); await marks?.settled?.(); await plants?.settled?.(); buildings.update(P, 0, true); };
+  W.stats = () => { const s = { near: 0, mid: 0, far: 0, tris: 0, close: close?.live.size, bytes }; buildings?.units.forEach((m, k) => { for (const u of m.values()) if (u.vis && u.meshes) { s[['near', 'mid', 'far'][k]]++; s.tris += u.tris; } }); return s; };
+  W.nameAt = (x, z) => { for (const L of recs.values()) if (x > L.box[0] && x < L.box[2] && z > L.box[1] && z < L.box[3]) for (const r of L) if (!r.gone) for (const C of r.cells) if (inCell(C, x, z)) return { kind: KINDS[r.kind], H: r.H, y: r.y, floors: r.F, src: r.src, pal: r.pal }; return CLASSES[terrain.classAt(x, z)]; };
+  Object.defineProperties(W, { terrain: { get: () => terrain }, buildings: { get: () => buildings }, plants: { get: () => plants }, landmarks: { get: () => marks }, records: { get: () => recs }, close: { get: () => close }, tops: { get: () => tops } });
+  W.dispose = () => { dead = true; worker.terminate(); buildings?.dispose(); close?.dispose(); terrain?.dispose(); plants?.dispose?.(); marks?.dispose?.(); mats.dispose?.(); SKY.tSkyVis.value?.dispose(); SKY.tSkyVis.value = null; SKY.uSkyBox.value.set(0, 0, 0, 0); group.removeFromParent(); };
+  return W;
+}
