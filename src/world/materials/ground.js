@@ -195,7 +195,7 @@ void main(){
   float slope=1.0-N.y; if(slope>0.12&&c0!=2&&c0!=3&&c0!=4&&c0!=11){ bool ax=abs(N.x)>abs(N.z); Tex r=surf2(L_STONE_HEWN,vec2(ax?p.y:p.x,vP.y),vec4(ax?g.y:g.x,dFdx(vP.y),ax?g.w:g.z,dFdy(vP.y)),m2.r,3.1416,0.7); float k=smoothstep(0.22,0.42,slope+(m2.r-0.5)*0.16); a.c=mix(a.c,vec3(0.26,0.225,0.165)*pat(L_STONE_HEWN,r,0.9),k); a.n=normalize(mix(a.n,r.n,k)); }
   Surface s=nibSurface(vP,N,cameraPosition); vec3 T=normalize(vec3(1.0,0.0,0.0)-N*N.x), B=cross(N,T); s.N=normalize(T*a.n.x-B*a.n.y+N*a.n.z); s.albedo=max(a.c,vec3(0.004)); s.rough=clamp(a.r,0.05,1.0); s.spec=0.03; s.sunVis=gSun; s.ao=mix(1.0,0.65+0.35*a.h,1.0-smoothstep(0.03,0.15,fw))*(1.0-0.55*gWet);
 #ifdef CITY_VIS
-  float fix=1.0, shut=1.0-(c0>0&&c0<5&&town?streetVis(p,fix):cityVis(vP,vec3(0.0,1.0,0.0))); s.ao*=fix; s.emissive=streetLight(s.albedo,(c0>0&&c0<5?3.6:1.7)*shut); if(c0>0&&c0<5) s.spec*=mix(1.0,0.30,sat(shut*1.3))*(1.0-0.75*gWet);      // at a flat angle a lane mirrors its walls, not the blue sky
+  float fix=1.0, shut=1.0-(c0>0&&c0<5&&town?streetVis(p,fix):cityVis(vP,vec3(0.0,1.0,0.0))); s.ao*=fix; s.emissive=streetLight(s.albedo,(c0>0&&c0<5?6.5:1.7)*shut); if(c0>0&&c0<5) s.spec*=mix(1.0,0.30,sat(shut*1.3))*(1.0-0.75*gWet);      // at a flat angle a lane mirrors its walls, not the blue sky
 #else
   if(c0>1&&c0<5){ s.ao*=0.62; s.emissive=streetLight(s.albedo,1.0); }
 #endif
