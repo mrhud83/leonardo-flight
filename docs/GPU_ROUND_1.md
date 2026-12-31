@@ -16,7 +16,7 @@ Quality `high`, 1920x1080, resolution scaling off, GPU finished before the clock
 | V5 | 27.2 | 581 | 4.0 |
 | V6 | 32.4 | 566 | 5.0 |
 
-Need (owner put sharpness before frame rate): under 28 ms at 2560x1440 with no scaling. With scaling on, the page holds 60 fps only by dropping to 0.5 resolution.
+Need (owner: film cadence of 24 fps, sharpness first): under 34 ms at 2560x1440 with no scaling. With scaling on, the page holds 60 fps only by dropping to 0.5 resolution.
 V2 still takes 21 to 24 ms at 480x270, so geometry is the limit, not pixels. Taking one part away in V2 at 480x270 (21.4 ms in all):
 
 | Without | ms | calls | M triangles |

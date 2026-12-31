@@ -78,8 +78,8 @@ cloth:{L,R,tail}: Float32Array positions in body space + normals, tail:{pitch,ya
 | ultra | <=200 MB | 2-4K | | 4 cascades, all |
 | cine | recording only, not offered to visitors | up to 8K | full near model | see Cinema mode |
 Chosen from `navigator.connection`, a timed download and a GPU probe; the visitor can override.
-**Sharpness before frame rate (owner: "You can cut fps to up resolution").** `main.js` paces the page at a steady 30 fps and picks 60 only if a frame at full resolution takes under 10 ms. It sets `engine.targetFps` (30 or 60); the resolution scaler works against that time and may go down to 0.8 of full, not lower, on `high` and `ultra`.
-Target on an M1 Max at 2560x1440 high, scale 1.0: under 28 ms in every view, so 30 fps never slips. Under 450 draw calls and 3 M triangles per frame still stands: phones and smaller laptops need it.
+**Film cadence, sharpness first (owner: "You can cut fps to up resolution", then "Cinematic fps").** The live page runs at 24 fps on every screen, like the recorded shots. `main.js` keeps the clock and sets `engine.targetFps = 24`; every step is 1/24 s. Motion blur follows a 180 degree shutter (1/48 s). The resolution scaler works against 41.7 ms and may not go below 0.8 of full on `high` and `ultra`.
+Target on an M1 Max at 2560x1440 high, scale 1.0: under 34 ms in every view, so no picture is ever late. Under 450 draw calls and 3 M triangles per frame still stands: phones and smaller laptops need it.
 
 ## Imports
 Pages use an import map: `"three": "./vendor/three.module.js"`, `"three/addons/": "./vendor/addons/"`. More addons may be copied from `/home/user/three-src/jsm`.

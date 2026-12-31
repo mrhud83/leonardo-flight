@@ -50,7 +50,7 @@ async function fly(keep) {
   if (busy) return; busy = true; audio.start(); shown = 0; progress(0); screen_('loading'); cancelAnimationFrame(raf);
   try { S.quality ??= (await picked).level; if (!S.quality) return fail('This needs a browser with WebGL 2. Try the latest Chrome, Safari, Firefox or Edge.'); showQuality(); await build(keep); }
   catch (e) { return fail('The flight could not be loaded. Check your connection and try again.', e); } finally { busy = false; }
-  if (!held) choosePace(); audio.setPlace(S.city, S.time); viewLabel(); last = performance.now(); screen_('fly'); window.__ready = true; if (!held) raf = requestAnimationFrame(frame); hints();
+  G.engine.targetFps = 24; due = 0; audio.setPlace(S.city, S.time); viewLabel(); last = performance.now(); screen_('fly'); window.__ready = true; if (!held) raf = requestAnimationFrame(frame); hints();
 }
 
 // --- the loop
@@ -60,15 +60,15 @@ function tick(dt) {
   const s = flight.state; if (s.fade !== faded) $('fade').style.opacity = faded = s.fade; const g = world.heightAt(s.pos.x, s.pos.z), agl = s.pos.y - Math.max(0, g); audio.update(s, dt, { view: S.view, agl, overWater: world.isWater?.(s.pos.x, s.pos.z) ?? g <= 0 });
   if (document.body.classList.contains('gauge')) { $('gAlt').textContent = `${Math.round(agl)} m up`; $('gSpd').textContent = `${Math.round(s.airspeed * 3.6)} km/h`; }
 }
-// Sharpness first: a steady 30 at full resolution beats 60 at a reduced one. 60 only where the chip has clear room for it.
-let pace = 30;
-function setPace(v) { pace = v; if (G) G.engine.targetFps = v; }
-function choosePace() {
-  const E = G.engine, gl = E.renderer.getContext(), px = new Uint8Array(4), was = E.dynamic, ms = []; E.dynamic = false;
-  for (let i = 0; i < 9; i++) { const t = performance.now(); tick(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i > 2) ms.push(performance.now() - t); }
-  E.dynamic = was; ms.sort((x, y) => x - y); setPace(ms[3] < 10 ? 60 : 30);
+// Film cadence: 24 pictures a second on every screen, each at full resolution. Pictures are due on an even 1/24 s clock and shown at the
+// first screen refresh after they fall due: every 5th on a 120 Hz screen, every 2nd and 3rd in turn on 60 Hz, as film on television.
+const FILM = 1000 / 24; let due = 0;
+function frame(t) {
+  if (S.screen !== 'fly') return; raf = requestAnimationFrame(frame);
+  if (t < due - 1.5) return; if (t - due > FILM) due = t;                       // first picture, or fell behind: start the clock again
+  const dt = Math.min(.1, Math.max(FILM, t - last > FILM * 1.6 ? t - last : FILM) / 1000); due += FILM; last = t;
+  if (!$('settings').open) { try { tick(dt); } catch (e) { cancelAnimationFrame(raf); return fail('Something broke in mid-air. Reload to fly again.', e); } }
 }
-function frame(t) { if (S.screen !== 'fly') return; if (pace === 30 && t - last < 29) { raf = requestAnimationFrame(frame); return; } if (pace === 60 && G.engine.stats.scale < 1) setPace(30); const dt = Math.min(.1, Math.max(.001, (t - last) / 1000)); last = t; if (!$('settings').open) { try { tick(dt); } catch (e) { return fail('Something broke in mid-air. Reload to fly again.', e); } } raf = requestAnimationFrame(frame); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.suspend(); else { audio.resume(); last = performance.now(); } });
 addEventListener('resize', () => G?.engine.resize());
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The graphics chip ran out of room. Reload and pick a lighter picture quality.'); });
@@ -90,5 +90,5 @@ let hinted = false; function hints() { if (hinted) return; hinted = true; const 
 const picked = chooseQuality(P.get('quality') ?? store.get('quality', null)); picked.then((q) => { S.quality ??= q.level; showQuality(); });
 pickCity(S.city); setTime(S.time); screen_('menu');
 // checks: hold the loop, step it by hand
-window.__leo = { S, get G() { return G; }, get pace() { return pace; }, setPace, tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, hold(v = true) { held = v; if (v) cancelAnimationFrame(raf); }, fly, setTime, THREE, input };
+window.__leo = { S, get G() { return G; }, tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, hold(v = true) { held = v; if (v) cancelAnimationFrame(raf); }, fly, setTime, THREE, input };
 if (P.has('fly')) { if (P.has('hold')) held = true; fly(false); }
