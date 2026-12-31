@@ -58,9 +58,11 @@ export async function build(ctx) {
   const parts = [];
   if (ctx.life !== false) { const { createLife } = await import('./life.js').catch(() => ({})); if (createLife) { const life = await createLife({ ...ctx, base, mats, loader, manifest: man }); group.add(life.group); parts.push(life); } }
   if (ctx.walls !== false) { const { createWalls } = await import('./walls.js').catch(() => ({})); if (createWalls) { const w = await createWalls({ ...ctx, base, mats, loader }); group.add(w.group); replaces.push(...w.replaces); colliders.push(...w.colliders.map(c => ({ ...c, name: 'city wall' }))); parts.push(w); } }
+  // trees that belong to the terrace at Costa San Giorgio: rows for plants.add (x, y, z, scale, turn, species)
+  const tj = await fetch(`${base}data/florence/landmarks/terrace_trees.json`).then(r => r.ok ? r.json() : null).catch(() => null), trees = new Float32Array((tj?.trees ?? []).flat()), clearTrees = tj?.clear ?? [];   // clearTrees: polygons [x, z] where scattered trees must not stand
   let t = 0; const cam = new THREE.Vector3();
   return {
-    group, replaces, clear, colliders, items, ready: first,
+    group, replaces, clear, colliders, items, trees, clearTrees, ready: first,
     update(dt = 0, camera = ctx.camera) { t += dt; if (camera) { camera.getWorldPosition(cam); pick(cam); } for (const p of parts) p.update?.(dt, camera, t); },
     setTime(v) { t = v; for (const p of parts) p.setTime?.(v); },
     setCine(o) { hero = o?.hero ?? null; },

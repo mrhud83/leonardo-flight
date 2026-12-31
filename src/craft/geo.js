@@ -79,7 +79,7 @@ export class Builder {
   /** Sawn or hewn end: a worn bevel, then end grain. Growth rings come from the same photograph, wrapped round the heart. */
   end(r, ring, dir, o, uo, vo, m, ang) {
     const [tu, tv] = TILE[this.layer], c = r.c, T = V.mul(r.T, dir), rad = ring.reduce((a, p) => a + V.len(V.sub(p, c)), 0) / ring.length, bev = o.bevel ?? rad * .10, tint = o.endTint || this.tint, ao = (r.ao ?? 1) * this.ao, R = this.rnd, ecc = [(R() - .5) * rad * .5, (R() - .5) * rad * .5];
-    const loops = [[0, 0], [bev, bev * .75], [bev * 1.6, bev * .98], [rad * .5, bev * 1.02], [rad * .97, bev * .95]], st = []; if (o.dome) loops.splice(0, 5, [0, 0], [rad * .25, o.dome * .55], [rad * .55, o.dome * .88], [rad * .985, o.dome]);
+    const loops = [[0, 0], [bev, bev * .75], [bev * 1.6, bev * .98], [rad * .5, bev * 1.02], [rad * 4, bev * .95]], st = []; if (o.dome) loops.splice(0, 5, [0, 0], [rad * .25, o.dome * .55], [rad * .55, o.dome * .88], [rad * 4, o.dome]);
     for (let l = 0; l < loops.length; l++) {
       const [ins, up] = loops[l], row = [];
       for (let j = 0; j <= m; j++) { const p = ring[j === m ? 0 : j], d = V.sub(p, c), L = V.len(d) || 1e-6, k = Math.max(0, 1 - ins / rad), q = V.mad(V.mad(c, d, k), T, up + (l > 1 && !o.dome ? noise(d[0] * 160 * k, d[1] * 160 * k + d[2] * 90 * k, uo * 90) * bev * .12 : 0));

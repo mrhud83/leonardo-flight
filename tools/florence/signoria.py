@@ -147,6 +147,9 @@ def david(m,x,y,z):
     """5.17 m with its base: contrapposto figure, right arm hanging, left hand at the shoulder with the sling"""
     n=16 if m.cine else 11; mt=WM; t=(1.08,1.06,1.0); s=5.0/1.80
     with m.push(T(x,y,z),S(s)):
+        import sculpt; m.lathe(mt,[(.26,0),(.25,.05),(.2,.09)],10,tint=t)
+        with m.push(T(0,.07,0)): sculpt.nets(m,mt,lambda P: np.minimum(sculpt.figure(P,L='face',R='rest',dress='none',nude=True,seed=11,lean=.03),sculpt.cone(P,(-.2,0,-.08),(-.13,.5,-.05),.07,.04)[0]),(-.5,-.02,-.3),(.5,1.86,.45),.016 if m.cine else .04,t)
+        return
         m.lathe(mt,[(.26,0),(.25,.05),(.2,.09)],10,tint=t)
         def limb(p,r): m.tube(mt,p,r,n,tint=t)
         limb([(-.1,.08,.02),(-.1,.3,.0),(-.1,.47,.02),(-.105,.62,.02),(-.095,.8,.01),(-.08,.93,0)],[.045,.062,.05,.075,.09,.08])      # engaged right leg
@@ -173,7 +176,7 @@ def loggia(m):
         D=13.6; H=20.6; yb=1.1; ps=[1.05+k*(L-2.1)/3 for k in range(4)]; sp=(L-2.1)/3-2.1; ysp=9.6; r=sp/2
         m.box(ST,-.4,-1,-D,L+.4,yb-.0,.9); [m.box(ST,-.4,-1,.9+i*.36,L+.4,yb-.18*(i+1),.9+(i+1)*.36,skip='kb') for i in range(5)]
         def arc(L_,xs,span,front): 
-            ar=[round_arch(x,yb,span,ysp-yb+span/2,24) for x in xs]; g=sbox(0,yb,L_,H-3.4).difference(unary_union(ar)); m.poly(PF,g,front)
+            ar=[round_arch(x,yb,span,ysp-yb+span/2,24) for x in xs]; g=sbox(0,yb,L_,H-3.4).difference(unary_union(ar)); m.poly(PF,g,front); m.poly(PF,g,front-1.35,flip=True)
             for a in ar:
                 m.reveal(PF,[q for q in a.exterior.coords if q[1]>ysp-.01][::1],front-1.35,front,closed=False) if False else m.reveal(PF,a.exterior.coords,front-1.35,front)
                 x0,_,x1,y1=a.bounds; cx=(x0+x1)/2
@@ -192,7 +195,7 @@ def loggia(m):
         for xx,ry in((L,pi/2),(0,-pi/2)):
             with m.push(T(xx,0,0 if ry>0 else -D),RY(ry)):
                 if ry>0: arc(D,[D/2],D-3.0,0) if False else None
-                a=round_arch(D/2,yb,D-4.0,ysp-yb+(D-4.0)/2,24); m.poly(PF,sbox(0,yb,D,H-3.4).difference(a),0); m.reveal(PF,a.exterior.coords,-1.2,0)
+                a=round_arch(D/2,yb,D-4.0,ysp-yb+(D-4.0)/2,24); m.poly(PF,sbox(0,yb,D,H-3.4).difference(a),0); m.poly(PF,sbox(0,yb,D,H-3.4).difference(a),-1.2,flip=True); m.reveal(PF,a.exterior.coords,-1.2,0)
         m.quad(PF,(L,yb,-D),(0,yb,-D),(0,H,-D),(L,H,-D)); m.quad('wall_plaster_cream',(0,yb,-D+1.0),(L,yb,-D+1.0),(L,H-3.5,-D+1.0),(0,H-3.5,-D+1.0)); m.quad('paving_flag',(0,yb+.01,0),(L,yb+.01,0),(L,yb+.01,-D),(0,yb+.01,-D)) 
         n=9 if m.near else 3      # three cross vaults
         for x in xs:

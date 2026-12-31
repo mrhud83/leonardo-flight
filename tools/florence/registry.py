@@ -25,3 +25,4 @@ R['palazzo_strozzi']=dict(mod='skyline',fn='strozzi',at=(-340.5,-202.5),y=48.0,r
 R['palazzo_medici']=dict(mod='skyline',fn='medici',at=(-27,240),y=47.3,radius=34,near=230,sub=6,bk=2.4,replaces=['bfec9d2c-2e1a-4918-aaf5-e0bff7503f15'])
 R['palazzo_pitti']=dict(mod='skyline',fn='pitti',at=(-487,-869),y=57.0,radius=40,near=230,sub=6,bk=2.4,replaces=['f8ff772a-8f88-482a-8a37-8c04fbbcbc31'])
 R['innocenti']=dict(mod='skyline',fn='innocenti',at=(405,350),y=48.7,radius=38,near=230,sub=6,bk=2.4,replaces=[],clear=[[[368,-322],[415,-381],[427,-372],[380,-313]]])
+R['costa_san_giorgio']=dict(mod='terrace',at=(-240,-1030),y=0,radius=170,near=420,hero=True,sub=6,csub=2.0,ground=50,replaces=[])

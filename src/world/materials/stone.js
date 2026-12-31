@@ -62,11 +62,11 @@ const F = (x) => { const t = String(+x); return /[.e]/.test(t) ? t : t + '.0'; }
 // the red lily of Florence, drawn from arcs: middle leaf, two side leaves curling out, stamens with knobs, band and root. p about -0.5..0.5, y up
 const LILY_GLSL = /* glsl */`
 float lens(vec2 p, vec2 a, vec2 b, float w){ vec2 d=b-a; float l=length(d); d/=l; vec2 q=vec2(dot(p-a,vec2(-d.y,d.x)),dot(p-a,d)-l*0.5); float h=l*0.5, R=(h*h+w*w)/(2.0*w); return length(vec2(abs(q.x)+R-w,q.y))-R; }
-float ring(vec2 p, vec2 c, float R, float a0, float a1, float w0, float w1){ vec2 q=p-c; float a=atan(q.y,q.x); float t=clamp((a-a0)/(a1-a0),0.0,1.0), b=mix(a0,a1,t); vec2 e=c+R*vec2(cos(b),sin(b)); return length(p-e)-mix(w0,w1,sin(t*3.14159)); }
+float ring(vec2 p, vec2 c, float R, float a0, float a1, float w0, float w1){ vec2 q=p-c; float a=atan(q.y,q.x); a+=a<0.0?6.28318:0.0; float t=clamp((a-a0)/(a1-a0),0.0,1.0), b=mix(a0,a1,t); vec2 e=c+R*vec2(cos(b),sin(b)); return length(p-e)-mix(w0,w1,sin(t*3.14159)); }
 float lily(vec2 p, float aa){ p.x=abs(p.x); float d=lens(p,vec2(0.0,-0.10),vec2(0.0,0.47),0.095);                    // middle
-  d=min(d,ring(p,vec2(0.255,0.06),0.165,3.35,0.55,0.018,0.062)); d=min(d,length(p-vec2(0.385,0.115))-0.040);          // side leaf, its curl
+  d=min(d,ring(p,vec2(0.232,0.050),0.185,0.50,3.85,0.016,0.060)); d=min(d,length(p-vec2(0.385,0.128))-0.038);          // side leaf, its curl
   d=min(d,length(p-vec2(0.150,0.330))-0.026); d=min(d,abs(dot(p-vec2(0.085,0.10),normalize(vec2(-0.21,0.065))))-0.009+step(0.33,p.y)+step(p.y,0.02));          // stamens
-  vec2 b=abs(p-vec2(0.0,-0.115))-vec2(0.175,0.026); d=min(d,max(b.x,b.y)); d=min(d,lens(p,vec2(0.0,-0.46),vec2(0.0,-0.08),0.060)); d=min(d,ring(p,vec2(0.185,-0.215),0.115,2.75,4.75,0.012,0.040)); return 1.0-smoothstep(-aa,aa,d); }`;
+  vec2 b=abs(p-vec2(0.0,-0.115))-vec2(0.175,0.026); d=min(d,max(b.x,b.y)); d=min(d,lens(p,vec2(0.0,-0.46),vec2(0.0,-0.08),0.060)); d=min(d,ring(p,vec2(0.175,-0.215),0.115,2.45,4.95,0.012,0.036)); return 1.0-smoothstep(-aa,aa,d); }`;
 // a hanging cloth: slow swing with the air plus ripples running down it, all from the passed time
 export const SWAY_GLSL = `vec3 clothSway(vec3 P, vec4 s){ float t=uBreeze.w, v=length(uBreeze.xy)+uBreeze.z; vec3 n=vec3(s.z,0.0,s.w); float push=dot(n.xz,uBreeze.xy);
   float a=clamp(push*0.22,-0.5,0.9)+(sin(t*1.7+s.x+P.x*0.3+P.z*0.3)*0.5+sin(t*2.9+s.x*2.1)*0.28)*clamp(0.18+v*0.22,0.0,1.6)+0.30*sin(t*5.3+s.x*5.0-P.y*6.0)*clamp(v*0.2,0.0,1.0); return n*(s.y*max(a,-0.8)); }`;
@@ -104,6 +104,8 @@ ${surfGLSL}
 ${masonryGLSL}
 ${weatherGLSL}
 ${d.lily ? LILY_GLSL : ''}
+// light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
+vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.42,0.34,0.24)*albedo*(0.13*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
 void main(){
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP);${d.trans ? ' if(!gl_FrontFacing) N=-N;' : ''} vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5), dist=distance(cameraPosition,vP); vec2 p=vT; mat3 M=frameOf(N,vP,vT);
   Surface s=nibSurface(vP,N,cameraPosition); vec2 wp=abs(N.y)>0.6?vP.xz:vec2(dot(vP.xz,vec2(M[0].x,M[0].z)),vP.y); vec4 m1=mask(wp${d.ground ? '' : '+vI*3.7'},${d.ground ? '19.0' : '13.0'}), m2=mask(rot2(wp,0.7),4.7); float sun=1.0, ao=vC.a;
@@ -127,6 +129,7 @@ void main(){
   ${d.rui ? 'vec2 gr=p/vec2(0.118,0.102); gr.x+=0.5*mod(floor(gr.y),2.0); vec2 gf=(fract(gr)-0.5)*vec2(1.0,0.866); float gl=length(gf), lead=smoothstep(0.415-fw*3.0,0.445+fw*3.0,gl); uint gh=fHash(9u,uint(int(floor(gr.x))),uint(int(floor(gr.y)))); c=mix(vec3(0.050,0.066,0.052)*(0.7+0.6*fByte(gh,2)),vec3(0.06),lead); n=normalize(vec3((vec2(fByte(gh,0),fByte(gh,1))-0.5)*0.05+gf*0.22*(1.0-lead)*(1.0-smoothstep(0.01,0.05,fw)),1.0)); s.emissive=nibLampGlow(fract(vP.x*0.013+vP.z*0.017+floor(vP.y*0.3)*0.37),0.45)*vec3(0.2,0.17,0.10);' : ''}
   ${d.lily ? 'float ink=lily(vec2(vT.x-0.5,vT.y-0.55)*vec2(1.0,2.0)*1.18,fw*1.5); vec3 red=vec3(0.36,0.050,0.035)*(0.8+0.4*t.h); c=mix(c,red,max(ink,1.0-smoothstep(0.035,0.038+fw,min(min(vT.x,1.0-vT.x),min(vT.y,1.0-vT.y)*2.0)-0.03)));' : ''}
   s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=clamp(${F(d.r[0])}+${F(d.r[1])}*r,0.05,1.0); s.ao=ao*cav${d.relief ? '*mix(1.0,0.55+0.45*t.h,1.0-smoothstep(0.02,0.1,fw))' : ''}; s.sunVis=sun; ${d.spec ? `s.spec=${F(d.spec)};` : ''} ${d.metal ? 's.metal=1.0;' : ''} ${d.trans ? `s.trans=${V3(d.trans)}*${d.transMul ? 's.albedo' : 'vec3(1.0)'};` : ''} ${d.lamp ? `s.emissive=nibLampGlow(fract(floor(vP.x*0.4)*0.137+floor(vP.z*0.4)*0.173+floor(vP.y*0.35)*0.37),0.34)*${V3(d.lamp)}*(0.35+0.9*t.h)*mix(0.55,1.35,m2.r)*mix(0.6,1.2,smoothstep(0.2,0.8,fract(vT.y*0.55+0.3)));` : ''}
+  ${d.lamp || d.spec ? '' : 's.emissive+=streetLight(s.albedo,2.0*clamp(1.0-vC.a,0.0,0.5)*smoothstep(0.15,0.45,vC.a));'}
   outColor=litSurface(s,cameraPosition);
 }`;
 }

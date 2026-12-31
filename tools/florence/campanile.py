@@ -1,16 +1,18 @@
 """Giotto's bell tower (Giotto, Andrea Pisano, Talenti, 1334-59): 14.45 m square over octagonal corner buttresses, five storeys, 84.7 m to the terrace parapet"""
 from lib import *
+import sculpt
 from duomo import WM,GM,PM,statue,put,panels
 S0=5.25; BR=1.75      # half distance to the buttress centres; buttress radius
 H=[0,12.4,23.6,38.2,53.0,77.6]   # storey floors: two sculpted zones, two storeys of paired two-light windows, tall belfry
-def relief(m,x,y,z,r,hexa=True,seed=0):
+SIDE='SENW'      # wall i looks south, east, north, west
+def relief(m,x,y,z,r,hexa=True,seed=0,name='adam'):
     """small relief panel: hexagon (zone 1) or lozenge (zone 1 upper), framed, with carved figures"""
     n=6 if hexa else 4; g=Polygon([(x+r*np.cos(2*pi*i/n+(pi/6 if hexa else 0)),y+r*np.sin(2*pi*i/n+(pi/6 if hexa else 0))) for i in range(n)]); m.extrude(WM,g.buffer(.09,join_style=2).difference(g),z,z+.07,smooth=False)
     if not hexa: m.poly('majolica',g,z+.005)
     if m.near:
-        rng=np.random.default_rng(seed); 
-        for k in range(2 if hexa else 1): statue(m,x+(k-.5)*r*.75*(1 if hexa else 0),y-r*.72,z+.02,r*1.3,WM,seed+k)
-        if hexa: m.extrude(WM,Polygon([(x-r*.8,y-r*.78),(x+r*.8,y-r*.78),(x+r*.6,y-r*.68),(x-r*.7,y-r*.62)]),z,z+.1)
+        import sculpt
+        if hexa: sculpt.carve(m,WM,g,z-.02,.17,sculpt.scene(name,seed),2.35,y-r*.80,N=66 if m.cine else 24)
+        else: sculpt.carved(m,x,y-r*.62,z-.06,r*1.35,WM,cell=.034 if m.cine else .075,L=str(np.random.default_rng(seed).choice(['hold','raise','point'])),R='hold',pose='sit',dress='mantle',hair=('veil','long','cap')[seed%3],seed=seed)
 def aed_window(m,W,x,y,w,h,lights,gab):
     o=bifora(m,x,y,w,h,WM,depth=1.05,lights=lights,k=1.0 if lights<3 else .8,plate=.22,frame=(WM,.16,.1))
     k=1.0 if lights<3 else .8; rise=np.sqrt((k*w)**2-(k*w-w/2)**2); a=w/2+.42
@@ -42,12 +44,13 @@ def face(m,i):
                 g=sbox(-hw+q*w+.07,a+.06,-hw+(q+1)*w-.07,b-.06); inl.append(((GM,PM)[r%2] if r in(0,3) else GM,g.difference(g.buffer(-.12,join_style=2)),0)); 
                 if r==0: inl.append((PM,g.buffer(-.34,join_style=2),0))
                 if r==3: inl.append((GM,g.buffer(-.5,join_style=2),0))
-    door=[dict(g=rect(0,1.3,1.35,3.1),depth=.6,back='wood_dark',frame=(WM,.25,.18),leaves=True)] if i==2 else []
+    door=[dict(g=rect(0,1.3,1.35,3.1),depth=.6,back='wood_dark',frame=(WM,.25,.18),leaves=True)] if i==1 else []
     zone(0,H[1],door,inl)
     if m.lod<1:
         for q in range(7):
             x=-hw+(q+.5)*W/7; 
-            if not(i==2 and q==3): relief(m,x,5.2,.0,.55,True,q+i*10)
+            k=SIDE[i]; o=(0,1,3,5,6) if k=='E' else range(7)      # five hexagons on the east side, one of them over the door
+            if q in o: relief(m,x,5.2,.0,.55,True,q+i*10,sculpt.HEX[k][list(o).index(q)])
             relief(m,x,7.75,.0,.62,False,q+i*10+50)
     # 2 niches with the prophets: four per side, blind niches above
     zone(H[1],H[2],[],[] if m.lod>0 else [(GM,sbox(-hw+.1,a,hw-.1,a+.14),0) for a in(13.0,17.9,22.6)]+[(PM,sbox(-hw+.1,a,hw-.1,a+.2),0) for a in(13.3,18.2)])

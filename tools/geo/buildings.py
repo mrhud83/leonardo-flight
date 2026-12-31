@@ -57,6 +57,16 @@ def decompose(p, depth=0):
     return [r for q in parts for r in decompose(q, depth + 1)]
 
 
+def ranges(q, cap):
+    """a cell too deep for one pair of slopes becomes parallel ranges with valleys between, as deep blocks were really roofed"""
+    m, u, la, lb = obb(q); n = math.ceil(lb / cap)
+    if n < 2: return [q]
+    v = np.array([-u[1], u[0]]); out = [q]
+    for k in range(1, n):
+        o = m + v * (k / n - .5) * lb; ln = LineString([o - u * la, o + u * la]); out = [r for g in out for r in polys(split(g, ln)) if r.area > .5]
+    return out
+
+
 def simplify_cover(gs, tol):
     g = np.array(gs)
     try: s = shapely.coverage_simplify(g, tol)
@@ -163,7 +173,7 @@ def main(city):
         if not rings: continue
         # roof cells
         sd = (round(cen[i, 0] * 4), round(cen[i, 1] * 4)); pit = math.tan(math.radians(15.5 + 5 * h01(*sd, 9))); k = p['kind']; flat = k == 'tower' and h01(*sd, 4) < .5; cells = []
-        parts = decompose(Polygon(shapely.get_coordinates(g.exterior), [shapely.get_coordinates(h) for h in g.interiors])); parts = [shapely.geometry.polygon.orient(q.simplify(.05)) for q in parts if q.area > .8]
+        parts = decompose(Polygon(shapely.get_coordinates(g.exterior), [shapely.get_coordinates(h) for h in g.interiors])); parts = [r for q in parts for r in ranges(q, 23 if k == 'church' else 14.5)]; parts = [shapely.geometry.polygon.orient(q.simplify(.05)) for q in parts if q.area > .8]
         F = shapely.STRtree(free_edges) if free_edges else None; EXT = g.boundary
         info = []
         for q in parts:
@@ -187,7 +197,7 @@ def main(city):
                 for j in range(n):
                     if fr[j]: ty[j] = EAVE
                     elif not side[j] and la > 7.5: ty[j] = GUTTER
-                    elif side[j] and la > 24: ty[j] = GUTTER
+                    elif side[j] and (la > 24 or e[j] == 'cut' and lb > 7): ty[j] = GUTTER
             else:
                 for j in range(n):
                     if side[j]: ty[j] = GUTTER

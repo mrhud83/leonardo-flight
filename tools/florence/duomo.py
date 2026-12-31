@@ -36,7 +36,7 @@ def put(m,W,outline,ops=(),inl=(),**k):
         keep.append(it)
     cut=[o['g'] for o in ops]+[i[1] for i in keep]
     if cut: face=face.difference(unary_union(cut))
-    m.poly(W,face,0)
+    slabs(m,W,face,0)
     rng=np.random.default_rng(int(outline.area*10)%99991)
     for it in keep: m.poly(it[0],it[1],-it[2],rng.uniform(.88,1.1))
     if ops: wall(m,W,Polygon(),[dict(o) for o in ops],**k)
@@ -94,7 +94,10 @@ def oculus(m,x,y,r0,r1,d=1.0,rings=3,mat=WM,wheel=False):
         m.reveal('iron',circle(x,y,r1*.55,24).exterior.coords,-d-.23,-d-.17,outward=True)
 def statue(m,x,y,z,h=2.0,mat='marble_aged',seed=0,ry=0,seated=False):
     """draped standing figure: lathed robe with folds, shoulders, arms, head"""
-    rng=np.random.default_rng(seed); seg=22 if m.cine else 14 if m.near else 6; k=h/1.8
+    rng=np.random.default_rng(seed)
+    if m.cine:
+        import sculpt; ch=lambda *a: str(rng.choice(a)); return sculpt.carved(m,x,y,z,h,mat,ry,cell=.03 if h>1.2 else .045,L=ch('hold','raise','rest','face','pray'),R=ch('rest','hold','hip','down'),dress=ch('mantle','mantle','robe'),pose='sit' if seated else 'stand',beard=rng.random()<.5,hair=ch('short','long','veil','cap'),seed=seed)
+    seg=14 if m.near else 6; k=h/1.8
     with m.push(T(x,y,z),RY(ry),S(k)):
         ys=[0,.05,.35,.75,1.0,1.2,1.38,1.47,1.52]; rs=[.27,.28,.24,.22,.2,.22,.215,.13,.07]; ph=rng.uniform(0,6); f=7+seed%3
         if seated: rs[1:4]=[.34,.36,.34]

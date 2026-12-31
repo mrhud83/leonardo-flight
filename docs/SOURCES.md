@@ -13,3 +13,11 @@ three.js r188 (MIT), `vendor/`.
 ## render
 - All code in `src/render/`, `tools/shoot.mjs` and `dev-render.html` is original. No textures, models or sky pictures are used: sky, clouds, stars and the test scene are computed. The methods are published ones, written from general knowledge and not checked against the papers for this project: Hillaire's sky tables, Schneider's cloud noise, GGX shading, cascaded shadows, temporal anti-aliasing.
 - The moon's place in the night preset is chosen for the picture, not taken from an almanac.
+
+## geo
+- **Terrain:** TINITALY 1.1, Tarquini et al., INGV, CC BY 4.0, doi 10.13127/tinitaly/1.1. Changed by us (see `docs/GEO.md`). Copernicus GLO-30 (ESA, free use with credit: "produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA") for checking only.
+- **Buildings, streets, water, land use:** Overture Maps release 2026-12-16.0, mostly (c) OpenStreetMap contributors, ODbL 1.0; some footprints outside the centre from Microsoft (ODbL). `data/florence/tiles`, `streets` and `trees` are derived from it: **the derived data stays under ODbL and the credit must be shown to visitors.**
+- **Known heights for the check:** Comune di Firenze (Monte Morello panels, tree register), OpenStreetMap (Monte Ceceri), Wikipedia (Fiesole).
+- **LiDAR index:** Ministero dell'Ambiente (MASE), Piano Straordinario di Telerilevamento, CC BY 4.0; coverage looked up only, no point data used.
+- **Plants** (`data/common/trees`): baked by `tools/geo/trees_bake.py` from eight CC0 scans of Poly Haven: searsia_lucida, searsia_burchellii, island_tree_02, tree_small_02, shrub_04, shrub_02, jacaranda_tree, fir_sapling. They stand in for Tuscan species in shape and leaf colour; none is a scan of the real species.
+- Code and placement: original.

@@ -47,7 +47,7 @@ async function settle(t) { cur.last = null; engineReset(); draw(t); await set.wo
 const engineReset = () => set.engine.resetHistory?.();
 // one finished frame: `subs` moments spread over the open part of the shutter, averaged in light by the engine
 async function frame(i, { fps = 24, subs = 16, shutter = 180 } = {}) {
-  const open_ = shutter / 360 / fps; set.engine.accumBegin();
+  const open_ = shutter / 360 / fps; set.engine.accumBegin({ samples: subs });
   for (let k = 0; k < subs; k++) { draw(i / fps + open_ * (k + .5) / subs); set.engine.accumAdd(); }
   return set.engine.accumRead();
 }

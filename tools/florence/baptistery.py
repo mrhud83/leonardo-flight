@@ -2,6 +2,7 @@
 South and north bronze doors by Pisano and Ghiberti, east doors the Gates of Paradise (1452). Rustici's group over the north door came in 1511, Sansovino's over the east
 door was commissioned in 1502 and unfinished, so the old Tino di Camaino groups still stand over the doors."""
 from lib import *
+import sculpt
 from duomo import WM,GM,PM,statue,put,panels
 AP=15.7; CRB=AP/np.cos(pi/8)
 def corner(i,r): a=pi/8+i*pi/4; return np.array([r*np.sin(a),r*np.cos(a)])
@@ -38,7 +39,8 @@ def face(m,i,s):
                     else: q=foil(x0+cw/2,y0+rh/2,min(cw,rh)*.42,4,0,6); m.extrude('gold',q.difference(q.buffer(-.03)),0,.05,smooth=False)
                     if m.near:
                         rng=np.random.default_rng(a*31+b)
-                        for f in range((5 if i==2 else 2) if m.cine else (3 if i==2 else 1)): statue(m,x0+cw*rng.uniform(.25,.75),y0+rh*.18,.05,rh*rng.uniform(.4,.62),'gold',int(rng.integers(99)))
+                        if i==2: sculpt.carve(m,'gold',g,.0,.13,sculpt.scene('paradise',a*7+b+1),3.0,y0+.11,N=150 if m.cine else 34)
+                        else: sculpt.carve(m,mt if False else 'gold',q,-.01,.10,sculpt.scene('quatre',a*31+b+i),2.5,y0+rh*.2,N=54 if m.cine else 16)
             m.box('iron',-.012,0,.0,.012,5.3,.06)
         for q in(-1,1): column(m,'marble_pink' if i==2 else GM,s/2+q*1.95,.75,.35,6.0,.24,capmat=WM)       # the porphyry columns stand by the east door
         m.box(WM,s/2-2.3,6.0,0,s/2+2.3,6.35,.95); 

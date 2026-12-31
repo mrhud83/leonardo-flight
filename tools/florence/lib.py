@@ -177,7 +177,7 @@ class Mesh:
         pts=np.asarray(pts,float); d=np.gradient(pts,axis=0); d/=np.maximum(np.linalg.norm(d,axis=1),1e-9)[:,None]
         ref=np.array([0,1.,0]) if abs(d[:,1]).mean()<0.8 else np.array([1.,0,0]); u=np.cross(d,ref); u/=np.linalg.norm(u,axis=1)[:,None]; w=np.cross(d,u)
         th=np.linspace(0,2*pi,seg+1); r=np.broadcast_to(r,(len(pts),)); 
-        G=pts[:,None]+r[:,None,None]*(u[:,None]*np.cos(th)[None,:,None]+w[:,None]*np.sin(th)[None,:,None]); s.grid(mat,G,tint=tint,flip=True)
+        G=pts[:,None]+r[:,None,None]*(u[:,None]*np.cos(th)[None,:,None]+w[:,None]*np.sin(th)[None,:,None]); s.grid(mat,G,tint=tint)
 def area2(c): c=np.asarray(c); x,y=c[:,0],c[:,1]; return 0.5*np.sum(x*np.roll(y,-1)-np.roll(x,-1)*y)
 def tri(q):
     import mapbox_earcut as E
@@ -206,6 +206,22 @@ def foil(x,y,r,k=4,rot=0,n=8):
     """k-foil inscribed in a circle of radius r"""
     q=r/(1+np.sin(pi/k)) ; rr=r-q; return unary_union([circle(x+q*np.cos(2*pi*i/k+rot),y+q*np.sin(2*pi*i/k+rot),rr*1.02,n*2) for i in range(k)]+[circle(x,y,q*0.9,16)])
 # ---------------------------------------------------------------- composite wall
+def slabs(m,mat,face,z=0,tint=None,sw=1.35,sh=.82,top=16.):
+    """marble facing in the film models: separate slabs with open 4 mm joints, each cut from another block and not quite in one plane"""
+    if not(m.cine and mat in('marble_white','marble_aged','marble_green','marble_pink')) or face.is_empty: return m.poly(mat,face,z,tint)
+    x0,y0,x1,y1=face.bounds
+    if (y1-y0)*(x1-x0)<1.2: return m.poly(mat,face,z,tint)
+    hi=face.intersection(sbox(x0-1,top,x1+1,y1+1)) if y1>top else None; rng=np.random.default_rng(int(abs(x0*7+y0*13+face.area*5)*10)%99991); t0=np.ones(3) if tint is None else np.asarray(tint)*np.ones(3)
+    if hi is not None and not hi.is_empty: m.poly(mat,hi,z,tint)
+    y=y0; pf=shapely.prepared.prep(face); m.poly(mat,face.intersection(sbox(x0-1,y0-1,x1+1,top)) if hi is not None else face,z-.006,t0*.42)
+    while y<min(y1,top)-.02:
+        h=min(sh*rng.uniform(.8,1.25),min(y1,top)-y); x=x0-rng.uniform(0,sw*.7)
+        while x<x1:
+            L=sw*rng.uniform(.65,1.4); c=sbox(max(x,x0)+.002,y+.002,min(x+L,x1)-.002,y+h-.002) if min(x+L,x1)-max(x,x0)>.03 else None; x+=L
+            if c is None: continue
+            g=c if pf.contains(c) else c.intersection(face)
+            if not g.is_empty: m.poly(mat,g,z+rng.uniform(-.0015,.0015),t0*rng.uniform(.9,1.05)*np.array([1,rng.uniform(.985,1.0),rng.uniform(.95,1.0)]))
+        y+=h
 def wall(m,mat,outline,openings=(),depth=0.5,inlays=(),tint=None,back='glass_dark',reveal=None,z=0):
     """outline polygon at z=0 facing +z, with openings punched and lined. openings: polygon or dict(g,depth,back,frame)
     inlays: list of (material, polygon, inset depth, tint) sunk or flush in the face."""
@@ -218,7 +234,7 @@ def wall(m,mat,outline,openings=(),depth=0.5,inlays=(),tint=None,back='glass_dar
             continue
         inl.append(it)
     if cut or inl: face=face.difference(unary_union(cut+[i[1] for i in inl]))
-    m.poly(mat,face,z,tint)
+    slabs(m,mat,face,z,tint)
     for it in inl:
         dd=it[2] if len(it)>2 else 0; tt=it[3] if len(it)>3 else None
         m.poly(it[0],it[1],z-dd,tt)

@@ -66,6 +66,8 @@ ${surfGLSL}
 ${masonryGLSL}
 ${weatherGLSL}
 ${wallGLSL}
+// light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
+vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.42,0.34,0.24)*albedo*(0.13*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
 void main(){
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP); vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5), dist=distance(cameraPosition,vP); vec2 p=vT;
   uint seed=uint(vStyle.x+0.5)+uint(vStyle.y+0.5)*256u; int style=int(vStyle.z+0.5), pal=int(vStyle.w+0.5)&15; float len=vWall.x, high=vWall.y; int floors=max(1,int(vWall.z+0.5));
@@ -121,6 +123,6 @@ void main(){
       }
       c=mix(c,ic,ins); n=normalize(mix(n,in_,ins)); rough=mix(rough,ir,ins); sun=mix(sun,isun,ins); ao=mix(ao,iao,ins); em*=ins; }
   }
-  s.albedo=max(c,vec3(0.004)); s.N=normalize(M*n); s.rough=clamp(rough,0.1,1.0); s.ao=ao; s.sunVis=sun; s.spec=spec; s.emissive=em;
+  s.albedo=max(c,vec3(0.004)); s.N=normalize(M*n); s.rough=clamp(rough,0.1,1.0); s.ao=ao; s.sunVis=sun; s.spec=spec; float shut=1.0-smoothstep(0.0,1.0,vT.y/max(high,7.0)); s.emissive=em+streetLight(s.albedo,shut*ao); s.ao*=1.0-0.48*shut;
   outColor=litSurface(s,cameraPosition);
 }`;

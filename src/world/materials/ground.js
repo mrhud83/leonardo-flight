@@ -30,12 +30,20 @@ G ground(int cls, vec2 p, vec4 g, float fw, float dist, vec4 m1, vec4 m2, vec3 N
   if(cls==6||cls==8){ a=surf2(L_SOIL,p,g,m2.r,1.7,0.8); b=surf2(L_EARTH_FAR,p,g,m1.r,2.0,0.77); c=mix(a.c,LAY[L_SOIL].rgb*1.25*pat(L_EARTH_FAR,b,0.8),far); c*=mix(0.82,1.2,m1.r); float per=cls==6?0.75:2.6, x=p.x/per, f=abs(fract(x)-0.5)*2.0, k=1.0-smoothstep(per*0.18,per*0.5,fw); 
     if(cls==6){ a.n=normalize(a.n+vec3(cos(6.2832*x)*0.55*k,0.0,0.0)); c*=1.0+0.18*(f-0.5)*k; } else { float grass=smoothstep(0.45,0.75,f+(m2.g-0.5)*0.5); Tex d=surf(L_GRASS_NEAR,p,g); c=mix(c,d.c*1.05,mix(0.42,grass,k)*0.8); } a.r=0.93; return pack(a,c); }
   if(cls==1){ a=surf2(L_ROAD,p,g,m2.r,1.9,0.79); b=surf2(L_EARTH_FAR,p,g,m1.r,2.0,0.77); c=mix(a.c*vec3(0.92,0.88,0.84),LAY[L_ROAD].rgb*0.88*pat(L_EARTH_FAR,b,0.85),far*0.8); c*=mix(0.80,1.14,m1.g); a.r=0.92; return pack(a,c); }
+  if(cls==2){                                                                        // pietraforte slabs in uneven courses, their faces from the photograph, joints packed with dirt, edges worn round, crowns polished by feet and iron tyres
+    vec2 q=rot2(p,0.62)+(vec2(m2.r,m2.g)-0.5)*0.16+(vec2(vn(p*2.1,31u),vn(p*2.1,32u))-0.5)*0.045; float ci=floor(q.y/0.62), cf=q.y-ci*0.62; uint hc=fHash(uint(int(ci)),771u,3u); float len=mix(0.78,1.25,fByte(hc,1)), sx=q.x/len+fByte(hc,2)*7.0, si=floor(sx), sf=(sx-si)*len; uint hs=fHash(uint(int(si)),uint(int(ci)),29u);
+    float jw=0.003+0.005*fByte(hs,1), e=min(min(cf,0.62-cf),min(sf,len-sf)); vec2 gd=abs(cf-0.31)>0.31-e-1e-4?vec2(0.0,sign(cf-0.31)):vec2(sign(sf-len*0.5),0.0);
+    vec2 pp=p*1.05+vec2(fByte(hs,0),fByte(hs,1))*9.0; a=surf(L_STONE_FINE,pp,g*1.05); c=vec3(0.385,0.312,0.205)*mix(0.84,1.14,fByte(hs,2))*mix(vec3(1.05,1.0,0.90),vec3(0.99,1.0,1.03),fByte(hs,3))*pat(L_STONE_FINE,a,0.95);
+    float seen=1.0-smoothstep(0.05,0.30,fw), jt=1.0-smoothstep(jw,jw+0.006+fw,e), rnd=(1.0-smoothstep(jw,jw+0.045,e))*seen, dirt=smoothstep(0.45,0.78,m1.g*0.5+m2.r*0.5); c=mix(c,vec3(0.29,0.235,0.16)*(0.75+0.5*a.h),dirt*0.45); c*=mix(0.90,1.10,m2.g);
+    c=mix(c,vec3(0.165,0.130,0.085)*(0.6+0.8*m2.r),jt*mix(0.12,0.80,seen)*mix(0.45,1.0,fByte(hs,0))); c*=1.0-0.18*rnd; vec2 gw=rot2(gd,-0.62); a.n=normalize(vec3(a.n.xy*0.7*(1.0-jt)+gw*rnd*0.45,1.0)); a.h=mix(0.45+0.5*a.h,0.05,jt); a.r=mix(mix(0.88,0.66,smoothstep(0.4,0.7,m2.g)*(1.0-dirt)),0.95,jt); return pack(a,c); }
   if(cls==2||cls==3){ int id=cls==2?L_PAVING_FLAG:L_COBBLE; a=surf2(id,p,g,m1.r,1.5708,1.0); c=a.c*(cls==3?vec3(0.62,0.66,0.72):vec3(1.46,1.43,1.32)); float dirt=smoothstep(0.42,0.75,m1.g*0.55+m2.r*0.45+(0.5-a.h)*0.3); c=mix(c,(cls==2?vec3(0.27,0.215,0.145):vec3(0.205,0.162,0.108))*(0.75+0.5*a.h),dirt*0.50); c*=mix(0.84,1.14,m2.g); if(cls==2){ float worn=smoothstep(0.50,0.70,vn(p/3.7,21u)*0.6+m2.r*0.4); c*=mix(1.0,1.10,worn); a.r-=0.12*worn; } a.r=a.r*0.35+0.55; return pack(a,c); }
   if(cls==4){ a=surf2(L_PAVING_BRICK,p,g,m1.r,1.5708,1.0); c=a.c; float dirt=smoothstep(0.42,0.75,m1.g*0.55+m2.r*0.45); c=mix(c,vec3(0.205,0.162,0.108),dirt*0.4)*mix(0.85,1.14,m2.r); a.r=a.r*0.3+0.62; return pack(a,c); }
   if(cls==11){ a=surf2(L_STONE_HEWN,p*0.35,g*0.35,m1.r,1.9,0.7); Tex d=surf(L_LICHEN,p*0.8,g*0.8); c=mix(vec3(0.25,0.235,0.20)*pat(L_STONE_HEWN,a,1.0),d.c,0.35*m2.r); return pack(a,c); }
   if(cls==12||cls==10){ a=surf2(L_RIVER_BANK,p,g,m2.r,1.9,0.8); b=surf(L_ROAD,p,g); c=mix(a.c,b.c*vec3(0.95,0.92,0.85),0.75*smoothstep(0.3,0.8,m1.r*0.5+m2.r*0.5)); return pack(a,c*mix(0.85,1.1,m1.g)); }
   if(cls==13){ a=surf2(L_LITTER,p,g,m2.r,2.0,0.83); b=surf(L_GRASS_FAR,p,g); c=mix(a.c,b.c*0.75,0.30+0.4*far*m1.r); a.r=0.93; return pack(a,c); }
   a=surf2(L_ROAD,p,g,m2.r,2.1,0.83); return pack(a,a.c); }
+// light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
+vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.42,0.34,0.24)*albedo*(0.13*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
 void main(){
   vec3 N=normalize(vN); vec2 p=vP.xz; vec4 g=vec4(dFdx(p),dFdy(p)); float fw=max(max(length(g.xy),length(g.zw)),1e-5), dist=distance(cameraPosition,vP);
   // masks that never repeat: sums of hash noise across the whole plain
@@ -47,6 +55,7 @@ void main(){
   G a=ground(c0,p,g,fw,dist,m1,m2,N); if(c1!=c0&&w>0.02){ G b=ground(c1,p,g,fw,dist,m1,m2,N); float k=smoothstep(0.42,0.58,w+(b.h-a.h)*0.25); a.c=mix(a.c,b.c,k); a.n=normalize(mix(a.n,b.n,k)); a.r=mix(a.r,b.r,k); }
   float slope=1.0-N.y; if(slope>0.12&&c0!=2&&c0!=3&&c0!=4){ Tex r=surf2(L_STONE_HEWN,vec2(p.x+p.y*0.3,vP.y),vec4(dFdx(vec2(p.x+p.y*0.3,vP.y)),dFdy(vec2(p.x+p.y*0.3,vP.y))),m2.r,1.3,0.7); float k=smoothstep(0.22,0.42,slope+(m2.r-0.5)*0.16); a.c=mix(a.c,vec3(0.26,0.225,0.165)*pat(L_STONE_HEWN,r,0.9),k); a.n=normalize(mix(a.n,r.n,k)); }
   Surface s=nibSurface(vP,N,cameraPosition); vec3 T=normalize(vec3(1.0,0.0,0.0)-N*N.x), B=cross(N,T); s.N=normalize(T*a.n.x-B*a.n.y*-1.0+N*a.n.z); s.albedo=max(a.c,vec3(0.004)); s.rough=clamp(a.r,0.3,1.0); s.spec=0.03; s.ao=mix(1.0,0.65+0.35*a.h,1.0-smoothstep(0.03,0.15,fw));
+  if(c0>1&&c0<5){ s.ao*=0.62; s.emissive=streetLight(s.albedo,1.0); }
   outColor=litSurface(s,cameraPosition);
 }`;
 export function groundUniforms() { const t = new THREE.DataTexture(new Uint8Array([1]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return { uClass: { value: t }, uClassBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uClassOn: { value: 0 }, uClassDefault: { value: 1 } }; }

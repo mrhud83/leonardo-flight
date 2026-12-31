@@ -127,3 +127,6 @@ Raised to 400 MB in total because of the film-only files; everything outside `ci
 
 ## Reference photographs
 The orchestrator runs one slow download into `/home/user/data/refs/florence/` with `index.json` (page and date of each). Nobody else requests Wikimedia while it runs. References are for looking and comparing only and are never shipped.
+
+## Shared machine
+The container has 4 cores and 16 GB for everyone. Each role runs one browser at a time and closes it after use; `cine` renders and texture bakes never run together. One bake and one page were killed for lack of memory on 31 Dec.

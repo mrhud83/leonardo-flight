@@ -22,7 +22,11 @@ def body(m,L,spans,W,deck,ysp=1.0,mat=PF,parapet=1.05,cut=2.6,open_=(),pw=None,s
                 if parapet: m.add(mat,[(x0,y0,0),(x1,y1,0),(x1,y1+parapet,0),(x0,y0+parapet,0),(x0,y0,-.38),(x1,y1,-.38),(x1,y1+parapet,-.38),(x0,y0+parapet,-.38)],[[0,1,2],[0,2,3],[5,4,7],[5,7,6],[3,2,6],[3,6,7]])
     for a in ar: 
         with m.push(T(0,0,hw)): m.reveal(mat,a.exterior.coords,-W,0)
-    for (x0,y0),(x1,y1) in zip(prof[:-1],prof[1:]): m.add('paving_flag',[(x0,y0,hw),(x1,y1,hw),(x1,y1,-hw),(x0,y0,-hw)],[[0,1,2],[0,2,3]])
+    for (x0,y0),(x1,y1) in zip(prof[:-1],prof[1:]):
+        if m.cine:      # great slabs of pietraforte laid across the way, worn hollow in the middle, with open joints
+            a_=np.arctan2(y1-y0,x1-x0); Lp=np.hypot(x1-x0,y1-y0)
+            with m.push(T(x0,y0-.05,hw),RZ(a_),RX(-pi/2)): m.poly('stone_pietraforte',sbox(0,0,Lp,2*hw),.0,.38); blocks(m,'paving_flag',sbox(0,0,Lp,2*hw),ch=(.55,.8),bl=(.8,1.7),proud=(.038,.056),bevel=.02,seed=int(x0*10)%9973,joint=.014)
+        else: m.add('paving_flag',[(x0,y0,hw),(x1,y1,hw),(x1,y1,-hw),(x0,y0,-hw)],[[0,1,2],[0,2,3]])
     pz=[(spans[i][1],spans[i+1][0]) for i in range(len(spans)-1)]
     for a,b in pz:       # piers with pointed cutwaters both sides, capped by stepped stone hoods
         c=(a+b)/2; h=min(cut_h or 99,ysp+1.7)

@@ -43,4 +43,11 @@ Wing beat, sweep, bending and twist along nine stations per wing; ribs, stitchin
 Two driving ropes per side from the root poles to the drums, foot ropes from the rollers to the stirrups, and the turning direction of the wheel train.
 
 ## Detail levels
-See the table at the end of this file for triangles and texture sizes.
+| Quality | Triangles | Textures | Download |
+|---|---|---|---|
+| low | 149,000 | 512 | 2.2 MB |
+| medium, high | 222,000 / 331,000 | 1K | 8.6 MB |
+| ultra | 398,000 | 2K | 32 MB |
+| cine | 5.13 million | 4K timber, pilot, linen; 3K cloth sheets; 2K rope, iron, leather | 28 MB in `tex/craft/cine/` plus the 2K rope, iron and leather files |
+
+One rig and one set of poses serves all levels. Five draw calls per pass.

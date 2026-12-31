@@ -5,7 +5,7 @@ from shapely.geometry import *
 from shapely.ops import unary_union
 sys.path.insert(0,'/home/user/data/florence')
 from hgt import H
-OUT='/home/user/vigil/nibbio/data/florence/landmarks/'
+OUT='/home/user/leonardo-flight/data/florence/landmarks/'
 P=pickle.load(open('/home/user/data/geo/work/florence_plan.pkl','rb')); MAN=json.load(open(OUT+'index.json'))
 rep={r for e in MAN.values() for r in e['replaces']}
 solid=[p['g'] for p in P['plots'] if p.get('id') not in rep]
@@ -23,8 +23,8 @@ DRESS=[(.50,.10,.07),(.42,.08,.06),(.10,.10,.11),(.12,.11,.12),(.10,.14,.27),(.1
 W=dict(p_tunic=22,p_tunic2=20,p_gown=16,p_woman=16,p_basket=8,p_friar=5,p_porter=7,p_worker=4)
 K=list(W); w=np.array(list(W.values()),float); w/=w.sum()
 def one(x,z,rot,k=None,y=None):
-    k=k or K[rng.choice(len(K),p=w)]; c=np.array(DRESS[rng.integers(len(DRESS))])*rng.uniform(.75,1.2)*1.12
-    if k=='p_friar': c=np.array([(.33,.24,.16),(.72,.69,.62)][rng.integers(2)])*1.2
+    k=k or K[rng.choice(len(K),p=w)]; c=np.array(DRESS[rng.integers(len(DRESS))])*rng.uniform(.6,1.1)*.85
+    if k=='p_friar': c=np.array([(.33,.24,.16),(.72,.69,.62)][rng.integers(2)])*.95
     put(k,x,z,rot,rng.uniform(.93,1.05),np.clip(c,0,2),y)
 def crowd(area,n,lone=.35):
     x0,z0,x1,z1=area.bounds; k=0; t=0
@@ -131,4 +131,10 @@ for nm,ang,offs,cr in(('Palazzo Strozzi',np.pi/2,(-9.5,0,9.5),16),('Basilica di 
     p,r=against(nm,ang,cr,5.5); put('crane',*p,r+.5); print(nm,p,r)
 # birds circle a point: [x, z, radius, height, phase, speed...]
 B=dict(pigeon=[[-60,380,26,30,46],[-76,5,30,24,40],[-160,145,24,20,34],[440,450,28,26,26],[-535,-70,26,24,26]],swift=[[10,0,75,95,40],[-24,28,30,70,22],[10,420,45,75,30],[-225,565,60,22,34],[540,520,55,45,24],[714,1510,45,30,16]])
+# the hillside lane below the terrace at Costa San Giorgio, and the street south of Ponte Vecchio
+import terrace; q,d,_=terrace.path(1.0)
+for i in rng.choice(np.arange(34,len(q)-4),26,replace=False):
+    p=q[i]+[terrace.X0,terrace.Z0]; o=rng.uniform(-1.1,1.1); a=np.arctan2(d[i][0],d[i][1])+(np.pi if rng.random()<.5 else 0); one(p[0]-d[i][1]*o,p[1]+d[i][0]*o,a+rng.uniform(-.3,.3))
+i=70; put('mule',*(q[i]+[terrace.X0,terrace.Z0]),np.arctan2(d[i][0],d[i][1]))
+crowd(LineString([(-251,612),(-258,626),(-264,640),(-268,662)]).buffer(2.6),34,.4)
 L={k:sorted(v) for k,v in L.items()}; json.dump(dict(inst=L,birds=B,smoke=[]),open(OUT+'life.json','w'),separators=(',',':')); print({k:len(v) for k,v in L.items()}, 'people',sum(len(v) for k,v in L.items() if k.startswith('p_')))
