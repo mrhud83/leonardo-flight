@@ -9,6 +9,7 @@ import { createCloth } from './cloth.js';
 import { LAYOUT as L, NV, createRecorder, createPlayer } from './take.js';
 import { createWind } from './wind.js';
 import { createEdge } from './edge.js';
+import { createLow } from './low.js';
 import { RIG } from '../craft/rig.js';
 
 const G = 9.80665, ND = NB + 1, { sin, cos, sqrt, abs, min, max, PI, exp, atan2 } = Math;
@@ -43,6 +44,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
   rig = rig || RIG; if (windField === undefined) windField = createWind({ heightAt, sun: sunDir, city });
   const edge = wantEdge && windField?.bounds ? createEdge({ bounds: windField.bounds }) : null;        // the gust that turns you back at the end of the city
   const T = { ...TUNING, ...tuning }, M = buildModel(rig, model), n = NS, N2 = 2 * n, SX = M.SX, gain = M.X.gain, f0 = M.X.glideDihedral, hy0 = M.hy;
+  const low = createLow({ heightAt, half: M.half });                                                     // close to ground and walls: the gust at the last moment
   const H = 1 / T.hz, K8 = SX.length;
 
   // ---- state -------------------------------------------------------------
@@ -57,7 +59,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
   const act = { lat: 0, latV: 0, fore: 0, foreV: 0, twist: 0, tailP: 0, tailY: 0, tailG: 0, e: 0, phase: 0, hz: 0, feather: 0, want: 0, hard: 0, fatigue: 1, cmd: { lat: 0, fore: 0, twist: 0, tailP: 0, tailY: 0 } };
   const trim = { inc: 0, cgz: 0, tail: 0, theta: 0, gamma: 0.13, V: 12.2, M0: 1000, sag: 0, theta0: 0 };
   const wind = { a: new Float64Array(12), b: new Float64Array(12), now: new Float64Array(12) };  // centre, right tip, left tip, tail (world)
-  const env = { rho: 1.2, ground: 0, agl: 100, ge: 1, lift: 0, gx: 0, gz: 0, px: 0, pz: 0 };
+  const env = { rho: 1.2, ground: 0, agl: 100, ge: 1, lift: 0, gx: 0, gz: 0, px: 0, pz: 0, gh: [0, 0, 0] };
   const E = { drive: 0, aero: 0, contact: 0, damp: 0, spring: 0, legs: 0, brake: 0 };
   const sec = new Float64Array(5), fAcc = new Float64Array(3);
   let tailW = 0, tMoment = [0, 0], legW = 0, stall = 0, dragW = 0, time = 0, acumul = 0, grounded = 0, creak = 0, Ma = 0, gyroY = 0, ropeR = 0, ropeL = 0, gust = 0, airY = 0, tailLoad = 0, twistRef = 0;
@@ -195,6 +197,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
   // ---- skids, wing tips and tail on the ground -------------------------------
   const gear = [[-0.3, M.skidY, -0.35], [0.3, M.skidY, -0.35], [-0.2, M.skidY, 0.55], [0.2, M.skidY, 0.55], [0, 0, 0], [1, 0, 0], [-1, 0, 0]];      // two skids, tail edge, wing tips
   const tailAngle = () => clamp(trim.tail * (1 - act.tailG) + act.tailP * T.tailPitch * (1 - 0.7 * act.tailG), -0.35, 0.35);   // on the ground the pilot hauls the tail up clear of the grass
+  const gearAt = gear.map(() => [0, 0, 0, 0]);
   const gv = new Float64Array(3), gw = new Float64Array(3), gf = new Float64Array(3);
   function contact(h) {
     Fc.fill(0); Tc.fill(0); grounded = 0; if (env.agl > M.half + 4) return; let pw = 0;
@@ -203,7 +206,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
       if (k === 4) { const a = tailAngle(), e = M.tail.edge, dy = e[1] - M.tail.hinge[1], dz = e[2] - M.tail.hinge[2]; g[1] = M.tail.hinge[1] + dy * cos(a) + dz * sin(a); g[2] = M.tail.hinge[2] - dy * sin(a) + dz * cos(a); }
       if (k > 4) { const s = k - 5, sg = s ? -1 : 1; let w = M.y0[n - 1] - hy0; for (let b = 0; b < NB; b++) w += M.bend[b].tip * Q[s][b + 1]; g[0] = sg * (cos(Q[s][0]) * M.half - sin(Q[s][0]) * w); g[1] = hy0 + sin(Q[s][0]) * M.half + cos(Q[s][0]) * w; g[2] = 0.2; }
       const x = g[0] - cg[0], y = g[1] - cg[1], z = g[2] - cg[2], wx = com[0] + R[0] * x + R[1] * y + R[2] * z, wy = com[1] + R[3] * x + R[4] * y + R[5] * z, wz = com[2] + R[6] * x + R[7] * y + R[8] * z;
-      const pen = env.ground + env.gx * (wx - env.px) + env.gz * (wz - env.pz) - wy; if (pen <= 0) continue;
+      const pen = (k < 4 ? env.ground + env.gx * (wx - env.px) + env.gz * (wz - env.pz) : env.gh[k - 4] + env.gx * (wx - gearAt[k][0]) + env.gz * (wz - gearAt[k][1])) - wy; gearAt[k][2] = wx; gearAt[k][3] = wz; if (pen <= 0 || pen > 1.6) continue;      // more than that is a wall, not ground
       gv[0] = om[1] * z - om[2] * y; gv[1] = om[2] * x - om[0] * z; gv[2] = om[0] * y - om[1] * x; toWorld(gv, gw); gw[0] += vel[0]; gw[1] += vel[1]; gw[2] += vel[2];
       const Kc = k < 4 ? 22000 : 1500, C = k < 4 ? 1300 : 180, nf = clamp(Kc * min(pen, 0.6) - C * gw[1], 0, 5000), sp = sqrt(gw[0] ** 2 + gw[2] ** 2) + 0.15, mu = k < 4 ? 0.16 : 0.10;
       gf[0] = -mu * nf * gw[0] / sp; gf[1] = nf; gf[2] = -mu * nf * gw[2] / sp; toBody(gf, gv);
@@ -306,7 +309,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
     // slow outputs
     const ks = 1 - exp(-h / 0.05), kt = 1 - exp(-h / 0.08); for (let i = 0; i < 3; i++) fAcc[i] += (acc[i] - fAcc[i]) * ks;
     ropeR += (clamp(abs(dtq[0]) / 3200, 0, 1) - ropeR) * kt; ropeL += (clamp(abs(dtq[1]) / 3200, 0, 1) - ropeL) * kt; crk += (clamp(creak / 60, 0, 1) - crk) * ks;
-    const wy = wind.now[1] - env.lift; gust += (max(clamp(abs(wy - airY) / h / 10, 0, 1), edge ? 0.6 * edge.out.f : 0) - gust) * (1 - exp(-h / 0.3)); airY = wy;
+    const wy = wind.now[1] - env.lift; gust += (max(clamp(abs(wy - airY) / h / 10, 0, 1), edge ? 0.6 * edge.out.f : 0, pilot.opts.avoid ? 0.8 * low.out.f : 0) - gust) * (1 - exp(-h / 0.3)); airY = wy;
     time += h;
   }
   let crk = 0, quasi = false;
@@ -347,11 +350,14 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
   function environment(dt = 0) {
     if (sunDir && windField?.setSun) windField.setSun(sunDir);
     const x = com[0], z = com[2], d = 3; env.px = x; env.pz = z; env.ground = heightAt(x, z);
-    env.gx = clamp((heightAt(x + d, z) - heightAt(x - d, z)) / (2 * d), -1.2, 1.2); env.gz = clamp((heightAt(x, z + d) - heightAt(x, z - d)) / (2 * d), -1.2, 1.2);
+    const slope = (a, b) => { a -= env.ground; b = env.ground - b; if (abs(a) > 3.4) a = abs(b) > 3.4 ? 0 : b; if (abs(b) > 3.4) b = a; return clamp((a + b) / (2 * d), -1.2, 1.2); };      // the foot of a wall is not a slope
+    env.gx = slope(heightAt(x + d, z), heightAt(x - d, z)); env.gz = slope(heightAt(x, z + d), heightAt(x, z - d));
+    for (let k = 4; k < 7; k++) { const g = gearAt[k], far = abs(g[2] - x) + abs(g[3] - z) > 12; g[0] = far ? x : g[2]; g[1] = far ? z : g[3]; env.gh[k - 4] = heightAt(g[0], g[1]); }
     env.agl = com[1] - env.ground; const rho = density(com[1]); if (abs(rho - env.rho) > 0.004) { env.rho = rho; addedMass(); }
     const r = (16 * max(0.3, env.agl + 0.2) / M.span) ** 2; env.ge = r / (1 + r);                        // McCormick: the ground blocks the induced flow
     wind.a.set(wind.b); const s = M.half, y = com[1], t = time;
     sampleWind(wind.b, 0, x, y, z, t); sampleWind(wind.b, 3, x + R[0] * s, y + R[3] * s, z + R[6] * s, t); sampleWind(wind.b, 6, x - R[0] * s, y - R[3] * s, z - R[6] * s, t); sampleWind(wind.b, 9, x + R[2] * 1.3, y + R[5] * 1.3, z + R[8] * 1.3, t);
+    if (pilot.opts.avoid) { const g = low.out, calm = 1 - 0.55 * g.street; for (let k = 0; k < 12; k += 3) { wind.b[k] = wind.b[k] * calm + g.u; wind.b[k + 2] = wind.b[k + 2] * calm + g.w; } wind.b[4] += g.tip; wind.b[7] -= g.tip; }      // houses shelter the street
     for (let k = 1; k < 12; k += 3) wind.b[k] += env.lift;
     if (edge && dt > 0) { const g = edge.update(dt, state); for (let k = 0; k < 12; k += 3) { wind.b[k] += g.u; wind.b[k + 1] += g.v; wind.b[k + 2] += g.w; } wind.b[4] += g.tip; wind.b[7] -= g.tip; }
   }
@@ -399,7 +405,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
   }
   function publish(f) { for (let i = 0; i < NV; i++) itp[i] = prev[i] + (cur[i] - prev[i]) * f; expand(itp, time - (1 - f) * H); if (cloth) cloth.interpolate(f); }
 
-  const pilot = createPilot({ T, trim, state, env, M, heightAt, hit });
+  const pilot = createPilot({ T, trim, state, env, M, low });
   const rec = createRecorder({ hz: T.hz, sweep: swp });
 
   // spawn: { x, y, z, heading (rad, 0 = north, clockwise), speed, grounded } or { pos: Vector3, ... }
@@ -409,13 +415,39 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
     const th = sp.grounded ? 0.03 : trim.theta, cy = cos(h / 2), sy = -sin(h / 2), cx = cos(th / 2), sx = sin(th / 2);
     q[0] = cy * sx; q[1] = sy * cx; q[2] = -sy * sx; q[3] = cy * cx; if (sp.quat) { q[0] = sp.quat.x; q[1] = sp.quat.y; q[2] = sp.quat.z; q[3] = sp.quat.w; } rotFromQ();
     for (const k of ['lat', 'latV', 'fore', 'foreV', 'twist', 'tailP', 'tailY', 'tailG', 'e', 'phase', 'feather', 'want', 'hard']) act[k] = 0; for (const k in act.cmd) act.cmd[k] = 0;
-    om.fill(0); Lb.fill(0); clearFlow(); pilot.reset(); edge?.reset(); env.lift = 0; acc.fill(0); alp.fill(0); fAcc.fill(0); ropeR = ropeL = crk = gust = 0; massProps();
+    om.fill(0); Lb.fill(0); clearFlow(); pilot.reset(); low.reset(); bn.on = false; edge?.reset(); env.lift = 0; acc.fill(0); alp.fill(0); fAcc.fill(0); ropeR = ropeL = crk = gust = 0; massProps();
     com[1] = sp.grounded ? heightAt(com[0], com[2]) - M.skidY + cg[1] : (y ?? heightAt(com[0], com[2]) + 120);
     const g = trim.gamma, v = sp.grounded ? 0 : V; vel[0] = sin(h) * v * cos(g); vel[1] = -v * sin(g); vel[2] = -cos(h) * v * cos(g);
     environment(); wind.a.set(wind.b); wind.now.set(wind.b); airY = wind.now[1];
     if (sp.grounded) for (let i = 0; i < 480; i++) sub(H);
     else { if (sp.vel) { vel[0] = sp.vel.x; vel[1] = sp.vel.y; vel[2] = sp.vel.z; } else for (let i = 0; i < 3; i++) vel[i] += wind.b[i]; const keep = [vel.slice(), q.slice(), wind.now.slice()]; tunnel({ V, alpha: trim.alpha, secs: 1.5 }); vel.set(keep[0]); q.set(keep[1]); wind.now.set(keep[2]); for (let s = 0; s < 2; s++) { Qd[s].fill(0); Zd[s].fill(0); } rotFromQ(); om.fill(0); frameVel(); }
     cur.fill(0); pack(cur); cur[L.fa] = -G * -R[3]; cur[L.fa + 1] = G * R[4]; cur[L.fa + 2] = G * R[5]; prev.set(cur); acumul = 0; if (cloth) { cloth.settle(cur); } publish(1);
+  }
+
+  // Against a wall the machine bounces: a knock, it swings round along the wall and a little away from it, loses some speed and flies on. Whatever turns it turns its own
+  // speed with it, so the air on the wings stays as it was and nothing stalls. A wing tip that touches knocks a little, a nose straight into a front knocks hard.
+  const tipP = new Vector3(), bn = { on: false, t: 0, T: 0.4, turn: 0, done: 0, nx: 0, nz: 0, v: 0, rest: 0, hard: 0 };
+  const shift = (x, y, z) => { com[0] += x; com[1] += y; com[2] += z; prev[0] += x; prev[1] += y; prev[2] += z; cur[0] += x; cur[1] += y; cur[2] += z; };
+  function bounce(p, tip, sg) {
+    const N3 = low.wall(p, p.y, tip ? 2.2 : 3.2); if (!N3) return false; const vh = sqrt(vel[0] ** 2 + vel[2] ** 2) || 1, dx = vel[0] / vh, dz = vel[2] / vh, inn = -(dx * N3.x + dz * N3.z), into = Math.asin(clamp(inn, -1, 1)); if (into < 0.02 && tip) return true;
+    if (bn.on && into < 0.3) return true; const along = dx * -N3.z + dz * N3.x, s = abs(along) > 0.12 ? Math.sign(along) : tip ? -sg : (low.out.way || state.bank) >= 0 ? 1 : -1, away = clamp(0.3 * into, 0.05, 0.4), wx = -N3.z * s * cos(away) + N3.x * sin(away), wz = N3.x * s * cos(away) + N3.z * sin(away);      // new course
+    bn.turn = Math.atan2(dx * wz - dz * wx, dx * wx + dz * wz); bn.on = true; bn.t = bn.done = 0; bn.T = 0.22 + 0.24 * abs(bn.turn); bn.nx = N3.x; bn.nz = N3.z; bn.a = Math.atan2(dx, -dz); bn.v0 = vh; bn.v = max(10.5, vh * (1 - 0.22 * max(0, inn))); bn.hard = max(0, inn) * vh;
+    state.bumpSide = tip ? sg : Math.sign(bn.turn) || 1; const kick = min(1, bn.hard / 9); om[2] += (tip ? sg : Math.sign(bn.turn)) * (0.25 + 0.9 * kick); om[0] += 0.5 * kick; Lb[2] += I[8] * (tip ? sg : Math.sign(bn.turn)) * (0.25 + 0.9 * kick); Lb[0] += I[0] * 0.5 * kick; for (let q = 0; q < 2; q++) Qd[q][1] += (tip && (q ? -1 : 1) === sg ? -0.5 : 0.25) * kick; state.bump = max(state.bump, 1 + bn.hard * 0.7); return true;
+  }
+  function turnAll(a) {      // yaw of the whole machine with its speed, about the vertical through its centre
+    const c = cos(a), n = sin(a), x = vel[0], z = vel[2]; vel[0] = c * x - n * z; vel[2] = n * x + c * z; const h = -a / 2, qy = sin(h), qw = cos(h), [qx0, qy0, qz0, qw0] = q; q[0] = qw * qx0 + qy * qz0; q[1] = qw * qy0 + qy * qw0; q[2] = qw * qz0 - qy * qx0; q[3] = qw * qw0 - qy * qy0;
+  }
+  function solids(dt) {
+    state.bump = 0; const h = hit(state.com, 1.6);
+    if (h) { const v = h.normal || h.n || { x: 0, y: 1, z: 0 }, dp = min(h.depth ?? h.d ?? 0.2, 0.5), in2 = v.y > 0.7 && h.kind !== 'ground' && heightAt(com[0], com[2]) - com[1] > 1.2, W3 = in2 ? low.wall(state.com, com[1], 4) : null, flat = v.y > 0.7 && !W3; if (W3) shift(W3.x * 0.5, 0, W3.z * 0.5); else shift(v.x * dp, v.y * dp, v.z * dp);      // under a roof is inside a wall
+      if (flat) { if (h.kind !== 'ground' && vel[1] < 1.6) { state.bump = max(0.4, -vel[1]); vel[1] = max(1.6, -0.35 * vel[1]); } } else if (!bounce(state.com, false, 1)) { const vn = vel[0] * v.x + vel[1] * v.y + vel[2] * v.z; if (vn < 0) { vel[0] -= 1.3 * vn * v.x; vel[1] -= 1.3 * vn * v.y; vel[2] -= 1.3 * vn * v.z; } } }
+    if (env.agl < 160 && (!h || h.kind === 'ground')) for (let s = 0; s < 2; s++) { const sg = s ? -1 : 1, bx = sg * cos(Q[s][0]) * M.half, by = hy0 + sin(Q[s][0]) * M.half + M.y0[n - 1] - hy0 + M.bend[0].tip * Q[s][1] - cg[1];
+      tipP.set(com[0] + R[0] * bx + R[1] * by, com[1] + R[3] * bx + R[4] * by, com[2] + R[6] * bx + R[7] * by); const g = hit(tipP, 0.25); if (!g || g.kind === 'ground' || g.kind === 'water') continue; const v = g.normal || g.n;
+      if (v.y > 0.7) { const d = min(0.25, g.depth ?? 0.2); if (tipP.y > heightAt(tipP.x, tipP.z) - 0.8) { shift(0, d * 0.5, 0); om[2] += sg * 0.5; Lb[2] += I[8] * sg * 0.5; if (vel[1] < 0.8) vel[1] = 0.8; state.bump = max(state.bump, 0.6); continue; } }
+      if (bounce(tipP, true, sg)) { const w = low.wall(tipP, tipP.y, 2.2); if (w) shift(w.x * 0.22, 0, w.z * 0.22); } }
+    if (bn.on) { bn.t += dt; const f = clamp(bn.t / bn.T, 0, 1), done = bn.turn * (1 - (1 - f) ** 2.2); turnAll(done - bn.done); bn.done = done;
+      // the speed keeps pointing where the machine points; the wall holds the place, and pushes back a little
+      const a = bn.a + done, V = mix(bn.v0, bn.v, f); vel[0] = sin(a) * V; vel[2] = -cos(a) * V; const back = max(0, 1.6 * (1 - f) - (vel[0] * bn.nx + vel[2] * bn.nz)) * dt; if (f < 1) shift(bn.nx * back, 0, bn.nz * back); if (f >= 1) bn.on = false; }
   }
 
   // input: { roll, pitch, yaw -1..1, flap 0..1, hard 0..1 }; roll > 0 = right, pitch > 0 = nose up
@@ -429,7 +461,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
     }
     acumul = max(0, acumul - steps * H); if (!steps) wind.b.set(wind.a);
     // solid things that are not terrain (walls, towers): pushed out softly, sliding along
-    if (hit && steps) { const h = hit(state.com, 1.6); if (h) { const nn = h.normal || h.n || { x: 0, y: 1, z: 0 }, dp = min(h.depth ?? h.d ?? 0.2, 0.4), v = [nn.x, nn.y, nn.z], vn = vel[0] * v[0] + vel[1] * v[1] + vel[2] * v[2]; for (let i = 0; i < 3; i++) { com[i] += v[i] * dp; prev[i] += v[i] * dp; cur[i] += v[i] * dp; if (vn < 0) vel[i] -= 1.25 * vn * v[i]; } state.bump = max(0, -vn); } else state.bump = 0; }
+    if (hit && steps) solids(dt);
     if (Number.isFinite(com[0] + com[1] + com[2] + vel[0] + vel[1] + vel[2] + q[0] + Q[0][1] + Q[1][1] + Z[0][0] + Z[1][0] + Lb[0] + om[0])) { good[0] = com[0]; good[1] = com[1]; good[2] = com[2]; if (Number.isFinite(state.heading)) good[3] = state.heading; }
     else { reset({ x: good[0], y: max(good[1], heightAt(good[0], good[2]) + 40), z: good[2], heading: good[3] }); state.resets++; }       // never seen in the soak test; kept as a safety net
     // a gentle way out: after a while on the ground (or tangled against a wall) the picture may fade (state.fade) and the machine is in the air again
@@ -459,5 +491,5 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
 
   solveTrim(T.trimSpeed || 11.8); reset({ x: 0, y: heightAt(0, 0) + 150, z: 0 }); time = 0;
   const setAssist = v => { pilot.opts.stability = v === true ? 1 : v === false ? 0 : +v; };
-  return { state, step, reset, setAssist, relaunch, heightAt, hit, windField, record, stop, play, cloth, model: M, tuning: T, trim, tunnel, solveTrim, energy, work: E, pilot, edge, assist: pilot.opts, env, get time() { return time; }, set time(t) { time = t; }, raw: { com, vel, q, om, Lb, Q, Qd, Z, act, vi, gam, sep, aoa, cg, I, sub, H, wind, cur, acc, tMoment, dtq, qdyn, loadS } };
+  return { state, step, reset, setAssist, relaunch, heightAt, hit, windField, record, stop, play, cloth, model: M, tuning: T, trim, tunnel, solveTrim, energy, work: E, pilot, edge, low, assist: pilot.opts, env, get time() { return time; }, set time(t) { time = t; }, raw: { com, vel, q, om, Lb, Q, Qd, Z, act, vi, gam, sep, aoa, cg, I, sub, H, wind, cur, acc, tMoment, dtq, qdyn, loadS } };
 }
