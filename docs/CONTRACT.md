@@ -10,6 +10,7 @@ three.js (vendor/, r188) with WebGLRenderer on WebGL 2. ES modules, plain JS. Mu
 2. The live page comes second: it must load, fly and hold 24 fps, but nobody trims film quality or delays film work for it.
 3. Spend the film budget: up to 2 s per sub-frame, 30 M triangles, 3000 calls, 12 GB of GPU memory. In `cine` use full landmarks, near-level buildings and trees out to where the lens can tell, real tile and window geometry near the camera, best shadow, haze and cloud sampling, no reuse of old frames that could smear.
 4. Films must be repeatable: the same shot gives the same pixels, nothing pops or switches level in view, nothing depends on real time.
+5. The bar is `docs/REALISM.md`: "ultra real is the goal. textures and people especially. no rigid forms, no patterns, use every 3d trick you can." Read it before your next change.
 
 ## Ground rules
 - Read `/home/user/vigil/sunwell/skill/premium-webgl-environments/references/learnings.md` and the relevant parts of
@@ -22,7 +23,7 @@ three.js (vendor/, r188) with WebGLRenderer on WebGL 2. ES modules, plain JS. Mu
 - Everything original or CC0/CC-BY/ODbL/public domain, recorded in `docs/SOURCES.md` (append your own section, `## <role>`).
   NEVER use the Sketchfab or TurboSquid models: the owner's renders are visual references only, not geometry or texture sources.
 - Python that reads downloads runs with `python3 -I`. Raw downloads go in `/home/user/data/<role>/`, never in the repo.
-- Repo budget for the whole project: 250 MB. Prefer KTX2/WebP/AVIF-size textures (WebP is fine) and quantised binary geometry.
+- Repo budget for the whole project: 400 MB (film files may add up to 300 MB more; the orchestrator commits binaries once, when final). Prefer KTX2/WebP/AVIF-size textures (WebP is fine) and quantised binary geometry.
 - 4 CPU cores are shared by 8 people. Use at most 1 worker process for long jobs, `nice` heavy ones.
 - No GPU here: Playwright's Chromium renders with SwiftShader (seconds per frame). Use small frames (960x540), advance several
   steps before capture, read the canvas. Use `tools/shoot.mjs` or your own test page `dev-<role>.html`.
