@@ -74,7 +74,7 @@ addEventListener('resize', () => G?.engine.resize());
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The graphics chip ran out of room. Reload and pick a lighter picture quality.'); });
 
 // --- in the air
-const viewLabel = () => { $('btnView').textContent = S.view === 'gopro' ? 'Chase view' : 'GoPro view'; };
+const viewLabel = () => { $('btnView').textContent = S.view === 'gopro' ? 'Overhead view' : 'GoPro view'; };
 input.on.view = $('btnView').onclick = () => { S.view = S.view === 'gopro' ? 'chase' : 'gopro'; G?.cams.setView(S.view); viewLabel(); canvas.focus({ preventScroll: true }); };
 input.on.time = () => setTime(TIMES[(TIMES.findIndex(([k]) => k === S.time) + 1) % TIMES.length][0]);
 input.on.reset = () => G?.flight.reset(G.world.spawn); input.on.clean = () => document.body.classList.toggle('clean');

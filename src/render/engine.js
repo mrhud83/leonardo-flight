@@ -41,7 +41,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   const lensO = new V4(1, 1, 0, 0), lensB = new V2(1, 1); let near = 0.1, wide = false, focal = 40;
   function applyLens() {
     const asp = outW && outH ? outW / outH : 16 / 9; let rx, ry, c = 0; const f = film, mode = f?.lens ?? E.lens;
-    if (mode === 'gopro') { const R = 2 * Math.tan((E.goproHalf ?? 59) * Math.PI / 360); if (asp >= 1) { rx = R; ry = R / asp; } else { ry = R; rx = R * asp; } c = 0.25; near = 0.05; wide = true; }
+    if (mode === 'gopro') { const R = 2 * Math.tan((E.goproHalf ?? 59) * Math.PI / 360); if (asp >= 1) { rx = R; ry = R / asp; } else { ry = R; rx = R * asp; } c = 0.25; near = 0.008; wide = true; }
     else {
       const half = f ? (f.sensorMm ?? 36) / 2 / (f.focalMm ?? 35) : null; wide = false; near = f ? 0.1 : 0.25;
       if (half) { if (asp >= 1) { rx = half; ry = half / asp; } else { ry = half; rx = half * asp; } } else { ry = (asp >= 1 ? 12 : 18) / focal; rx = ry * asp; }
@@ -186,7 +186,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     let jx = 0, jy = 0; const jit = E.jitter; if (Array.isArray(jit)) [jx, jy] = jit; else if (jit !== false && (taa || accum)) { const i = (accum ? sub : sub % 32) + 1; jx = halton(i, 2) - 0.5; jy = halton(i, 3) - 0.5; }
     P.uJit.value.set(jx, jy); shared.uFrameJit.value.set((sub % 64) * 5.588238, (sub % 64) * 3.12397, sub, E.time);
     beginFrame(); applyLens(); if (camera.parent !== scene) camera.updateWorldMatrix(true, false);
-    baseP.copy(camera.projectionMatrix); const F = film, ap = F && F.lens !== 'gopro' && F.fstop && F.focusM ? F.focalMm / 1000 / F.fstop : (!F && !wide && E.lens === 'chase' && E.chaseFocus ? focal / 1000 / (E.chaseStop ?? 8) : 0), focus = F?.focusM ?? E.chaseFocus ?? 10;
+    baseP.copy(camera.projectionMatrix); const F = film, I = E.focusAt && (F ? F.lens === 'gopro' : wide) ? E.focusAt : null, ap = I ? I.aperture : F && F.lens !== 'gopro' && F.fstop && F.focusM ? F.focalMm / 1000 / F.fstop : (!F && !wide && E.lens === 'chase' && E.chaseFocus ? focal / 1000 / (E.chaseStop ?? 8) : 0), focus = I ? I.m : F?.focusM ?? E.chaseFocus ?? 10;      // focusAt { m, aperture }: the pilot's eyes, set by the flight cameras
     const keepPos = camera.position.clone(); let shx = 0, shy = 0;
     if (accum && ap > 0) {                                                         // true lens blur: each sub-frame looks through another point of the aperture, turned about the plane of focus
       const a = 2 * Math.PI * ((sub * 0.7548776662466927 + 0.31) % 1), r = Math.sqrt((sub * 0.5698402909980532 + 0.5) % 1) * ap * 0.5, ox = Math.cos(a) * r * (F.lens === 'anamorphic' ? 0.55 : 1), oy = Math.sin(a) * r;
@@ -213,7 +213,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     timed('resolve', () => { P.uSharpK.value = taa ? 3.3 : 3.2; P.uKeep.value = keep && taa ? 0.93 : 0; if (taa) P.uHist.value = T.h[o].texture; runPass(renderer, taa ? mTaa : mRes, T.h[hist]); }); out = T.h[hist];
     // depth of field: full circle in live view, only the gaps between lens points when filming
     let dof = q.dof && ap > 0; const blur = T.mb && !accum && !F && keep && dt > 0 && E.shutter > 0;
-    if (dof) { const k = accum ? 1.35 / Math.sqrt(accum.samples) : 1, px = ap * 0.5 / lensO.y * k, max = Math.min(outH * 0.05, 64); P.uDof.value.set(focus, px, F?.lens === 'anamorphic' ? 0.55 : 1, max); if (px * (1 / focus) * outH * 0.5 < (accum ? 0.4 : F ? 0.35 : 0.7)) dof = false; }      // a blur nobody can see is not worth a pass
+    if (dof) { const k = accum ? 1.35 / Math.sqrt(accum.samples) : 1, px = ap * 0.5 / lensO.y * k, max = Math.min(outH * 0.05, 64); P.uDof.value.set(focus, px, F?.lens === 'anamorphic' ? 0.55 : 1, max); if (px * (1 / (I ? Math.min(focus, .2) : focus)) * outH * 0.5 < (accum ? 0.4 : F ? 0.35 : 0.7)) dof = false; }      // a blur nobody can see is not worth a pass
     if (dof) timed('lens', () => { P.uTex.value = out.texture; runPass(renderer, mLens, T.lens); out = T.lens; });
     if (blur) timed('shutter', () => {                                               // 180 degrees: open for half a frame of the film cadence, whatever this frame took
       P.uBlur.value.set(clamp(E.shutter / (E.targetFps * dt), 0, 1), outH * 0.045); P.uTexel.value.set(32 / outW, 32 / outH); runPass(renderer, mVel, T.vel); P.uVel.value = T.vel.texture; runPass(renderer, mVelT, T.vt); P.uTex.value = T.vt.texture; runPass(renderer, mVelN, T.vn);

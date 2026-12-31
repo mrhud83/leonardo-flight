@@ -52,7 +52,7 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
   const limbs = [1, -1].map(s => { const sh = mir(J.shoulder, s), el = mir(REST_LIMB.elbow, s), wr = mir(J.wrist, s), hip = mir(J.hip, s), kn = mir(REST_LIMB.knee, s), an = mir(J.ankle, s), pe = mir(POLES.elbow, s), pk = mir(POLES.knee, s); return { s, sh, el, wr, hip, kn, an, pe, pk, B: [basis(V.sub(el, sh), pe), basis(V.sub(wr, el), pe), basis(V.sub(kn, hip), pk), basis(V.sub(an, kn), pk)], up: upright(s) }; });
   const qi = new THREE.Quaternion(), dn = new THREE.Vector3(), Lp = PILOT.lengths, cb = [0, FRAME.crossbar.y, FRAME.crossbar.z], zr = { R: SPARS.root.z.R, L: SPARS.root.z.L }, drum = [0, 0], peg = CORDS.map(c => c.from.p), ribRow = rowOfV(.975);
   const drive = [1, -1].map(drivePath), Wh = FRAME.wheels;
-  let last = REFERENCE_POSE;
+  let last = REFERENCE_POSE, headOff = false;
   const place = (id, A, B, sag, sway) => { put(id, ROW.ropeA, A[0], A[1], A[2], sag); put(id, ROW.ropeB, B[0], B[1], B[2], sway); };
 
   function setPose(st) {
@@ -69,7 +69,7 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
     const Pv = [sx * .55, .002 * Math.abs(lat), sz * .55], Ch = [sx * .92, breathe - .004 * Math.abs(lat) - .006 * fo, sz], yawC = -(Ch[0] - Pv[0]) / .295 * -1, mPel = about(rotYXZ(yawC * .35, 0, -lat * .10), J.pelvis, V.add(J.pelvis, Pv)), mChe = about(rotYXZ(yawC * .15, -.025 * fo + .008 * br, -lat * .13), J.chest, V.add(J.chest, Ch));
     const w0 = apply(mPel, [0, -.034, .185]), w1 = apply(mChe, [0, -.032, .085]), mWai = fromTo(basis([0, .002, -.1], [0, 1, 0]), [0, -.033, .135], basis(V.sub(w1, w0), [0, 1, 0]), V.lerp(w0, w1, .5));
     const hy = clamp(p.headYaw || 0, -1, 1), hp = clamp(p.headPitch || 0, -.6, .6), nk = apply(mChe, J.neck), hoopRoom = clamp(.085 - Math.abs(nk[0]), 0, 1), hd0 = apply(mChe, J.head), hd = [clamp(hd0[0], -.062, .062), hd0[1], hd0[2]], mHead = about(rotYXZ(-hy, hp, -lat * .02), J.head, hd), mNeck = fromTo(basis([0, .02, -.085], [0, 1, 0]), J.neck, basis(V.sub(hd, nk), [Math.sin(hy) * .0, 1, 0]), nk);
-    bone(BONE.pelvis, mPel); bone(BONE.waist, mWai); bone(BONE.chest, mChe); bone(BONE.neck, mNeck); bone(BONE.head, mHead);
+    bone(BONE.pelvis, mPel); bone(BONE.waist, mWai); bone(BONE.chest, mChe); const stump = headOff && [0, 0, 0, nk[0], 0, 0, 0, nk[1] - .03, 0, 0, 0, nk[2] + .03]; bone(BONE.neck, stump || mNeck); bone(BONE.head, stump || mHead);   // seen through his own eyes the head is not drawn
     const leg = (p.legPhase || 0) * TAU;
     for (let k = 0; k < 2; k++) {
       const L = limbs[k], s = L.s, X = k ? 'L' : 'R', Dk = D[X];
@@ -96,6 +96,6 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
     for (let k = 0; k < 2; k++) { const L = limbs[k]; up('shoulder', g(BONE.chest, BONE.upperArm[k], L.sh)); up('elbow', g(BONE.upperArm[k], BONE.foreArm[k], L.el)); up('wrist', g(BONE.foreArm[k], BONE.hand[k], L.wr)); up('hip', g(BONE.pelvis, BONE.thigh[k], L.hip)); up('knee', g(BONE.thigh[k], BONE.shin[k], L.kn)); up('ankle', g(BONE.shin[k], BONE.foot[k], L.an)); } up('neck', g(BONE.chest, BONE.neck, J.neck)); up('head', g(BONE.neck, BONE.head, J.head)); return m; };
   const sock = d => { const o = new THREE.Object3D(); o.position.set(...d.position); if (d.lookAt) { o.lookAt(0, 0, 0); const m = new THREE.Matrix4().lookAt(o.position, new THREE.Vector3(...d.lookAt), new THREE.Vector3(0, 1, 0)); o.quaternion.setFromRotationMatrix(m); } else o.rotation.set(d.lookPitch || 0, d.lookYaw || 0, 0, 'YXZ'); o.userData.fov = d.fov; group.add(o); return o; };
   const sockets = Object.fromEntries(Object.entries(RIG.SOCKETS).map(([k, d]) => [k, sock(d)])); engine.setMachine?.(group); setPose(REFERENCE_POSE);
-  const api = { gaps, group, meshes, stats, sockets, setPose, uniforms: U, get state() { return last; }, demo: (t, o) => setPose(demoState(t, o)), update() {}, dispose() { for (const m of meshes) m.geometry.dispose(); for (const k of ['uTexA', 'uTexN', 'uCloA', 'uCloN']) { U[k].value?.userData.free?.(); } tex.dispose(); group.removeFromParent(); } };
+  const api = { gaps, setHead: on => { headOff = !on; }, group, meshes, stats, sockets, setPose, uniforms: U, get state() { return last; }, demo: (t, o) => setPose(demoState(t, o)), update() {}, dispose() { for (const m of meshes) m.geometry.dispose(); for (const k of ['uTexA', 'uTexN', 'uCloA', 'uCloN']) { U[k].value?.userData.free?.(); } tex.dispose(); group.removeFromParent(); } };
   api.ready = Promise.all([loadTextures(engine.renderer, quality, textures || undefined).then(T => { for (const k in T) U[k].value = T[k]; }), figure]).then(() => api); return api;
 }

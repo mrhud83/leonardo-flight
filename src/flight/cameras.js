@@ -1,29 +1,53 @@
-// Two cameras. gopro: bolted to the machine, so it moves with the frame, shakes with the wood and levels its horizon only part way.
-// chase: a little above and behind, on a spring, looking ahead along the flight, sharing some of the bank, keeping clear of ground and walls.
+// Two cameras. gopro: an action camera worn at the wooden pilot's eyes. It sees his own arms on the bar, turns all the way round with the look,
+// leans with his weight, shakes with the wood and levels its horizon only part way. His head is not drawn meanwhile. It focuses on what the look rests on:
+// the far city with the machine soft, or his hands, the bar, the wood or a wing with the city soft.
+// chase: straight behind and overhead, on a spring, sharing some of the bank, keeping clear of ground and walls.
 // Deterministic: motion comes only from flight.state and dt. Works from a live flight or a replayed take.
-import { Vector3, Quaternion, Matrix4, Euler } from '../../vendor/three.core.js';
 import { RIG } from '../craft/rig.js';
-const { sin, cos, tan, atan, min, max, exp, abs, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, k1 = (dt, tau) => 1 - exp(-dt / tau);
+import { Vector3, Quaternion, Matrix4, Euler } from '../../vendor/three.core.js';
+const { sin, cos, tan, atan, min, max, exp, abs, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, k1 = (dt, tau) => 1 - exp(-dt / tau), ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 
 export function createCameras({ engine = null, camera = null, machine = null, flight = null, heightAt = null, surfaceAt = null, hit = null, view = 'chase' } = {}) {
   heightAt = surfaceAt || heightAt || flight.heightAt; hit = hit || flight.hit;
-  const cam = camera || engine?.camera, S = flight.state, SK = RIG.SOCKETS, up = new Vector3(0, 1, 0);
-  const cfg = { gopro: { socket: 'gopro', level: 0.12, yaw: 1.9, pitchUp: 1.0, pitchDown: 0.75, shake: 1 }, chase: { back: 6.8, up: 1.8, ahead: 9, bank: 0.32, lag: 0.38, clear: 2.5, fov: 48 }, blend: 0.9 };
-  const g = { pos: new Vector3(), q: new Quaternion(), fov: 82, roll: 0, t: 0, dt: 1 / 60 }, c = { pos: new Vector3(), vel: new Vector3(), q: new Quaternion(), dir: new Vector3(0, 0, -1), look: new Vector3(), roll: 0, dist: 1, init: false, fov: 48 };
+  const cam = camera || engine?.camera, S = flight.state, up = new Vector3(0, 1, 0);
+  const cfg = { gopro: { neck: [0, 0.07, -0.535], reach: 0.02, nod: 0.20, down: 0.16, fov: 84, aperture: 0.014, rack: 0.13, level: 0.12, yaw: 2.4, pitchUp: 1.35, pitchDown: 1.15, shake: 1 }, chase: { back: 6.6, up: 4.3, ahead: 4.5, bank: 0.28, lag: 0.38, clear: 2.5, fov: 48 }, blend: 0.9 };
+  const g = { pos: new Vector3(), q: new Quaternion(), fov: 84, roll: 0, t: 0, lat: 0, fore: 0, near: -1, foc: 0, dt: 1 / 60 }, c = { pos: new Vector3(), vel: new Vector3(), q: new Quaternion(), dir: new Vector3(0, 0, -1), look: new Vector3(), roll: 0, dist: 1, init: false, fov: 48 };
   let mode = view === 'gopro' ? 'gopro' : 'chase', mix = 1, from = null; const a = new Vector3(), b = new Vector3(), d = new Vector3(), m = new Matrix4(), e = new Euler(0, 0, 0, 'YXZ'), q1 = new Quaternion(), q2 = new Quaternion();
 
   // a tone faster than half the picture rate would strobe: it fades out as it gets there (24 fps shows up to 12 Hz; the small steps of a blurred film frame show it all)
   const shown = f => clamp(2 - 2 * f * g.dt / PI, 0, 1);
   function gopro(dt, look) {
-    const G = cfg.gopro, s = SK[G.socket] || SK.gopro, V = S.airspeed; g.t += dt; if (dt > 0) g.dt = dt; const t = g.t;
+    const G = cfg.gopro, P = S.pilot, V = S.airspeed; g.t += dt; if (dt > 0) g.dt = dt; const t = g.t;
     // vibration: rigging hum with speed, wood creak with the load changing, a thump at the end of each stroke, buffet when stalled
     const hum = 0.0007 * clamp((V - 8) / 18, 0, 1.5), cr = 0.0045 * S.creak, bu = 0.006 * S.stall, A = G.shake, n = (f, p) => sin(f * t + p) * 0.6 * shown(f) + sin(f * 1.73 * t + p * 2.1) * 0.4 * shown(f * 1.73);
     const vx = (hum * n(143, 0) + cr * n(37, 1) + bu * n(52, 2)) * A, vy = (hum * n(167, 3) + cr * n(41, 4) + bu * n(47, 5)) * A;
-    a.set(s.position[0], s.position[1], s.position[2]); a.x += vx * 0.6; a.y += vy * 0.8; g.pos.copy(a).applyQuaternion(S.quat).add(S.pos);
     // the mount follows the frame; the picture keeps a little of the true horizon, and that share lags, which gives the wobble
     g.roll += (S.bank * G.level - g.roll) * k1(dt, 0.35);
     const ly = clamp(look?.yaw || 0, -G.yaw, G.yaw), lp = clamp(look?.pitch || 0, -G.pitchDown, G.pitchUp);
-    e.set((s.lookPitch || 0) + lp + vy * 1.6, (s.lookYaw || 0) + ly + vx * 1.6, g.roll + vx * 1.2); g.q.copy(S.quat).multiply(q1.setFromEuler(e)); g.fov = s.fov;
+    // the eyes ride on the neck: turning the head swings them round it, shifting the weight carries them along
+    g.lat += ((P?.lateral || 0) - g.lat) * k1(dt, 0.08); g.fore += ((P?.fore || 0) - g.fore) * k1(dt, 0.08);
+    a.set(G.neck[0] + clamp(g.lat * 0.092, -0.062, 0.062) - sin(ly) * G.reach + vx * 0.6, G.neck[1] + vy * 0.8, G.neck[2] - g.fore * 0.09 - cos(ly) * G.reach + G.nod * ss(0.25, 1.1, -lp) * cos(ly) ** 2); g.pos.copy(a).applyQuaternion(S.quat).add(S.pos);
+    e.set(-G.down * cos(ly) ** 2 + lp + vy * 1.6, ly + vx * 1.6, g.roll + vx * 1.2); g.q.copy(S.quat).multiply(q1.setFromEuler(e)); g.fov = G.fov;
+    // focus, in dioptres as an eye does it: two easings in a row, so it starts and lands softly
+    const want = 1 / rests(a, d.set(0, 0, -1).applyQuaternion(q1)), k = k1(dt, G.rack); if (g.near < 0) g.near = g.foc = want; g.near += (want - g.near) * k; g.foc += (g.near - g.foc) * k;
+  }
+
+  // What the look rests on, in metres. Body parts are rods [a, b, radius, pull]: pull is how far off centre (radians) one still draws the eye; thin wood only when looked at, and his own arms and hands win over what stands in front of them.
+  const Jt = RIG.PILOT.joints, Fr = RIG.FRAME, rods = [];
+  for (const s of [1, -1]) { const p = q => [q[0] * s, q[1], q[2]]; rods.push([p(Jt.shoulder), p(Jt.elbow), 0.05, 0.2, 1], [p(Jt.elbow), p(Jt.wrist), 0.045, 0.3, 1], [p(Jt.wrist), p(Fr.grips.R), 0.055, 0.4, 1], [p(Jt.hip), p(Jt.knee), 0.07, 0.1], [p(Jt.knee), p(Jt.ankle), 0.05, 0.1],
+    [p(Fr.uprights.top), p(Fr.uprights.bottom), 0.02, 0.05], [[0.18 * s, 0.10, Fr.hoop.z], [0.18 * s, Fr.hoop.footY, Fr.hoop.z], 0.015, 0.05], [p(Fr.crossbar.halfLength ? [Fr.crossbar.halfLength, Fr.crossbar.y, Fr.crossbar.z] : Fr.grips.R), [0, Fr.crossbar.y, Fr.crossbar.z], 0.03, 0.1]); }
+  rods.push([Jt.chest, Jt.pelvis, 0.15, 0.1], [[0, Fr.centreStirrup.y, Fr.centreStirrup.z[0]], [0, Fr.centreStirrup.y, Fr.centreStirrup.z[1]], 0.07, 0.06], [[-0.9, 0.205, -0.40], [0.9, 0.205, -0.40], 0.05, 0.05]);
+  function rests(o, r) {
+    let best = 1 / 400, own = 0, ownD = 0;
+    for (const [A, B, R, pull, arm] of rods) {                                       // nearest approach of the look to each rod
+      let gap = 9, dist = 1; for (let i = 0; i <= 6; i++) { const u = i / 6, x = A[0] + (B[0] - A[0]) * u - o.x, y = A[1] + (B[1] - A[1]) * u - o.y, z = A[2] + (B[2] - A[2]) * u - o.z, l = Math.hypot(x, y, z), an = Math.acos(clamp((x * r.x + y * r.y + z * r.z) / l, -1, 1)) - atan(R / l); if (an < gap) { gap = an; dist = l; } }
+      const w = ss(pull, pull * 0.4, gap), D = 1 / max(0.12, dist - R); if (!arm) best = max(best, w * D); else if (w > own) { own = w; ownD = D; }
+    }
+    // the wings and the tail as flat sheets, the wings standing at their present angle
+    for (const s of [1, -1]) { const W = s > 0 ? S.wing?.R : S.wing?.L, f = W?.flapAngle || 0, nx = -sin(f) * s, ny = cos(f), k = (0.23 - o.y) * ny / (r.x * nx + r.y * ny || 1e-6); if (k > 0.2) { const x = (o.x + r.x * k) * s, z = o.z + r.z * k; if (x > 0.6 && x < 4.6 && z > -0.75 && z < 1.0) best = max(best, 1 / k); } }
+    if (r.z > 0.1) { const k = (0.05 - o.y) / (r.y || 1e-6); if (k > 0.2 && abs(o.x + r.x * k) < 0.9 && o.z + r.z * k > 0.6 && o.z + r.z * k < 2.6) best = max(best, 1 / k); }
+    { const B = Fr.board, k = (B.topY - o.y) / (r.y || 1e-6), z = o.z + r.z * k; if (k > 0 && abs(o.x + r.x * k) < B.halfWidth + 0.02 && z > B.frontZ - 0.02 && z < B.backZ) best = max(best, 1 / max(0.12, k)); }
+    return 1 / (best + (ownD - best) * own);
   }
 
   const q3 = new Vector3(), a2 = new Vector3();
@@ -31,7 +55,7 @@ export function createCameras({ engine = null, camera = null, machine = null, fl
   function chase(dt, look) {
     const C = cfg.chase, V = max(4, S.airspeed); d.copy(S.vel); if (d.lengthSq() < 4) d.set(0, 0, -1).applyQuaternion(S.quat); d.y *= 0.65; d.normalize();
     // blend path direction with where the nose points, so slips and flaps do not swing the picture
-    a.set(0, 0, -1).applyQuaternion(S.quat); a.y *= 0.5; d.lerp(a, 0.25).normalize();
+    a.set(0, 0, -1).applyQuaternion(S.quat); a.y *= 0.5; d.lerp(a, 0.6).normalize();
     if (!c.init) c.dir.copy(d); c.dir.lerp(d, k1(dt, 0.45)).normalize();
     const ly = look?.yaw || 0, lp = look?.pitch || 0; e.set(0, Math.atan2(-c.dir.x, -c.dir.z) + ly, 0); const pitch = Math.asin(clamp(c.dir.y, -1, 1)) * 0.7 + clamp(-lp, -0.9, 0.9) * -1;
     const back = C.back * (1 + 0.012 * (V - 12)) * c.dist, cp = cos(pitch), sp = sin(pitch); b.set(sin(e.y) * cp, -sp, cos(e.y) * cp).multiplyScalar(back); b.y += C.up * c.dist * (1 + 0.5 * abs(ly) / PI * 0);
@@ -45,18 +69,19 @@ export function createCameras({ engine = null, camera = null, machine = null, fl
     c.pos.copy(a).addScaledVector(x, ex).addScaledVector(n, dt * ex); c.vel.copy(S.vel).addScaledVector(n, ex).addScaledVector(q3.copy(x).addScaledVector(n, dt), -w * ex);
     if (heightAt) { const gh = heightAt(c.pos.x, c.pos.z) + C.clear * 0.7; if (c.pos.y < gh) { c.pos.y = gh; if (c.vel.y < 0) c.vel.y = 0; } }
     // aim: near the machine, a little ahead of it into the turn
-    const lead = C.ahead * clamp(1 - abs(ly) / 1.2, 0, 1); b.copy(S.pos).addScaledVector(d, lead * 0.55); b.y += 0.35; a.set(cos(S.heading), 0, sin(S.heading)); b.addScaledVector(a, sin(S.bank) * 1.6 * clamp(1 - abs(ly), 0, 1)); b.sub(S.pos); if (c.look.lengthSq() === 0) c.look.copy(b); c.look.lerp(b, k1(dt, 0.3)); a.copy(S.pos).add(c.look);
+    const lead = C.ahead * clamp(1 - abs(ly) / 1.2, 0, 1); b.copy(S.pos).addScaledVector(d, lead * 0.55); b.y += 0.35; a.set(cos(S.heading), 0, sin(S.heading)); b.addScaledVector(a, sin(S.bank) * 0.7 * clamp(1 - abs(ly), 0, 1)); b.sub(S.pos); if (c.look.lengthSq() === 0) c.look.copy(b); c.look.lerp(b, k1(dt, 0.3)); a.copy(S.pos).add(c.look);
     m.lookAt(c.pos, a, up); c.q.setFromRotationMatrix(m); c.roll += (-S.bank * C.bank * clamp(1 - abs(ly) / 1.5, 0, 1) - c.roll) * k1(dt, 0.4); c.q.multiply(q1.setFromAxisAngle(q3.set(0, 0, 1), c.roll)); c.fov = C.fov + clamp((V - 13) * 0.35, 0, 6);
   }
 
   // look: { yaw, pitch } in radians (left and up positive), or an input object with .look, or with lookX, lookY (right and down positive). dt may be 0 (re-pose without moving on)
-  const was = new Vector3(), reset = () => { c.init = false; c.dist = 1; c.roll = 0; c.look.set(0, 0, 0); g.roll = 0; mix = 1; };
+  const was = new Vector3(), reset = () => { c.init = false; c.dist = 1; c.roll = 0; c.look.set(0, 0, 0); g.roll = 0; g.near = -1; mix = 1; };
   const lk = { yaw: 0, pitch: 0 };
   function update(dt, look) {
     if (look?.look && typeof look.look === 'object') look = look.look; else if (look && look.lookX !== undefined) { lk.yaw = -look.lookX; lk.pitch = -(look.lookY || 0); look = lk; }
     if (c.init && was.distanceTo(S.pos) > 30 + 2 * dt * S.airspeed) { reset(); engine?.resetHistory?.(); } was.copy(S.pos);
     gopro(dt, mode === 'gopro' ? look : null); chase(dt, mode === 'chase' ? look : null); if (!cam) return; const v = mode === 'gopro' ? g : c;
     if (mix < 1) { mix = min(1, mix + dt / cfg.blend); const s = mix * mix * (3 - 2 * mix); cam.position.copy(from.rel).add(S.pos).lerp(v.pos, s); cam.quaternion.copy(from.q).slerp(v.q, s); setFov(from.fov + (v.fov - from.fov) * s, s < 0.5 ? from.lens : mode); } else { cam.position.copy(v.pos); cam.quaternion.copy(v.q); setFov(v.fov, mode); }
+    if (engine) engine.focusAt = v === g ? { m: 1 / g.foc, aperture: cfg.gopro.aperture } : null; machine?.setHead?.(cam.position.distanceToSquared(g.pos) > 0.36);      // follows the camera itself, so it is right during the glide between the views too
     cam.updateMatrixWorld?.();
   }
   // Lens. f is the height of the picture in degrees on a wide screen; upright phones see half as much again (the engine does the same).

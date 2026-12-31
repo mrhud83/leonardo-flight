@@ -2,7 +2,7 @@
 //   -n   fly but write nothing     -v   print the flight second by second
 //   -k   write only the stick inputs of the flight, to tools/flight/inputs/<name>.json (60 rows a second: roll, pitch, flap, hard; the lead-in comes first)
 //   -i   fly those kept inputs instead of the autopilot. The path then shifts when the machine changes; the autopilot corrects for it and holds the route
-// An autopilot gives stick and flap inputs; everything seen comes out of the same physics a visitor flies. No helping updraft, no avoidance.
+// An autopilot gives stick and flap inputs; everything seen comes out of the same physics a visitor flies. No avoidance; the only help is the gently rising air that comes with the beat (beatLift).
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 import { createFlight } from '../../src/flight/flight.js'; import { createWind } from '../../src/flight/wind.js'; import { loadLand, loadRoofs, ROOT } from './land.mjs'; import { makeRoute, steer, track, course } from './autopilot.mjs';
 const KEPT = `${ROOT}/tools/flight/inputs`, L = loadLand(), OUT = `${ROOT}/data/florence/takes`;
@@ -16,8 +16,8 @@ export const TAKES = {
     from: { x: -142, z: 601, y: 118, heading: 292 * D2, speed: 12.5 }, lead: 2.5, fly: () => { let turned = 0, h0 = null; return (s, t) => { if (t < 4.2) return { roll: steer(s, course(s, -300, 540)) }; if (turned < 9) { turned += Math.abs(s.omega.y) / 60; if (turned > 3 && s.heading < -112 * D2 && s.heading > -150 * D2) turned = 9; return { roll: 0.92, pitch: 0.12 }; } return { roll: steer(s, 292 * D2), flap: t > 15 ? 1 : 0 }; }; } },
   dive: { what: 'from above the dome down over the roofs toward the Signoria, a hard pull-up with the wings bent, then a climbing turn', wind: { speed: 1.6, from: 230, turbulence: 1.4 }, sun: [0.75, 0.5, 0.43], seconds: 24,
     from: { x: 28, z: 20, y: 196, heading: 186 * D2, speed: 12 }, lead: 2, fly: () => (s, t) => { if (t < 3) return { roll: steer(s, 188 * D2) }; if (t < 7.6) return { roll: steer(s, 190 * D2), pitch: -1 }; if (t < 10) return { roll: steer(s, 196 * D2), pitch: 1 }; return { roll: t < 15 ? 0.62 : steer(s, 300 * D2), pitch: 0.15, flap: t > 11 ? 1 : 0 }; } },
-  climb: { what: 'slow heavy beating climb over Piazza Santa Croce', wind: { speed: 0.8, from: 70, turbulence: 1.2 }, sun: [0.96, 0.06, -0.2], seconds: 26,
-    from: { x: 452, z: 668, y: 80, heading: 356 * D2, speed: 11.5 }, lead: 5, fly: () => (s, t) => ({ roll: steer(s, (t < 9 ? 354 : 325) * D2), flap: 1, hard: 1 }) }
+  climb: { what: 'slow gentle beating climb over Piazza Santa Croce', wind: { speed: 0.8, from: 70, turbulence: 1.2 }, sun: [0.96, 0.06, -0.2], seconds: 26,
+    from: { x: 452, z: 668, y: 92, heading: 356 * D2, speed: 11.5 }, lead: 5, fly: () => (s, t) => ({ roll: steer(s, (t < 9 ? 354 : 325) * D2), flap: 1 }) }
 };
 export function fly(name, { save = false, log = false, kept = false } = {}) {
   const T = TAKES[name], wind = createWind({ heightAt: L.heightAt, city: 'florence', sun: T.sun, ...T.wind }), f = createFlight({ heightAt: L.heightAt, windField: wind, cloth: false }), s = f.state, dt = 1 / 60; f.assist.avoid = 0; f.relaunch.on = false;

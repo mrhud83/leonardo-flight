@@ -37,7 +37,7 @@ export function createInput({ target = window, element = null, invertPitch = fal
     if (pad) { const a = pad.axes, b = i => pad.buttons[i]?.value || 0; r += curve(dead(a[0] || 0)); p += curve(dead(a[1] || 0)); lx = dead(a[2] || 0); ly = dead(a[3] || 0); y += b(5) - b(4); const g = Math.max(b(0), b(7)); if (g > 0.1) { f = Math.max(f, g); h = Math.max(h, b(7) > 0.9 || b(1) > 0.5 ? 1 : 0); }
       if (b(3) > 0.5 && !(prevPad[3] > 0.5)) queue.push('view'); if (b(9) > 0.5 && !(prevPad[9] > 0.5)) queue.push('reset'); prevPad = pad.buttons.map(q => q.value); if (Math.abs(a[0]) + Math.abs(a[1]) > 0.4) o.device = 'gamepad'; }
     if (lx || ly) { look.yaw = clamp(look.yaw - lx * dt * 2.4, -Math.PI, Math.PI); look.pitch = clamp(look.pitch - ly * dt * 1.8, -1.2, 1.1); look.idle = 0; }
-    if (touch.look === null && !lx && !ly) { look.idle += dt; if (look.idle > 1.6) { const s = 1 - Math.exp(-dt / 0.7); look.yaw -= look.yaw * s; look.pitch -= look.pitch * s; } }     // eyes come back to the front
+    if (touch.look === null && !lx && !ly) { look.idle += dt; if (look.idle > 4) { const s = 1 - Math.exp(-dt / 1.1); look.yaw -= look.yaw * s; look.pitch -= look.pitch * s; } }     // eyes come back to the front
     o.roll = clamp(r, -1, 1); o.pitch = clamp(p, -1, 1) * (cfg.invertPitch ? -1 : 1); o.yaw = clamp(y, -1, 1); o.flap = f; o.hard = h; o.look.yaw = look.yaw; o.look.pitch = look.pitch; return o;
   }
   return { poll, bindTouch, enableTilt, config: cfg, events: () => { const q = queue; queue = []; return q; }, centreTilt: () => { tilt.b0 = null; }, dispose: () => on.forEach(f => f()) };

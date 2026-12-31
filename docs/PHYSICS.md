@@ -16,7 +16,7 @@ A rigid frame of 118.1 kg (pilot 66 kg on a sliding cradle), two elastic wings a
 | Air density | standard atmosphere with height |
 | Bending, twist | poles as tapered cantilevers from `rig.js`; 3 bending and 2 twist modes a wing, solved implicitly in symmetric and antisymmetric pairs, frame recoil included |
 | Tail | low aspect ratio plate (Polhamus: potential + vortex lift) in the wing's delayed downwash; its raised ridge as a low fin. On the ground the pilot hauls it up clear of the grass |
-| Beating | cranks drive the hinges through a stiff rope, limited in torque and power. Quick downstroke (39 % of the beat), slower feathered recovery. A wound spring carries the mean lift. Thrust is only what the strips produce |
+| Beating | cranks drive the hinges through a stiff rope, limited in torque and power. One smooth curve, no sudden stops: downstroke 46 % of the beat, feathered recovery. A wound spring carries the mean lift. Thrust is only what the strips produce |
 | Cloth | position-based dynamics (XPBD) with small steps: 24 x 14 nodes a wing, 9 x 16 on the tail, laced to the ribs. Pressure from the strip loads, plus travelling ripples that grow when the load goes slack, in dives and in the stall |
 | Wind | `wind.js`: log profile, slope lift from the terrain gradient, sun-fed thermals leaning with the wind, 16-wave divergence-free turbulence, tower wakes. A pure function of place and time |
 
@@ -31,12 +31,12 @@ Dihedral effect, adverse yaw, sideslip, stall and spiral are results, not rules.
 | Stall, assist off | slows to 7.4 m/s, 20 % separated, recovers by itself in 27 m |
 | Stick held back, assist on | never below 9.9 m/s |
 | Dive | 24.3 m/s after 6 s, pull-up 1.8 g, cloth load up to 439 N per metre of span |
-| Tips | droop 4.7 cm at rest, 16.1 cm up at 1 g, 29.6 cm at 2 g, about 0.9 m while beating. First bending 3.1 Hz, twist 8.1 Hz |
+| Tips | droop 4.7 cm at rest, 16.1 cm up at 1 g, 29.6 cm at 2 g, about 30 cm while beating. First bending 3.1 Hz, twist 8.1 Hz |
 | Landing with a flare | touches at 1.5 m/s down, 2.5 g, stops level. Skids 0.57 m below the frame, sunk 2 cm; tail edge 19 cm clear |
-| Beating, normal | 0.68 m/s climb, 1.00 beat/s, 5.4 kW mean and 15 kW peak at the hinges |
-| Beating, hard | 1.52 m/s climb, 1.08 beats/s, 7.3 kW mean, 19 kW peak |
+| Beating, normal | one beat in 2 s (0.50 beats/s), 0.81 to 1.21 g. Climbs 0.36 m/s, of which 1.7 m/s is rising air added by hand (see 8); the beat alone only slows the sink from 1.42 to 1.34 m/s. 0.3 kW mean, 1 kW peak, about what a fit adult gives |
+| Beating, hard | 0.75 beats/s, 0.44 to 1.60 g. Climbs 0.91 m/s; without the added air it sinks 0.54 m/s. 2.3 kW mean, 6.4 kW peak |
 | Ground effect at 1.2 m | ratio 8.37 to 8.73, lift +3.1 % |
-| Energy | glide closes to 0.0 %, turning dive 2.9 %, beating 7.7 % of the energy passed through. The gap is loss in the implicit drive; it halves when the step halves (measured on the machine before its last change) |
+| Energy | glide closes to 0.0 %, turning dive 2.9 %, beating 4.5 % (measured without the added rising air) of the energy passed through. The gap is loss in the implicit drive; it halves when the step halves (measured on the machine before its last change) |
 | Monte Ceceri to the dome | midday. Straight glide: arrives in 8.1 min, only 13 m above the ground (below the roofs of a real street). Circling in lift: 13.4 min, 151 m up. Beating when low: 8.1 min, 79 s of work |
 | Avoidance, hands off | 48 runs of 50 to 60 s round Monte Ceceri: 1 touches the ground, the others stay above 2.5 m. 9 runs at an 80 m wall: closest 20 m |
 | 24 pictures a second | bank within 0.16 deg of the same flight at 240. The machine leans 2 deg 0.33 s after the stick (0.30 s at 240). Its path on screen in hard turns is as even as at 240 (0.04 px of 1920) |
@@ -49,11 +49,11 @@ Dihedral effect, adverse yaw, sideslip, stall and spiral are results, not rules.
 1. **`gain` 2.6.** Cloth surfaces work as if the air were 2.6 times denser. With real air this weight and wing area must fly at 18 to 20 m/s and sinks about 2.8 m/s at a ratio of 6.5 to 7.2. This is the one large liberty; everything else then follows from equations.
 2. **Balance.** The machine as drawn is tail heavy. The model moves the balance point 0.20 m forward.
 3. **Tail.** Lift as drawn: the larger tail steadies the machine at its true strength (the earlier, smaller one needed 5.5 times). Fin area still x 2.6; at x 1 it flies, but a 45 degree turn slips 7 degrees and widens to 32 m.
-4. **Legs.** A fit adult gives about 0.3 kW for minutes and 1 kW for seconds. Here it is 5.5 to 7.4 kW.
+4. **Legs.** A fit adult gives about 0.3 kW for minutes and 1 kW for seconds. The gentle beat asks 0.3 kW, the hard one 2.3 kW.
 5. **Wood.** Bending 2.4 times softer than solid poles (lashed joints, and so the bow can be seen), twist 1.1 times.
 6. **Section.** 20 % of the camber moment kept; ropes that hold the hem up when the cloth luffs (`luff`) end a dive. 70 % of the inner circulation carried over the open middle.
 7. **Kind air.** Thermals are stronger than April usually gives, the sink around them is halved, and lift does not die at sunset. Places of the thermals are plausible, not recorded.
-8. **Helping hand.** Near ground and walls an extra updraft of up to 3.2 m/s and a lean away, looking 6.6 s ahead (`flight.assist.avoid`). After 3.5 s on the ground, tangled or upside down, `state.fade` rises and the machine is back in the air. The takes were flown without any of this.
+8. **Helping hand.** Near ground and walls an extra updraft of up to 3.2 m/s and a lean away, looking 6.6 s ahead (`flight.assist.avoid`). After 3.5 s on the ground, tangled or upside down, `state.fade` rises and the machine is back in the air. The takes were flown without any of this. **Rising air with the beat** (`beatLift`): the owner wants a slow, gentle beat, and that cannot lift this machine. So while the wings beat, the air rises up to 1.7 m/s, fading out between 13 and 17 m/s. This one is in the takes too.
 9. **Assist** (`flight.setAssist`). Holds attitude and limits bank to 48 degrees and slow flight, using only cradle, ropes and tail; above 13 m/s it also eases a push that would tuck the nose under. Off = stick straight to the cradle. Without it a full dive can tuck the machine onto its back, as with early hang gliders.
 
 ## Found by the tests

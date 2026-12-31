@@ -16,21 +16,22 @@ const mix = (a, b, t) => a + (b - a) * t;
 
 export const TUNING = {
   hz: 240,
-  flapHz: 1.08, flapHzHard: 1.20,   // wing beats per second when the drive keeps up
-  flapAmp: 0.55, flapAmpHard: 0.58, flapMid: -0.03,   // half stroke at the hinge, rad
+  flapHz: 0.50, flapHzHard: 0.78,   // wing beats per second: slow and gentle (owner: "more gentle and smooth")
+  flapAmp: 0.38, flapAmpHard: 0.50, flapMid: -0.03,   // half stroke at the hinge, rad
   flapSpring: 600,                  // N m/rad, bent-wood spring that hands the wings' swing back at the ends of the stroke
-  downFrac: 0.39,                   // share of the beat spent on the downstroke
+  downFrac: 0.46,                   // share of the beat spent on the downstroke
   legPower: 15000, legPowerHard: 22000, // W, peak at the hinges during the downstroke. The mean over a beat is a third of this (docs/PHYSICS.md):
                                     // superhuman on purpose, a fit adult gives ~300 W for minutes and ~1000 W for seconds
   hingeTorque: 6000,                // N m per wing the drive can add on top of the counter-spring
   holdK: 16000, holdC: 420,         // rope-and-strut stiffness that locks the wing in glide
-  featherDown: -0.05, featherUp: 0.37, // rope twist at the tip through the beat, rad (nose up on the recovery evens the load)
-  flapPitch: 0.16,                  // the assist raises the nose this much while beating, rad
+  featherDown: -0.20, featherUp: 0.25, // rope twist at the tip through the beat, rad (nose up on the recovery evens the load)
+  flapPitch: 0.03,                  // the assist raises the nose this much while beating, rad
   twistTip: 0.15,                   // differential twist at the tips at full roll command, rad (the cradle pulls the ropes)
   tailPitch: 0.30, tailYaw: 0.28,   // rad
   structDamp: 0.05,                 // modal damping ratio of wood and lashings
   CdAbody: 0.17, CdArig: 0.05,      // frontal drag areas: prone pilot with frame; ropes and posts, m^2
   sideArea: 0.55, topArea: 0.55, finGain: 2.6, tailGain: 1,
+  beatLift: 1.7,                   // m/s of gently rising air that comes with the beat: a kindness, not physics. The slow beat alone only halves the sink
   staticMargin: 0.030,              // m, neutral point behind the centre of mass
   addedMass: 0.85, twistDamp: 1, luff: 2.0, luffAt: 0.05,
   carry: 0.7                        // share of the inner circulation that crosses the open middle
@@ -211,12 +212,9 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
   }
 
   // ---- wing drive ------------------------------------------------------------
-  // Beat waveform: warped cosine, quick downstroke. o = [offset -1..1, slope per rad of phase, +1 down / -1 up]
-  const wv = [0, 0, 0];
-  function wave(p, o) {
-    const u = ((p / (2 * PI)) % 1 + 1) % 1, d = T.downFrac;
-    if (u < d) { const x = u / d * PI; o[0] = cos(x); o[1] = -sin(x) / (2 * d); o[2] = 1; } else { const x = (u - d) / (1 - d) * PI; o[0] = -cos(x); o[1] = sin(x) / (2 * (1 - d)); o[2] = -1; }
-  }
+  // Beat waveform: one smooth curve without a corner anywhere, the downstroke a little quicker. o = [offset -1..1, slope per rad of phase, wing speed -1 up .. 1 down]
+  const wv = [0, 0, 0], warp = PI * (1 - 2 * T.downFrac) / (1 - cos(2 * PI * T.downFrac));
+  function wave(p, o) { const x = p + warp * (1 - cos(p)); o[0] = cos(x); o[2] = sin(x); o[1] = -o[2] * (1 + warp * sin(p)); }
   function solve(A, b, nn) { // small symmetric positive system
     for (let i = 0; i < nn; i++) { const p = 1 / A[i][i]; for (let r = i + 1; r < nn; r++) { const f = A[r][i] * p; for (let c = i; c < nn; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; } }
     for (let i = nn - 1; i >= 0; i--) { let s = b[i]; for (let c = i + 1; c < nn; c++) s -= A[i][c] * b[c]; b[i] = s / A[i][i]; }
@@ -227,13 +225,13 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
     // --- hinge drive ---
     const want = act.want, hard = act.hard;
     if (want > 0 && act.e < 1e-6) act.phase = PI * 1.5;                             // the first beat begins with the wings rising
-    act.e = clamp(act.e + clamp(want - act.e, -h * 1.2, h * 1.6), 0, 1);
+    act.e = clamp(act.e + clamp(want - act.e, -h * 0.6, h * 0.7), 0, 1);
     const amp = mix(T.flapAmp, T.flapAmpHard, hard), fz = mix(T.flapHz, T.flapHzHard, hard); wave(act.phase, wv);
     const e = act.e * act.e * (3 - 2 * act.e), ref = f0 + e * (amp * wv[0] + T.flapMid);
     // the cranks cannot outrun the wings: the beat slows down when the wings lag behind
     const lag = act.e > 0.02 ? abs(ref - (Q[0][0] + Q[1][0]) / 2 + trim.sag * (1 - e)) : 0;
     act.hz = act.e > 0.01 ? fz / (1 + (lag / 0.22) ** 2) : 0; act.phase += 2 * PI * act.hz * h;
-    const refd = e * amp * wv[1] * 2 * PI * act.hz; act.feather = e * (wv[2] > 0 ? T.featherDown : T.featherUp) * sqrt(max(0, 1 - wv[0] * wv[0]));
+    const refd = e * amp * wv[1] * 2 * PI * act.hz; const ease = sqrt(wv[2] * wv[2] + 0.12); act.feather = e * (T.featherDown * (ease + wv[2]) + T.featherUp * (ease - wv[2])) / 2;
     const cap = mix(12000, T.hingeTorque, e), Pmax = mix(T.legPower, T.legPowerHard, hard) * act.fatigue;
     // both wings hang on one shaft: the drive limit acts on their common motion, the shaft holds them level against each other
     for (let s = 0; s < 2; s++) raw[s] = T.holdK * (ref - Q[s][0]) + T.holdC * (refd - Qd[s][0]);

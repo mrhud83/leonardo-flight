@@ -6,8 +6,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b 
 export function createPilot({ T, trim, state, env, M, heightAt, hit }) {
   const opts = { stability: 1, avoid: 1, maxBank: 0.84, floor: 16 };   // stability 0 raw .. 1 full assist
   const c = { lat: 0, fore: 0, twist: 0, tailP: 0, tailY: 0, flap: 0, hard: 0, lift: 0, fatigue: 1 };
-  const s = { roll: 0, pitch: 0, yaw: 0, bankT: 0, pitchT: 0, iP: 0, iR: 0, stam: 1, danger: 0, side: 0, up: 0 };
-  function reset() { Object.assign(s, { roll: 0, pitch: 0, yaw: 0, bankT: 0, pitchT: trim.theta, iP: 0, iR: 0, danger: 0, side: 0, up: 0, stam: 1 }); Object.assign(c, { lat: 0, fore: 0, twist: 0, tailP: 0, tailY: 0, flap: 0, hard: 0, lift: 0, fatigue: 1 }); }
+  const s = { roll: 0, pitch: 0, yaw: 0, bankT: 0, pitchT: 0, iP: 0, iR: 0, stam: 1, danger: 0, side: 0, up: 0, rise: 0 };
+  function reset() { Object.assign(s, { roll: 0, pitch: 0, yaw: 0, bankT: 0, pitchT: trim.theta, iP: 0, iR: 0, danger: 0, side: 0, up: 0, stam: 1, rise: 0 }); Object.assign(c, { lat: 0, fore: 0, twist: 0, tailP: 0, tailY: 0, flap: 0, hard: 0, lift: 0, fatigue: 1 }); }
 
   // look ahead along the flight path for ground and buildings
   const p = { x: 0, y: 0, z: 0 }, solid = (q, r) => heightAt(q.x, q.z) > q.y - 2 || !!(hit && hit(q, r));
@@ -30,7 +30,7 @@ export function createPilot({ T, trim, state, env, M, heightAt, hit }) {
     const want = clamp(+(i.flap || 0), 0, 1), hard = want > 0 ? clamp(+(i.hard || 0), 0, 1) : 0; c.flap = want > 0.05 ? 1 : 0;
     // stamina: hard work tires the pilot over ~25 s, steady beating does not
     s.stam = clamp(s.stam + dt * (c.flap ? (hard > 0.5 ? -1 / 25 : 1 / 60) : 1 / 14), 0, 1); c.fatigue = 0.72 + 0.28 * ss(0, 0.35, s.stam); c.hard += ((s.stam < 0.05 ? min(hard, 0.4) : hard) - c.hard) * (1 - exp(-dt / 0.4));
-    c.lift = opts.avoid ? 3.2 * s.up * (state.grounded && state.airspeed < 9 ? 0.3 : 1) : 0;   // helping updraft near ground and walls: a kindness, not physics
+    c.lift = opts.avoid ? 3.2 * s.up * (state.grounded && state.airspeed < 9 ? 0.3 : 1) : 0; s.rise += (c.flap - s.rise) * (1 - Math.exp(-dt / 1.6)); c.lift += T.beatLift * s.rise * (state.grounded ? 0 : clamp((17 - state.airspeed) / 4, 0, 1));   // helping updraft near ground and walls: a kindness, not physics
     return c;
   }
 
