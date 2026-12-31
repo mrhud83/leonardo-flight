@@ -10,7 +10,7 @@ const { sin, cos, tan, atan, min, max, exp, abs, PI } = Math, clamp = (v, a, b) 
 export function createCameras({ engine = null, camera = null, machine = null, flight = null, heightAt = null, surfaceAt = null, hit = null, view = 'chase' } = {}) {
   heightAt = surfaceAt || heightAt || flight.heightAt; hit = hit || flight.hit;
   const cam = camera || engine?.camera, S = flight.state, up = new Vector3(0, 1, 0);
-  const cfg = { gopro: { neck: [0, 0.07, -0.535], reach: 0.02, nod: 0.20, down: 0.16, fov: 84, aperture: 0.014, rack: 0.13, level: 0.12, yaw: 2.4, pitchUp: 1.35, pitchDown: 1.15, shake: 1, weight: 1 }, chase: { back: 6.6, up: 4.3, ahead: 3.5, bank: 0.28, lag: 0.13, lagUp: 0.45, turn: 0.14, clear: 2.5, fov: 48 }, blend: 0.9 };
+  const cfg = { gopro: { neck: [0, 0.07, -0.535], reach: 0.02, nod: 0.20, down: 0.16, fov: 84, aperture: 0.004, rack: 0.13, level: 0.12, yaw: 2.4, pitchUp: 1.35, pitchDown: 1.15, shake: 1, weight: 1 }, chase: { back: 6.6, up: 4.3, ahead: 3.5, bank: 0.28, lag: 0.13, lagUp: 0.45, turn: 0.14, clear: 2.5, fov: 48 }, blend: 0.9 };
   const g = { pos: new Vector3(), q: new Quaternion(), fov: 84, roll: 0, t: 0, lat: 0, fore: 0, near: -1, foc: 0, sag: 0, nod: 0, puff: 0, dt: 1 / 60 }, c = { pos: new Vector3(), vel: new Vector3(), q: new Quaternion(), dir: new Vector3(0, 0, -1), look: new Vector3(), roll: 0, dist: 1, climb: 0, init: false, fov: 48 };
   let mode = view === 'gopro' ? 'gopro' : 'chase', mix = 1, from = null; const a = new Vector3(), b = new Vector3(), d = new Vector3(), m = new Matrix4(), e = new Euler(0, 0, 0, 'YXZ'), q1 = new Quaternion(), q2 = new Quaternion();
 

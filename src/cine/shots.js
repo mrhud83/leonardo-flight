@@ -32,7 +32,7 @@ export default {
     look: [[0, 0, 0], [3, 0, 0], [6, 0, -62], [8, 0, -62], [12, 58, -6], [13, 58, -6], [20, -66, -12], [21, -66, -12], [24, -20, -4]] },
   // second: straight behind and overhead, the whole machine under the camera
   // out over the fields, and the gust that turns you back to the city
-  edge: { take: 'edge', from: 7, seconds: 17, place: 'florence', time: 'golden', view: 'chase', fstop: 8, birds: [[12.5, 'swift', 1, 8]], hero: [] },
+  edge: { take: 'edge', from: 7, seconds: 17, place: 'florence', time: 'golden', view: 'chase', fstop: 13, birds: [[12.5, 'swift', 1, 8]], hero: [] },
   edgeeyes: { take: 'edge', from: 7, seconds: 17, place: 'florence', time: 'golden', view: 'gopro', birds: [[12.5, 'swift', 1, 8]], hero: [] },
-  overhead: { take: 'arno', from: 4, seconds: 12, place: 'florence', time: 'golden', view: 'chase', fstop: 8, birds: [[4, 'dove', 1, 9], [8.5, 'swift', -1, 7]], hero: [HERO.vecchio] },
+  overhead: { take: 'arno', from: 4, seconds: 12, place: 'florence', time: 'golden', view: 'chase', fstop: 13, birds: [[4, 'dove', 1, 9], [8.5, 'swift', -1, 7]], hero: [HERO.vecchio] },
 };
