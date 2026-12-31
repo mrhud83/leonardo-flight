@@ -11,7 +11,7 @@ const FLAGS = [{ kind: 'pennant', x: 148.2, y: 109.3, z: 312.0, arms: 0, pole: 6
 const PEOPLE = /^p_/, POOL = 41.8;
 // how far off each kind is drawn as its own model (metres); farther away the light copy laid down once by kit.settle() stands for it
 const NEAR = { stall: 90, stall_big: 90, barrels: 60, wood: 60, cart: 90, mule: 70, tenter: 110, hang: 80, washline: 70, scaffold: 150, crane: 150, shrine: 50, dovizia: 200, well: 60, rack: 70, boat_up: 90, vat: 60, dryline: 90, reed: 28, steps: 90, raft: 60 };
-const RIVER = /^(boat|boat_sand|boat_line)$/;
+const RIVER = /^boat(_sand|_line)?\d?$/;
 const h = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
 export async function createLife(ctx) {
@@ -32,7 +32,7 @@ export async function createLife(ctx) {
       const m = new THREE.Matrix4().compose(new THREE.Vector3(x, Y, z), q.setFromAxisAngle(up, ry), new THREE.Vector3(s, s, s)), it = { m, c: new THREE.Color().setRGB(cr, cg, cb), base: m.clone(), i }; items.push(it); if (water) boats.push(it);
     });
     const dye = person || /^(stall|stall_big|tenter|hang|rack)$/.test(sort) ? ['cloth_awning'] : [], film = quality === 'cine' ? 60 : 14, swap = person || /^(tenter|hang|tiratoio|washline|dryline|rack)$/.test(sort) ? dyed : {}, prep = /^(hang|washline|dryline)$/.test(sort) ? (g, p) => swing(g, p) : person || /^(tenter|tiratoio|rack)$/.test(sort) ? (g, p) => swing(g, p, 'still') : undefined;
-    if (RIVER.test(kind)) kit.add(kind, items, { tiers: [['', 110], ['_far', 1700]] });
+    if (RIVER.test(kind)) kit.add(kind, items, { tiers: [['@', film], ['', 110], ['_far', 1700]] });
     else if (kind === 'tiratoio' || kind === 'beccherie') kit.add(kind, items, { tiers: [['', 90], ['_mid', 420], ['_far', Infinity]], shadow: 1e9 });
     else { const n = person ? 42 : NEAR[sort] ?? 80; kit.add(kind, items, { tiers: [['@', film], ['', n], ...(person ? [['_far', 110]] : [])], lay: person ? '_dot' : '_far', dye, swap, prep }); }
   }
@@ -50,7 +50,7 @@ void main(){ float L=10.0+30.0*aSrc.w*aSrc.w, a=position.x*position.x*0.7+positi
  float r=0.2+0.10*s*(0.8+0.5*aSrc.w); vP=c+e*position.y*r; vQ=vec3(a,position.y,s); vS=aSrc.x*0.37+aSrc.z*0.11; vK=0.5+0.5*aSrc.w; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0);\n#include <logdepthbuf_vertex>\n}`,
       fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\n#include <nib_pars>\nin vec3 vQ; in float vS; in float vK; in vec3 vP; out vec4 outColor; uniform float uSmokeT; uniform vec2 uSmokeW; void main(){\n#include <logdepthbuf_fragment>\n float a=vQ.x, y=vQ.y, f=uSmokeT*max(length(uSmokeW),0.4)*0.55; vec2 q=vec2(vQ.z*0.30-f*0.30,y*(0.7+1.5*a)+vS);
  float n=nibVN(q+vec2(vS,0.0))*0.5+nibVN(q*2.3+vec2(vS*3.0,f*0.05))*0.3+nibVN(q*5.1+vec2(vS*7.0,0.0))*0.2, tear=mix(0.12,0.62,sqrt(a)), body=smoothstep(tear-0.16,tear+0.22,n), edge=1.0-smoothstep(0.25,1.0,abs(y)+(n-0.5)*0.7);
- float k=vK*body*edge*smoothstep(0.0,0.02,a)*pow(1.0-a,1.1)*0.62; if(k<0.004) discard; vec3 V=normalize(cameraPosition-vP); float mu=dot(-V,uKeyDir);
+ float k=vK*body*edge*smoothstep(0.0,0.02,a)*pow(max(1.0-a,0.0),1.1)*0.62; if(!(k>0.004)) discard; vec3 V=normalize(cameraPosition-vP); float mu=dot(-V,uKeyDir);
  vec3 c=vec3(0.40,0.46,0.55)*(nibIrradiance(vec3(0.0,1.0,0.0))/6.2832*1.1+uKeyE*(0.30*nibHG(mu,0.5)+0.35/12.566)*nibCloudShadow(vP)); outColor=vec4(min(nibAerial(c,vP,cameraPosition),vec3(2000.0)),k); }` });
     smoke = new THREE.Mesh(g, mat); smoke.frustumCulled = false; smoke.renderOrder = 2e6; smoke.castShadow = false; group.add(smoke);
   }
