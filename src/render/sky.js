@@ -33,7 +33,7 @@ export const TIMES = {
   dawn:    { el: 2.0, rising: true,  haze: 0.050, basin: 1.0, mist: 1.0, cover: 0.13, dens: 0.8, cirrus: 0.55, ev: -0.10, wb: 5500 },
   morning: { el: 26,  rising: true,  haze: 0.047, basin: 0.65, mist: 0.03, cover: 0.20, dens: 0.9, cirrus: 0.25, ev: 0.0, wb: 5800 },
   midday:  { hours: 12.2, haze: 0.055, basin: 0.60, mist: 0.0, cover: 0.27, dens: 1.0, cirrus: 0.18, ev: 0.25, wb: 5900 },
-  golden:  { el: 7.0, rising: false, haze: 0.048, basin: 0.95, mist: 0.0, cover: 0.20, dens: 0.9, cirrus: 0.50, ev: 0.0, wb: 6000 },
+  golden:  { el: 7.0, rising: false, haze: 0.036, basin: 1.0, mist: 0.0, cover: 0.24, dens: 0.9, cirrus: 0.65, ev: 0.0, wb: 5700 },
   dusk:    { el: -3.4, rising: false, haze: 0.050, basin: 1.0, mist: 0.06, cover: 0.17, dens: 0.8, cirrus: 0.70, ev: -0.80, wb: 5100 },
   night:   { hours: 23.0, haze: 0.040, basin: 0.6, mist: 0.10, cover: 0.13, dens: 0.8, cirrus: 0.30, ev: -1.6, wb: 5000 },
 };
@@ -225,7 +225,7 @@ export function createSky({ lat = 43.7731, lon = 11.256, date = { y: 1505, m: 4,
     const kd = sky.keyDir.y, G = groundAlbedo.map((a, k) => a * (E[k] + sky.keyColor.getComponent(k) * Math.max(kd, 0) * 0.62) / Math.PI);        // a third of the ground lies in the shadow of walls and trees
     sky.groundRadiance.fromArray(G); for (const [x, y, z] of px) add(x, -y, z, G, w);
     for (let k = 0; k < 9; k++) sky.skySH[k].fromArray(L[k]).multiplyScalar(A[k] * K[k]);
-    sky.uniforms.uMistCol.value.copy(sky.skyIrradiance).multiplyScalar(1 / Math.PI).add(sky.groundRadiance).multiplyScalar(0.5);
+    sky.uniforms.uMistCol.value.copy(sky.skyIrradiance).multiplyScalar(0.64 / Math.PI).addScaledVector(sky.groundRadiance, 0.30);        // haze is seen mostly by sky light: this is what turns the far hills blue
   }
   function env(renderer) { for (let f = 0; f < 6; f++) { const [x, y, z] = FACES[f]; R.fx.value.fromArray(x); R.fy.value.fromArray(y); R.fz.value.fromArray(z); R.env.texture.generateMipmaps = f === 5; runPass(renderer, R.mE, R.env, f); } }
 

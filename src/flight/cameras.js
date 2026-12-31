@@ -3,14 +3,14 @@
 // Deterministic: motion comes only from flight.state and dt. Works from a live flight or a replayed take.
 import { Vector3, Quaternion, Matrix4, Euler } from '../../vendor/three.core.js';
 import { RIG } from '../craft/rig.js';
-const { sin, cos, min, max, exp, abs, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, k1 = (dt, tau) => 1 - exp(-dt / tau);
+const { sin, cos, tan, atan, min, max, exp, abs, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, k1 = (dt, tau) => 1 - exp(-dt / tau);
 
 export function createCameras({ engine = null, camera = null, machine = null, flight = null, heightAt = null, surfaceAt = null, hit = null, view = 'chase' } = {}) {
   heightAt = surfaceAt || heightAt || flight.heightAt; hit = hit || flight.hit;
   const cam = camera || engine?.camera, S = flight.state, SK = RIG.SOCKETS, up = new Vector3(0, 1, 0);
   const cfg = { gopro: { socket: 'gopro', level: 0.12, yaw: 1.9, pitchUp: 1.0, pitchDown: 0.75, shake: 1 }, chase: { back: 6.8, up: 1.8, ahead: 9, bank: 0.32, lag: 0.38, clear: 2.5, fov: 48 }, blend: 0.9 };
   const g = { pos: new Vector3(), q: new Quaternion(), fov: 82, roll: 0, t: 0 }, c = { pos: new Vector3(), vel: new Vector3(), q: new Quaternion(), dir: new Vector3(0, 0, -1), look: new Vector3(), roll: 0, dist: 1, init: false, fov: 48 };
-  let mode = view, mix = 1, from = null; const a = new Vector3(), b = new Vector3(), d = new Vector3(), m = new Matrix4(), e = new Euler(0, 0, 0, 'YXZ'), q1 = new Quaternion(), q2 = new Quaternion();
+  let mode = view === 'gopro' ? 'gopro' : 'chase', mix = 1, from = null; const a = new Vector3(), b = new Vector3(), d = new Vector3(), m = new Matrix4(), e = new Euler(0, 0, 0, 'YXZ'), q1 = new Quaternion(), q2 = new Quaternion();
 
   function gopro(dt, look) {
     const G = cfg.gopro, s = SK[G.socket] || SK.gopro, V = S.airspeed; g.t += dt; const t = g.t;
@@ -48,14 +48,29 @@ export function createCameras({ engine = null, camera = null, machine = null, fl
   }
 
   // look: { yaw, pitch } in radians (left and up positive), or an input object with .look, or with lookX, lookY (right and down positive). dt may be 0 (re-pose without moving on)
+  const was = new Vector3(), reset = () => { c.init = false; c.dist = 1; c.roll = 0; c.look.set(0, 0, 0); g.roll = 0; mix = 1; };
   const lk = { yaw: 0, pitch: 0 };
   function update(dt, look) {
     if (look?.look && typeof look.look === 'object') look = look.look; else if (look && look.lookX !== undefined) { lk.yaw = -look.lookX; lk.pitch = -(look.lookY || 0); look = lk; }
+    if (c.init && was.distanceTo(S.pos) > 30 + 2 * dt * S.airspeed) { reset(); engine?.resetHistory?.(); } was.copy(S.pos);
     gopro(dt, mode === 'gopro' ? look : null); chase(dt, mode === 'chase' ? look : null); if (!cam) return; const v = mode === 'gopro' ? g : c;
-    if (mix < 1) { mix = min(1, mix + dt / cfg.blend); const s = mix * mix * (3 - 2 * mix); cam.position.copy(from.rel).add(S.pos).lerp(v.pos, s); cam.quaternion.copy(from.q).slerp(v.q, s); setFov(from.fov + (v.fov - from.fov) * s); } else { cam.position.copy(v.pos); cam.quaternion.copy(v.q); setFov(v.fov); }
+    if (mix < 1) { mix = min(1, mix + dt / cfg.blend); const s = mix * mix * (3 - 2 * mix); cam.position.copy(from.rel).add(S.pos).lerp(v.pos, s); cam.quaternion.copy(from.q).slerp(v.q, s); setFov(from.fov + (v.fov - from.fov) * s, s < 0.5 ? from.lens : mode); } else { cam.position.copy(v.pos); cam.quaternion.copy(v.q); setFov(v.fov, mode); }
     cam.updateMatrixWorld?.();
   }
-  function setFov(f) { if (!cam.isPerspectiveCamera) return; const asp = cam.aspect || 1.6, w = asp < 1 ? 2 * Math.atan(Math.tan(f * PI / 360) * min(1.5, 1 / asp)) * 180 / PI : f; if (abs(cam.fov - w) > 1e-3) { cam.fov = w; cam.updateProjectionMatrix(); } }     // upright phones see taller
-  function setView(v, instant = false) { if (v === mode) return; if (cam) from = { rel: cam.position.clone().sub(S.pos), q: cam.quaternion.clone(), fov: cam.fov }; mode = v; mix = instant || !cam ? 1 : 0; }
-  return { update, setView, toggle: () => setView(mode === 'gopro' ? 'chase' : 'gopro'), get view() { return mode; }, config: cfg, reset: () => { c.init = false; c.dist = 1; c.roll = 0; c.look.set(0, 0, 0); mix = 1; }, gopro: g, chase: c };
+  // Lens. f is the height of the picture in degrees on a wide screen; upright phones see half as much again (the engine does the same).
+  // The engine owns camera.fov, so the angle goes in as a focal length, as the half angle of its wide lens, or as film settings while a film is set.
+  let lensF = -1, lensT = '', lensFilm = false, asked = 0;
+  function setFov(f, type = 'chase') {
+    asked = f; const t = tan(f * PI / 360);
+    if (!engine?.setLens) { if (!cam.isPerspectiveCamera) return; const asp = cam.aspect || 1.6, w = asp < 1 ? 2 * atan(t * min(1.5, 1 / asp)) * 180 / PI : f; if (abs(cam.fov - w) > 1e-3) { cam.fov = w; cam.updateProjectionMatrix(); } return; }
+    const film = engine.film, filming = !!film; if (type === lensT && engine.lens === type && filming === lensFilm && abs(f - lensF) < 0.01) return;
+    if (type === 'gopro') engine.goproHalf = 2 * atan(tan(f * PI / 720) * 16 / 9) * 180 / PI;                        // same picture height on a 16:9 screen
+    if (filming) { const asp = cam.aspect; engine.setFilm({ focalMm: (film.sensorMm ?? 36) / 2 / (t * (asp >= 1 ? asp : 1.5)), lens: type === 'gopro' ? 'gopro' : film.lens === 'gopro' ? 'spherical' : film.lens }); }
+    if (type !== lensT || engine.lens !== type) engine.setLens(type);                                                  // costs a reset of the picture history: only on a change of lens
+    if (!filming) engine.setFocal(type === 'gopro' ? 40 : 12 / t);                                                     // also makes the engine read goproHalf again
+    lensF = f; lensT = type; lensFilm = filming;
+  }
+  // before the first frame, and after a jump (reset, relaunch), there is nothing to glide from
+  function setView(v, instant = false) { if (v === mode) return; const cut = instant || !cam || !c.init; if (!cut) from = { rel: cam.position.clone().sub(S.pos), q: cam.quaternion.clone(), fov: asked || cam.fov, lens: mode }; mode = v; mix = cut ? 1 : 0; }
+  return { update, setView, toggle: () => setView(mode === 'gopro' ? 'chase' : 'gopro'), get view() { return mode; }, config: cfg, reset, get fov() { return asked; }, gopro: g, chase: c };
 }

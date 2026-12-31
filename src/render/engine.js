@@ -57,7 +57,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   const P = {
     uDepth: u(null), uDepthP: u(new V4(near, FAR, reversed ? 1 : 2, 0)), uLensO: u(lensO), uLensB: u(lensB), uCur: u(null), uCurSize: u(new V4()), uOutSize: u(new V4()), uJit: u(new V2()), uEx: u(0.1), uAO: u(null), uAOk: u(0), uSharpK: u(3.2),
     uHist: u(null), uReproj: u(new M4()), uReprojM: u(new M4()), uKeep: u(0), uFrameJit: shared.uFrameJit, uDof: u(new V4(10, 0, 1, 12)), uBlur: u(new V2(0, 40)), uTex: u(null), uTexel: u(new V2()), uFirst: u(0), uPrev: u(null), uMix: u(new V4(0.5, 1, 1, 0)), uRad: u(1.6),
-    uPrevE: u(null), uExpo: u(null), uMeter: u(new V4(1, 0, 0, 0)), uRate: u(new V2(1, 1)), uBloom: u(null), uFilm: u(new V4(0.03, 0.02, 0.25, 1)), uGrade: u(new V4(1.28, 1.06, 0.507, 1.02)), uWB: u(new V3(1, 1, 1)), uManual: u(new V4()), uSeed: u(0), uSharp: u(0.25), uShadeTint: u(new V3(0.985, 1.0, 1.02)), uFade: u(1), uShake: u(new V4()),
+    uPrevE: u(null), uExpo: u(null), uMeter: u(new V4(1, 0, 0, 0)), uRate: u(new V2(1, 1)), uBloom: u(null), uFilm: u(new V4(0.03, 0.02, 0.25, 1)), uGrade: u(new V4(1.36, 1.14, 0.486, 1.02)), uWB: u(new V3(1, 1, 1)), uManual: u(new V4()), uSeed: u(0), uSharp: u(0.25), uShadeTint: u(new V3(0.985, 1.0, 1.02)), uFade: u(1), uShake: u(new V4()),
     uSum: u(null), uK: u(new V2(1, 0)),
   };
   E.post = P;

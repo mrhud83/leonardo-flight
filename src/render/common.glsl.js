@@ -207,7 +207,7 @@ vec3 nibShade(Surface s, out float ambientShare){
   if (through) amb += nibIrradiance(-s.N) * (s.trans / NIB_PI) * aoc;
   // sunlit walls and paving opposite throw their warm light into closed-in places: strongest on walls that face away from the sun and on undersides
   vec2 Lh = uKeyDir.xz / max(length(uKeyDir.xz), 1e-3); float opp = nibSat(-dot(s.N.xz, Lh)) * length(uKeyDir.xz) * 0.55 + nibSat(0.35 - 0.65 * s.N.y) * max(uKeyDir.y, 0.0) * 0.5;
-  amb += sunHere * uBounceAlb * (diff + s.trans) * (opp * (1.0 - ao) * 0.55 / NIB_PI);
+  amb += sunHere * uBounceAlb * (diff + s.trans) * (opp * (0.18 + 0.82 * (1.0 - ao)) * 0.95 / NIB_PI);
   vec3 R = reflect(-s.V, s.N); float hor = nibSat(1.0 + dot(R, s.Ng)); hor *= hor;
   float so = nibSat(pow(NdV + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao) * hor;
   amb += nibSkyReflect(R, rough) * nibEnvBRDF(F0, rough, NdV) * so;

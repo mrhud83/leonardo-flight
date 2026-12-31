@@ -1,8 +1,11 @@
 // Records the film takes: node tools/flight/takes.mjs [name ...]  -> data/florence/takes/<name>.json
+//   -n   fly but write nothing     -v   print the flight second by second
+//   -k   write only the stick inputs of the flight, to tools/flight/inputs/<name>.json (60 rows a second: roll, pitch, flap, hard; the lead-in comes first)
+//   -i   fly those kept inputs instead of the autopilot. The path then shifts when the machine changes; the autopilot corrects for it and holds the route
 // An autopilot gives stick and flap inputs; everything seen comes out of the same physics a visitor flies. No helping updraft, no avoidance.
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 import { createFlight } from '../../src/flight/flight.js'; import { createWind } from '../../src/flight/wind.js'; import { loadLand, ROOT } from './land.mjs'; import { makeRoute, steer, track, course } from './autopilot.mjs';
-const L = loadLand(), OUT = `${ROOT}/data/florence/takes`;
+const KEPT = `${ROOT}/tools/flight/inputs`, L = loadLand(), OUT = `${ROOT}/data/florence/takes`;
 // landmarks as upright boxes, for the clearance check only
 const idx = `${ROOT}/data/florence/landmarks/index.json`, boxes = fs.existsSync(idx) ? Object.entries(JSON.parse(fs.readFileSync(idx))).map(([n, e]) => ({ n, a: [e.origin[0] + e.box[0][0], e.origin[1] + e.box[0][1], e.origin[2] + e.box[0][2]], b: [e.origin[0] + e.box[1][0], e.origin[1] + e.box[1][1], e.origin[2] + e.box[1][2]] })) : [];
 const D2 = Math.PI / 180;
@@ -16,9 +19,9 @@ export const TAKES = {
   climb: { what: 'slow heavy beating climb over Piazza Santa Croce', wind: { speed: 0.8, from: 70, turbulence: 1.2 }, sun: [0.96, 0.06, -0.2], seconds: 26,
     from: { x: 452, z: 668, y: 80, heading: 356 * D2, speed: 11.5 }, lead: 5, fly: () => (s, t) => ({ roll: steer(s, (t < 9 ? 354 : 325) * D2), flap: 1, hard: 1 }) }
 };
-export function fly(name, { save = false, log = false } = {}) {
+export function fly(name, { save = false, log = false, kept = false } = {}) {
   const T = TAKES[name], wind = createWind({ heightAt: L.heightAt, city: 'florence', sun: T.sun, ...T.wind }), f = createFlight({ heightAt: L.heightAt, windField: wind, cloth: false }), s = f.state, dt = 1 / 60; f.assist.avoid = 0; f.relaunch.on = false;
-  f.time = 40; f.reset(T.from); const pilot = T.fly(); let near = [1e9, ''], low = 1e9, gmax = -9, gmin = 9, vmax = 0, bmax = 0, tip = [9, -9], j = 0;
+  f.time = 40; f.reset(T.from); const keep = kept ? JSON.parse(fs.readFileSync(`${KEPT}/${name}.json`)).rows : null, auto = keep ? null : T.fly(), rows = [], pilot = (q, t) => { let i; if (keep) { const [roll, pitch, flap, hard] = keep[Math.min(rows.length, keep.length - 1)]; i = { roll, pitch, flap, hard }; } else i = auto(q, t); rows.push([i.roll || 0, i.pitch || 0, i.flap || 0, i.hard || 0]); return i; }; let near = [1e9, ''], low = 1e9, gmax = -9, gmin = 9, vmax = 0, bmax = 0, tip = [9, -9], j = 0;
   for (let i = 0; i < T.lead * 60; i++) f.step(dt, pilot(s, i * dt - T.lead)); f.record({ take: name, about: T.what, place: 'florence', wind: T.wind, standIn: L.standIn });
   for (let i = 0; i <= T.seconds * 60; i++) { const t = i * dt;
     for (const b of boxes) { const p = s.pos, c = Math.hypot(Math.max(b.a[0] - p.x, 0, p.x - b.b[0]), Math.max(b.a[1] - p.y, 0, p.y - b.b[1]), Math.max(b.a[2] - p.z, 0, p.z - b.b[2])); if (c < near[0]) near = [c, b.n + ' @' + t.toFixed(1)]; }
@@ -26,6 +29,6 @@ export function fly(name, { save = false, log = false } = {}) {
     if (log && i % 60 === 0) console.log(t.toFixed(0).padStart(3), 'x', s.pos.x.toFixed(0), 'z', s.pos.z.toFixed(0), 'y', s.pos.y.toFixed(0), 'agl', s.agl.toFixed(0), 'V', s.airspeed.toFixed(1), 'hd', (s.heading / D2).toFixed(0), 'bank', (s.bank / D2).toFixed(0), 'pit', (s.pitch / D2).toFixed(0), 'g', s.gLoad.toFixed(2), 'tip', s.wing.R.tipBend.toFixed(2), 'fl', s.flap.toFixed(1));
     f.step(dt, pilot(s, t)); }
   const take = f.stop(); if (save) { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(`${OUT}/${name}.json`, JSON.stringify(take)); }
-  return { take, report: { name, seconds: +take.duration.toFixed(2), kB: Math.round(JSON.stringify(take).length / 1024), nearestLandmark: near[1] + ' ' + near[0].toFixed(0) + ' m', lowest: +low.toFixed(1), g: [gmin, gmax].map(v => +v.toFixed(2)), vmax: +vmax.toFixed(1), bankMax: +(bmax / D2).toFixed(0), tipBend: tip.map(v => +v.toFixed(3)) } };
+  return { take, inputs: { take: name, fps: 60, lead: T.lead, columns: ['roll', 'pitch', 'flap', 'hard'], from: T.from, wind: T.wind, sun: T.sun, rows }, report: { name, seconds: +take.duration.toFixed(2), kB: Math.round(JSON.stringify(take).length / 1024), nearestLandmark: near[1] + ' ' + near[0].toFixed(0) + ' m', lowest: +low.toFixed(1), g: [gmin, gmax].map(v => +v.toFixed(2)), vmax: +vmax.toFixed(1), bankMax: +(bmax / D2).toFixed(0), tipBend: tip.map(v => +v.toFixed(3)) } };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const a = process.argv.slice(2), v = a.includes('-v'), dry = a.includes('-n'), names = a.filter(x => x[0] !== '-'); for (const n of names.length ? names : Object.keys(TAKES)) console.log(JSON.stringify(fly(n, { save: !dry, log: v }).report)); }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const a = process.argv.slice(2), v = a.includes('-v'), keepIt = a.includes('-k'), dry = a.includes('-n') || keepIt, names = a.filter(x => x[0] !== '-'); for (const n of names.length ? names : Object.keys(TAKES)) { const o = fly(n, { save: !dry, log: v, kept: a.includes('-i') }); if (keepIt) { fs.mkdirSync(KEPT, { recursive: true }); fs.writeFileSync(`${KEPT}/${n}.json`, JSON.stringify(o.inputs)); } console.log(JSON.stringify(o.report)); } }

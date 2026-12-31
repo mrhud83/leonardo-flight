@@ -66,7 +66,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
     const nearWater = (b) => { for (let x = b[0] - 260; x <= b[3] + 260; x += 60) for (let z = b[2] - 260; z <= b[5] + 260; z += 60) if (terrain.classAt(x, z) === 12) return true; return false; };        // only these can show in the river
     buildings = createBuildings({ index: BI, call, mats, engine, group, quality, nearWater }); close = createClose({ buildings, mats, engine, group, quality }); if (hero) W.setCine({ hero });
     await water(); narrowSky(); step('river');
-    if (wantTrees) try { const { createPlants } = await import('./plants.js'); plants = await createPlants({ engine, mats, base, quality }); await plants.ready; group.add(plants.group); W.treeCount = await scatterTrees({ plants, base, city, call, quality, bin }); } catch (e) { console.warn('trees', e); } step('trees');
+    if (wantTrees) try { const { createPlants } = await import('./plants.js'); plants = await createPlants({ engine, mats, base, quality }); await plants.ready; group.add(plants.group); W.treeCount = await scatterTrees({ plants, base, city, call, quality, bin, clear: marks?.clearTrees, extra: marks?.trees }); } catch (e) { console.warn('trees', e); } step('trees');
     if (marks) { await marks.ready; for (const it of marks.items || []) { const o = it.ready?.far || it.ready?.near; if (o) raster(o, !!it.e.water); } }
     const s = place.spawn; W.spawn = { x: s.x, y: W.heightAt(s.x, s.z) + s.up, z: s.z, heading: s.heading, speed: s.speed }; W.windField = createWind({ heightAt: W.heightAt, city, sun: sky?.sunDir });       // bare ground, not roofs
     await mats.ready; W.bytes = bytes; step('ready');

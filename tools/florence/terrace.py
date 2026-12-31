@@ -100,6 +100,35 @@ def trees():
         out.append((round(p[0]+X0,1),round(p[1]+Z0,1),round(sc,2),round(rng.uniform(0,6.28),2),sp))
         if len(out)>70: break
     return [[x,round(HT(x,-z)-.08,2),z,s_,t,SPEC[k]] for x,z,s_,t,k in out]
+def street_slabs(m,poly,ang,top=.13,seed=1,mat='paving_flag'):
+    """big rectangular paving slabs laid over the measured ground in rows across the way; poly in world x, z; written in the module's local frame"""
+    rng=np.random.default_rng(seed); c,s_=np.cos(ang),np.sin(ang); R=np.array([[c,s_],[-s_,c]]); uvp=shapely.affinity.affine_transform(poly,[c,s_,-s_,c,0,0]); x0,y0,x1,y1=uvp.bounds; prep=shapely.prepared.prep(uvp); hgt=lambda w: HT(w[0],-w[1]); y=y0; V=[];F=[];C=[]
+    while y<y1:
+        h=rng.uniform(.62,.95) if m.near else 3.0; x=x0-rng.uniform(0,1)
+        while x<x1:
+            L=rng.uniform(.8,1.7) if m.near else 3.0; g=sbox(x+.007,y+.007,x+L-.007,y+h-.007); x+=L
+            if not prep.intersects(g): continue
+            if not prep.contains(g): g=g.intersection(uvp).convex_hull
+            if g.geom_type!='Polygon' or g.area<.05: continue
+            q=np.array(g.exterior.coords)[:-1]; q=q if area2(q)>0 else q[::-1]; w=q@R; n=len(q); lift=top+rng.uniform(-.007,.009); b=len(V); inn=q+(q.mean(0)-q)*min(.06,.02/max(np.sqrt(g.area),.2))
+            iw=inn@R; tt=rng.uniform(.84,1.08)
+            for a_,l in((w,lift-.05),(iw,lift)): V+=[(p[0]-X0,hgt(p)+l,p[1]-Z0) for p in a_]; C+=[[tt]*3]*n
+            F+=[(b+n,b+n+i+1,b+n+i) for i in range(1,n-1)]
+            for i in range(n): j=(i+1)%n; F+=[(b+i,b+n+j,b+j),(b+i,b+n+i,b+n+j)]
+        y+=h
+    V=np.array(V); F=np.array(F); nn=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); F[nn[:,1]<0]=F[nn[:,1]<0][:,::-1]; m.add(mat,V,F,np.tile([0,1.,0],(len(V),1))*1.0,np.c_[V[:,0]*c+V[:,2]*s_,V[:,2]*c-V[:,0]*s_],np.array(C))
+def bridgehead(m):
+    global X0,Z0; k=(X0,Z0); X0,Z0=-258.,625.
+    try: bridgehead_(m)
+    finally: X0,Z0=k
+def bridgehead_(m):
+    """south head of Ponte Vecchio: paved street between the free-standing Mannelli tower and the corner of Borgo San Jacopo, with two houses on the river corner (nothing recorded there in the footprints; estimated)"""
+    pl=unary_union([PLOTS[k] for k in TR.query(sbox(-300,595,-225,690))]); st=shapely.geometry.LineString([(-249.5,611.5),(-256.5,624),(-264.5,640),(-265,650),(-262,656)]).buffer(7.5,cap_style=2); hs=Polygon([(-263,623.5),(-258.8,613.5),(-265.8,610.6),(-270,620.6)]); st=st.difference(unary_union([pl.buffer(.05),hs])).buffer(-.3).buffer(.3)
+    st=max(st.geoms,key=lambda g:g.area) if hasattr(st,'geoms') else st; street_slabs(m,st,np.radians(23.4))
+    o=np.array([X0,Z0]); a=np.array((-263,623.5))-o; b=np.array((-258.8,613.5))-o; mid=(a+b)/2
+    for k,(p,q,H_,sd) in enumerate(((a,mid,12.6,31),(mid,b,15.2,77))):
+        y=g_(*((p+q)/2)); W=np.hypot(*(q-p))
+        with m.push(wallframe(p,q,y)): m.box('stone_rubble',0,-4.5,-7.5,W,.1,0,skip='tb'); house(m,W,7.5,H_,sd,floors=3+k,jetty=k==1,shop=True,roof='gable',mat=('wall_plaster_ochre','wall_plaster_cream')[k])
 if __name__=='__main__':
     m=Mesh(0); build(m); D=merged(m); print(sum(len(v[4]) for v in D.values()),'tris',len(HOUSES),'houses'); t=trees(); print(len(t),'trees')
     P=np.vstack([v[0] for v in D.values()]); far=P[np.hypot(P[:,0]+1.5,P[:,2])>16]; k=np.random.default_rng(0).choice(len(far),4000); ex=[(p[1]-top_allowed(p[0],p[2])) for p in far[k]]; print('worst intrusion into the sight cone %.2f m'%max(ex))

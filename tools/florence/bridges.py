@@ -102,8 +102,10 @@ def ponte_vecchio(m):
             for x in np.arange(8,L-8,5.1): m.box('stone_serena',x-.25,deck(x)-.02,-.2,x+.25,deck(x)+.012,.2)
 def towers_pv(m):
     """tower of the Mannelli at the south-east head of the bridge and that of the Rossi-Cerchi at the south-west; both cut down after 1250, still standing"""
+    k=getattr(m,'bk',1.6); m.bk=1.0
     for (e,n,w,d,h,a,s) in((-249,-621,9.4,9.0,23,23.4,3),(-272,-627,6.0,5.4,18,23.4,4)):
         with m.push(T(e-AT_PV[0],9.6,-(n-AT_PV[1])),RY(np.radians(-a))): tower_house(m,w,d,h,s,top='roof',crown=False)
+    m.bk=k
 AT_TR=(-457,-451.7); AT_CA=(-699.5,-317); AT_GR=(220.5,-768)
 def equal(L,n,pier,e=3.0,rise=.21,peak=None):
     w=(L-2*e-(n-1)*pier)/n; return [(e+i*(w+pier),e+i*(w+pier)+w,w*rise) for i in range(n)]

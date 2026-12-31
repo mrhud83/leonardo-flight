@@ -67,7 +67,8 @@ export function createShadows({ renderer, quality, reversed, sky }) {
       if (!ready) {
         ready = true;
         scene.traverseVisible((o) => {
-          if (!o.isMesh || !o.castShadow) return; o.layers.enable(SHADOW_LAYER); const m = o.material; swapped.push(o, m);
+          if (!o.isMesh) return; if (!o.castShadow) { o.layers.disable(SHADOW_LAYER); return; } o.layers.enable(SHADOW_LAYER);        // a mesh that stopped casting must leave the layer, or it is drawn here in its full dress
+          const m = o.material; swapped.push(o, m);
           o.material = o.customDepthMaterial || (Array.isArray(m) ? m.map((x) => depthMaterialFor(x, uniforms)) : depthMaterialFor(m, uniforms));
         });
       }

@@ -1,6 +1,6 @@
 # Flight physics
 
-Code: `src/flight/`. Checks: `node tools/flight/test.mjs` (all numbers below come from it, on the shared build container). Body axes: x right, y up, z back. SI units.
+Code: `src/flight/`. Checks: `node tools/flight/test.mjs`, or parts of it, such as `test.mjs glide takes` or `test.mjs soak 60` (`list` names them; all numbers below come from it, on the shared build container). Body axes: x right, y up, z back. SI units.
 
 ## What is solved
 A rigid frame of 118.6 kg (pilot 66 kg on a sliding cradle), two elastic wings and a movable tail, at 240 steps a second (`tuning.hz`, 120 for phones). Frame times do not change the step; what is drawn is interpolated between steps.
@@ -57,7 +57,7 @@ Dihedral effect, adverse yaw, sideslip, stall and spiral are results, not rules.
 Without the pitch-rate moment the wings fluttered and the machine broke away in 19 of 24 gusty dives above 25 m/s. With it: none.
 
 ## Takes
-`node tools/flight/takes.mjs` flies and saves `data/florence/takes/{duomo,arno,dive,climb}.json` (24-28 s, about 0.6 MB each) with the same stick inputs a visitor has. Loads and wing shape are stored at 60 and 30 Hz; cloth is recomputed on its own 240 Hz clock, so any moment can be asked for in any order. Clearance was checked against the landmark boxes only (nearest: 20 m, Ponte Vecchio), not against ordinary houses and towers.
+`node tools/flight/takes.mjs` flies and saves `data/florence/takes/{duomo,arno,dive,climb}.json` (24-28 s, about 0.6 MB each) with the same stick inputs a visitor has. Loads and wing shape are stored at 60 and 30 Hz; cloth is recomputed on its own 240 Hz clock, so any moment can be asked for in any order. The stick inputs of these flights are kept in `tools/flight/inputs/` (`takes.mjs -k` writes them, `-i` flies them). After a change to the machine, run `takes.mjs` without `-i`: the autopilot then holds the same route. Clearance was checked against the landmark boxes only (nearest: 20 m, Ponte Vecchio), not against ordinary houses and towers.
 
 ## Using it
 `createFlight({ rig, heightAt, windField, hit, sunDir })`, `step(dt, input)`, `reset(spawn)`, `setAssist(bool)`, `record()`, `stop()`, `play(take, t)`. Leave `windField` out and one is made from `heightAt`. `windField.core(windField.thermals[i], y)` gives the middle of a thermal, a good place for circling birds.
