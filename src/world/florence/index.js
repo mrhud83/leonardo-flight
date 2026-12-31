@@ -18,7 +18,7 @@ export async function build(ctx) {
   const done = () => { if (--jobs === 0) { waiting.forEach(f => f()); waiting = []; } };
   // ground under a landmark: the median of a few samples, so that one bad terrain texel cannot lift a building
   const ground = (e) => {
-    if (e.water || !H) return e.origin[1];
+    if (e.water || e.abs || !H) return e.origin[1];
     const [x, , z] = e.origin, r = e.radius * 0.5, pts = e.samples?.length ? e.samples.map(s => [s[0], -s[1]]) : [[x, z], [x + r, z], [x - r, z], [x, z + r], [x, z - r]];
     const v = pts.map(p => H(p[0], p[1])).filter(Number.isFinite).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : e.origin[1];
   };

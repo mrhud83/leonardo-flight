@@ -33,7 +33,7 @@ export const TIMES = {
   dawn:    { el: 2.0, rising: true,  haze: 0.050, basin: 1.0, mist: 1.0, cover: 0.13, dens: 0.8, cirrus: 0.55, ev: -0.10, wb: 5500 },
   morning: { el: 26,  rising: true,  haze: 0.047, basin: 0.65, mist: 0.03, cover: 0.20, dens: 0.9, cirrus: 0.25, ev: 0.0, wb: 5800 },
   midday:  { hours: 12.2, haze: 0.055, basin: 0.60, mist: 0.0, cover: 0.27, dens: 1.0, cirrus: 0.18, ev: 0.25, wb: 5900 },
-  golden:  { el: 7.0, rising: false, haze: 0.036, basin: 1.0, mist: 0.0, cover: 0.24, dens: 0.9, cirrus: 0.65, ev: 0.0, wb: 5700 },
+  golden:  { el: 7.0, rising: false, haze: 0.036, basin: 1.0, mist: 0.0, cover: 0.24, dens: 0.9, cirrus: 0.65, ev: 0.0, wb: 5150, tint: 0.965 },
   dusk:    { el: -3.4, rising: false, haze: 0.050, basin: 1.0, mist: 0.06, cover: 0.17, dens: 0.8, cirrus: 0.70, ev: -0.80, wb: 5100 },
   night:   { hours: 23.0, haze: 0.040, basin: 0.6, mist: 0.10, cover: 0.13, dens: 0.8, cirrus: 0.30, ev: -1.6, wb: 5000 },
 };
@@ -169,7 +169,7 @@ export function createSky({ lat = 43.7731, lon = 11.256, date = { y: 1505, m: 4,
     else {
       h = ((t % 24) + 24) % 24; const l = Object.keys(TIMES).map((id) => [sky.hoursOf(id), TIMES[id], id]).sort((a, b) => a[0] - b[0]);
       let i = l.findIndex((x) => x[0] > h); const b = l[i < 0 ? 0 : i], a = l[(i < 0 ? 0 : i) - 1] || l[l.length - 1], span = ((b[0] - a[0]) + 24) % 24 || 24, k = (((h - a[0]) + 24) % 24) / span;
-      p = {}; for (const key of ['haze', 'basin', 'mist', 'cover', 'dens', 'cirrus', 'ev', 'wb']) p[key] = lerp(a[1][key], b[1][key], k); sky.time = (k < 0.5 ? a : b)[2];
+      p = {}; for (const key of ['haze', 'basin', 'mist', 'cover', 'dens', 'cirrus', 'ev', 'wb', 'tint']) p[key] = lerp(a[1][key] ?? 1, b[1][key] ?? 1, k); sky.time = (k < 0.5 ? a : b)[2];
     }
     sky.hours = h; sky.preset = p; const s = sunPosition(lat, lon, date, h, zone); sky.sunEl = s.el; sky.sunAz = s.az; dirFrom(s.el, s.az, sky.sunDir);
     I.uMie.value = p.haze * sky.haze; dirtyAir = dirtySun = true; light(); return sky;

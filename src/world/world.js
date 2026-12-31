@@ -32,7 +32,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
   W.isWater = (x, z) => !!terrain && terrain.classAt(x, z) === 12 && W.heightAt(x, z) < W.waterAt(x, z) - 0.05;
   const solid = (x, z) => { const h = W.heightAt(x, z); return terrain && terrain.classAt(x, z) === 12 ? Math.max(h, W.waterAt(x, z)) : h; };
   function roofAt(x, z, pad = 0) { let y = -1e9; const i = Math.floor(x / TILE), j = Math.floor(z / TILE); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const L = recs.get((i + a) + ',' + (j + b)); if (!L || x < L.box[0] - 2 || x > L.box[2] + 2 || z < L.box[1] - 2 || z > L.box[3] + 2) continue; for (const r of L) { const q = r.box; if (r.gone || x < q[0] - 1.7 || x > q[2] + 1.7 || z < q[1] - 1.7 || z > q[3] + 1.7) continue; for (const C of r.cells) if (inCell(C, x, z, pad)) { const h = r.y + (r.flat ? r.H + 1.1 : cellHeight(r, C, x, z)); if (h > y) y = h; } } } return y; }
-  function markAt(x, z, y) { let t = -1e9; for (const g of tops) { const i = Math.floor(x - g.x0), j = Math.floor(z - g.z0); if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue; const v = g.d[j * g.w + i]; if (v > t && !(g.open && y !== undefined && y < v - 5)) t = v; } return t; }       // open: bridges can be flown under
+  function markAt(x, z, y) { let t = -1e9; for (const g of tops) { const i = Math.floor(x - g.x0), j = Math.floor(z - g.z0); if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue; const c = j * g.w + i, v = g.d[c]; if (v > t && !(y !== undefined && y < g.lo[c] - 0.3)) t = v; } return t; }       // y given: only what is solid at that height
   // top of whatever is solid at (x, z): ground, water, roof, landmark
   W.surfaceAt = (x, z) => Math.max(solid(x, z), roofAt(x, z), markAt(x, z));
   const nrm = (f, x, z, y) => { const e = 0.6, k = (v) => Math.max(y - 3, Math.min(y + 3, v)); return new THREE.Vector3(k(f(x - e, z)) - k(f(x + e, z)), 2 * e, k(f(x, z - e)) - k(f(x, z + e))).normalize(); };
@@ -43,13 +43,20 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
     else for (let k = 0; k < 8; k++) { const ca = Math.cos(k * 0.7853982), sa = Math.sin(k * 0.7853982); if (top(p.x + ca * r, p.z + sa * r) <= p.y) continue; let w = r; for (let q = r * 0.75; q > 0; q -= r * 0.25) if (top(p.x + ca * q, p.z + sa * q) > p.y) w = q; put(r - w + 0.05, new THREE.Vector3(-ca, 0, -sa), 'wall'); }
     return best;
   };
-  // height of a landmark read from its own far model, 1 m grid
-  function raster(o, open) {
-    o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); if (b.isEmpty() || b.max.x - b.min.x > 900) return; const x0 = Math.floor(b.min.x), z0 = Math.floor(b.min.z), w = Math.ceil(b.max.x - x0) + 1, h = Math.ceil(b.max.z - z0) + 1, d = new Float32Array(w * h).fill(-1e9), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
-    o.traverse((m) => { if (!m.isMesh) return; const p = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : p.count, v = (V, k) => V.fromBufferAttribute(p, ix ? ix.getX(k) : k).applyMatrix4(m.matrixWorld);
-      for (let i = 0; i < n; i += 3) { v(A, i); v(B, i + 1); v(C, i + 2); const D2 = (B.x - A.x) * (C.z - A.z) - (C.x - A.x) * (B.z - A.z), xa = Math.max(0, Math.floor(Math.min(A.x, B.x, C.x) - x0)), xb = Math.min(w - 1, Math.floor(Math.max(A.x, B.x, C.x) - x0)), za = Math.max(0, Math.floor(Math.min(A.z, B.z, C.z) - z0)), zb = Math.min(h - 1, Math.floor(Math.max(A.z, B.z, C.z) - z0));
-        for (let j = za; j <= zb; j++) for (let q = xa; q <= xb; q++) { let y; if (Math.abs(D2) < 1e-4) { if (xb - xa > 1 && zb - za > 1) continue; y = Math.max(A.y, B.y, C.y); } else { const x = x0 + q + 0.5, z = z0 + j + 0.5, s = ((x - A.x) * (C.z - A.z) - (C.x - A.x) * (z - A.z)) / D2, t = ((B.x - A.x) * (z - A.z) - (x - A.x) * (B.z - A.z)) / D2; if (s < -0.02 || t < -0.02 || s + t > 1.02) continue; y = A.y + (B.y - A.y) * s + (C.y - A.y) * t; } if (y > d[j * w + q]) d[j * w + q] = y; } } });
-    tops.push({ x0, z0, w, h, d, open, name: o.name });
+  // height of a landmark read from its own far model, 1 m grid. Air that runs in from outside under eaves, arches and loggias stays open (lo = underside there)
+  function raster(o) {
+    o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); if (b.isEmpty() || b.max.x - b.min.x > 900) return; const x0 = Math.floor(b.min.x) - 1, z0 = Math.floor(b.min.z) - 1, w = Math.ceil(b.max.x - x0) + 2, h = Math.ceil(b.max.z - z0) + 2, d = new Float32Array(w * h).fill(-1e9), lo = new Float32Array(w * h).fill(1e9), wall = new Uint8Array(w * h), G = new Float32Array(w * h), V3 = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], [A, B, C] = V3;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) G[j * w + i] = solid(x0 + i + 0.5, z0 + j + 0.5);
+    o.traverse((m) => { if (!m.isMesh) return; const p = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : p.count;
+      for (let i = 0; i < n; i += 3) { V3.forEach((v, k) => v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(m.matrixWorld)); const D2 = (B.x - A.x) * (C.z - A.z) - (C.x - A.x) * (B.z - A.z), ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z, vx = C.x - A.x, vy = C.y - A.y, vz = C.z - A.z, area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx); if (area < 1e-6) continue;
+        if (Math.abs(D2) < 0.12 * area) {                                                   // upright: walk along its plan line
+          let e = [A, B], L = 0; for (const [s, t] of [[A, B], [B, C], [C, A]]) { const l = Math.hypot(t.x - s.x, t.z - s.z); if (l > L) { L = l; e = [s, t]; } } const top = Math.max(A.y, B.y, C.y), low = Math.min(A.y, B.y, C.y); if (top - low < 1.2) continue; const k = Math.max(1, Math.ceil(L / 0.5));
+          for (let s = 0; s <= k; s++) { const x = e[0].x + (e[1].x - e[0].x) * s / k, z = e[0].z + (e[1].z - e[0].z) * s / k, q = Math.floor(z - z0) * w + Math.floor(x - x0); if (top > d[q]) d[q] = top; if (low < G[q] + 2.2 && top > G[q] + 1.5) wall[q] = 1; else if (low > G[q] + 2.2 && low < lo[q]) lo[q] = low; } continue; }
+        const xa = Math.max(0, Math.floor(Math.min(A.x, B.x, C.x) - x0)), xb = Math.min(w - 1, Math.floor(Math.max(A.x, B.x, C.x) - x0)), za = Math.max(0, Math.floor(Math.min(A.z, B.z, C.z) - z0)), zb = Math.min(h - 1, Math.floor(Math.max(A.z, B.z, C.z) - z0));
+        for (let j = za; j <= zb; j++) for (let q = xa; q <= xb; q++) { const x = x0 + q + 0.5, z = z0 + j + 0.5, s = ((x - A.x) * vz - vx * (z - A.z)) / D2, t = (ux * (z - A.z) - (x - A.x) * uz) / D2; if (s < -0.02 || t < -0.02 || s + t > 1.02) continue; const y = A.y + uy * s + vy * t, c = j * w + q; if (y > d[c]) d[c] = y; if (y > G[c] + 2.2 && y < lo[c]) lo[c] = y; } } });
+    const S = [], out = new Uint8Array(w * h), go = (c) => { if (!out[c] && !wall[c] && lo[c] > G[c] + 2.2) { out[c] = 1; S.push(c); } }; for (let i = 0; i < w; i++) { go(i); go((h - 1) * w + i); } for (let j = 0; j < h; j++) { go(j * w); go(j * w + w - 1); }
+    while (S.length) { const c = S.pop(), i = c % w; if (i) go(c - 1); if (i < w - 1) go(c + 1); if (c >= w) go(c - w); if (c < w * (h - 1)) go(c + w); } for (let c = 0; c < w * h; c++) if (!out[c]) lo[c] = -1e9;
+    tops.push({ x0, z0, w, h, d, lo, name: o.name });
   }
 
   W.ready = (async () => {
@@ -67,7 +74,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
     buildings = createBuildings({ index: BI, call, mats, engine, group, quality, nearWater }); close = createClose({ buildings, mats, engine, group, quality }); if (hero) W.setCine({ hero });
     await water(); narrowSky(); step('river');
     if (wantTrees) try { const { createPlants } = await import('./plants.js'); plants = await createPlants({ engine, mats, base, quality }); await plants.ready; group.add(plants.group); W.treeCount = await scatterTrees({ plants, base, city, call, quality, bin, clear: marks?.clearTrees, extra: marks?.trees }); } catch (e) { console.warn('trees', e); } step('trees');
-    if (marks) { await marks.ready; for (const it of marks.items || []) { const o = it.ready?.far || it.ready?.near; if (o) raster(o, !!it.e.water); } }
+    if (marks) { await marks.ready; for (const it of marks.items || []) { const o = it.ready?.far || it.ready?.near; if (o) raster(o); } }
     const s = place.spawn; W.spawn = { x: s.x, y: W.heightAt(s.x, s.z) + s.up, z: s.z, heading: s.heading, speed: s.speed }; W.windField = createWind({ heightAt: W.heightAt, city, sun: sky?.sunDir });       // bare ground, not roofs
     await mats.ready; W.bytes = bytes; step('ready');
   })();

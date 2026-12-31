@@ -83,6 +83,7 @@ def main():
             if gx[0] <= x <= gx[-1] and gz[0] <= z <= gz[-1]: return float(map_coordinates(h, [[(z - gz[0]) / s], [(x - gx[0]) / s]], order=1)[0])
         return 0.
     ring = Polygon(RING); core = unary_union([Polygon(CORE_N).buffer(0), Polygon(CORE_S).buffer(0)]); wallclear = ring.exterior.buffer(13)
+    core = core.union(river.buffer(46).intersection(core.buffer(48)).intersection(ring)).buffer(.1)          # houses stood right on the river (Botticini, Rosselli)
     plots, areas, courts, log = [], {}, [], {}
     def add(p, kind, src, id='', name=None, **k):
         q = clean(p)
@@ -140,6 +141,10 @@ def main():
     inf = unary_union([p.buffer(.6) for _, p, w in gone if w == 'infill']).difference(taken).difference(streets_now)
     for b in polys(inf.buffer(-.6)):
         if b.area > 60: ls, cs = lots(b, 6.8, 15, .7); [add(q, 'house', 'infill') for q in ls]; courts += cs
+    # river side rows west of the Ponte Vecchio, Borgo San Jacopo: rebuilt after 1944, so today's plans do not count
+    row = Polygon([(-368, 488), (-272, 541), (-274, 580), (-372, 536)]).difference(river.buffer(1.5)).difference(unary_union([p['g'] for p in plots]).buffer(.5)).difference(streets_now)
+    for b in polys(row.buffer(-.8).buffer(.8)):
+        if b.area > 60: ls, cs = lots(b, 6.6, 15, .5); [add(q, 'house', 'infill') for q in ls]; courts += cs
     # the market quarter
     surv = unary_union([p for r, p, w in keep if w == 'mv']); blocks = MV.difference(lane_g).difference(market).difference(surv.buffer(.2)).difference(taken)
     for b in polys(blocks.buffer(-.05)):

@@ -120,7 +120,7 @@ def main(city):
             for p in P:
                 if p['kind'] in ('farm', 'villa', 'barn'): cv.poly(p['g'].buffer(7), EARTH)
         if cell < 10:
-            cv.poly(river.buffer(16), BANK)
+            cv.poly(river.buffer(16).difference(core.difference(river.buffer(1.5))) if town else river.buffer(16), BANK)
             for m_ in mugnone(city): cv.poly(m_.buffer(8), BANK)
             for x, z, rr in QUARRY: cv.poly(Point(x, z).buffer(rr), ROCK)
         a = np.array(cv.im); return a, h, sl, ang, (X, Z)

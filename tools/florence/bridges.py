@@ -75,6 +75,10 @@ def shop_row(m,x0,x1,z0,zdir,deck,seed):
                                 elif k==1: m.lathe('cloth_awning',[(0,-.55),(.09,-.4),(.1,-.25),(.03,-.1),(.02,0)],6,tint=(1.3,1.15,.95))
                                 else: m.lathe('wall_plaster_rose',[(0,-.5),(.045,-.45),(.05,-.1),(.02,0)],6,tint=(.75,.3,.2))
             m.box(PF,xa-.12,y-.4,z0+.02,xa+.12,top+(2.5 if up else 0),z0+D-.02,skip='tb')
+            if m.near and i in(0,n-1):        # the end walls of each block: rough stone, one barred window, a lantern bracket
+                e0,e1=((xa-.13,z0+.02),(xa-.13,z0+D-.02)) if i==0 else ((xa+w+.13,z0+D-.02),(xa+w+.13,z0+.02)); ht=top+(2.5 if up else 0)
+                with m.push(wallframe(e0,e1,0)):
+                    o_=[dict(g=rect(D*.55,y+3.5,.7,.95),depth=.2,frame=(ST,.12,.05)),dict(g=round_arch(D*.45,y,1.0,2.15,8),depth=.12,back='wood_dark',leaves=True)]; wall(m,PF,sbox(0,y-.4,D-.04,ht),o_,tint=.95); blocks(m,PF,sbox(0,y-.3,D-.04,ht-.05),[q_['g'].buffer(.16) for q_ in o_],seed=seed+i,proud=(.01,.045),ch=(.28,.42),bl=(.4,1.0),fine=True)
             # roofs: a low lean-to sheds to the river
             zt=top+(2.5 if up else 0); ov=.5; sl=.30
             with m.push(T(xa,0,z0)): 

@@ -21,12 +21,12 @@
 "tris": {
 "near": 620030,
 "far": 53638,
-"cine": 2001692
+"cine": 2388905
 },
 "bytes": {
-"near": 6774476,
-"far": 573124,
-"cine": 21285568
+"near": 6784116,
+"far": 573144,
+"cine": 23849032
 },
 "box": [
 [
@@ -61,14 +61,14 @@
 "cine": "cine/campanile.glb"
 },
 "tris": {
-"near": 156354,
+"near": 191924,
 "far": 9850,
-"cine": 277728
+"cine": 797779
 },
 "bytes": {
-"near": 1367544,
-"far": 100248,
-"cine": 2112820
+"near": 1511424,
+"far": 100184,
+"cine": 4661584
 },
 "box": [
 [
@@ -103,14 +103,14 @@
 "cine": "cine/baptistery.glb"
 },
 "tris": {
-"near": 207571,
+"near": 206331,
 "far": 40895,
-"cine": 483238
+"cine": 1018836
 },
 "bytes": {
-"near": 1705600,
-"far": 389480,
-"cine": 3428900
+"near": 1705100,
+"far": 389548,
+"cine": 5966556
 },
 "box": [
 [
@@ -145,14 +145,14 @@
 "cine": "cine/palazzo_signoria.glb"
 },
 "tris": {
-"near": 241989,
-"far": 20129,
-"cine": 396623
+"near": 244326,
+"far": 22466,
+"cine": 416585
 },
 "bytes": {
-"near": 2408884,
-"far": 217848,
-"cine": 3894292
+"near": 2420300,
+"far": 229412,
+"cine": 3997384
 },
 "box": [
 [
@@ -187,14 +187,14 @@
 "cine": "cine/loggia_signoria.glb"
 },
 "tris": {
-"near": 56073,
-"far": 2310,
-"cine": 84805
+"near": 56921,
+"far": 2468,
+"cine": 126057
 },
 "bytes": {
-"near": 525536,
-"far": 27792,
-"cine": 714612
+"near": 527980,
+"far": 29368,
+"cine": 941156
 },
 "box": [
 [
@@ -269,7 +269,7 @@
 "far": 10799
 },
 "bytes": {
-"near": 1196400,
+"near": 1195972,
 "far": 130060
 },
 "box": [
@@ -306,14 +306,14 @@
 "cine": "cine/ponte_vecchio.glb"
 },
 "tris": {
-"near": 173710,
+"near": 212986,
 "far": 7346,
-"cine": 326077
+"cine": 385138
 },
 "bytes": {
-"near": 1760380,
+"near": 2125948,
 "far": 100440,
-"cine": 3124928
+"cine": 3669032
 },
 "water": true,
 "box": [
@@ -426,7 +426,7 @@
 "far": 4954
 },
 "bytes": {
-"near": 618756,
+"near": 619276,
 "far": 60228
 },
 "water": true,
@@ -464,8 +464,8 @@
 "far": 3288
 },
 "bytes": {
-"near": 200012,
-"far": 41420
+"near": 210844,
+"far": 41440
 },
 "water": true,
 "box": [
@@ -502,8 +502,8 @@
 "far": 3884
 },
 "bytes": {
-"near": 229240,
-"far": 48180
+"near": 240988,
+"far": 48252
 },
 "water": true,
 "box": [
@@ -542,12 +542,12 @@
 "tris": {
 "near": 301943,
 "far": 19549,
-"cine": 615237
+"cine": 624647
 },
 "bytes": {
-"near": 2793656,
+"near": 2793748,
 "far": 191020,
-"cine": 5351404
+"cine": 5397760
 },
 "box": [
 [
@@ -585,7 +585,7 @@
 "far": 16721
 },
 "bytes": {
-"near": 1604308,
+"near": 1604476,
 "far": 160112
 },
 "box": [
@@ -623,12 +623,12 @@
 "tris": {
 "near": 74819,
 "far": 3854,
-"cine": 158294
+"cine": 159872
 },
 "bytes": {
-"near": 776448,
-"far": 50696,
-"cine": 1432396
+"near": 776800,
+"far": 50796,
+"cine": 1449304
 },
 "box": [
 [
@@ -705,12 +705,12 @@
 "far": 10432
 },
 "bytes": {
-"near": 1304724,
-"far": 116608
+"near": 1304740,
+"far": 116640
 },
 "box": [
 [
--33.6,
+-33.5,
 -1.5,
 -19.4
 ],
@@ -744,7 +744,7 @@
 "far": 3830
 },
 "bytes": {
-"near": 352612,
+"near": 352616,
 "far": 43432
 },
 "box": [
@@ -756,7 +756,7 @@
 [
 15.4,
 71.0,
-13.7
+13.6
 ]
 ]
 },
@@ -783,7 +783,7 @@
 "far": 9014
 },
 "bytes": {
-"near": 881164,
+"near": 881852,
 "far": 95112
 },
 "box": [
@@ -863,8 +863,8 @@
 "far": 10342
 },
 "bytes": {
-"near": 547132,
-"far": 101408
+"near": 547492,
+"far": 101488
 },
 "box": [
 [
@@ -902,7 +902,7 @@
 "far": 17904
 },
 "bytes": {
-"near": 1777064,
+"near": 1778676,
 "far": 165396
 },
 "box": [
@@ -941,7 +941,7 @@
 "far": 15342
 },
 "bytes": {
-"near": 1600052,
+"near": 1601620,
 "far": 156724
 },
 "box": [
@@ -952,7 +952,7 @@
 ],
 [
 29.2,
-27.5,
+27.6,
 47.8
 ]
 ]
@@ -991,7 +991,7 @@
 ],
 [
 37.2,
-40.7,
+40.8,
 42.0
 ]
 ]
@@ -1032,11 +1032,11 @@
 "far": "innocenti_far.glb"
 },
 "tris": {
-"near": 33476,
+"near": 29160,
 "far": 6170
 },
 "bytes": {
-"near": 292940,
+"near": 268792,
 "far": 59616
 },
 "box": [
@@ -1051,5 +1051,87 @@
 36.2
 ]
 ]
+},
+"costa_san_giorgio": {
+"origin": [
+-240,
+0,
+1030
+],
+"replaces": [],
+"clear": [],
+"radius": 170,
+"near": 420,
+"hero": true,
+"samples": [],
+"files": {
+"near": "costa_san_giorgio.glb",
+"far": "costa_san_giorgio_far.glb",
+"cine": "cine/costa_san_giorgio.glb"
+},
+"tris": {
+"near": 157990,
+"far": 7952,
+"cine": 236552
+},
+"bytes": {
+"near": 1524108,
+"far": 109180,
+"cine": 2287132
+},
+"box": [
+[
+-13.7,
+63.7,
+-297.0
+],
+[
+63.7,
+114.0,
+8.4
+]
+],
+"abs": true
+},
+"bridgehead": {
+"origin": [
+-258,
+0,
+625
+],
+"replaces": [],
+"clear": [],
+"radius": 34,
+"near": 420,
+"hero": true,
+"samples": [],
+"files": {
+"near": "bridgehead.glb",
+"far": "bridgehead_far.glb",
+"cine": "cine/bridgehead.glb"
+},
+"tris": {
+"near": 9824,
+"far": 1461,
+"cine": 18037
+},
+"bytes": {
+"near": 102416,
+"far": 19568,
+"cine": 159368
+},
+"box": [
+[
+-14.2,
+46.9,
+-17.1
+],
+[
+14.9,
+68.1,
+20.0
+]
+],
+"abs": true
 }
 }

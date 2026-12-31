@@ -23,17 +23,18 @@ def rubble_wall(m,a,b,h,th=.42,seed=0,cope=True):
     """garden wall that steps down with the ground, tile coping"""
     L=np.hypot(b[0]-a[0],b[1]-a[1]); n=max(1,int(round(L/2.6))); 
     for i in range(n):
-        p,q=[np.asarray(a)+(np.asarray(b)-a)*t for t in(i/n,(i+1)/n)]; y0=min(g_(*p),g_(*q))-.4; y1=max(g_(*p),g_(*q))+h; w=L/n
+        p,q=[np.asarray(a)+(np.asarray(b)-a)*t for t in(i/n,(i+1)/n)]; gl,gr=g_(*p),g_(*q); w=L/n; yl,yr=gl+h,gr+h; pl=Polygon([(0,gl-.5),(w,gr-.5),(w,yr),(0,yl)])
         with m.push(wallframe(p,q,0)):
-            m.box('stone_rubble',0,y0,-th,w,y1,0,skip='b')
-            if m.near: blocks(m,'stone_rubble',sbox(0,y0+.3,w,y1),ch=(.16,.3),bl=(.22,.6),proud=(.015,.05),seed=seed*31+i,joint=.02,fine=True) if m.cine else None
-            if cope:
-                yc=y1; m.quad('roof_coppo',(-.02,yc,.09),(w+.02,yc,.09),(w+.02,yc+.2,-th/2),(-.02,yc+.2,-th/2)); m.quad('roof_coppo',(w+.02,yc,-th-.09),(-.02,yc,-th-.09),(-.02,yc+.2,-th/2),(w+.02,yc+.2,-th/2))
+            m.extrude('stone_rubble',pl,-th,0,back=True,smooth=False)
+            if m.near: blocks(m,'stone_rubble',Polygon([(0,gl-.1),(w,gr-.1),(w,yr),(0,yl)]),ch=(.2,.34) if not m.cine else (.15,.27),bl=(.3,.8) if not m.cine else (.2,.6),proud=(.01,.045),seed=seed*31+i,joint=.02,fine=True)
+            if cope: m.quad('roof_coppo',(0,yl,.1),(w,yr,.1),(w,yr+.2,-th/2),(0,yl+.2,-th/2)); m.quad('roof_coppo',(w,yr,-th-.1),(0,yl,-th-.1),(0,yl+.2,-th/2),(w,yr+.2,-th/2)); m.quad('roof_coppo',(0,yl-.03,.1),(0,yl-.03,-.02),(w,yr-.03,-.02),(w,yr-.03,.1))
+        if cope and m.near: ridge_tiles(m,(p[0]-(q[1]-p[1])/w*-th/2*0+0,yl+.2,p[1]),(q[0],yr+.2,q[1]),r=.1) if False else None
 def build(m):
     q,d,s=path(1.2 if m.near else 4.0); nr=np.c_[-d[:,1],d[:,0]]; hw=1.75     # nr points to the right when walking down
     # lane: cobbles between two runnels of flat stone, a low step every 2.4 m where it is steep
-    U=[-hw,-hw*.72,0,hw*.72,hw]; G=np.array([[(p[0]+n[0]*u,g_(p[0]+n[0]*u,p[1]+n[1]*u)*.5+g_(*p)*.5+.10-.05*(1-abs(u)/hw),p[1]+n[1]*u) for u in U] for p,n in zip(q,nr)])
-    uv=np.stack(np.broadcast_arrays(np.array(U)[None],s[:,None]),2); m.grid('paving_sampietrini',G,UV=uv,flip=False)
+    if m.near: street_slabs(m,shapely.geometry.LineString([tuple(p+[X0,Z0]) for p in q]).buffer(hw,cap_style=2),np.radians(14),mat='paving_flag',top=.12,seed=3,small=.6)
+    else:
+        U=[-hw,0,hw]; m.grid('paving_flag',np.array([[(p[0]+n[0]*u,g_(p[0]+n[0]*u,p[1]+n[1]*u)+.12,p[1]+n[1]*u) for u in U] for p,n in zip(q,nr)]))
     if m.near:
         for i in range(2,len(q)-2,2):
             f=wallframe(q[i]+nr[i]*-hw if False else q[i]-nr[i]*hw,q[i]+nr[i]*hw,g_(*q[i])+.02)
@@ -63,14 +64,16 @@ def terrace(m):
     M=np.eye(4); M[:3,0]=(RT[0],0,RT[1]); M[:3,2]=(-FW[0],0,-FW[1]); M[:3,3]=(O[0],FL,O[1])      # x right, z towards the viewer behind the camera
     xl,xr,zb,zf=-11.0,8.0,5.2,-5.4; P=lambda x,z: O+RT*x-FW*z
     with m.push(M):
-        m.quad('paving_flag',(xl,0,zb),(xr,0,zb),(xr,0,zf),(xl,0,zf)) if not m.cine else None
-        if m.cine:
-            with m.push(T(xl,-.05,zb),RX(-pi/2)): m.poly(PF,sbox(0,0,xr-xl,zb-zf),0,.4); blocks(m,'paving_flag',sbox(0,0,xr-xl,zb-zf),ch=(.5,.75),bl=(.6,1.2),proud=(.04,.055),bevel=.015,seed=5,joint=.012)
+        m.quad('paving_flag',(xl,0,zb),(xr,0,zb),(xr,0,zf),(xl,0,zf)) if not m.near else None
+        if m.near:
+            with m.push(T(xl,-.05,zb),RX(-pi/2)): m.poly(PF,sbox(0,0,xr-xl,zb-zf),0,.4); blocks(m,'paving_flag',sbox(0,0,xr-xl,zb-zf),ch=(.5,.75),bl=(.6,1.2),proud=(.04,.055),bevel=.015,seed=5,joint=.012,fine=True)
         for a,b in(((xr,zf),(xl,zf)),((xl,zf),(xl,zb)),((xr,zb),(xr,zf))):
             Lw=np.hypot(b[0]-a[0],b[1]-a[1]); low=min(g_(*P(*(np.array(a)+(np.array(b)-a)*t))) for t in np.linspace(0,1,7))-FL-.6
             with m.push(wallframe(a,b,0)):
                 m.box('stone_rubble',0,low,-.5,Lw,.82,0,skip='b'); blocks(m,PF if False else 'stone_rubble',sbox(0,low,Lw,.82),ch=(.2,.36),bl=(.3,.85),proud=(.02,.06),seed=int(Lw*10),fine=m.cine); m.box(ST,-.08,.82,-.6,Lw+.08,.96,.1)
                 if m.near: [m.box('glass_dark',x-.07,-.5,-.02,x+.07,-.25,.012) for x in np.arange(1.2,Lw,2.6)]       # drain holes
+        lowb=min(g_(*P(x,zb)) for x in(xl,0,xr))-FL-.6; m.box('stone_rubble',xl,lowb,zb-.4,xr,-.02,zb,skip='tb'); m.box(ST,xl,-.02,zb-.45,xr,.09,zb+.05)
+        for k in range(8): m.box(ST,1.0,-.17*(k+1)-.02-.6,zb+.05+k*.33,3.0,-.17*(k+1)+.08,zb+.05+(k+1)*.33,skip='kb')       # steps down to the slope behind
         # pergola
         for i,x in enumerate((-5.65,-8.5)):
             for z in(zf+.42,zf+3.6): m.box(ST,x-.24,.0,z-.24,x+.24,.9 if z<zf+1 else .5,z+.24); column(m,ST,x,z,.9 if z<zf+1 else .5,3.0,.15,cap='doric')
@@ -100,13 +103,13 @@ def trees():
         out.append((round(p[0]+X0,1),round(p[1]+Z0,1),round(sc,2),round(rng.uniform(0,6.28),2),sp))
         if len(out)>70: break
     return [[x,round(HT(x,-z)-.08,2),z,s_,t,SPEC[k]] for x,z,s_,t,k in out]
-def street_slabs(m,poly,ang,top=.13,seed=1,mat='paving_flag'):
+def street_slabs(m,poly,ang,top=.13,seed=1,mat='paving_flag',small=1.0):
     """big rectangular paving slabs laid over the measured ground in rows across the way; poly in world x, z; written in the module's local frame"""
     rng=np.random.default_rng(seed); c,s_=np.cos(ang),np.sin(ang); R=np.array([[c,s_],[-s_,c]]); uvp=shapely.affinity.affine_transform(poly,[c,s_,-s_,c,0,0]); x0,y0,x1,y1=uvp.bounds; prep=shapely.prepared.prep(uvp); hgt=lambda w: HT(w[0],-w[1]); y=y0; V=[];F=[];C=[]
     while y<y1:
-        h=rng.uniform(.62,.95) if m.near else 3.0; x=x0-rng.uniform(0,1)
+        h=rng.uniform(.62,.95)*small if m.near else 3.0; x=x0-rng.uniform(0,1)
         while x<x1:
-            L=rng.uniform(.8,1.7) if m.near else 3.0; g=sbox(x+.007,y+.007,x+L-.007,y+h-.007); x+=L
+            L=rng.uniform(.8,1.7)*small if m.near else 3.0; g=sbox(x+.007,y+.007,x+L-.007,y+h-.007); x+=L
             if not prep.intersects(g): continue
             if not prep.contains(g): g=g.intersection(uvp).convex_hull
             if g.geom_type!='Polygon' or g.area<.05: continue

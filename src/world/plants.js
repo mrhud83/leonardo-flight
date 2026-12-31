@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { surfGLSL } from './materials/surf.glsl.js';
 
 // mesh radius in metres, most trees drawn as meshes, radius of far trees that cast shadows
-const Q = { low: [0, 0, 0], medium: [70, 160, 350], high: [130, 420, 900], ultra: [220, 900, 1800], cine: [520, 9000, 5000] };
+const Q = { low: [0, 0, 0], medium: [60, 110, 350], high: [110, 240, 900], ultra: [220, 900, 1800], cine: [520, 9000, 5000] };
 const FACE = /* glsl */`
 uniform vec4 uGale; uniform vec3 uEye; uniform float uNear;
 float tH(float n){ return fract(sin(n*12.9898)*43758.5453); }
@@ -83,7 +83,7 @@ export function createPlants({ engine, mats = null, base = './', quality = engin
   const lit = (o) => engine.litShader({ glslVersion: THREE.GLSL3, ...o }), cast = (o) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, side: THREE.DoubleSide, ...o });
   const leaf = lit({ name: 'tree-leaf', vertexShader: NEAR_VERT, fragmentShader: LEAF_FRAG, uniforms: { ...U }, defines: { LEAF: 1 }, side: THREE.DoubleSide }), far = lit({ name: 'tree-far', vertexShader: FAR_VERT, fragmentShader: FAR_FRAG, uniforms: { ...U }, side: THREE.DoubleSide }), bark = mats ? lit({ name: 'tree-bark', vertexShader: NEAR_VERT, fragmentShader: BARK_FRAG, uniforms: { ...U, ...mats.uniforms } }) : null;
   leaf.userData.depthMaterial = cast({ name: 'tree-leaf-cast', vertexShader: NEAR_VERT, fragmentShader: NEAR_CAST, defines: { LEAF: 1 } }); far.userData.depthMaterial = cast({ name: 'tree-far-cast', vertexShader: FAR_VERT, fragmentShader: FAR_CAST, defines: { SHADOW: 1 } }); if (bark) bark.userData.depthMaterial = cast({ name: 'tree-bark-cast', vertexShader: NEAR_VERT, fragmentShader: NEAR_CAST });
-  const quad = { position: new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3), index: new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1) }, batches = [], blocks = new Map(), BLOCK = 4096, WHOLE = 1500; let kinds = null, meshes = null, dirty = true, scan = new THREE.Vector3(1e9, 0, 0), goal = R, clock = 0;
+  const quad = { position: new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3), index: new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1) }, batches = [], blocks = new Map(), BLOCK = 2048, SUPER = 8192; let kinds = null, meshes = null, dirty = true, scan = new THREE.Vector3(1e9, 0, 0), goal = R, clock = 0;
   const P = { group, uniforms: U, stats: { near: 0, far: 0, batches: 0, radius: R } };
 
   // ---- files
@@ -106,13 +106,14 @@ export function createPlants({ engine, mats = null, base = './', quality = engin
   P.add = (rows) => {
     const n = rows.length / 6; if (!n) return null; const pos = new Float32Array(n * 4), dat = new Float32Array(n * 4), box = new THREE.Box3(), v = new THREE.Vector3();
     for (let i = 0; i < n; i++) { const o = i * 6, x = rows[o], y = rows[o + 1], z = rows[o + 2], s = rows[o + 3], t = rows[o + 4]; pos.set([x, y, z, s], i * 4); const r = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; dat.set([Math.cos(t), Math.sin(t), rows[o + 5], r - Math.floor(r)], i * 4); box.expandByPoint(v.set(x, y, z)); }
-    box.expandByScalar(32); const B = { mesh: null, pos, dat, n, box }, cx = Math.floor((box.min.x + box.max.x) / 2 / BLOCK), cz = Math.floor((box.min.z + box.max.z) / 2 / BLOCK), key = cx + ',' + cz; let C = blocks.get(key); if (!C) blocks.set(key, C = { list: [], mesh: null, box: null, stale: 0 });
+    box.expandByScalar(32); const B = { mesh: null, pos, dat, n, box }, mx = (box.min.x + box.max.x) / 2, mz = (box.min.z + box.max.z) / 2, key = Math.floor(mx / SUPER) + ',' + Math.floor(mz / SUPER); B.block = Math.floor(mx / BLOCK) + ',' + Math.floor(mz / BLOCK); let C = blocks.get(key); if (!C) blocks.set(key, C = { list: [], mesh: null, box: null, stale: 0 });
     C.list.push(B); C.stale = 2; batches.push(B); P.stats.far += n; P.stats.batches++; dirty = true; B.remove = () => { if (B.mesh) { group.remove(B.mesh); B.mesh.geometry.dispose(); B.mesh = null; } C.list.splice(C.list.indexOf(B), 1); C.stale = 2; batches.splice(batches.indexOf(B), 1); P.stats.far -= n; P.stats.batches--; dirty = true; }; return B;
   };
   // squares of one block share one buffer: near by they are drawn one by one (tight culling), far away the block is one call
   function patch(buf, from, n, box) { const g = new THREE.InstancedBufferGeometry(); g.setIndex(quad.index); g.setAttribute('position', quad.position); g.setAttribute('iPos', new THREE.InterleavedBufferAttribute(buf, 4, from * 8)); g.setAttribute('iDat', new THREE.InterleavedBufferAttribute(buf, 4, from * 8 + 4)); g.instanceCount = n; g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, far); m.name = 'trees-far'; m.visible = false; group.add(m); return m; }
-  function pack(C) { if (C.mesh) { group.remove(C.mesh); C.mesh.geometry.dispose(); C.mesh = null; } let n = 0; for (const b of C.list) { if (b.mesh) { group.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh = null; } n += b.n; } if (!n) return; const a = new Float32Array(n * 8), buf = new THREE.InstancedInterleavedBuffer(a, 8), box = new THREE.Box3(); let k = 0;
-    for (const b of C.list) { const from = k; for (let i = 0; i < b.n; i++, k++) { for (let c = 0; c < 4; c++) { a[k * 8 + c] = b.pos[i * 4 + c]; a[k * 8 + 4 + c] = b.dat[i * 4 + c]; } } b.mesh = patch(buf, from, b.n, b.box); box.union(b.box); } C.box = box; C.mesh = patch(buf, 0, n, box);
+  function drop(C) { for (const b of C.list) if (b.mesh) { group.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh = null; } for (const o of [...(C.blocks || []), C]) if (o.mesh) { group.remove(o.mesh); o.mesh.geometry.dispose(); o.mesh = null; } C.blocks = []; }
+  function pack(C) { drop(C); let n = 0; for (const b of C.list) n += b.n; if (!n) return; const a = new Float32Array(n * 8), buf = new THREE.InstancedInterleavedBuffer(a, 8), all = new THREE.Box3(), by = new Map(); for (const b of C.list) { if (!by.has(b.block)) by.set(b.block, []); by.get(b.block).push(b); } let k = 0;
+    for (const L of by.values()) { const start = k, box = new THREE.Box3(); for (const b of L) { const from = k; for (let i = 0; i < b.n; i++, k++) for (let c = 0; c < 4; c++) { a[k * 8 + c] = b.pos[i * 4 + c]; a[k * 8 + 4 + c] = b.dat[i * 4 + c]; } b.mesh = patch(buf, from, b.n, b.box); box.union(b.box); } all.union(box); C.blocks.push({ list: L, box, mesh: patch(buf, start, k - start, box) }); } C.box = all; C.mesh = patch(buf, 0, n, all);
   }
   function gather(eye) {                                                              // nearest trees become meshes; when there are too many the circle shrinks, so none goes missing
     const reach = R + 12, L = []; for (const b of batches) { if (b.box.distanceToPoint(eye) > reach) continue; for (let i = 0; i < b.n; i++) { const k = b.dat[i * 4 + 2]; if (k === 10) continue; const x = b.pos[i * 4] - eye.x, y = b.pos[i * 4 + 1] - eye.y, z = b.pos[i * 4 + 2] - eye.z, d = x * x + y * y + z * z; if (d < reach * reach) L.push([d, b, i, k]); } }
@@ -124,9 +125,10 @@ export function createPlants({ engine, mats = null, base = './', quality = engin
   P.update = (camera, dt = 0) => {
     clock += dt; U.uGale.value.w = clock; camera.getWorldPosition(eye); U.uEye.value.copy(eye); const jump = scan.distanceTo(eye) > 60; if (meshes && (dirty || scan.distanceTo(eye) > 6)) { gather(eye); scan.copy(eye); }
     if (meshes) { const now = U.uNear.value; if (goal < now) U.uNear.value = Math.max(goal, jump || quality === 'cine' ? goal : now - Math.max(40 * dt, 0)); else U.uNear.value = jump || dirty || quality === 'cine' || !dt ? goal : Math.min(goal, now + 12 * dt); if (goal < now - 12) U.uNear.value = goal; P.stats.radius = U.uNear.value; }
-    for (const C of blocks.values()) { if (C.stale > 0 && (--C.stale === 0 || C.list.length < 2 || !dt)) { C.stale = 0; pack(C); } if (!C.mesh) continue; const whole = C.box.distanceToPoint(eye) > Math.max(WHOLE, SH); C.mesh.visible = whole; for (const b of C.list) if (b.mesh) { b.mesh.visible = !whole; b.mesh.castShadow = !whole && SH > 0 && b.box.distanceToPoint(eye) < SH; } } dirty = false;
+    for (const C of blocks.values()) { if (C.stale > 0 && (--C.stale === 0 || !dt)) { C.stale = 0; pack(C); } if (!C.mesh) continue; const whole = C.box.distanceToPoint(eye) > Math.max(3500, SH); C.mesh.visible = whole;
+      for (const G of C.blocks) { const d = G.box.distanceToPoint(eye), one = !whole && d > 250; G.mesh.visible = one; G.mesh.castShadow = one && SH > 0 && d < SH; for (const b of G.list) { b.mesh.visible = !whole && !one; b.mesh.castShadow = b.mesh.visible && SH > 0 && b.box.distanceToPoint(eye) < SH; } } } dirty = false;
   };
   P.setTime = (t) => { clock = t; U.uGale.value.w = t; }; P.setWind = (x, z, gust = 0) => U.uGale.value.set(x, z, gust, clock);
-  P.dispose = () => { for (const b of batches.slice()) b.remove(); meshes?.forEach((M) => M?.parts.forEach((m) => m.geometry.dispose())); for (const k of ['tTwig', 'tTwigN', 'tFar', 'tFarN']) U[k].value.dispose(); [leaf, far, bark].forEach((m) => { if (m) { m.userData.depthMaterial.dispose(); m.dispose(); } }); };
+  P.dispose = () => { for (const C of blocks.values()) drop(C); blocks.clear(); batches.length = 0; meshes?.forEach((M) => M?.parts.forEach((m) => m.geometry.dispose())); for (const k of ['tTwig', 'tTwigN', 'tFar', 'tFarN']) U[k].value.dispose(); [leaf, far, bark].forEach((m) => { if (m) { m.userData.depthMaterial.dispose(); m.dispose(); } }); };
   return P;
 }

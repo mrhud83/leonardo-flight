@@ -7,6 +7,7 @@ def make(name,lods):
     r=registry.R[name]; man=json.load(open(MAN)) if os.path.exists(MAN) else {}
     e=man.get(name,{}); x,n=r['at']; e.update(origin=[round(x,3),r.get('y',50.0),round(-n,3)],replaces=r.get('replaces',[]),clear=r.get('clear',[]),radius=r.get('radius',60),near=r.get('near',500),hero=bool(r.get('hero')),samples=r.get('samples',[])); e.setdefault('files',{}); e.setdefault('tris',{}); e.setdefault('bytes',{})
     if r.get('water'): e['water']=True
+    if r.get('abs'): e['abs']=True      # heights in the model are above sea level already
     for l in lods:
         if l=='cine' and not r.get('hero'): continue
         t0=time.time(); lod={'near':0,'far':1,'cine':-1}[l]; m=Mesh(lod); m.bk=r.get('bk',1.6); mod=importlib.import_module(r['mod'])
