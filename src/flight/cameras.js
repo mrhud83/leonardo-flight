@@ -10,8 +10,8 @@ const { sin, cos, tan, atan, min, max, exp, abs, PI } = Math, clamp = (v, a, b) 
 export function createCameras({ engine = null, camera = null, machine = null, flight = null, heightAt = null, surfaceAt = null, hit = null, view = 'chase' } = {}) {
   heightAt = surfaceAt || heightAt || flight.heightAt; hit = hit || flight.hit;
   const cam = camera || engine?.camera, S = flight.state, up = new Vector3(0, 1, 0);
-  const cfg = { gopro: { neck: [0, 0.07, -0.535], reach: 0.02, nod: 0.20, down: 0.16, fov: 84, aperture: 0.014, rack: 0.13, level: 0.12, yaw: 2.4, pitchUp: 1.35, pitchDown: 1.15, shake: 1 }, chase: { back: 6.6, up: 4.3, ahead: 4.5, bank: 0.28, lag: 0.38, clear: 2.5, fov: 48 }, blend: 0.9 };
-  const g = { pos: new Vector3(), q: new Quaternion(), fov: 84, roll: 0, t: 0, lat: 0, fore: 0, near: -1, foc: 0, dt: 1 / 60 }, c = { pos: new Vector3(), vel: new Vector3(), q: new Quaternion(), dir: new Vector3(0, 0, -1), look: new Vector3(), roll: 0, dist: 1, init: false, fov: 48 };
+  const cfg = { gopro: { neck: [0, 0.07, -0.535], reach: 0.02, nod: 0.20, down: 0.16, fov: 84, aperture: 0.014, rack: 0.13, level: 0.12, yaw: 2.4, pitchUp: 1.35, pitchDown: 1.15, shake: 1 }, chase: { back: 6.6, up: 4.3, ahead: 3.5, bank: 0.28, lag: 0.13, lagUp: 0.45, turn: 0.14, clear: 2.5, fov: 48 }, blend: 0.9 };
+  const g = { pos: new Vector3(), q: new Quaternion(), fov: 84, roll: 0, t: 0, lat: 0, fore: 0, near: -1, foc: 0, dt: 1 / 60 }, c = { pos: new Vector3(), vel: new Vector3(), q: new Quaternion(), dir: new Vector3(0, 0, -1), look: new Vector3(), roll: 0, dist: 1, climb: 0, init: false, fov: 48 };
   let mode = view === 'gopro' ? 'gopro' : 'chase', mix = 1, from = null; const a = new Vector3(), b = new Vector3(), d = new Vector3(), m = new Matrix4(), e = new Euler(0, 0, 0, 'YXZ'), q1 = new Quaternion(), q2 = new Quaternion();
 
   // a tone faster than half the picture rate would strobe: it fades out as it gets there (24 fps shows up to 12 Hz; the small steps of a blurred film frame show it all)
@@ -50,23 +50,24 @@ export function createCameras({ engine = null, camera = null, machine = null, fl
     return 1 / (best + (ownD - best) * own);
   }
 
-  const q3 = new Vector3(), a2 = new Vector3();
+  const q3 = new Vector3();
   const free = p => !(heightAt && p.y < heightAt(p.x, p.z) + cfg.chase.clear) && !(hit && hit(p, 1.2));
   function chase(dt, look) {
     const C = cfg.chase, V = max(4, S.airspeed); d.copy(S.vel); if (d.lengthSq() < 4) d.set(0, 0, -1).applyQuaternion(S.quat); d.y *= 0.65; d.normalize();
     // blend path direction with where the nose points, so slips and flaps do not swing the picture
     a.set(0, 0, -1).applyQuaternion(S.quat); a.y *= 0.5; d.lerp(a, 0.6).normalize();
-    if (!c.init) c.dir.copy(d); c.dir.lerp(d, k1(dt, 0.45)).normalize();
+    if (!c.init) c.dir.copy(d); c.dir.lerp(d, k1(dt, C.turn)).normalize();
     const ly = look?.yaw || 0, lp = look?.pitch || 0; e.set(0, Math.atan2(-c.dir.x, -c.dir.z) + ly, 0); const pitch = Math.asin(clamp(c.dir.y, -1, 1)) * 0.7 + clamp(-lp, -0.9, 0.9) * -1;
     const back = C.back * (1 + 0.012 * (V - 12)) * c.dist, cp = cos(pitch), sp = sin(pitch); b.set(sin(e.y) * cp, -sp, cos(e.y) * cp).multiplyScalar(back); b.y += C.up * c.dist * (1 + 0.5 * abs(ly) / PI * 0);
     a.copy(S.pos).add(b);                                                    // wanted place
     // move closer when something is in the way, ease out again afterwards
     let ok = 1; for (let i = 6; i >= 1; i--) { q3.copy(S.pos).lerp(a, i / 6); q3.y += (1 - i / 6) * 0.4; if (!free(q3)) ok = min(ok, max(0.45, (i - 1) / 6)); } const want = clamp(ok < 1 ? c.dist * ok : 1, 0.45, 1); c.dist += (want - c.dist) * k1(dt, want < c.dist ? 0.12 : 1.4);
     if (heightAt) { const gh = heightAt(a.x, a.z) + C.clear; if (a.y < gh) a.y = gh; }
-    if (!c.init) { c.pos.copy(a); c.vel.copy(S.vel); c.init = true; }
+    if (!c.init) { c.pos.copy(a); c.vel.copy(S.vel); c.climb = S.vel.y; c.init = true; }
     // critically damped spring in the machine's moving frame, solved exactly so any time step gives the same path
-    const w = 1 / C.lag, x = b.copy(c.pos).sub(a), v = a2.copy(c.vel).sub(S.vel), ex = exp(-w * dt), n = v.addScaledVector(x, w);      // x(t) = (x0 + n t) e^-wt
-    c.pos.copy(a).addScaledVector(x, ex).addScaledVector(n, dt * ex); c.vel.copy(S.vel).addScaledVector(n, ex).addScaledVector(q3.copy(x).addScaledVector(n, dt), -w * ex);
+    // sideways and along it is carried with the machine; up and down it is carried with the smoothed climb and follows slowly, so the machine is seen to rise and sink with each beat
+    c.climb += (S.vel.y - c.climb) * k1(dt, 1.2); q3.set(S.vel.x, c.climb, S.vel.z);
+    for (const ax of ['x', 'y', 'z']) { const w = 1 / (ax === 'y' ? C.lagUp : C.lag), x0 = c.pos[ax] + q3[ax] * dt - a[ax], n = c.vel[ax] - q3[ax] + x0 * w, ex = exp(-w * dt); c.pos[ax] = a[ax] + (x0 + n * dt) * ex; c.vel[ax] = q3[ax] + (n - w * (x0 + n * dt)) * ex; }      // x(t) = (x0 + n t) e^-wt
     if (heightAt) { const gh = heightAt(c.pos.x, c.pos.z) + C.clear * 0.7; if (c.pos.y < gh) { c.pos.y = gh; if (c.vel.y < 0) c.vel.y = 0; } }
     // aim: near the machine, a little ahead of it into the turn
     const lead = C.ahead * clamp(1 - abs(ly) / 1.2, 0, 1); b.copy(S.pos).addScaledVector(d, lead * 0.55); b.y += 0.35; a.set(cos(S.heading), 0, sin(S.heading)); b.addScaledVector(a, sin(S.bank) * 0.7 * clamp(1 - abs(ly), 0, 1)); b.sub(S.pos); if (c.look.lengthSq() === 0) c.look.copy(b); c.look.lerp(b, k1(dt, 0.3)); a.copy(S.pos).add(c.look);
