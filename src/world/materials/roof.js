@@ -37,7 +37,7 @@ vec3 aged(vec3 c, RoofTone t, float k){ float l=dot(c,vec3(0.30,0.55,0.15)); vec
 // what settles where the wind drops: wide soft clouds of soot under the ridge and wherever a flue has smoked. 1 clean .. 0.62
 float sootCloud(vec4 mm, vec4 mb, float toRidge){ float r=exp(-toRidge*0.55); return 1.0-0.38*smoothstep(0.42,0.80,mb.g*0.60+mm.g*0.22+r*0.30)*(0.75+0.5*mm.r); }
 // light thrown back by sunlit roofs and walls around: what keeps a tile in the shade clay-coloured
-vec3 roofBounce(vec3 albedo, float ao){ return uKeyE*vec3(0.42,0.31,0.21)*albedo*(0.13*(0.35+0.65*ao)*smoothstep(0.0,0.14,uKeyDir.y)/3.14159); }
+vec3 roofBounce(vec3 albedo, float ao){ return uKeyE*vec3(0.42,0.31,0.21)*albedo*(0.20*(0.35+0.65*ao)*smoothstep(0.0,0.14,uKeyDir.y)/3.14159); }
 vec3 mossBrown(float k){ return mix(vec3(0.086,0.064,0.040),vec3(0.165,0.122,0.074),k); }
 float tileCell(RoofTone t, uint h, uint g){ float a=fByte(h,1)*0.62+fByte(g,3)*0.38; float x=a*0.95+0.10-t.patchy*0.42-(t.age-0.55)*0.24; 
   x=mix(x,0.66+0.34*a,t.fresh); return clamp(floor(sat(x)*KN),5.0,KN-1.0); }

@@ -71,7 +71,7 @@ def corridor(x, z, a0, L):
     """feels its way along a street: keeps going, stays off the walls, likes a metre and a half from one of them"""
     pts = [(x, z)]; a = a0; want = rng.uniform(1.0, 1.4); th = np.radians(np.array([0, 9, -9, 18, -18, 30, -30, 45, -45, 65, -65]))
     for _ in range(int(L / 1.5)):
-        aa = a + th; px, pz = pts[-1][0] + np.sin(aa) * 1.5, pts[-1][1] + np.cos(aa) * 1.5; d = clear(px, pz); d2 = clear(pts[-1][0] + np.sin(aa) * 4.5, pts[-1][1] + np.cos(aa) * 4.5); s = np.minimum(d, 1.3) * 3 + np.minimum(d2, 1.3) * 2 - 1.1 * np.abs(d - want).clip(0, 2.5) - np.abs(th) * 2.0 - 99 * (d < .90) - 99 * wet(px, pz); j = int(np.argmax(s))
+        aa = a + th; px, pz = pts[-1][0] + np.sin(aa) * 1.5, pts[-1][1] + np.cos(aa) * 1.5; d = clear(px, pz); d2 = clear(pts[-1][0] + np.sin(aa) * 4.5, pts[-1][1] + np.cos(aa) * 4.5); s = np.minimum(d, 1.3) * 3 + np.minimum(d2, 1.3) * 2 - 2.6 * np.abs(d - want).clip(0, 2.0) - np.abs(th) * 2.0 - 99 * (d < .90) - 99 * wet(px, pz); j = int(np.argmax(s))
         if s[j] < -20: break
         a = aa[j]; pts.append((px[j], pz[j]))
     return np.array(pts)

@@ -17,6 +17,17 @@ S=shapely.STRtree(solid+mine); river=P['river']
 def free(x,z,r=.6):
     q=Point(x,z).buffer(r); return not len(S.query(q,predicate='intersects')) and not river.intersects(q)
 rng=np.random.default_rng(1505); L={}
+_G=solid+mine; _B=[g.boundary for g in _G]
+def front(x,z,half,deep,turn=0.,maxd=7.,walk=2.4):
+    """the place along the nearest house front: half = half its length along the wall, deep = its depth. The middle of the street stays open (walk). turn: 0 = faces the street"""
+    p=Point(x,z); i=S.nearest(p); b=_B[i]; d=b.distance(p)
+    if d>maxd or d<.05 or i>=len(solid): return None
+    q=b.interpolate(b.project(p)); n=np.array([x-q.x,z-q.y])/d; t=np.array([n[1],-n[0]]); c=np.array([q.x,q.y]); back=c+n*.12; line=LineString([back-t*half,back+t*half])
+    if S.query(line,predicate='intersects').size or any(_G[S.nearest(Point(c+t*h))].distance(Point(c+t*h))>.5 for h in(-half,half)): return None      # needs a straight piece of wall behind it
+    m=c+n*(deep/2+.15); body=LineString([m-t*(half-.2),m+t*(half-.2)]).buffer(deep/2-.05); way=LineString([c+n*(deep+walk/2+.2)-t*half,c+n*(deep+walk/2+.2)+t*half]).buffer(walk/2)
+    if S.query(body,predicate='intersects').size or S.query(way,predicate='intersects').size or river.intersects(way): return None
+    return m[0],m[1],np.arctan2(n[0],n[1])+turn
+FRONT=dict(stall=(2.05,2.1,0.),stall_big=(2.5,2.5,0.),cart=(2.6,2.2,np.pi/2),mule=(1.3,1.5,np.pi/2),wood=(1.9,1.4,0.),barrels=(.9,1.1,0.))      # length, depth, turn; a cart and a mule stand along the wall
 def put(k,x,z,rot=0,s=1,c=(1,1,1),y=None): L.setdefault(k,[]).append([round(float(x),2),round(float(z),2),round(float(rot),3),round(float(s),3),*[round(float(v),3) for v in c]]+([round(float(y),2)] if y is not None else []))
 WOOL=[(.40,.16,.11),(.34,.15,.12),(.17,.23,.31),(.23,.28,.34),(.66,.58,.45),(.56,.49,.38),(.76,.70,.58),(.47,.42,.35),(.70,.64,.52)]      # worn madder, faded woad, undyed wool, linen
 DRESS=[(.50,.10,.07),(.42,.08,.06),(.10,.10,.11),(.12,.11,.12),(.10,.14,.27),(.17,.24,.13),(.42,.30,.17),(.55,.46,.33),(.33,.20,.13),(.62,.55,.44),(.27,.10,.14),(.45,.24,.09)]
@@ -70,9 +81,16 @@ def stalls(area,n,rot,kinds=('stall','stall_big')):
 me=P['areas']['mercato'].buffer(-1.5).difference(box(-172,135,-148,154)); stalls(me,34,.03); put('beccherie',-160,144.5,.035); put('dovizia',-139,126,.4); put('well',-181,165,.2)
 stalls(box(-110,395,-62,440),5,.1); stalls(box(-118,36,-60,58),5,0); stalls(box(-190,-190,-125,-110),7,.3); stalls(box(-560,-60,-500,-20),4,0)
 for x,z,r in((-135,160,1.2),(-184,122,.3),(-150,168,2)): put('barrels',x,z,r) if free(x,z,.6) else None
-for x,z,r in((-182,128,1.6),(300,470,.4),(-640,300,1.0),(180,650,.2)): put('wood',x,z,r)
-for x,z,r in((-70,370,2.2),(-120,-30,.8),(-142,172,1.6),(420,440,2.0),(-540,-40,.2),(-1255,275,1.7),(1170,262,-1.6),(470,-1150,.2)): put('cart',x,z,r) if free(x,z,1.6) else print('cart blocked',x,z)
-for x,z,r in((-50,365,1),(-128,150,2),(-575,-70,.4),(380,430,1.2),(-1140,1340,.1)): put('mule',x,z,r) if free(x,z,1.2) else print('mule blocked',x,z)
+def at_wall(k,x,z,r):       # a fixed thing whose place was built over goes to the nearest house front
+    if free(x,z,1.7): return put(k,x,z,r)
+    for d in np.arange(0,30,1.5):
+        for a in np.arange(0,6.28,.7):
+            f=front(x+d*np.sin(a),z+d*np.cos(a),*FRONT[k])
+            if f: return put(k,*f)
+    print(k,'has no place near',x,z)
+for x,z,r in((-182,128,1.6),(300,470,.4),(-640,300,1.0),(180,650,.2)): at_wall('wood',x,z,r)
+for x,z,r in((-70,370,2.2),(-120,-30,.8),(-142,172,1.6),(420,440,2.0),(-540,-40,.2),(-1255,275,1.7),(1170,262,-1.6),(470,-1150,.2)): at_wall('cart',x,z,r)
+for x,z,r in((-50,365,1),(-128,150,2),(-575,-70,.4),(380,430,1.2),(-1140,1340,.1)): at_wall('mule',x,z,r)
 # cloth works. The great shed of the Arte della Lana stood by the river between Ponte alle Grazie and the Castle of Altafronte (Piazza d'Arno); others at Uguccione, the Angel, by San Frediano: sites after the names in the sources, exact plots estimated
 def shed(x,z):
     best=None
@@ -159,20 +177,26 @@ def scatter(kind,n,ok,turn=None,c=(1,1,1),gap=14,seen=None,tries=60000):
     while k<n and t<tries:
         t+=1; x,z=rng.uniform(-1300,1200),rng.uniform(-1100,1150)
         if not ok(x,z) or any((x-a)**2+(z-b)**2<gap*gap for a,b in seen): continue
-        seen.append((x,z)); put(kind,x,z,rng.uniform(0,6.283) if turn is None else turn(x,z),1,c() if callable(c) else c); k+=1
+        rot=rng.uniform(0,6.283) if turn is None else turn(x,z)
+        if kind in FRONT:
+            f=front(x,z,*FRONT[kind])
+            if f is None: continue
+            x,z,rot=f; rot+=(np.pi if FRONT[kind][2] and rng.random()<.5 else 0)+rng.normal(0,.05)
+            if any((x-a)**2+(z-b)**2<gap*gap for a,b in seen): continue
+        seen.append((x,z)); put(kind,x,z,rot,1,c() if callable(c) else c); k+=1
     return seen
 inside=lambda x,z: town.contains(Point(x,z))
-st=scatter('cart',46,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,1.9) and not incourt(x,z) and housed(x,z,7)>0,gap=45)
-scatter('mule',44,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,1.3) and not incourt(x,z) and housed(x,z,6)>0,gap=30,seen=st)
+st=scatter('cart',46,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,.3) and not incourt(x,z) and housed(x,z,7)>0,gap=45)
+scatter('mule',44,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,.3) and not incourt(x,z) and housed(x,z,6)>0,gap=30,seen=st)
 scatter('dryline',17,lambda x,z: inside(x,z) and free(x,z,5.3) and housed(x,z,26)>0,gap=60)
 for x,z,r,*_ in list(L['dryline']):            # a yard with washing often has a second and a third line
     for _k in range(rng.integers(0,3)):
         a,b=x+rng.uniform(-6,6),z+rng.uniform(-6,6)
         if free(a,b,4.8) and np.hypot(a-x,b-z)>2.2: put('dryline',a,b,r+rng.normal(0,.35))
-scatter('wood',26,lambda x,z: rng.random()<dens(x,z)+.15 and inside(x,z) and free(x,z,2.2) and housed(x,z,7)>0,gap=60)
-scatter('barrels',40,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,1.2) and housed(x,z,4)>0,gap=30)
+scatter('wood',26,lambda x,z: rng.random()<dens(x,z)+.15 and inside(x,z) and free(x,z,.3) and housed(x,z,7)>0,gap=60)
+scatter('barrels',40,lambda x,z: rng.random()<dens(x,z)+.10 and inside(x,z) and free(x,z,.3) and housed(x,z,4)>0,gap=30)
 awn=lambda: np.array([(.80,.75,.64),(.76,.70,.56),(.70,.60,.42),(.62,.34,.22),(.55,.56,.60)][rng.choice(5,p=[.4,.3,.2,.07,.03])])*1.35
-scatter('stall',70,lambda x,z: rng.random()<dens(x,z)*1.2 and inside(x,z) and free(x,z,1.7) and not incourt(x,z) and housed(x,z,4.0)>0,c=awn,gap=16)
+scatter('stall',70,lambda x,z: rng.random()<dens(x,z)*1.2 and inside(x,z) and free(x,z,.3) and not incourt(x,z) and housed(x,z,4.0)>0,c=awn,gap=16)
 # the banks. Points every 5 m along both shores between the two weirs and some way beyond, with the way out of the water
 from shapely.ops import substring
 edge=[]; E_=river.exterior.intersection(box(-1500,-300,1500,1050)); E_=[g for g in (E_.geoms if hasattr(E_,'geoms') else [E_]) if g.length>60]
@@ -226,6 +250,19 @@ for k,(f_,n) in (linens.VERS|goods.VERS).items():
 # people: placed once and then kept (the character artist works on these rows); only those the new shore would drown or wall in are moved landward
 if os.path.exists(OUT+'life.json') and '--people' not in sys.argv:
     old=json.load(open(OUT+'life.json'))['inst']; L={k:v for k,v in L.items() if not k.startswith('p_')}|{k:v for k,v in old.items() if k.startswith('p_')}
+# the houses were laid out again: whoever now stands in a wall steps out to the nearest open place, a group together
+things=[Point(r[0],r[1]).buffer(1.5) for k,v in L.items() if k.rstrip('0123456789') in FRONT for r in v]; TH=shapely.STRtree(things); out_=gone=0; last=[]
+def open_(x,z): return free(x,z,.33) and not TH.query(Point(x,z).buffer(.2),predicate='intersects').size
+for k in [k for k in L if k.startswith('p_')]:
+    keep=[]
+    for r in L[k]:
+        if len(r)>7 or open_(r[0],r[1]): keep.append(r); continue
+        tr=[(dx,dz) for x,z,dx,dz in last if (x-r[0])**2+(z-r[1])**2<9][-3:]+[(d*np.sin(a),d*np.cos(a)) for d in np.arange(.5,12,.5) for a in np.arange(0,6.28,.52)]
+        for dx,dz in tr:
+            if open_(r[0]+dx,r[1]+dz): last.append((r[0],r[1],dx,dz)); r[0]=round(float(r[0]+dx),2); r[1]=round(float(r[1]+dz),2); keep.append(r); out_+=1; break
+        else: gone+=1
+    L[k]=keep
+print('people moved out of walls',out_,'without a place',gone)
 # nothing on land may stand in the water, on a wall's face or on a slope too steep for it
 RVb=river.buffer(45); shapely.prepare(RVb); moved=lost=0; _near=lambda x,z: SH.kd.query([x,z])
 def level(x,z,r): q=[H(x+a,-(z+b)) for a,b in((0,0),(r,0),(-r,0),(0,r),(0,-r))]; return min(q),max(q)
