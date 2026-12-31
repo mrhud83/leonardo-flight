@@ -45,7 +45,7 @@ Bare ground, no buildings, from about 300 m above the Duomo: `docs/img/terrain_s
 LiDAR was not used. The national survey lists 20 tiles over the old centre without a flight date, so surveyed coverage there is 0 %. 255 flown tiles (January and February 2009) lie around it, the nearest about 1.8 km from the centre's edge.
 
 ## Houses
-21,728 buildings, 14,013 of them houses inside the walls, wings and back houses counted singly (tax and census figures of the 1400s and 1500s suggest roughly 9,000 to 10,000 houses; that figure is from memory, not checked). The ground they cover comes from today's footprints (Overture / OpenStreetMap):
+21,684 buildings, 14,009 of them houses inside the walls, wings and back houses counted singly (tax and census figures of the 1400s and 1500s suggest roughly 9,000 to 10,000 houses; that figure is from memory, not checked). The ground they cover comes from today's footprints (Overture / OpenStreetMap):
 | Area | How | Standing |
 |---|---|---|
 | Blocks inside the walls | the ground covered today, without anything mapped as modern; then laid out again as closed blocks by `massing.py` | street lines documented; **plot lines, depths, courts and wings are estimates** |
@@ -83,7 +83,7 @@ Widths are those of today. Streets widened later are therefore too wide for 1505
 - `tiles/`: one compact record per building, 256 m tiles. The browser worker (`src/world/worker*.js`) makes walls and roofs at three levels of detail; the main thread uses the same record for collisions.
 - `terrain/*.bin`: `river`, `core`, `ceceri`, `mid`, `far`: 16-bit steps, plane predictor, low bytes then high bytes, gzip. `shore.bin` likewise. `water.bin`: mesh. `quay.bin`: river walls, stairs and feet of the houses, grouped by 192 m cell and material. `lines.bin`: walls and rows of the slopes and gardens.
 - `streets/class_*.bin`: what covers the ground (row order of `src/world/materials/ground.js`), 1 m, 4 m and 30 m. `skyvis.bin`: share of open sky over each 2 m of ground, so narrow streets are dark. `roofh.bin`: roof height near by. `dir.bin` (`streetdir.py`): direction of the paving courses, 2 m.
-- `trees/*.bin`: 381,269 trees and 267,350 patches of distant wood. Column order in `tools/geo/ground.py`. `data/common/trees`: the plants, baked from CC0 scans by `tools/geo/trees_bake.py`.
+- `trees/*.bin`: 665,905 trees and 359,880 patches of distant wood. Column order in `tools/geo/ground.py`. `data/common/trees`: the plants, baked from CC0 scans by `tools/geo/trees_bake.py`.
 
 ## Checks to run again
-`tools/geo/check_terrain.py` (heights), `node tools/geo/check_takes.mjs` (recorded flights against roofs), `dev-city.html` (look).
+`python3 tools/geo/check_terrain.py florence` (heights), `python3 tools/geo/check_streets.py` (main streets: axis free, width, closed fronts), `node tools/flight/low.mjs street enter` (flight inside streets), `node tools/geo/check_takes.mjs` (recorded flights against roofs), `dev-city.html` (look).

@@ -236,7 +236,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     if (dof) { const k = accum ? 1.35 / Math.sqrt(accum.samples) : 1, px = ap * 0.5 / lensO.y * k, max = I ? Math.min(outH * 0.056, 120) : Math.min(outH * 0.05, 64); P.uDof.value.set(focus, px, F?.lens === 'anamorphic' ? 0.55 : 1, max); if (px * (1 / (I ? Math.min(focus, .2) : focus)) * outH * 0.5 < (accum ? 0.4 : F ? 0.35 : 0.7)) dof = false; }      // a blur nobody can see is not worth a pass
     if (dof) timed('lens', () => { P.uTex.value = out.texture; runPass(renderer, mLens, T.lens); out = T.lens; });
     if (blur) timed('shutter', () => {                                               // 180 degrees: open for half a frame of the film cadence, whatever this frame took
-      if (accum && accum.n > 0) subStep = dt; const open = accum ? (accum.n > 0 ? dt : subStep || dt / accum.samples) : E.shutter / (E.targetFps * dt) * dt;      // while filming every moment is smeared over its own share of the shutter, so the moments join up
+      if (accum && accum.n > 0) subStep = dt; const open = accum ? (accum.n > 0 ? dt : subStep || dt / accum.samples) : E.shutter * (E.sky.sunEl > 0 ? 0.5 : 1) / (E.targetFps * dt) * dt;      // while filming every moment is smeared over its own share of the shutter, so the moments join up
       P.uBlur.value.set(clamp(open / dt, 0, 1), outH * 0.045); P.uTexel.value.set(32 / outW, 32 / outH); runPass(renderer, mVel, T.vel); P.uVel.value = T.vel.texture; runPass(renderer, mVelT, T.vt); P.uTex.value = T.vt.texture; runPass(renderer, mVelN, T.vn);
       P.uTile.value = T.vn.texture; P.uTex.value = out.texture; runPass(renderer, mShut, T.mb); out = T.mb;
     });
@@ -260,7 +260,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     if (F?.exposureEV !== undefined) P.uManual.value.x = ex;
     else {
       P.uManual.value.x = 0; if (noBloom && T.eOk) return finish(); T.ei = 1 - (T.ei ?? 0); if (E.expoReset || !T.eOk) { P.uRate.value.set(1, 1); E.expoReset = false; T.eOk = true; } else P.uRate.value.set(1 - Math.exp(-dt / LOOK.meter.up), 1 - Math.exp(-dt / LOOK.meter.down));
-      P.uTex.value = T.bloom[Math.min(3, T.bloom.length - 1)].texture; P.uPrevE.value = T.e[1 - T.ei].texture; P.uMeter.value.set(nom, ev, 0, 0); runPass(renderer, mMeter, T.e[T.ei]); P.uExpo.value = T.e[T.ei].texture;
+      P.uTex.value = T.bloom[Math.min(3, T.bloom.length - 1)].texture; P.uPrevE.value = T.e[1 - T.ei].texture; P.uMeter.value.set(nom, ev, 0.85 - 0.45 * clamp((s.keyDir.y - 0.2) / 0.4, 0, 1), 0); runPass(renderer, mMeter, T.e[T.ei]); P.uExpo.value = T.e[T.ei].texture;
     }
     finish();
     function finish() {

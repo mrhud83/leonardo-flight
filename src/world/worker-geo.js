@@ -165,7 +165,7 @@ function chimney(B, r, x, z, ax, az, s, y0, h, pal, detail, i) {
   else if (k < 0.84) { const w = s * 0.82, H = h * 1.12; p(w, w, 0, 0, y0 - 0.7, y0 + H, false); if (near) { p(w * 1.22, w * 1.22, 0, 0, y0 + H - 0.03, y0 + H + 0.10, true); p(w * 1.45, w * 1.45, 0, 0, y0 + H + 0.10, y0 + H + 0.30, true); p(w * 1.02, w * 1.02, 0, 0, y0 + H + 0.30, y0 + H + 0.52, true); } else p(w * 1.4, w * 1.4, 0, 0, y0 + H, y0 + H + 0.4, true); }
   else { p(s * 0.85, s * 0.85 * sq, 0, 0, y0 - 0.7, y0 + h * 0.62, true, 12); if (near) p(s * 0.8, 0.03, 0, s * 0.3, y0 + h * 0.62, y0 + h * 0.62 + 0.28, true, 12); }
 }
-// hatch to the roof, purlin ends under the verge, stones laid on the tiles against the wind
+// hatch to the roof, purlin ends under the verge
 function trimmings(B, r, best, area, lived) {
   const n = best.length, eaves = best.filter((e) => e.t === EAVE && e.L > 3.2);
   if (lived && eaves.length && area > 34 && rnd(r.seed, 111) < 0.11) { const e = eaves[Math.floor(rnd(r.seed, 112) * eaves.length)], t = e.L * (0.25 + 0.5 * rnd(r.seed, 113)), o = 2.0 + 0.8 * rnd(r.seed, 114), x = e.x + e.dx * t + e.mx * o, z = e.z + e.dz * t + e.mz * o, hx = 0.55 + 0.2 * rnd(r.seed, 115), hz = 0.75;
@@ -173,7 +173,6 @@ function trimmings(B, r, best, area, lived) {
       const f = hz + 0.02, w = hx * 0.72, P = (a, b) => [x + e.dx * a - e.mx * f, r.y + b, z + e.dz * a - e.mz * f, a, b]; woodPoly(B, [P(-w, h + 0.12), P(w, h + 0.12), P(w, top - 0.12), P(-w, top - 0.12)], -e.mx, 0, -e.mz, 0.5 + 0.4 * rnd(r.seed, 116), 0.8); } }
   for (const e of best) { if (e.t !== GABLE || e.L < 2.5) continue; const m = Math.max(2, Math.round(e.L / 1.5)), nx = -e.mx, nz = -e.mz; for (let i = 0; i <= m; i++) { const t = 0.12 + (e.L - 0.24) * i / m, x = e.x + e.dx * t, z = e.z + e.dz * t, h = r.y + cellHeight(r, best, x + e.mx * 0.05, z + e.mz * 0.05) - 0.13, w = 0.07, d = 0.15, o = 0.17 + 0.04 * rnd(r.seed + i, 117), c = 0.7 + 0.5 * rnd(r.seed + i, 118);
     const P = (a, b, y) => [x + e.dx * a + nx * b, y, z + e.dz * a + nz * b, a + b, y]; woodPoly(B, [P(w, o, h - d), P(-w, o, h - d), P(-w, o, h), P(w, o, h)], nx, 0, nz, c * 1.1, 0.9); woodPoly(B, [P(w, 0, h - d), P(w, o, h - d), P(w, o, h), P(w, 0, h)], e.dx, 0, e.dz, c, 0.7); woodPoly(B, [P(-w, o, h - d), P(-w, 0, h - d), P(-w, 0, h), P(-w, o, h)], -e.dx, 0, -e.dz, c, 0.7); woodPoly(B, [P(-w, 0, h - d), P(-w, o, h - d), P(w, o, h - d), P(w, 0, h - d)], 0, -1, 0, c * 0.8, 0.5); } }
-  if (eaves.length && rnd(r.seed, 121) < 0.13) { const e = eaves[0], m = Math.min(16, Math.round(e.L / 0.55)); for (let i = 0; i < m; i++) { if (rnd(r.seed + i, 122) < 0.35) continue; const t = 0.2 + (e.L - 0.4) * (i + rnd(r.seed + i, 123) * 0.8) / m, o = 0.25 + (rnd(r.seed + i, 124) < 0.7 ? 0.2 : 1.6) * rnd(r.seed + i, 125), x = e.x + e.dx * t + e.mx * o, z = e.z + e.dz * t + e.mz * o, h = r.y + cellHeight(r, best, x, z), a = rnd(r.seed + i, 126) * 3, s = 0.08 + 0.07 * rnd(r.seed + i, 127); box(B, x, z, Math.cos(a), Math.sin(a), s * 1.3, s, h, h + 0.10 + s, r.seed + i, 7, true); } }
 }
 export function addBuilding(B, r, detail) {
   const kind = KINDS[r.kind], y = r.y, far = detail > 1, over = overhang(r), verge = 0.22;

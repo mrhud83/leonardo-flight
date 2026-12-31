@@ -136,7 +136,7 @@ function wing(b, s, lite) {
   const k = s > 0 ? 0 : 1, M = p => [p[0] * s, p[1], p[2]], R = b.rnd, zr = SPARS.root.z[k ? 'L' : 'R'], y = SPARS.root.y; b.tag = 'wing poles';
   const W = o => b.set({ mode: MODE.wing, index: k, layer: LAYER.timber, tint: [1, 1, 1], ao: 1, ...o });
   // --- root pole running on as the leading spar, with its kink at the lashing
-  W({ tint: [.92, .90, .80] }); const root = [[-.62, y, zr], [-.3, y + .001, zr], [0, y, zr], [.32, y, zr], [.50, y - .001, mix(zr, -.41, .35)], [.62, y - .010, -.408]], le = SPARS.leading.pts.slice(0), path = spline([...root, ...le], 240).map(M);
+  W({ tint: [.92, .90, .80] }); const root = [[-.585, y, zr], [-.3, y + .001, zr], [0, y, zr], [.32, y, zr], [.50, y - .001, mix(zr, -.41, .35)], [.62, y - .010, -.408]], le = SPARS.leading.pts.slice(0), path = spline([...root, ...le], 240).map(M);
   const LP = resample(path, .02), Lr = LP.L, rr = t => { const p = LP[Math.round(t * (LP.length - 1))], x = p[0] * s; return x < .6 ? SPARS.root.radius : table(SPARS.leading.radius, clamp(leadingCurve.solve(0, Math.max(x, le[0][0])), 0, 1)); };
   const onX = x => LP.reduce((a, q) => Math.abs(q[0] * s - x) < Math.abs(a[0] * s - x) ? q : a), tn = tone(R, .22);
   W({ tint: [.92, .90, .80].map((v, i) => v * tn[i]) }); b.pole(LP, t => rr(t) * (t > .985 ? .8 : 1), { m: 22, knots: 9, endTint: [1.7, 1.6, 1.5], rough: 1.15, bevel: .004, marks: [[onX(.714), .034, .0022, .62], [onX(.775), .034, .0022, .62], [onX(.335), .024, .0012, .45], [onX(.560), .022, .0012, .45], [onX(-FRAME.wheels.x), .016, .0024, .6], [onX(0), .05, .001, .45], ...CORDS.map(c => [onX(c.from.p[0]), .016, .0012, .5])] });
@@ -150,8 +150,8 @@ function wing(b, s, lite) {
   W({ layer: LAYER.rope, tint: [.92, .86, .76] }); b.lash(u => ({ c: [-s * FRAME.wheels.x + u, y, zr], X: [0, 1, 0], Y: [0, 0, 1], T: [1, 0, 0] }), () => [[0, 0, SPARS.root.radius + .001]], -.011, .011, .0052, { turns: 2, tail: .022 });
   // --- the great lashing where root pole, leading spar and mid spar meet; wedges and pale pegs
   b.tag = 'lashings'; W({ tint: [1.0, .92, .82] }); const jy = (q, x) => { const P = q === 'l' ? leadingCurve.at(leT(clamp(x, .745, 2))) : midCurve.at(midCurve.solve(0, clamp(x, midCurve.pts[0][0] + .001, 2))); if (q === 'l' && x < .745) return [x, mix(.195, .185, (x - .62) / .12), -.41]; return P; };
-  b.plank(M([.640, .232, -.412]), M([.800, .228, -.470]), [0, .1, 1], .048, .024, { edge: .008, shape: null });
-  b.tint = [1.2, 1.15, 1.05]; b.dowel(M([.648, .196, -.40]), [.05 * s, -.10, 1], .150, .0145, { m: 14 }); b.dowel(M([.905, .178, -.52]), [.4 * s, .7, 1], .125, .013, { m: 14 }); b.dowel(M([.690, .250, -.415]), [.3 * s, 1, -.3], .06, .011, { m: 13 });
+  b.plank(M([.672, .2312, -.4236]), M([.800, .228, -.470]), [0, .1, 1], .048, .024, { edge: .008, shape: null });
+  b.tint = [1.2, 1.15, 1.05]; b.dowel(M([.676, .196, -.404]), [.05 * s, -.10, 1], .150, .0145, { m: 14 }); b.dowel(M([.905, .178, -.52]), [.4 * s, .7, 1], .125, .013, { m: 14 }); b.dowel(M([.690, .250, -.415]), [.3 * s, 1, -.3], .06, .011, { m: 13 });
   const jf = x => ({ c: M([x, jy('l', x)[1], jy('l', x)[2]]), X: [0, 1, 0], Y: [0, 0, s], T: [s, 0, 0] }), jc = x => { const l = jy('l', x), m = jy('m', x); return [[0, 0, .041], [m[1] - l[1], (m[2] - l[2]) * s, .036], [.045, (-.44 - l[2]) * s, .012]]; };
   W({ layer: LAYER.rope, tint: tone(R, .22) }); b.lash(jf, jc, .690 + R() * .006, .735, .0044, { turns: 5, cross: true, tail: .030 + R() * .02 }); b.tint = tone(R, .3).map(x => x * .92); b.lash(jf, jc, .750, .793 + R() * .007, .0047, { turns: 5, cross: true, reverse: true, tail: .026 + R() * .03 });
   // --- rib crossings: a few turns of thin dark cord at the mid spar only, the front spar stays bare wood

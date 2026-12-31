@@ -25,6 +25,7 @@ const int FIN[16]=int[](${FLORENCE.map(p => p.finish).join(',')});
 // signed distance to the opening (negative inside), round head when arch
 float sdOpen(vec2 p, vec4 r, float arch){ vec2 h=vec2(r.z*0.5,r.w*0.5), c=vec2(r.x,r.y+h.y); vec2 d=abs(p-c)-h; float b=length(max(d,0.0))+min(max(d.x,d.y),0.0);
   if(arch>0.5){ float R=h.x, top=r.y+r.w-R; if(p.y>top) b=length(p-vec2(r.x,top))-R; } return b; }
+float gOpen=9.0;      // metres to the nearest opening
 float gCause=0.0;      // 0..1: how much water has worked on the plaster here: at the foot, under sills, below leaking eaves
 struct WallOut { vec3 c; vec3 n; float r; float ao; float sun; float h; };
 // stone or plaster body of the wall at p, without openings. body: finish, tint
@@ -37,8 +38,8 @@ WallOut wallBody(int fin, vec3 tint, float wear, vec2 p, vec4 g, float fw, float
     Skin k=skinAt(pq,g,wear,seed,0); if(ruin<=0.90){ float gn=1.0-smoothstep(0.80,0.97,k.h), keep=0.16; k.c=mix(k.c,LIME*(0.84+0.20*vn(p/0.31,uint(seed)+4u)),gn*(1.0-keep)); k.n=normalize(vec3(k.n.xy*(1.0-gn*0.8),1.0)); k.h=mix(k.h,1.0,1.0-keep); }      // a kept house: old chips are limed over, only faint marks are left
     if(gCause>0.01&&fByte(hs,0)<0.62){                                                // water has loosened the skin: a few wide, shallow losses down to the brick or stone, with a pale broken edge
       float z=vn(p/1.55,uint(seed)+5u)*0.62+vn(p/0.47,uint(seed)+6u)*0.24+vn(p/0.12,uint(seed)+7u)*0.10+vn(p/0.035,uint(seed)+8u)*0.04, lv=z+(gCause-1.0)*0.34+(ruin-0.5)*0.12-0.560, loss=smoothstep(0.0,0.012+fw,lv);
-      if(lv>-0.06){ Skin b=skinAt(pq+vec2(3.1+5.0*fByte(hs,1),1.7),g,0.5,seed+37u,fByte(hs,2)<0.45?13:10); vec3 bc=max(b.c,vec3(0.105,0.082,0.056))*mix(vec3(1.0),vec3(1.12,1.06,0.96),0.5); bc=mix(bc,vec3(0.300,0.255,0.185)*(0.7+0.6*b.h),0.30*smoothstep(0.35,0.7,vn(p/0.21,uint(seed)+9u)));      // old mortar still sticking to it
-        float rim=smoothstep(-0.050,-0.004,lv)*(1.0-loss); k.c*=1.0+0.16*rim; k.c=mix(k.c,bc,loss*0.94); k.n=normalize(mix(k.n,b.n,loss)); k.r=mix(k.r,b.r,loss); k.h=mix(k.h,min(b.h,0.74),loss); } } float on=smoothstep(0.76,0.95,k.h), gone=1.0-on, worn=0.0; w.c=k.c*mix(vec3(1.0),tint/LIME,on*0.94); w.n=k.n; w.r=k.r; w.h=(k.h-1.0)*0.07; w.ao=mix(0.55,1.0,smoothstep(0.35,0.95,k.h));
+      if(lv>-0.06){ Skin b=skinAt(pq+vec2(3.1+5.0*fByte(hs,1),1.7),g,0.5,seed+37u,fByte(hs,2)<0.45?13:10); vec3 bc=max(b.c,vec3(0.165,0.128,0.086))*vec3(1.06,1.03,0.98); bc=mix(bc,vec3(0.300,0.255,0.185)*(0.7+0.6*b.h),0.30*smoothstep(0.35,0.7,vn(p/0.21,uint(seed)+9u)));      // old mortar still sticking to it
+        float rim=smoothstep(-0.050,-0.004,lv)*(1.0-loss); k.c*=1.0+0.16*rim; k.c=mix(k.c,bc,loss*0.94); k.n=normalize(mix(k.n,b.n,loss)); k.r=mix(k.r,b.r,loss); k.h=mix(k.h,min(b.h,0.74),loss); } } float on=smoothstep(0.76,0.95,k.h), gone=1.0-on, worn=0.0; w.c=k.c*mix(vec3(1.0),tint/LIME,on*0.94); w.n=k.n; w.r=k.r; w.h=(k.h-1.0)*0.07; w.c=max(w.c,tint*0.30); w.ao=mix(0.70,1.0,smoothstep(0.30,0.90,k.h));
     float near=1.0-smoothstep(0.0012,0.0045,fw); Tex a=surf2(L_PLASTER_A,pq+o,g,m1.r,1.9,0.77); if(near>0.0){ w.c*=mix(vec3(1.0),pat(L_PLASTER_A,a,0.8),near*on); w.n=normalize(vec3(w.n.xy+a.n.xy*0.6*near*on,w.n.z)); }        // grain of a finer scan where the piece runs out of pixels
     if(f==7){ float band=smoothstep(0.02,0.04,abs(fract(p.y/3.3)-0.5)-0.40); vec2 t=vec2(fract(p.x/0.62)-0.5,fract(p.y/3.3*5.32)-0.5); float orn=max(1.0-smoothstep(0.30-fw*2.0,0.31+fw*2.0,abs(length(t)-0.02)),0.0)*(1.0-(1.0-smoothstep(0.17,0.19+fw,length(t))));
       Block bk=ashlar(p,seed,vec2(1.15,0.46),0.0); Face fc=faceOf(bk,p,0.022,0.03,fw); float dark=mix(fc.joint,orn,band)*(1.0-gone)*(1.0-worn*0.6); w.c=mix(w.c,vec3(0.13,0.115,0.10)*pat(L_PLASTER_A,a,0.5),dark*0.85); }
@@ -46,6 +47,12 @@ WallOut wallBody(int fin, vec3 tint, float wear, vec2 p, vec4 g, float fw, float
     int kind=f==2?11:f==6?12:f==5?13:fByte(hs,2)<0.62?9:10; float deep=f==5?0.022:f==6?0.018:kind==9?0.030:0.055; vec2 pq=marchSkin(p,g,fw,dist,v,L,deep,wear,seed,kind,w.sun); Skin k=skinAt(pq,g,wear,seed,kind);
     w.c=k.c*mix(vec3(1.0),tint/(f==6?vec3(0.270,0.155,0.100):vec3(0.300,0.238,0.160)),0.8); w.n=k.n; w.r=k.r; w.h=(k.h-1.0)*deep; w.ao=mix(0.62,1.0,smoothstep(0.2,0.8,k.h)); float near=1.0-smoothstep(0.0012,0.0045,fw);
     if(near>0.0){ Tex a=surf2(L_STONE_FINE,pq+o,g,m1.r,1.9,0.77); w.c*=mix(vec3(1.0),pat(L_STONE_FINE,a,0.7),near); w.n=normalize(vec3(w.n.xy+a.n.xy*0.5*near,w.n.z)); }
+    if(f==1||f==2){                                                                  // no rough wall is of one cast: stones from several loads, windows mended in brick, old plaster still holding in places
+      uint s2=uint(seed); float st=smoothstep(0.50,0.85,k.h), hue=vn(p/0.31,s2+11u)*0.7+vn(p/0.13,s2+12u)*0.3; w.c*=mix(vec3(1.0),mix(vec3(0.86,0.92,1.0),vec3(1.20,1.0,0.76),smoothstep(0.30,0.70,hue))*mix(0.70,1.30,smoothstep(0.2,0.8,vn(p/vec2(0.27,0.17),s2+13u))),st*0.85); w.c*=mix(vec3(0.80,0.82,0.86),vec3(1.16,1.12,1.02),smoothstep(0.25,0.75,vn(p/2.9,s2+14u)));
+      vec2 pb=vec2(floor(p.x/0.145+0.5*mod(floor(p.y/0.068),2.0))*0.145,floor(p.y/0.068)*0.068); float br=0.20+0.42*(vn(pb/0.45,s2+15u)-0.5)+0.75*(vn(pb/2.1,s2+16u)-0.42)-gOpen, on=smoothstep(-0.004-fw,0.004+fw,br); 
+      if(on>0.0){ Skin b=skinAt(pq+vec2(2.3,0.9),g,0.5,seed+41u,12); w.c=mix(w.c,b.c*mix(vec3(0.86,0.90,0.94),vec3(1.10,1.0,0.90),vn(p/0.6,s2+17u)),on*0.96); w.n=normalize(mix(w.n,b.n,on)); w.r=mix(w.r,b.r,on); w.h=mix(w.h,(b.h-1.0)*0.015,on); w.ao=mix(w.ao,mix(0.70,1.0,smoothstep(0.2,0.8,b.h)),on); }
+      if(fByte(hs,0)<0.70){ float z=vn(p/2.6,s2+18u)*0.54+vn(p/0.74,s2+19u)*0.27+vn(p/0.19,s2+20u)*0.13+vn(p/0.05,s2+21u)*0.06+(k.h-0.6)*-0.05+0.07*smoothstep(1.0,6.0,y)-0.10*gCause-mix(0.60,0.50,fByte(hs,1)), pl=smoothstep(0.0,0.006+fw,z); w.ao*=1.0-0.35*smoothstep(-0.035,0.0,z)*(1.0-pl);
+        if(pl>0.0){ Skin b=skinAt(pq+vec2(4.1,0.0),g,0.35,seed+17u,0); float gn=1.0-smoothstep(0.78,0.96,b.h); vec3 bc=mix(b.c,LIME*0.80,gn*0.85)*mix(vec3(0.70,0.69,0.68),vec3(0.94,0.90,0.82),fByte(hs,3))*(1.0+0.14*(1.0-smoothstep(0.0,0.035,z))); w.c=mix(w.c,bc,pl*0.96); w.n=normalize(mix(w.n,vec3(b.n.xy*(1.0-gn*0.8),1.0),pl)); w.r=mix(w.r,b.r,pl); w.h=mix(w.h,0.0,pl); w.ao=mix(w.ao,1.0,pl); w.sun=mix(w.sun,1.0,pl); } } }
   } else {                                                                           // 8 rusticated blocks of a palace, each a stone of its own
     Work k=stoneWork(p,g,fw,dist,vec3(v.xy,max(v.z,0.10)),L,vec4(1.15,0.58,0.30,0.030),vec2(0.085,0.075),true,p,0.0,tint*0.96,q,seed+7u,false); w.c=k.c; w.n=k.n; w.r=k.r*0.3+0.63; w.ao=k.ao; w.sun=k.sun; w.h=-0.02*k.joint; }
   return w; }
@@ -74,7 +81,7 @@ void main(){
   Opening o=facadeAt(p,len,high,floors,seed,style); float d=o.kind>0.5?sdOpen(p,o.rect,o.arch):9.0, aa=max(fw*0.6,0.002); bool holes=vWall.w>0.5;
   if(holes&&d<0.0) discard;
   float y=p.y, rough=0.85, sun=1.0, ao=1.0; vec3 n=vec3(0.0,0.0,1.0), c;
-  { vec2 pq=p+vec2(float(seed&63u),float(seed>>10u)); float up=high-p.y; gCause=(1.0-smoothstep(0.35,1.25+0.7*vn(vec2(pq.x/2.1,3.0),77u),p.y)); gCause=max(gCause,0.80*(1.0-smoothstep(0.10,0.75,up))*smoothstep(0.52,0.70,vn(vec2(pq.x/2.7,9.0),78u)));
+  gOpen=d; { vec2 pq=p+vec2(float(seed&63u),float(seed>>10u)); float up=high-p.y; gCause=(1.0-smoothstep(0.35,1.25+0.7*vn(vec2(pq.x/2.1,3.0),77u),p.y)); gCause=max(gCause,0.80*(1.0-smoothstep(0.10,0.75,up))*smoothstep(0.52,0.70,vn(vec2(pq.x/2.7,9.0),78u)));
     if(o.kind>0.5&&o.kind<1.5){ float dn=o.rect.y-0.11-p.y, ax=abs(p.x-o.rect.x); gCause=max(gCause,0.86*step(0.0,dn)*(1.0-smoothstep(0.12,0.95,dn))*(1.0-smoothstep(o.rect.z*0.40,o.rect.z*0.62,ax))*step(0.45,fByte(fHash(o.h,81u,3u),0))); } }
    WallOut w=wallBody(fin,tint,pl.a,p,g,fw,y,vec2(len,high),seed,L,dist,v); c=w.c; n=w.n; rough=w.r; ao*=w.ao; sun*=w.sun; p=vT; y=p.y;      // surrounds, sills and shutters stand on the flat wall, not on its relief
   float lime=(fin==0||(fin==3&&y>min(4.4+fByte(fHash(seed,55u,1u),2)*0.6,high*0.42)))?1.0:0.0;

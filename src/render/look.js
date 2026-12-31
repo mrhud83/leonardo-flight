@@ -6,7 +6,7 @@ export const LOOK = {
   hours: {
     dawn:    { ev: -0.10, wb: 5000, blue: 1.10, con: 1.04, shade: 0.50, toe: 0.6 },
     morning: { ev: 0.30, wb: 5600, con: 1.10 },
-    midday:  { ev: 0.80, wb: 6100, blue: 1.07, con: 1.30, sat: 1.04, shade: 0.5, toe: 0.3 },
+    midday:  { ev: 0.75, wb: 6100, blue: 1.07, con: 1.12, sat: 1.04, shade: 0.5, toe: 0.3 },
     golden:  { ev: 0.20, wb: 4800, blue: 1.17, con: 1.08, shade: 0.34, toe: 1 },
     dusk:    { ev: -0.80, wb: 5100 },
     night:   { ev: -1.60, wb: 5000 },
