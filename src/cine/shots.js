@@ -22,4 +22,8 @@ export default {
   terrace: { take: 'duomo', from: 4, seconds: 10, place: 'florence', time: 'golden', mount: 'world', aim: 'world', focus: 900, fstop: 5.6, hand: .6, hero: [HERO.duomo, HERO.signoria, [-240, 1030, 90]],
     keys: [[0, -246, 112.6, 1032, 70, 0, 0, 0, 60, 78, 0], [10, -237, 112.9, 1028, 76, 0, 0, 0, 66, 80, 0]],
     tall: { keys: [[0, -246, 112.6, 1032, 90, 0, 0, 0, 70, 74, 0], [10, -237, 112.9, 1028, 96, 0, 0, 0, 74, 76, 0]] } },
+  // the owner's street picture: over the south end of Ponte Vecchio, the dome closing the street (phone frame first; the wide one is cropped tighter)
+  street: { take: 'duomo', from: 0, seconds: 8, place: 'florence', time: 'midday', mount: 'world', aim: 'world', focus: 160, fstop: 5.6, hand: .7, hero: [HERO.vecchio, [-263, 634, 60]],
+    keys: [[0, -263.6, 56.2, 636, 48, 0, 0, 0, -196, 61, 500], [8, -262.8, 56.9, 633, 52, 0, 0, 0, -194, 63, 500]],
+    tall: { keys: [[0, -263.6, 56.2, 636, 44, 0, 0, 0, -196, 61, 500], [8, -262.8, 56.9, 633, 48, 0, 0, 0, -194, 63, 500]] } },
 };
