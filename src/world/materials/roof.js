@@ -176,6 +176,9 @@ void main(){
     z=H(l,p,EDGE(p),p-vT,t); Tile hitT=t; float eps=clamp(fw*0.7,0.0025,0.05); Tile q1=t; q1.q=t.q; 
     float zx=H(l,p+vec2(eps,0.0),EDGE(p+vec2(eps,0.0)),p-vT,q1)-H(l,p-vec2(eps,0.0),EDGE(p-vec2(eps,0.0)),p-vT,q1), zy=H(l,p+vec2(0.0,eps),EDGE(p+vec2(0.0,eps)),p-vT,q1)-H(l,p-vec2(0.0,eps),EDGE(p-vec2(0.0,eps)),p-vT,q1);
     vec3 nr=normalize(vec3(-clamp(vec2(zx,zy)/(2.0*eps),-3.5,3.5),1.0)); t=hitT;
+#if ROOF_CHAIN==2
+    nr=t.part>0.5&&t.part<1.5?normalize(vec3(t.q.x/l.A.w,-0.05,sqrt(max(1.0-t.q.x*t.q.x,0.0))/l.B.y)):t.part<0.5?vec3(0.0,0.0,1.0):nr;      // the true round of the barrel; differences over a wide pixel flatten it
+#endif
 #endif
     uint gg=fHash(seed^0x5bd1u,uint(t.c),uint(t.r)); RoofTone tone=roofTone(seed,age,p,N);
     // colour of this very tile

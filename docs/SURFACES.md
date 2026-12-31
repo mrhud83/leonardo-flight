@@ -33,6 +33,10 @@ Near windows: `import { facadeLayout } from './materials/facade.js'`; it returns
 integers the shader uses, so instanced windows land exactly on the painted ones. Party walls and walls against a neighbour: style 0.
 Colour of instanced shutters: `mats.shutterTone(city, tone)`.
 
+Skins of plaster, rubble, coursed stone, brick and ashlar are whole pieces of wall, 8 x 8 m, put together from scans by `tools/art/bake_walls.py` (`tex/city/`); each house takes other pieces, turned and shifted. 4K set: `bash tools/art/fetch_walls.sh SRC`, then `python3 -I tools/art/bake_walls.py SRC OUT 4096`, result to `tex/city/cine/`, and `WALLS = { cine: ['cine', 4096] }` in `textures.js`.
+About 6 houses in 10 lose plaster, and only where water works: at the foot, under sills, below leaking eaves. One in ten is in ruin. Rough stone walls carry mixed stones, brick repairs round some windows and, on 7 in 10, remains of old plaster. These shares are choices by eye.
+Cloths on window poles: 1 window in 16; sheet over a sill: 1 in 49. Linen 80 %, madder red 7 %, woad blue 7 %, brown 6 % (estimates).
+
 ## C. Ground (`mats.ground`)
 Terrain mesh with position + normal. World-space mapping, no uv needed. A class map (`mats.ground.uniforms.uClass`, one byte per texel, nearest, covering
 `uClassBox` = minX, minZ, sizeX, sizeZ in metres) selects the surface; the shader blends across texel borders with a noise-broken edge:
@@ -40,7 +44,10 @@ Terrain mesh with position + normal. World-space mapping, no uv needed. A class 
 10 sand, 11 limestone, 12 river bank (wet gravel and mud), 13 woodland litter, 14 stubble or dry grass, 15 garden.
 Roads as separate ribbons use `mats.get('paving_*')` with uv in metres.
 
-In the city, class 2 is drawn as large pietraforte slabs with joints, class 11 as a sandstone quarry (ledges, joints, spoil), class 15 as kitchen plots. Ruts are not drawn: the shader does not know which way a street runs.
+In the city, class 2 is drawn as large pietraforte slabs with joints, class 11 as a sandstone quarry (ledges, joints, spoil), class 15 as kitchen plots. **Which way the paving lies.** `mats.setStreetDirection(data, w, h, box, wall)`: one byte a cell, the axis of the street as angle / 180 degrees from east towards south; `wall` = `{ data, w, h }`, metres to the nearest house x 32. The city engineer makes both (`data/florence/streets/dir.*`, `wall.*`).
+Slabs are irregular quadrilaterals, about 0.5 to 0.6 m by 0.7 to 1.1 m, in rows 46 to 60 degrees off the axis; a course of long slabs 0.46 m wide follows each wall, with a shallow gutter inside it. Joints are 9 to 20 mm, packed with earth; one slab in five has sunk at a corner by 3 to 8 mm; fewer than 1 % are missing.
+**The diagonal is an assumption.** That streets were paved with pietraforte is documented; how the slabs lay in 1505 is not, as far as we found. The pattern is taken from today's lanes. So are slab sizes and the wall course.
+Light thrown back by sunlit house fronts is added to the shaded paving, walls and roofs (`streetLight`, `roofBounce`); its strength is an estimate by eye.
 Use `mats.setGroundClasses(data, w, h, box)`, or `groundUniforms()` for a material of your own.
 
 ## D. Wall palette (`aStyle.w`)
@@ -73,6 +80,12 @@ Window layout is shared by `facade.js` (JS) and the shader: change both or neith
 ## F. Near tiles: `mats.buildRoofTiles(planes)`
 plane = `{ pts, uv, seed, kind, age: 0..1, hip?, edges? }`. Same lattice as the far shader. `userData.tiles`, `userData.dispose()`. Landmark roofs with plain uv in metres: `mats.roofFlat(name)`.
 From about 0.05 m per pixel the shader stops tracing tiles and works out sunlit flank, shaded flank, thrown shadow and pan from the sun's direction, averaged over the pixel, so low sun still draws the rows.
+
+Ridges, hips, valleys and straight joins are found from the planes themselves; `edges` or `hip` only overrule that. Planes may run either way round.
+
+### Roof chain: `mats.createRoofChain({ group, wrap, uniforms, bend })`
+One line of steps chosen by the size of a tile on the screen: full tiles, middle, light, stepped rows, plain rows, then the drawn plane. `add(key, planes)`, `remove(key)`, `update(camera)` before every frame, `stats`, `setWidth(pixels)`, `dispose()`. Planes as for `buildRoofTiles`. Give the drawn roof triangles of those planes `aRoof.z` + 128, so that the plane makes room where tiles stand; flat roofs keep their number. Limits per step in `PX`, room per list in `LIST` and `CAP` (`src/world/materials/roofchain.js`).
+A far roof for other shaders: `FAR_ROOF_GLSL` in `src/world/materials/roof.js`, function `farRoof`.
 
 ## G. Water: `mats.river`
 `track(mesh)`, `setDepth(data, w, h, box)` (byte = depth / 10 m), `setWeirs([[x0,z0,x1,z1], ...])` (up to 4), `setWind`, `setTime`, `level`, `stats`.

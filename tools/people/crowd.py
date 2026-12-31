@@ -16,16 +16,51 @@ def free(x, z, r): x, z = np.atleast_1d(x), np.atleast_1d(z); return (clear(x, z
 import os, gzip
 def wall(X, Z): p = shapely.points(X, Z); d = W.query_nearest(p, return_distance=True, all_matches=False); o = np.full(len(p), 99.); o[d[0][0]] = d[1]; return o
 def towall(x, z): p = Point(x, z); g = W.geometries[W.query_nearest(p, all_matches=False)[0]]; a = np.array(shapely.shortest_line(p, g).coords); v = a[1] - a[0]; d = np.hypot(*v); return d, v / (d + 1e-9)
-def breadth(X, Z, far=16.):
+def breadth(X, Z, far=20.):
     """how wide the street is here, wall to wall on the narrowest line; far when it is a square"""
     X, Z = np.atleast_1d(X).astype(float), np.atleast_1d(Z).astype(float); t = np.zeros((16, len(X)))
     for k in range(16):
         dx, dz = np.sin(k * np.pi / 8), np.cos(k * np.pi / 8); on_ = np.ones(len(X), bool)
-        for _ in range(26):
+        for _ in range(32):
             d = wall(X[on_] + dx * t[k, on_], Z[on_] + dz * t[k, on_]); t[k, on_] += np.maximum(d, .02); i = np.where(on_)[0]; on_[i[(d < .06) | (t[k, i] > far)]] = False
             if not on_.any(): break
     return np.minimum(t[:8] + t[8:], far).min(0)
-STREET, EDGE = 15.5, 1.95          # wider than this is a square; in a street nobody stands farther than this from a wall, so that the line of flight stays open
+# ---- the same walls as a picture of distances, half a metre a dot: quick enough to feel a way through ten thousand places
+from PIL import Image, ImageDraw; from scipy.ndimage import distance_transform_edt, map_coordinates; bx = P['ring'].bounds; GX, GZ = bx[0] - 60, bx[1] - 60; GN = (int((bx[3] - bx[1] + 120) * 2), int((bx[2] - bx[0] + 120) * 2))
+def painted(gs):
+    im = Image.new('L', (GN[1], GN[0])); d = ImageDraw.Draw(im)
+    for g in gs:
+        for q in getattr(g, 'geoms', [g]):
+            if q.geom_type != 'Polygon' or q.bounds[2] < GX or q.bounds[0] > GX + GN[1] / 2 or q.bounds[3] < GZ or q.bounds[1] > GZ + GN[0] / 2: continue
+            d.polygon([((x - GX) * 2, (z - GZ) * 2) for x, z in q.exterior.coords], fill=1)
+    return np.asarray(im) > 0
+DW = distance_transform_edt(~painted(solid + mine)).astype(np.float32) * .5; DT = np.minimum(DW, distance_transform_edt(~painted(things)).astype(np.float32) * .5)
+def dot(A, X, Z, o=1): return map_coordinates(A, [(np.asarray(Z) - GZ) * 2 - .5, (np.asarray(X) - GX) * 2 - .5], order=o, mode='nearest')
+def rays(X, Z, far):
+    """free way in 16 directions"""
+    t = np.zeros((16, len(X)), np.float32)
+    for k in range(16):
+        dx, dz = np.sin(k * np.pi / 8), np.cos(k * np.pi / 8); i = np.arange(len(X))
+        for _ in range(70):
+            d = dot(DW, X[i] + dx * t[k, i], Z[i] + dz * t[k, i]); t[k, i] += np.maximum(d, .25); i = i[(d > .3) & (t[k, i] < far)]
+            if not len(i): break
+    return np.minimum(t, far)
+def paved():
+    J = json.load(open(ROOT + 'streets/streets.json'))['class_core']; b = np.frombuffer(gzip.open(ROOT + 'streets/class_core.bin').read(), np.uint8).reshape(J['h'], J['w']); return np.cumsum(b, 1, dtype=np.uint8), J['box']
+def fill(cap=7000):
+    """more people for the streets: so many to a metre of street, more where one sees far along it and near the market. Rows as in the life plan, and which of them stand alone"""
+    C, b = paved(); st_ = 2.; x, z = np.meshgrid(np.arange(GX + 1, GX + GN[1] / 2 - 1, st_), np.arange(GZ + 1, GZ + GN[0] / 2 - 1, st_)); x, z = x.ravel() + rng.uniform(-.8, .8, x.size), z.ravel() + rng.uniform(-.8, .8, z.size); c = C[np.clip((z - b[1]).astype(int), 0, C.shape[0] - 1), np.clip((x - b[0]).astype(int), 0, C.shape[1] - 1)]
+    m = np.isin(c, (2, 3, 4)) & (dot(DT, x, z) > .5) & shapely.contains_xy(P['ring'], x, z); x, z = x[m], z[m]; m = ~wet(x, z); court = shapely.STRtree(P['courts']); inn = court.query(shapely.points(x, z), predicate='within')[0]; m[inn] = False; x, z = x[m], z[m]
+    t = rays(x, z, 90.); w = (t[:8] + t[8:]).min(0).clip(2.5, 40); see = t.max(0); near = np.exp(-(np.hypot(x + 150, z - 145) / 800) ** 2); far_ = np.clip((see - 40) / 45, 0, 1); rho = (.08 + .29 * far_) * (.45 + .55 * near); lam = np.where(w < STREET, rho / w, .0035) * st_ ** 2; want = lam.sum(); lam *= min(1, cap / want); print(f'street ground {len(x) * st_ ** 2 / 1e4:.1f} ha, people wanted {want:.0f}, given {lam.sum():.0f}')
+    kinds, pk = zip(*dict(p_tunic=22, p_tunic2=20, p_gown=14, p_woman=22, p_basket=8, p_friar=5, p_porter=6, p_worker=5).items()); pk = np.array(pk) / sum(pk); rows, alone = [], set(); mean = .40 * 3.4 + .60          # drawn tile by tile, so that chance leaves no long street bare
+    o = np.lexsort((rng.random(len(x)), (x // 25).astype(int), (z // 25).astype(int))); cs = np.cumsum(lam[o] / mean); hit = o[np.where(np.diff(np.floor(cs + rng.random()), prepend=0) > 0)[0]]
+    for i in rng.permutation(hit):
+        n = int(rng.choice([2, 3, 3, 4, 5])) if (g := rng.random()) < .40 else 1; a = rng.uniform(0, 6.28)
+        if n == 1 and g > .82: alone.add(len(rows))
+        for j in range(n): q = rng.normal(0, .35, 2) if n > 1 else (0, 0); rows.append((str(rng.choice(kinds, p=pk)), [float(x[i] + q[0]), float(z[i] + q[1]), a + rng.normal(0, .5)]))
+    print('  rows drawn in the first 80 m at 82,-361:', sum(1 for _, q in rows if inside_street(q)), flush=True); return rows, alone
+def inside_street(q, x=82, z=-361, heading=213, n=80, w=9): a = np.radians(heading); f = (np.sin(a), -np.cos(a)); u = (q[0] - x, q[1] - z); return 0 < u[0] * f[0] + u[1] * f[1] < n and abs(-u[0] * f[1] + u[1] * f[0]) < w
+STREET, EDGE = 19., 1.95          # wider than this is a square; in a street nobody stands farther than this from a wall, so that the line of flight stays open
 def aside(x, z, room=.32):
     """a street, but not at its wall: the way to the nearest wall, or nothing"""
     d, v = towall(x, z); return (d, v) if d > room and breadth(x, z)[0] < STREET else (d, None)
@@ -49,7 +84,7 @@ def pick(opts, x, z, need=None, gap=16.):
 def note(x, z, w): cell[(int(x // 30), int(z // 30))].append((x, z, w))
 stand, walk = [], []
 def add(x, z, a, w, clip, y=None): stand.append([round(float(x), 2), round(float(z), 2), round(float(a) % 6.2832, 3), str(w), clip, int(rng.integers(1000)), round(float(rng.normal(1, .018)), 3), y]); note(x, z, w)
-rows = [(k, r) for k, v in LIFE.items() if k.startswith('p_') for r in v]; X = np.array([r[:2] for _, r in rows]); used = np.zeros(len(rows), bool); from scipy.spatial import cKDTree; T = cKDTree(X)
+rows = [(k, r) for k, v in LIFE.items() if k.startswith('p_') for r in v]; more, alone = fill(); alone = {i + len(rows) for i in alone}; rows += more; X = np.array([r[:2] for _, r in rows]); used = np.zeros(len(rows), bool); from scipy.spatial import cKDTree; T = cKDTree(X)
 stalls = np.array([r[:3] for k in ('stall', 'stall_big') for r in LIFE.get(k, [])]); TS = cKDTree(stalls[:, :2]); singles = []
 st = lambda w, seq: next((c for c in seq if c in CL[w]), [c for c in CL[w] if c != 'walk'][0] if any(c != 'walk' for c in CL[w]) else 'walk')
 for i in rng.permutation(len(rows)):
@@ -71,7 +106,7 @@ def corridor(x, z, a0, L):
     """feels its way along a street: keeps going, stays off the walls, likes a metre and a half from one of them"""
     pts = [(x, z)]; a = a0; want = rng.uniform(1.0, 1.4); th = np.radians(np.array([0, 9, -9, 18, -18, 30, -30, 45, -45, 65, -65]))
     for _ in range(int(L / 1.5)):
-        aa = a + th; px, pz = pts[-1][0] + np.sin(aa) * 1.5, pts[-1][1] + np.cos(aa) * 1.5; d = clear(px, pz); d2 = clear(pts[-1][0] + np.sin(aa) * 4.5, pts[-1][1] + np.cos(aa) * 4.5); s = np.minimum(d, 1.3) * 3 + np.minimum(d2, 1.3) * 2 - 2.6 * np.abs(d - want).clip(0, 2.0) - np.abs(th) * 2.0 - 99 * (d < .90) - 99 * wet(px, pz); j = int(np.argmax(s))
+        aa = a + th; px, pz = pts[-1][0] + np.sin(aa) * 1.5, pts[-1][1] + np.cos(aa) * 1.5; d = dot(DT, px, pz); d2 = dot(DT, pts[-1][0] + np.sin(aa) * 4.5, pts[-1][1] + np.cos(aa) * 4.5); s = np.minimum(d, 1.3) * 3 + np.minimum(d2, 1.3) * 2 - 2.6 * np.abs(d - want).clip(0, 2.0) - np.abs(th) * 2.0 - 99 * (d < .90) - 99 * wet(px, pz); j = int(np.argmax(s))
         if s[j] < -20: break
         a = aa[j]; pts.append((px[j], pz[j]))
     return np.array(pts)
@@ -81,12 +116,12 @@ def smooth(p, it=3):
 def loop(line):
     """out on one side, round, and back on the other"""
     d = np.gradient(line, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; n = np.stack([d[:, 1], -d[:, 0]], 1); o = .42; a, b = line + n * o, line - n * o; e1 = line[-1] + d[-1] * .65; e0 = line[0] - d[0] * .65; p = np.concatenate([a, [e1], b[::-1], [e0]]); p = smooth(p, 2); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[p, p[:1]], axis=0), axis=1))]; m = max(12, int(s[-1] / 1.15)); t = np.linspace(0, s[-1], m, endpoint=False); q = np.r_[p, p[:1]]; return np.stack([np.interp(t, s, q[:, k]) for k in (0, 1)], 1), s[-1]
-SX = np.array([s[:2] for s in stand]); TSX = cKDTree(SX)
+SX = np.array([s[:2] for s in stand]); TSX = cKDTree(SX); print('  in that street after the knots:', sum(inside_street(s) for s in stand), flush=True)
 for i in singles:
     k, r = rows[i]; x, z, a = r[:3]; pick.deep = False; ds, js = TS.query([x, z]); dw, v = aside(x, z); street = v is not None
     if street and ds > 3.6 and dw > 1.4: x, z = np.array([x, z]) + v * (dw - rng.uniform(.4, 1.4)); a = np.arctan2(-v[0], -v[1]) + rng.normal(0, .7)
     if ds < 3.6: f = np.arctan2(stalls[js][0] - x, stalls[js][1] - z) + rng.normal(0, .3); w = pick(['gio', 'nannina'] if rng.random() < .3 else MIX, x, z); add(x, z, f, w, st(w, ('talk', 'bend', 'listen') if rng.random() < .5 else ('listen', 'talk'))); continue
-    if rng.random() < .13 and k not in ('p_porter', 'p_basket'): w = pick(KIND[k], x, z); d = clear(np.array([x]), np.array([z]))[0]; add(x, z, a, w, st(w, ('look', 'listen') if rng.random() < .5 else ('listen', 'look'))); continue
+    if i in alone or i < len(rows) - len(more) and rng.random() < .13 and k not in ('p_porter', 'p_basket'): w = pick(KIND[k], x, z); d = clear(np.array([x]), np.array([z]))[0]; add(x, z, a, w, st(w, ('look', 'listen') if rng.random() < .5 else ('listen', 'look'))); continue
     c = []
     for q in range(8): c.append(corridor(x, z, a + q * np.pi / 4 + rng.normal(0, .2), rng.uniform(35, 95)))
     ok = False
@@ -100,6 +135,7 @@ for i in singles:
         if ok: break
     if not ok: w = pick(KIND[k], x, z); add(x, z, a, w, st(w, ('listen', 'look', 'talk'))); continue
     w = pick(KIND[k], x, z, 'walk'); p = p if rng.random() < .5 else p[::-1]; walk.append([str(w), int(rng.integers(1000)), round(float(rng.normal(1, .018)), 3), round(float(rng.random()), 4), p, L]); note(*p[0], w)
+print('  after the single ones: stand', sum(inside_street(s) for s in stand), 'walkers whose way touches it', sum(any(inside_street(q) for q in w[4]) for w in walk), 'of', len(walk), flush=True)
 # nobody walks through anybody: the start is moved, and who still collides stands still
 def at(w, t): q, L = w[4], w[5]; s = (w[3] * L + t * SP[w[0]] * w[2]) % L / L * len(q); i = int(s); f = s - i; return q[i % len(q)] * (1 - f) + q[(i + 1) % len(q)] * f
 tt = np.arange(0, 150, .5)
@@ -183,3 +219,7 @@ inside = (wall(X[:, 0], X[:, 1]) < .2).sum(); same = 0; TT_ = cKDTree(np.array([
 for a, b in TT_.query_pairs(8.): same += stand[a][3] == stand[b][3]
 out = dict(note='tools/people/crowd.py; all places are our own guess, by rule', stand=stand, walk=[[*w[:4], (lambda c: [int(v) for v in np.concatenate([c[:1], np.diff(c, axis=0)]).ravel()])(np.round(np.asarray(w[4]) * 100).astype(int)), sd_] for w, sd_ in zip(walk, sides)]); open(ROOT + 'people/crowd.json.gz', 'wb').write(gzip.compress(json.dumps(out, separators=(',', ':')).encode(), 9, mtime=0))
 print(made, 'pairs,', runs, 'may run,', len(stand), 'stand,', len(walk), 'walk, dropped', len(dropped), '; taken out of walls', gone, '; still inside', int(inside), '; same person within 8 m', same, '; bytes', os.path.getsize(ROOT + 'people/crowd.json.gz'))
+
+def street(x, z, heading, n=80, w=9):
+    a = np.radians(heading); f = np.array([np.sin(a), -np.cos(a)]); g = np.array([-f[1], f[0]]); ins = lambda p: ((q := np.asarray(p) - [x, z]) @ f > 0) & (q @ f < n) & (np.abs(q @ g) < w); return int(ins([s[:2] for s in stand]).sum()), round(float(sum(ins(w_[4]).mean() for w_ in walk)), 1)
+print('first 80 m at 82,-361 heading 213: standing, walking', street(82, -361, 213))
