@@ -14,12 +14,13 @@ export const WIND_TUNING = {
   slope: 1.25, slopeDepth: 150,   // how strongly and how high air follows rising ground
   anabatic: 1.6,                  // m/s, warm air creeping up slopes that face the sun
   cell: 460, thermal: 4.6, radius: 78, top: 900,   // thermals: spacing, core speed at best height, radius, lid
+  gusts: 0, gustEvery: 24,        // single gusts: strength in m/s, and about how many seconds apart
   turbulence: 1, sinkKindness: 0.5 // thermals' surrounding sink is halved so a novice is not punished (tuned)
 };
 
 // Rising air that people of the time could have found: the Monte Ceceri and Maiano quarries, warm fields and roofs on the way to the dome.
 export const FLORENCE = {
-  wind: { speed: 1.9, from: 215 },
+  wind: { speed: 1.9, from: 215, turbulence: 0.8, gusts: 2.2 },   // a light spring breeze from the south-west: mostly smooth, now and then a gust
   thermals: [ // x, z in city metres, w core m/s, r m. Quarries of Monte Ceceri and Maiano, then warm fields, then roofs
     { x: 3810, z: -3040, w: 3.8, r: 105 }, { x: 4060, z: -2960, w: 3.2, r: 85 }, { x: 3390, z: -2760, w: 3.6, r: 115 }, { x: 2830, z: -2300, w: 3.6, r: 120 }, { x: 2200, z: -1760, w: 3.6, r: 125 }, { x: 1590, z: -1260, w: 3.6, r: 125 }, { x: 980, z: -760, w: 3.4, r: 120 },
     { x: 470, z: -190, w: 2.6, r: 85 }, { x: -480, z: -60, w: 2.6, r: 85 }, { x: 120, z: 520, w: 2.4, r: 75 }, { x: 620, z: 420, w: 2.4, r: 80 }
@@ -43,6 +44,13 @@ export function createWind({ heightAt = () => 0, surfaceAt = null, sun = null, s
     const ux = -sin(a), uz = cos(a), vx = ky * uz, vy = kz * ux - kx * uz, vz = -ky * ux, A = Math.pow(lam, 1 / 3); sum += A * A / 2;
     K.push([kx * k, ky * k, kz * k, (ux * cos(b) + vx * sin(b)) * A, vy * sin(b) * A, (uz * cos(b) + vz * sin(b)) * A, 2 * PI * hash(i, 4, seed), 0.45 * Math.pow(k, 2 / 3)]); }
   const norm = 1 / sqrt(sum / 3);
+
+  // A gust is a front that crosses the city with the wind: it swells for a second, pushes, lifts, lets the machine sink a little and is gone in five.
+  // Between gusts the air is smooth. A pure function of place and time, so films repeat. Tuned: it fades near the ground, so nobody is thrown into a hillside.
+  const gustOut = { e: 0, up: 0, side: 0 };
+  function gustAt(x, z, t, agl = 200) { const o = gustOut; o.e = o.up = o.side = 0; if (!(T.gusts > 0)) return o; const E = T.gustEvery, q = t - (x * dirX + z * dirZ) / 25 + 300 * E, n = Math.floor(q / E), k = hash(n, 11, seed); if (k < 0.15) return o;
+    const a = q - n * E - (0.12 + 0.55 * hash(n, 12, seed)) * E; if (a <= 0 || a >= 5.5) return o; const f = ss(0, 1.3, a) * (1 - ss(1.6, 5.5, a)) * (0.5 + 0.5 * k) * ss(25, 90, agl);
+    o.e = f; o.up = f * 0.62 * Math.sin(1.05 * a + 0.35); o.side = f * 0.5 * (hash(n, 13, seed) < 0.5 ? -1 : 1); return o; }
 
   const kindOf = (x, z) => { if (!surfaceAt) return 0.8; const s = surfaceAt(x, z), k = typeof s === 'string' ? s : s?.kind || s?.type || s?.material || s?.name || ''; for (const h in HEAT) if (String(k).includes(h)) return HEAT[h]; return 0.75; };
   const src = new Map();
@@ -78,12 +86,14 @@ export function createWind({ heightAt = () => 0, surfaceAt = null, sun = null, s
       if (s > 0) { const b = o.r * (1 + 0.16 * s / o.r), c = exp(-(n * n) / (b * b)) * exp(-s / (9 * D)) * high * ss(0, o.r, s), def = 0.65 * c, swing = 0.45 * c * U * sin(2 * PI * (0.2 * U / D * t - s / (4.3 * D)) + o.x); u += -u * def - dirZ * swing; w += -w * def + dirX * swing; rough += 0.55 * c; }
       else { const c = exp(-(n * n + s * s) / (2.2 * D * D)) * high; v += 0.5 * U * c * ss(top - o.h * 0.8, top, y); } }
     // turbulence, stronger near the ground, in the lee, in wakes and at the edge of thermals
-    const sg = T.turbulence * (0.075 * T.speed * (1 + 1.1 * exp(-agl / 45)) + 0.20 * min(tw, 3) * 0.5 + 0.5 * lee * exp(-agl / 80) + rough * U * 0.5 + 0.08 * heat) * norm * ss(0, 8, agl);
+    const gu = gustAt(x, z, t, agl); if (gu.e > 0) { const G = T.gusts; u += G * (dirX * gu.e - dirZ * gu.side); v += G * gu.up; w += G * (dirZ * gu.e + dirX * gu.side); }
+    const sg = (T.turbulence + (T.gusts > 0 ? 1.7 * gu.e : 0)) * (0.075 * T.speed * (1 + 1.1 * exp(-agl / 45)) + 0.20 * min(tw, 3) * 0.5 + 0.5 * lee * exp(-agl / 80) + rough * U * 0.5 + 0.08 * heat) * norm * ss(0, 8, agl);
     const px = x - dirX * T.speed * t, pz = z - dirZ * T.speed * t; let a = 0, b = 0, c = 0;
     for (let i = 0; i < NM; i++) { const m = K[i], q = cos(m[0] * px + m[1] * y + m[2] * pz + m[6] + m[7] * t); a += m[3] * q; b += m[4] * q; c += m[5] * q; }
     out.x = u + a * sg; out.y = v + b * sg; out.z = w + c * sg; return out;
   }
-  windField.setSun = setSun; windField.setWind = setWind; windField.tuning = T; windField.thermals = named; windField.core = core; windField.obstacles = obs; windField.reset = () => { src.clear(); for (const q of named) q.y = undefined; for (const o of obs) o.y0 = null; };
+  windField.setSun = setSun; windField.setWind = setWind; windField.tuning = T; windField.thermals = named; windField.core = core; windField.gustAt = gustAt; windField.obstacles = obs; windField.breeze = (h = 15) => { const U = T.speed * clamp(log((h + T.roughness) / T.roughness) / log((100 + T.roughness) / T.roughness), 0, 1.35); return [dirX * U, dirZ * U]; };      // mean wind x, z at a height above ground: what smoke, trees, cloth and water should follow
+  windField.reset = () => { src.clear(); for (const q of named) q.y = undefined; for (const o of obs) o.y0 = null; };
   return windField;
 }
 

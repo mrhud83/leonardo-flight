@@ -20,7 +20,7 @@ Then open http://localhost:4173. No build step. It needs a browser with WebGL 2.
 | `src/flight` | Aerodynamics, bending wood, cloth, wind, cameras, recorded flights |
 | `src/world` | Terrain, town, materials, water, trees, landmarks |
 | `src/cine`, `tools/cine` | Film shots, rendered frame by frame |
-| `src/ui`, `src/audio` | Page, controls, quality levels, sound |
+| `src/ui`, `src/audio` | Page, controls, quality levels, sound. `tools/cine/sound.mjs` writes the same sound as a track for a film shot |
 | `tools` | Scripts that rebuild the data, models and textures |
 | `docs` | Team contract, history and light brief, physics, sources and licences |
 

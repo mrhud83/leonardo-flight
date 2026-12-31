@@ -57,7 +57,7 @@ async function fly(keep) {
 function tick(dt) {
   const { engine, sky, world, machine, flight, cams } = G, inp = input.poll(dt);
   flight.step(dt, inp); machine.setPose(flight.state); machine.update(dt); cams.update(dt, inp); sky.update?.(dt, engine.camera); world.update(engine.camera, dt, flight.state); engine.render(dt);
-  const s = flight.state; if (s.fade !== faded) $('fade').style.opacity = faded = s.fade; const g = world.heightAt(s.pos.x, s.pos.z), agl = s.pos.y - Math.max(0, g); audio.update(s, dt, { view: S.view, agl, overWater: world.isWater?.(s.pos.x, s.pos.z) ?? g <= 0 });
+  const s = flight.state; if (s.fade !== faded) $('fade').style.opacity = faded = s.fade; const g = world.heightAt(s.pos.x, s.pos.z), agl = s.pos.y - Math.max(0, g); audio.update(s, dt, { view: S.view, agl, camera: engine.camera });
   if (document.body.classList.contains('gauge')) { $('gAlt').textContent = `${Math.round(agl)} m up`; $('gSpd').textContent = `${Math.round(s.airspeed * 3.6)} km/h`; }
 }
 // Film cadence: 24 pictures a second on every screen, each at full resolution. Pictures are due on an even 1/24 s clock and shown at the

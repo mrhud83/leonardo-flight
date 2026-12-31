@@ -76,6 +76,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
     if (wantTrees) try { const { createPlants } = await import('./plants.js'); plants = await createPlants({ engine, mats, base, quality }); await plants.ready; group.add(plants.group); W.treeCount = await scatterTrees({ plants, base, city, call, quality, bin, clear: marks?.clearTrees, extra: marks?.trees }); } catch (e) { console.warn('trees', e); } step('trees');
     if (marks) { await marks.ready; for (const it of marks.items || []) { const o = it.ready?.far || it.ready?.near; if (o) raster(o); } }
     const s = place.spawn; W.spawn = { x: s.x, y: W.heightAt(s.x, s.z) + s.up, z: s.z, heading: s.heading, speed: s.speed }; W.windField = createWind({ heightAt: W.heightAt, city, sun: sky?.sunDir });       // bare ground, not roofs
+    { const [bx, bz] = W.windField.breeze(12); mats.setWind?.(bx, bz, 0.3); plants?.setWind?.(bx, bz, 0.25); marks?.setWind?.(...W.windField.breeze(25)); marks?.setAir?.({ windField: W.windField, surfaceAt: W.surfaceAt }); }      // one air: everything below leans with the wind the machine flies in
     await mats.ready; W.bytes = bytes; step('ready');
   })();
 
@@ -91,7 +92,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
   }
 
   const eye = (c) => (c.getWorldPosition ? c.getWorldPosition(P) : P.copy(c));
-  W.update = (camera, dt = 0) => { if (!buildings) return; const c = camera || engine.camera; eye(c); const now = quality === 'cine' || !!hero; terrain.update(P); buildings.update(P, dt, now); close.update(P, now); plants?.update(c, dt); marks?.update?.(dt, c); mats.update?.(dt, c); if (mats.river) mats.river.level = W.waterAt(P.x, P.z); };
+  W.update = (camera, dt = 0, craft = null) => { if (!buildings) return; const c = camera || engine.camera; eye(c); const now = quality === 'cine' || !!hero; terrain.update(P); buildings.update(P, dt, now); close.update(P, now); plants?.update(c, dt); if (craft) marks?.setCraft?.(craft.pos, craft.vel); marks?.update?.(dt, c); mats.update?.(dt, c); if (mats.river) mats.river.level = W.waterAt(P.x, P.z); };
   W.setTime = (t) => { mats.setTime?.(t); plants?.setTime?.(t); marks?.setTime?.(t); };
   W.setCine = (o) => { hero = o?.hero?.length ? o.hero : null; buildings?.setHero(hero); close?.setHero(hero); marks?.setCine?.(o); plants?.setCine?.(o); };
   // everything that belongs in view is there

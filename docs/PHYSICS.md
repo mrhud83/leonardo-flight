@@ -18,7 +18,7 @@ A rigid frame of 118.1 kg (pilot 66 kg on a sliding cradle), two elastic wings a
 | Tail | low aspect ratio plate (Polhamus: potential + vortex lift) in the wing's delayed downwash; its raised ridge as a low fin. On the ground the pilot hauls it up clear of the grass |
 | Beating | cranks drive the hinges through a stiff rope, limited in torque and power. One smooth curve, no sudden stops: downstroke 46 % of the beat, feathered recovery. A wound spring carries the mean lift. Thrust is only what the strips produce |
 | Cloth | position-based dynamics (XPBD) with small steps: 24 x 14 nodes a wing, 9 x 16 on the tail, laced to the ribs. Pressure from the strip loads, plus travelling ripples that grow when the load goes slack, in dives and in the stall |
-| Wind | `wind.js`: log profile, slope lift from the terrain gradient, sun-fed thermals leaning with the wind, 16-wave divergence-free turbulence, tower wakes. A pure function of place and time |
+| Wind | `wind.js`: log profile, slope lift from the terrain gradient, sun-fed thermals leaning with the wind, 16-wave divergence-free turbulence, tower wakes. Florence flies in smooth air (turbulence 0.8) with single gust fronts (`gustAt`, up to 2.2 m/s, one in about 25 to 40 s); the gusts are tuned by feel, not measured, and fade out below 90 m above the ground. A pure function of place and time |
 
 Dihedral effect, adverse yaw, sideslip, stall and spiral are results, not rules.
 

@@ -40,3 +40,11 @@ What follows from it, in this order of weight:
 4. **Size later.** While we work, files may be as large as they need. Compressing for the browser is a separate last step, checked side by side against the full version.
 5. **Signs of plastic, each one a fault:** the same shine everywhere; no dust on ledges and sills; edges without wear; colour too clean and too strong; dark gaps that are black instead of filled with bounced light; plants and hills of one green; light with one colour in sun and shade.
 6. **Proof.** A frame passes only beside a photograph of the same kind of place in the same light, at the same size.
+
+## What it feels like up there (owner's words: "the subtle movement of wind", "mostly smooth with occasional gusts", "we don't need specks. birds perhaps")
+1. **Smooth is the rule.** Between gusts the machine is almost still: load within 5 % of normal, bank wandering a fraction of a degree. Nothing trembles by itself.
+2. **A gust is an event.** About every 25 to 40 seconds one front crosses the city: it swells for a second, lifts and tilts the machine, lets it sink a little and is gone. Air in the ears, timber, cloth, cords and the pilot's head answer to that same gust.
+3. **One air for everything.** Smoke, trees, washing, flags, water, birds and machine all take their wind from `windField`. Nothing has a wind of its own.
+4. **The head has weight.** It sinks when the wings pull, floats when they let go, breathes, and is never quite still.
+5. **Company, not dust.** Birds give scale and speed. No specks, fluff or insects in the air.
+6. **You hear distance.** Bells, hammers, weirs and voices come from their real places, later and duller the further off; higher up only the air is left.

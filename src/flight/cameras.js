@@ -10,8 +10,8 @@ const { sin, cos, tan, atan, min, max, exp, abs, PI } = Math, clamp = (v, a, b) 
 export function createCameras({ engine = null, camera = null, machine = null, flight = null, heightAt = null, surfaceAt = null, hit = null, view = 'chase' } = {}) {
   heightAt = surfaceAt || heightAt || flight.heightAt; hit = hit || flight.hit;
   const cam = camera || engine?.camera, S = flight.state, up = new Vector3(0, 1, 0);
-  const cfg = { gopro: { neck: [0, 0.07, -0.535], reach: 0.02, nod: 0.20, down: 0.16, fov: 84, aperture: 0.014, rack: 0.13, level: 0.12, yaw: 2.4, pitchUp: 1.35, pitchDown: 1.15, shake: 1 }, chase: { back: 6.6, up: 4.3, ahead: 3.5, bank: 0.28, lag: 0.13, lagUp: 0.45, turn: 0.14, clear: 2.5, fov: 48 }, blend: 0.9 };
-  const g = { pos: new Vector3(), q: new Quaternion(), fov: 84, roll: 0, t: 0, lat: 0, fore: 0, near: -1, foc: 0, dt: 1 / 60 }, c = { pos: new Vector3(), vel: new Vector3(), q: new Quaternion(), dir: new Vector3(0, 0, -1), look: new Vector3(), roll: 0, dist: 1, climb: 0, init: false, fov: 48 };
+  const cfg = { gopro: { neck: [0, 0.07, -0.535], reach: 0.02, nod: 0.20, down: 0.16, fov: 84, aperture: 0.014, rack: 0.13, level: 0.12, yaw: 2.4, pitchUp: 1.35, pitchDown: 1.15, shake: 1, weight: 1 }, chase: { back: 6.6, up: 4.3, ahead: 3.5, bank: 0.28, lag: 0.13, lagUp: 0.45, turn: 0.14, clear: 2.5, fov: 48 }, blend: 0.9 };
+  const g = { pos: new Vector3(), q: new Quaternion(), fov: 84, roll: 0, t: 0, lat: 0, fore: 0, near: -1, foc: 0, sag: 0, nod: 0, puff: 0, dt: 1 / 60 }, c = { pos: new Vector3(), vel: new Vector3(), q: new Quaternion(), dir: new Vector3(0, 0, -1), look: new Vector3(), roll: 0, dist: 1, climb: 0, init: false, fov: 48 };
   let mode = view === 'gopro' ? 'gopro' : 'chase', mix = 1, from = null; const a = new Vector3(), b = new Vector3(), d = new Vector3(), m = new Matrix4(), e = new Euler(0, 0, 0, 'YXZ'), q1 = new Quaternion(), q2 = new Quaternion();
 
   // a tone faster than half the picture rate would strobe: it fades out as it gets there (24 fps shows up to 12 Hz; the small steps of a blurred film frame show it all)
@@ -23,11 +23,14 @@ export function createCameras({ engine = null, camera = null, machine = null, fl
     const vx = (hum * n(143, 0) + cr * n(37, 1) + bu * n(52, 2)) * A, vy = (hum * n(167, 3) + cr * n(41, 4) + bu * n(47, 5)) * A;
     // the mount follows the frame; the picture keeps a little of the true horizon, and that share lags, which gives the wobble
     g.roll += (S.bank * G.level - g.roll) * k1(dt, 0.35);
+    // the head has weight: it sinks when the wings pull and floats when they let go, a little late; it breathes; the gaze is never quite still; gusts push it
+    const pull = clamp(S.gLoad - 1, -0.7, 0.9) * G.weight; g.sag += (pull - g.sag) * k1(dt, 0.16); g.nod += (g.sag - g.nod) * k1(dt, 0.12); g.puff += ((S.gust || 0) - g.puff) * k1(dt, 0.25);
+    const br = sin(t * 1.62) + 0.3 * sin(t * 0.61 + 1), gx = 0.0055 * sin(t * 0.83 + 0.4) * sin(t * 0.31) + 0.0035 * sin(t * 1.37 + 2), gy = 0.0045 * sin(t * 0.67 + 1.9) + 0.003 * sin(t * 1.13), px = 0.007 * g.puff * (sin(t * 9.1) + 0.6 * sin(t * 14.3 + 1)), py = 0.006 * g.puff * (sin(t * 7.7 + 2) + 0.6 * sin(t * 12.1));
     const ly = clamp(look?.yaw || 0, -G.yaw, G.yaw), lp = clamp(look?.pitch || 0, -G.pitchDown, G.pitchUp);
     // the eyes ride on the neck: turning the head swings them round it, shifting the weight carries them along
     g.lat += ((P?.lateral || 0) - g.lat) * k1(dt, 0.08); g.fore += ((P?.fore || 0) - g.fore) * k1(dt, 0.08);
-    a.set(G.neck[0] + clamp(g.lat * 0.092, -0.062, 0.062) - sin(ly) * G.reach + vx * 0.6, G.neck[1] + vy * 0.8, G.neck[2] - g.fore * 0.09 - cos(ly) * G.reach + G.nod * ss(0.25, 1.1, -lp) * cos(ly) ** 2); g.pos.copy(a).applyQuaternion(S.quat).add(S.pos);
-    e.set(-G.down * cos(ly) ** 2 + lp + vy * 1.6, ly + vx * 1.6, g.roll + vx * 1.2); g.q.copy(S.quat).multiply(q1.setFromEuler(e)); g.fov = G.fov;
+    a.set(G.neck[0] + clamp(g.lat * 0.092, -0.062, 0.062) - sin(ly) * G.reach + vx * 0.6, G.neck[1] + vy * 0.8 - g.nod * 0.055 + br * 0.0016, G.neck[2] - g.fore * 0.09 - cos(ly) * G.reach + G.nod * ss(0.25, 1.1, -lp) * cos(ly) ** 2); g.pos.copy(a).applyQuaternion(S.quat).add(S.pos);
+    e.set(-G.down * cos(ly) ** 2 + lp + vy * 1.6 - g.nod * 0.055 + br * 0.0011 + gy + py, ly + vx * 1.6 + gx + px, g.roll + vx * 1.2 + px * 0.5); g.q.copy(S.quat).multiply(q1.setFromEuler(e)); g.fov = G.fov;
     // focus, in dioptres as an eye does it: two easings in a row, so it starts and lands softly
     const want = 1 / rests(a, d.set(0, 0, -1).applyQuaternion(q1)), k = k1(dt, G.rack); if (g.near < 0) g.near = g.foc = want; g.near += (want - g.near) * k; g.foc += (g.near - g.foc) * k;
   }
@@ -59,6 +62,7 @@ export function createCameras({ engine = null, camera = null, machine = null, fl
     if (!c.init) c.dir.copy(d); c.dir.lerp(d, k1(dt, C.turn)).normalize();
     const ly = look?.yaw || 0, lp = look?.pitch || 0; e.set(0, Math.atan2(-c.dir.x, -c.dir.z) + ly, 0); const pitch = Math.asin(clamp(c.dir.y, -1, 1)) * 0.7 + clamp(-lp, -0.9, 0.9) * -1;
     const back = C.back * (1 + 0.012 * (V - 12)) * c.dist, cp = cos(pitch), sp = sin(pitch); b.set(sin(e.y) * cp, -sp, cos(e.y) * cp).multiplyScalar(back); b.y += C.up * c.dist * (1 + 0.5 * abs(ly) / PI * 0);
+    q3.set(0.16 * sin(g.t * 0.47) + 0.07 * sin(g.t * 1.21 + 1), 0.11 * sin(g.t * 0.38 + 2) + 0.05 * sin(g.t * 0.97), 0.12 * sin(g.t * 0.29 + 4)).multiplyScalar(c.dist); b.add(q3);      // the follower floats in the same air
     a.copy(S.pos).add(b);                                                    // wanted place
     // move closer when something is in the way, ease out again afterwards
     let ok = 1; for (let i = 6; i >= 1; i--) { q3.copy(S.pos).lerp(a, i / 6); q3.y += (1 - i / 6) * 0.4; if (!free(q3)) ok = min(ok, max(0.45, (i - 1) / 6)); } const want = clamp(ok < 1 ? c.dist * ok : 1, 0.45, 1); c.dist += (want - c.dist) * k1(dt, want < c.dist ? 0.12 : 1.4);

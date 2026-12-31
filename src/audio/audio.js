@@ -1,54 +1,75 @@
-// Sound, synthesised in the browser: air over the frame, linen filling and flapping, timber and rope under load,
-// and what drifts up from below (bells, swifts, surf). Everything is driven by the flight state, never on a timer of its own.
-export function createAudio() {
-  let ac = null, master, on = true, N = {}, last = { load: 0, stroke: 0, creak: 0, bell: 30, bird: 4 }, city = 'florence', time = 'golden';
-  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-  function noise(sec, pink) { const b = ac.createBuffer(2, ac.sampleRate * sec, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let a = 0, p = 0, q = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; if (pink) { a = .997 * a + w * .03; p = .96 * p + w * .1; q = .6 * q + w * .3; d[i] = (a + p + q) * .7; } else d[i] = w; }
-      const f = Math.floor(ac.sampleRate * .3); for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * k + d[d.length - f + i] * (1 - k); } } return b; }
-  function loop(buf, type, freq, q, dest = master, end) { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; if (end) s.loopEnd = end; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(dest); s.start(0, Math.random() * 2); return { f, g }; }
-  function start() {
-    if (ac) { ac.resume(); return; }
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    ac = new AC(); master = ac.createGain(); master.gain.value = 0; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 5; master.connect(lim).connect(ac.destination);
-    const pink = noise(5, true), white = noise(4, false), E = 5 - .3;
-    N.air = loop(pink, 'lowpass', 300, .3, master, E); N.rush = loop(pink, 'bandpass', 900, .7, master, E); N.whistle = loop(white, 'bandpass', 1900, 9, master, 3.7);
-    N.cloth = loop(pink, 'bandpass', 190, 1.1, master, E); N.flut = ac.createGain(); N.flut.gain.value = 0; const fl = loop(white, 'bandpass', 620, .8, N.flut, 3.7); fl.g.gain.value = .5; N.flut.connect(master);
-    N.lfo = ac.createOscillator(); N.lfo.type = 'triangle'; N.lfo.frequency.value = 9; N.lfoG = ac.createGain(); N.lfoG.gain.value = 0; N.lfo.connect(N.lfoG).connect(N.flut.gain); N.lfo.start();
-    N.place = loop(pink, 'lowpass', 420, .4, master, E);
-    // open-air tail for bells and birds
-    const L = ac.sampleRate * 3.2, ir = ac.createBuffer(2, L, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3.4); }
-    N.rev = ac.createConvolver(); N.rev.buffer = ir; const rg = ac.createGain(); rg.gain.value = .35; N.rev.connect(rg).connect(master); N.white = white;
-    setOn(on);
+// What you hear up there, made in the browser: air in both ears, cords that sing with speed, linen, timber, rope, the stroke of the wings, and the city
+// far below, each sound from its own place, later and duller the further it is. Everything follows the flight state. Randomness is seeded, so the
+// same code gives a film its sound track (tools/cine/sound.mjs hands in an offline context).
+// createAudio({ context, seed }) -> { start, setOn, setPlace(city, time), suspend, resume, update(state, dt, { view, agl, camera, calls }) }
+const PI = Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), hyp = Math.hypot;
+// Florence, city metres: bells by height of the bell chamber and pitch of the strike note; steady places; work
+const FLORENCE = {
+  bells: [['duomo', -24, 118, 28, 116, 1], ['signoria', 8, 128, 400, 98, .9], ['badia', 127, 100, 289, 196, .5], ['santa_croce', 545, 90, 500, 165, .6], ['novella', -536, 100, -124, 147, .7], ['spirito', -600, 80, 628, 220, .45], ['lorenzo', -155, 72, -200, 185, .5], ['miniato', 720, 150, 1500, 156, .6], ['annunziata', 432, 72, -440, 233, .4]],
+  beds: [['water', 905, 41, 842, 1.1, 60], ['water', -915, 38, 215, 1.2, 70], ['water', -230, 42, 566, .28, 40], ['folk', -160, 48, 145, .8, 45], ['folk', 0, 50, 470, .55, 50], ['folk', 560, 48, 440, .4, 60], ['folk', -230, 52, 566, .45, 30], ['folk', 20, 48, 30, .4, 45]],
+  work: [['stone', 130, 50, -20], ['stone', -330, 50, 210], ['iron', -90, 50, 330], ['iron', -420, 48, 560], ['wood', -650, 45, 330], ['wood', 380, 48, 700]]
+};
+export function createAudio({ context = null, seed = 1505 } = {}) {
+  let ac = context, master, on = true, N = null, place = null, time = 'golden', clock = 0, s0 = seed; const rnd = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647, last = { rel: 0, v: 0, stroke: 0, creak: 1, bell: 4, bird: 3, work: 2, pull: 1 }, ear = { x: 0, y: 0, z: 0, rx: 1, rz: 0, fx: 0, fz: -1 };
+  const white = [], node = (t, p = {}) => { const n = ac['create' + t](); for (const k in p) n[k] instanceof AudioParam ? n[k].value = p[k] : n[k] = p[k]; return n; }, chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; };
+  const ramp = (p, v, t = .1) => p.setTargetAtTime(v, ac.currentTime, t);
+  function noise(sec, pink) { const L = Math.floor(ac.sampleRate * sec), b = ac.createBuffer(1, L, ac.sampleRate), d = b.getChannelData(0); let a = 0, p = 0, q = 0; for (let i = 0; i < L; i++) { const w = rnd() * 2 - 1; if (pink) { a = .997 * a + w * .03; p = .96 * p + w * .1; q = .6 * q + w * .3; d[i] = (a + p + q) * .7; } else d[i] = w; }
+    const f = Math.floor(L * .08); for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * Math.sqrt(k) + d[L - f + i] * Math.sqrt(1 - k); } b.end = (L - f) / ac.sampleRate; return b; }
+  const run = (buf) => { const s = node('BufferSource', { buffer: buf, loop: true, loopEnd: buf.end }); s.start(0, rnd() * buf.end * .9); return s; };
+  const band = (type, frequency, Q) => node('BiquadFilter', { type, frequency, Q }), gain = (g = 0) => node('Gain', { gain: g }), pan = (x) => node('StereoPanner', { pan: clamp(x, -1, 1) });
+
+  function build() {
+    master = gain(0); const lim = node('DynamicsCompressor', { threshold: -12, ratio: 4, attack: .006, release: .25 }); chain(master, lim, ac.destination); N = { pink: noise(9.7, true), pink2: noise(7.3, true), white: noise(5.1, false) };
+    // each ear has its own air: that is what makes wind sound like wind and not like a radio
+    N.ears = [-1, 1].map((side) => { const low = band('lowpass', 220, .3), g = gain(), hi = band('bandpass', 1100, .5), h = gain(), buf = band('lowpass', 70, .6), b = gain(), out = pan(side * .85); chain(run(side < 0 ? N.pink : N.pink2), low, g, out); chain(run(side < 0 ? N.pink2 : N.pink), hi, h, out); chain(run(side < 0 ? N.pink : N.pink2), buf, b, out); out.connect(master); return { side, low, g, hi, h, b }; });
+    // cords of 3 to 6 mm hum at 0.2 V / d
+    N.cords = [3.2, 3.9, 4.8, 6.0].map((d, i) => { const f = band('bandpass', 500, 34), f2 = band('bandpass', 500, 20), g = gain(), p = pan([-.7, .5, -.3, .75][i]); chain(run(N.white), f, f2, g, p, master); return { d: d / 1000, f, f2, g }; });
+    N.wings = [-1, 1].map((side) => { const f = band('lowpass', 300, .5), g = gain(), c = band('bandpass', 170, .9), cg = gain(), fl = band('bandpass', 540, .7), fg = gain(), p = pan(side * .6); chain(run(side < 0 ? N.pink : N.pink2), f, g, p); chain(run(N.pink), c, cg, p); chain(run(N.white), fl, fg, p); p.connect(master); return { side, f, g, c, cg, fl, fg, ph: rnd() * 6 }; });
+    // open air
+    const L = Math.floor(ac.sampleRate * 3.4), ir = ac.createBuffer(2, L, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const k = i / L; lp += (rnd() * 2 - 1 - lp) * (.65 - .5 * k); d[i] = lp * Math.pow(1 - k, 3) * (i < 900 ? i / 900 : 1); } }
+    N.rev = node('Convolver', { buffer: ir }); const rg = gain(.5); chain(N.rev, rg, master);
+    N.hush = gain(); chain(run(N.pink), band('lowpass', 260, .4), N.hush, master); N.beds = []; ground(); setOn(on);
   }
-  const ramp = (p, v, t = .12) => p.setTargetAtTime(v, ac.currentTime, t);
-  function setOn(v) { on = v; if (ac) ramp(master.gain, on ? .85 : 0, .3); }
-  function pan(x) { const p = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); if (p.pan) p.pan.value = clamp(x, -1, 1); return p; }
-  function creak(force, side) {            // stick-slip: a run of tiny knocks through a wooden body
-    const t = ac.currentTime, n = 7 + (Math.random() * 14 | 0), f0 = 130 + Math.random() * 190, out = pan(side * .6); out.connect(master); let at = t;
-    const b1 = ac.createBiquadFilter(); b1.type = 'bandpass'; b1.frequency.value = f0 * 2.3; b1.Q.value = 7; const b2 = ac.createBiquadFilter(); b2.type = 'bandpass'; b2.frequency.value = f0 * 5.1; b2.Q.value = 9; b1.connect(out); b2.connect(out);
-    for (let i = 0; i < n; i++) { at += .012 + Math.random() * .03 * (1 - i / n * .5); const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = N.white; g.gain.setValueAtTime(force * (.25 + Math.random() * .6), at); g.gain.exponentialRampToValueAtTime(.0004, at + .014); s.connect(g); g.connect(b1); g.connect(b2); s.start(at, Math.random() * 3, .02); }
-    setTimeout(() => out.disconnect(), 1800);
+  function ground() { if (!N) return; for (const b of N.beds) b.src.forEach((s) => s.stop()); N.beds = (place?.beds ?? []).map(([kind, x, y, z, lv, size]) => { const g = gain(), far = band('lowpass', 2000, .3), p = pan(0), src = []; if (kind === 'water') { const s = run(N.pink), s2 = run(N.white); src.push(s, s2); chain(s, band('lowpass', 900, .3), far); chain(s2, band('bandpass', 1900, .4), gain(.16), far); }
+      else for (const [f, q, a] of [[330, 1.6, .9], [610, 2.2, .7], [1150, 2.4, .32]]) { const s = run(N.pink2), m = gain(.5), lfo = node('Oscillator', { type: 'triangle', frequency: 2.3 + rnd() * 2.6 }), lg = gain(.3), l2 = node('Oscillator', { type: 'sine', frequency: .31 + rnd() * .5 }), g2 = gain(.2); chain(s, band('bandpass', f, q), m, gain(a), far); chain(lfo, lg, m.gain); chain(l2, g2, m.gain); lfo.start(); l2.start(); src.push(s, lfo, l2); }      // many voices, no words
+      chain(far, g, p, master); return { x, y, z, lv: lv * (kind === 'water' ? 1 : .55), size, g, far, p, src }; }); }
+  const setOn = (v) => { on = v; if (master) ramp(master.gain, on ? .9 : 0, .3); };
+  // how a sound at a place reaches the ear
+  function reach(x, y, z, size = 60) { const dx = x - ear.x, dy = y - ear.y, dz = z - ear.z, d = hyp(dx, dy, dz) || 1; return { d, late: d / 343, lv: size / (size + d), dull: 300 + 9000 * Math.exp(-d / 420), pan: clamp((dx * ear.rx + dz * ear.rz) / d, -1, 1) * .85 }; }
+  function send(R, wet) { const f = band('lowpass', R.dull, .3), p = pan(R.pan); f.connect(p); p.connect(master); if (wet) { const w = gain(wet); chain(p, w, N.rev); } return f; }
+  const hit = (out, at, freq, lv, dec) => { const o = node('Oscillator', { frequency: freq }), g = gain(0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lv, at + .0015); g.gain.exponentialRampToValueAtTime(1e-5, at + dec); chain(o, g, out); o.start(at); o.stop(at + dec + .02); };
+  const puff = (out, at, freq, q, lv, dec, type = 'bandpass') => { const s = node('BufferSource', { buffer: N.white }), g = gain(0); g.gain.setValueAtTime(lv, at); g.gain.exponentialRampToValueAtTime(1e-5, at + dec); chain(s, band(type, freq, q), g, out); s.start(at, rnd() * 4, dec + .02); };
+
+  function creak(force, side) {            // stick-slip in a wooden joint: small knocks that speed up or slow down, through the body of a pole
+    const t = ac.currentTime + rnd() * .03, n = 6 + (rnd() * 16 | 0), f0 = 115 + rnd() * 170, out = pan(side * .6), bend = rnd() < .5 ? .97 : 1.035; let at = t, gap = .016 + rnd() * .03; out.connect(master);
+    const body = [[2.3, 9], [5.1, 12], [8.7, 10]].map(([r, q], i) => { const b = band('bandpass', f0 * r, q); chain(b, gain([1, .6, .25][i]), out); return b; });
+    for (let i = 0; i < n; i++) { at += gap * (.8 + rnd() * .4); gap *= bend; const s = node('BufferSource', { buffer: N.white }), g = gain(0); g.gain.setValueAtTime(force * (.2 + rnd() * .6) * Math.sin(PI * (i + 1) / (n + 1)), at); g.gain.exponentialRampToValueAtTime(1e-4, at + .012); s.connect(g); for (const b of body) g.connect(b); s.start(at, rnd() * 4, .02); }
   }
-  function thump(force, side, f = 78) { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), p = pan(side * .5); o.frequency.setValueAtTime(f * 1.6, t); o.frequency.exponentialRampToValueAtTime(f, t + .06); g.gain.setValueAtTime(force, t); g.gain.exponentialRampToValueAtTime(.0005, t + .24); o.connect(g).connect(p).connect(master); o.start(t); o.stop(t + .26);
-    const s = ac.createBufferSource(), bg = ac.createGain(), bf = ac.createBiquadFilter(); s.buffer = N.white; bf.type = 'lowpass'; bf.frequency.value = 520; bg.gain.setValueAtTime(force * .55, t); bg.gain.exponentialRampToValueAtTime(.0005, t + .16); s.connect(bf).connect(bg).connect(p); s.start(t, Math.random() * 3, .2); }
-  function bell(level) { const f = city === 'florence' ? [98, 123, 147][Math.random() * 3 | 0] : city === 'rome' ? [82, 110, 139][Math.random() * 3 | 0] : [220, 262, 294][Math.random() * 3 | 0], p = pan(Math.random() * 1.6 - .8); p.connect(master); p.connect(N.rev); const hits = 3 + (Math.random() * 6 | 0), gap = 1.7 + Math.random() * .7;
-    for (let h = 0; h < hits; h++) for (const [r, a, d] of [[.5, .5, 7], [1, 1, 5], [1.19, .55, 3.6], [1.5, .4, 2.6], [2, .7, 2.2], [2.74, .3, 1.2], [4.1, .16, .6]]) { const t = ac.currentTime + .05 + h * gap, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * 2 * r; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level * a * .11, t + .006); g.gain.exponentialRampToValueAtTime(.00005, t + d); o.connect(g).connect(p); o.start(t); o.stop(t + d + .1); } }
-  function bird(level) { const gull = city === 'venice', p = pan(Math.random() * 1.8 - .9); p.connect(master); p.connect(N.rev); let t = ac.currentTime; const n = gull ? 3 + (Math.random() * 3 | 0) : 2 + (Math.random() * 4 | 0);
-    for (let i = 0; i < n; i++) { const o = ac.createOscillator(), g = ac.createGain(), v = ac.createOscillator(), vg = ac.createGain(); o.type = gull ? 'sawtooth' : 'triangle'; const f = gull ? 900 : 5200 + Math.random() * 900, d = gull ? .32 : .38; v.frequency.value = gull ? 26 : 42; vg.gain.value = gull ? 70 : 420; v.connect(vg).connect(o.frequency);
-      o.frequency.setValueAtTime(f * (gull ? .8 : 1.05), t); o.frequency.linearRampToValueAtTime(f * (gull ? 1.35 : 1.12), t + d * .3); o.frequency.linearRampToValueAtTime(f * (gull ? .75 : .86), t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level * (gull ? .018 : .012), t + d * .25); g.gain.linearRampToValueAtTime(0, t + d); o.connect(g).connect(p); o.start(t); v.start(t); o.stop(t + d); v.stop(t + d); t += d * (gull ? 1.15 : .9) + Math.random() * .12; } }
-  return {
-    start, setOn, setPlace(c, t) { city = c; time = t; }, suspend() { ac?.suspend(); }, resume() { ac?.resume(); },
-    update(s, dt, info) {                   // info: { view, agl, overWater }
-      if (!ac || ac.state !== 'running' || !on) return;
-      const v = s.airspeed || 0, q = clamp(v / 13, 0, 2.6), near = info.view === 'gopro' ? 1 : .6, gust = 1 + .25 * Math.sin(ac.currentTime * .7) * Math.sin(ac.currentTime * 1.9 + 1);
-      ramp(N.air.g.gain, .5 * near * Math.min(q * q, 3) * gust * .5); ramp(N.air.f.frequency, 170 + 260 * q); ramp(N.rush.g.gain, .09 * near * Math.pow(q, 2.4)); ramp(N.rush.f.frequency, 500 + 700 * q); ramp(N.whistle.g.gain, .012 * near * clamp(q - 1.15, 0, 1.3)); ramp(N.whistle.f.frequency, 1300 + 800 * q);
-      let load = 0; for (const w of ['L', 'R']) for (const st of s.wing?.[w]?.stations || []) load += Math.abs(st.load || 0); const rel = load / 2200, slack = clamp(1 - rel, 0, 1) + (s.stall || 0) + clamp(q - 1.5, 0, 1);
-      ramp(N.cloth.g.gain, .16 * near * clamp(rel, 0, 2) * q); ramp(N.flut.gain, .035 * near * slack * q); ramp(N.lfoG.gain, .035 * near * slack * q); ramp(N.lfo.frequency, 6 + 7 * q);
-      last.creak -= dt; const dl = Math.abs(rel - last.load) / Math.max(dt, .004); last.load += (rel - last.load) * Math.min(1, dt * 8);
-      if (last.creak < 0 && (dl > 1.2 || Math.random() < dt * .12)) { creak(.05 * near * clamp(.35 + dl * .25, 0, 1.3), Math.random() < .5 ? -1 : 1); last.creak = .22 + Math.random() * .9; }
-      const ph = s.strokePhase || 0, eff = s.flap ?? s.throttle ?? 0; if (eff > .05) { const wrap = Math.floor(ph * 2) !== Math.floor(last.stroke * 2); if (wrap) { thump(.24 * near * eff, 0, ph % 1 < .5 ? 66 : 88); creak(.07 * near * eff, -1); creak(.07 * near * eff, 1); } } last.stroke = ph;
-      const far = clamp(1 - (info.agl || 0) / 450, 0, 1); ramp(N.place.g.gain, far * (info.overWater ? .2 * (.7 + .3 * Math.sin(ac.currentTime * .8)) : .045)); ramp(N.place.f.frequency, info.overWater ? 620 : 300);
-      last.bell -= dt; last.bird -= dt; if (last.bell < 0) { if (time !== 'night' || Math.random() < .3) bell(.25 + .6 * far); last.bell = 55 + Math.random() * 80; } if (last.bird < 0) { if (time !== 'night') bird(.3 + far); last.bird = 5 + Math.random() * 14; }
-    },
-  };
+  function tread(force, side) { const t = ac.currentTime, p = pan(side * .4); p.connect(master); puff(p, t, 260, .6, force * .5, .13, 'lowpass'); hit(p, t, 72 + rnd() * 10, force * .55, .2); }
+  function bell(b, lv) { const [, x, y, z, f, big] = b, R = reach(x, y, z, 130), out = send(R, .5), n = 4 + (rnd() * 7 | 0), gap = 1.5 + 1.1 * big; for (let h = 0; h < n; h++) { const at = ac.currentTime + R.late + h * gap * (1 + (rnd() - .5) * .03), k = 3.6 * lv * R.lv * big * (.75 + rnd() * .25); for (const [r, a, d] of [[.5, .55, 9], [1, 1, 5.5], [1.183, .6, 4], [1.506, .4, 3], [2, .75, 2.6], [2.51, .22, 1.5], [2.66, .25, 1.3], [3.01, .2, 1], [4.17, .16, .6]]) { hit(out, at, f * 2 * r, k * a * .1, d * (.6 + .4 * big)); hit(out, at, f * 2 * r * 1.0017, k * a * .06, d * (.6 + .4 * big)); } } }
+  function labour(w) { const [kind, x, y, z] = w, R = reach(x, y, z, 40), lv = R.lv * .5; if (lv < .012) return; const out = send(R, .35), n = 4 + (rnd() * 9 | 0), f = kind === 'iron' ? 1750 + rnd() * 500 : kind === 'stone' ? 2500 + rnd() * 900 : 420 + rnd() * 160; let at = ac.currentTime + R.late; for (let i = 0; i < n; i++) { const k = lv * (.5 + rnd() * .5); if (kind === 'iron') for (const [r, d] of [[1, .5], [2.31, .32], [3.87, .2]]) hit(out, at, f * r, k * .16 / r, d); else if (kind === 'stone') { hit(out, at, f, k * .1, .05); puff(out, at, f * 1.3, 3, k * .3, .03); } else { hit(out, at, f, k * .2, .07); puff(out, at, 800, 1, k * .35, .04); } at += (kind === 'iron' ? .62 : kind === 'stone' ? .36 : .48) * (.85 + rnd() * .3); } }
+  function swift(c) { const R = c ? reach(c.position.x, c.position.y, c.position.z, 9) : { d: 60, late: .17, lv: .1 + rnd() * .08, dull: 7000, pan: rnd() * 1.6 - .8 }, out = send(R, .2), t = ac.currentTime + R.late, d = .5 + rnd() * .5, f = 5200 + rnd() * 700; for (const k of [1, 1.034]) { const o = node('Oscillator', { type: 'triangle' }), g = gain(0), v = node('Oscillator', { type: 'sine', frequency: 88 + rnd() * 20 }), vg = gain(260); chain(v, vg, o.frequency); o.frequency.setValueAtTime(f * k * .94, t); o.frequency.linearRampToValueAtTime(f * k * 1.05, t + d * .35); o.frequency.linearRampToValueAtTime(f * k * .9, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(R.lv * .05, t + d * .3); g.gain.linearRampToValueAtTime(0, t + d); chain(o, g, out); o.start(t); v.start(t); o.stop(t + d); v.stop(t + d); } }
+
+  function update(s, dt, info = {}) {
+    if (!ac || !N || (!context && ac.state !== 'running') || !on || !(dt > 0)) return; clock += dt; const t = clock, own = info.view === 'gopro' ? 1 : .42, cam = info.camera, e = cam?.matrixWorld?.elements;
+    if (e) { ear.x = e[12]; ear.y = e[13]; ear.z = e[14]; ear.rx = e[0]; ear.rz = e[2]; ear.fx = -e[8]; ear.fz = -e[10]; } else { ear.x = s.pos.x; ear.y = s.pos.y; ear.z = s.pos.z; ear.rx = Math.cos(s.heading || 0); ear.rz = Math.sin(s.heading || 0); }
+    // the air as it meets the head
+    const v = s.airspeed || 0, q = v / 12, ax = s.vel ? s.vel.x - (s.wind?.x || 0) : 0, az = s.vel ? s.vel.z - (s.wind?.z || 0) : -1, al = hyp(ax, az) || 1, across = (ax * ear.rx + az * ear.rz) / al, puffy = clamp((s.gust || 0) * 1.6, 0, 1), dv = clamp((v - last.v) / dt / 4, -1, 1); last.v = v;
+    for (const E of N.ears) { const face = clamp(.62 + .5 * across * E.side, .15, 1.15), slow = 1 + .16 * Math.sin(t * .53 + E.side) * Math.sin(t * .21 + 2) + .11 * Math.sin(t * 1.27 + E.side * 2) + .07 * Math.sin(t * 3.1 + E.side * 4) + .3 * puffy + .12 * dv, k = own * face * slow;      // the ear turned to the wind hears more of it, and brighter
+      ramp(E.g.gain, .34 * k * Math.pow(q, 2.1)); ramp(E.low.frequency, 140 + 300 * q * face); ramp(E.h.gain, .05 * k * Math.pow(q, 3)); ramp(E.hi.frequency, 600 + 800 * q); ramp(E.b.gain, own * (.05 * q * q + .5 * puffy * q) * face, .05); }
+    for (const c of N.cords) { const f = clamp(.2 * v / c.d, 60, 3000); ramp(c.f.frequency, f, .08); ramp(c.f2.frequency, f, .08); ramp(c.g.gain, own * .085 * clamp((v - 9) / 9, 0, 1.4) ** 1.6 * (.7 + .3 * Math.sin(t * (1.1 + c.d * 90)))); }
+    // linen and wings
+    let load = 0; for (const W of N.wings) { const w = s.wing?.[W.side < 0 ? 'L' : 'R']; let l = 0; for (const st of w?.stations || []) l += Math.abs(st.load || 0); load += l; const r = l / 1100, rate = Math.abs(w?.flapRate || 0), slack = clamp(.75 - r, 0, 1) + (s.stall || 0) * .8 + clamp(q - 1.7, 0, 1); W.ph += dt * (5 + 7 * q) * 2 * PI;
+      ramp(W.g.gain, (.5 * own + .2) * .3 * Math.pow(rate, 1.5) * clamp(r, .3, 1.6), .06); ramp(W.f.frequency, 170 + 380 * rate, .06); ramp(W.cg.gain, own * .07 * clamp(r, 0, 2) * q); ramp(W.fg.gain, own * .05 * slack * q * (.55 + .45 * Math.sin(W.ph) * Math.sin(W.ph * .37)), .012); }
+    // timber: speaks when the load changes, not by itself
+    const rel = load / 2200, dl = Math.abs(rel - last.rel) / dt; last.rel += (rel - last.rel) * Math.min(1, dt * 6); last.creak -= dt * (.35 + dl * .5 + 1.2 * (s.creak || 0)); if (last.creak < 0) { creak(own * .055 * clamp(.4 + dl * .3 + (s.creak || 0), 0, 1.3), rnd() * 2 - 1); last.creak = .5 + rnd() * 2.2; }
+    const ph = s.strokePhase || 0; if ((s.flap || 0) > .05 && Math.floor(ph * 2) !== Math.floor(last.stroke * 2)) { tread(own * .11 * s.flap, ph % 1 < .5 ? -1 : 1); creak(own * .035 * s.flap, ph % 1 < .5 ? -.5 : .5); } last.stroke = ph;
+    // the city
+    const agl = info.agl ?? s.agl ?? 100, low = clamp(1 - agl / 420, 0, 1), awake = time === 'night' ? .12 : time === 'dawn' ? .5 : 1; ramp(N.hush.gain, .035 * low, .4);
+    for (const b of N.beds) { const R = reach(b.x, b.y, b.z, b.size); ramp(b.g.gain, b.lv * R.lv ** 1.25 * (b.src.length === 2 ? 1 : awake) * .5, .2); ramp(b.far.frequency, R.dull, .2); ramp(b.p.pan, R.pan, .15); }
+    if (place) { last.bell -= dt; last.work -= dt; if (last.bell < 0) { const B = place.bells, b = B[rnd() * B.length | 0]; bell(b, time === 'night' ? .5 : 1); if (rnd() < .5) bell(B[rnd() * B.length | 0], .8); last.bell = 34 + rnd() * 60; } if (last.work < 0 && awake > .3) { let best = null, w = -1; for (const p of place.work) { const k = reach(p[1], p[2], p[3], 40).lv * (.4 + rnd()); if (k > w) { w = k; best = p; } } labour(best); last.work = 3.5 + rnd() * 7; } }
+    if (info.calls) for (const c of info.calls) { if (c.kind === 'swift') swift(c); } else { last.bird -= dt; if (last.bird < 0 && time !== 'night' && low > 0) { swift(null); last.bird = 6 + rnd() * 12; } }
+  }
+  if (context) build();
+  return { start() { if (ac) { ac.resume?.(); return; } const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; ac = new AC(); build(); }, setOn, setPlace(c, t) { time = t; const p = c === 'florence' ? FLORENCE : null; if (p !== place) { place = p; ground(); } }, suspend() { ac?.suspend(); }, resume() { ac?.resume(); }, update };
 }
