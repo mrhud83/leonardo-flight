@@ -66,7 +66,7 @@ const FILM = 1000 / 24; let due = 0;
 function frame(t) {
   if (S.screen !== 'fly') return; raf = requestAnimationFrame(frame);
   if (t < due - 1.5) return; if (t - due > FILM) due = t;                       // first picture, or fell behind: start the clock again
-  const dt = Math.min(.1, Math.max(FILM, t - last > FILM * 1.6 ? t - last : FILM) / 1000); due += FILM; last = t;
+  const dt = Math.min(.1, Math.max(FILM, t - last > FILM * 1.3 ? t - last : FILM) / 1000); due += FILM; last = t;
   if (!$('settings').open) { try { tick(dt); } catch (e) { cancelAnimationFrame(raf); return fail('Something broke in mid-air. Reload to fly again.', e); } }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.suspend(); else { audio.resume(); last = performance.now(); } });
