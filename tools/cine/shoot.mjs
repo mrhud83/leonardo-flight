@@ -1,4 +1,4 @@
-// Records film shots frame by frame. usage: node tools/cine/shoot.mjs <still|clip> [shot ...] [--tall] [--scale .5] [--subs 16] [--fps 24] [--out dir] [--at 0,.5,1] [--grade look]
+// Records film shots frame by frame. usage: node tools/cine/shoot.mjs <still|clip> [shot ...] [--tall] [--scale .5] [--subs 16] [--fps 24] [--out dir] [--at 0,.5,1] [--start frame --frames n] [--grade look]
 // Needs playwright-core and ffmpeg: PLAYWRIGHT=/path/to/playwright-core FFMPEG=/path/to/ffmpeg. On a Mac it uses the installed Chrome and the real graphics chip.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawn } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { createRequire } from 'node:module';
 import { filter, writeLut } from './grade.mjs';
@@ -31,10 +31,11 @@ try {
       const i = Math.round(u * (info.seconds * fps - 1)), f = run([...inp, '-vf', filter(look, lut, info.w), '-frames:v', '1', '-pix_fmt', 'rgb48be', path.join(out, `${tag}_${u}.png`)]); sink = put(f.p);
       await page.evaluate((i) => window.__cine.settle(i), i / fps); await page.evaluate(([i, o]) => window.__cine.post(i, o), [i, { fps, subs }]); f.p.stdin.end(); await f.done;
     } else {   // a flat 10-bit master to grade again later, and the graded file for the site
-      const N = opt.frames ? +opt.frames : Math.round(info.seconds * fps), master = path.join(out, `${tag} master.mov`), f = run([...inp, '-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuv444p10le', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-vendor', 'apl0', master]); sink = put(f.p);
-      for (let i = 0; i < N; i++) { await page.evaluate(([i, o]) => window.__cine.post(i, o), [i, { fps, subs }]); if (i % 24 === 23) console.log(n, i + 1, 'of', N, ((Date.now() - t0) / 1000 / (i + 1)).toFixed(2) + ' s a frame'); }
+      const A = +(opt.start ?? 0), N = Math.min(Math.round(info.seconds * fps), opt.frames ? A + +opt.frames : 1e9), part = opt.start !== undefined ? `${tag} part ${String(A).padStart(4, '0')}` : tag, master = path.join(out, `${part} master.mov`), f = run([...inp, '-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuv444p10le', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-vendor', 'apl0', master]); sink = put(f.p);
+      if (A) await page.evaluate((t) => window.__cine.settle(t), A / fps);          // --start f --frames n: one part of a long shot; join the parts afterwards
+      for (let i = A; i < N; i++) { await page.evaluate(([i, o]) => window.__cine.post(i, o), [i, { fps, subs }]); if (i % 24 === 23) console.log(n, i + 1, 'of', N, ((Date.now() - t0) / 1000 / (i - A + 1)).toFixed(2) + ' s a frame'); }
       f.p.stdin.end(); await f.done;
-      const g = run(['-i', master, '-vf', filter(look, lut, info.w, 'yuv420p'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '12', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', path.join(out, `${tag}.mp4`)]); g.p.stdin.end(); await g.done;
+      const g = run(['-i', master, '-vf', filter(look, lut, info.w, 'yuv420p'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '12', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', path.join(out, `${part}.mp4`)]); g.p.stdin.end(); await g.done;
     }
     fs.rmSync(lut, { force: true }); console.log(tag, 'done in', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
   }
