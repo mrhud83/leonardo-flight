@@ -17,10 +17,12 @@ export const TAKES = {
   dive: { what: 'from above the dome down over the roofs toward the Signoria, a hard pull-up with the wings bent, then a climbing turn', wind: { speed: 1.6, from: 230, turbulence: 1.4 }, sun: [0.75, 0.5, 0.43], seconds: 24,
     from: { x: 28, z: 20, y: 196, heading: 186 * D2, speed: 12 }, lead: 2, fly: () => (s, t) => { if (t < 3) return { roll: steer(s, 188 * D2) }; if (t < 7.6) return { roll: steer(s, 190 * D2), pitch: -1 }; if (t < 10) return { roll: steer(s, 196 * D2), pitch: 1 }; return { roll: t < 15 ? 0.62 : steer(s, 300 * D2), pitch: 0.15, flap: t > 11 ? 1 : 0 }; } },
   climb: { what: 'slow gentle beating climb over Piazza Santa Croce', wind: { speed: 0.8, from: 70, turbulence: 1.2 }, sun: [0.96, 0.06, -0.2], seconds: 26,
-    from: { x: 452, z: 668, y: 92, heading: 356 * D2, speed: 11.5 }, lead: 5, fly: () => (s, t) => ({ roll: steer(s, (t < 9 ? 354 : 325) * D2), flap: 1 }) }
+    from: { x: 452, z: 668, y: 92, heading: 356 * D2, speed: 11.5 }, lead: 5, fly: () => (s, t) => ({ roll: steer(s, (t < 9 ? 354 : 325) * D2), flap: 1 }) },
+  edge: { what: 'out over the fields west of the walls until the front comes, lifts a wing and swings the machine back to the city', wind: { speed: 1.9, from: 215, turbulence: 0.8, gusts: 0 }, sun: [-0.86, 0.26, 0.44], seconds: 26, edge: true,
+    from: { x: -2160, z: 230, y: 178, heading: 276 * D2, speed: 12 }, lead: 2, fly: () => (s, t) => (t < 13 ? { roll: steer(s, 276 * D2) } : { roll: steer(s, 92 * D2) }) }
 };
 export function fly(name, { save = false, log = false, kept = false } = {}) {
-  const T = TAKES[name], wind = createWind({ heightAt: L.heightAt, city: 'florence', sun: T.sun, ...T.wind }), f = createFlight({ heightAt: L.heightAt, windField: wind, cloth: false }), s = f.state, dt = 1 / 60; f.assist.avoid = 0; f.relaunch.on = false;
+  const T = TAKES[name], wind = createWind({ heightAt: L.heightAt, city: 'florence', sun: T.sun, ...T.wind }), f = createFlight({ heightAt: L.heightAt, windField: wind, cloth: false, edge: !!T.edge }), s = f.state, dt = 1 / 60; f.assist.avoid = 0; f.relaunch.on = false;
   f.time = 40; f.reset(T.from); const keep = kept ? JSON.parse(fs.readFileSync(`${KEPT}/${name}.json`)).rows : null, auto = keep ? null : T.fly(), rows = [], pilot = (q, t) => { let i; if (keep) { const [roll, pitch, flap, hard] = keep[Math.min(rows.length, keep.length - 1)]; i = { roll, pitch, flap, hard }; } else i = auto(q, t); rows.push([i.roll || 0, i.pitch || 0, i.flap || 0, i.hard || 0]); return i; }; let near = [1e9, ''], low = 1e9, gmax = -9, gmin = 9, vmax = 0, bmax = 0, tip = [9, -9], j = 0;
   for (let i = 0; i < T.lead * 60; i++) f.step(dt, pilot(s, i * dt - T.lead)); f.record({ take: name, about: T.what, place: 'florence', wind: T.wind, standIn: L.standIn });
   let roof = [1e9, 0]; for (let i = 0; i <= T.seconds * 60; i++) { const t = i * dt;
