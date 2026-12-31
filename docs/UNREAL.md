@@ -1,6 +1,6 @@
 # Unreal version: brief for a session on the Windows PC
 
-Goal: a downloadable app in which you fly Leonardo da Vinci's machine over Florence on 14 April 1505, as real as a photograph. The machine for it: Windows, NVIDIA RTX card with 12 GB. This file is all a new session needs to begin. The browser version and the Blender films go on in their own folders; do not change those.
+Goal: a downloadable app in which you fly Leonardo da Vinci's machine over Florence on 14 April 1505, as real as a photograph. The machine for it: Windows, NVIDIA RTX card with 16 GB (12 GB should still work for others). This file is all a new session needs to begin. The browser version and the Blender films go on in their own folders; do not change those.
 
 ## First: a proof, not a rebuild
 One view, one street, one roofscape. Only when its frames clearly beat the present engine side by side does the rest move over.
@@ -8,7 +8,7 @@ One view, one street, one roofscape. Only when its frames clearly beat the prese
 1. Look at what is installed: Unreal Engine version, graphics driver, free disk (150 GB wanted), Git, Node 20 or newer, Blender 5.x, Visual Studio with the C++ game workload. Report what is missing before installing anything; the owner decides on installs.
 2. Clone this repository next to the Unreal project, not inside it. Keep the Unreal project out of this repository at first (size).
 3. Bring over the block round the Duomo, about 700 x 900 m: `node tools/light/export.mjs florence <out dir> -250 -650 450 250 900` writes the city as plain triangles (layout in the last lines of that file). `tools/film/` is getting a better export with UVs, openings and materials: use it as soon as it is in.
-4. Set up: Nanite on all solid meshes, Lumen with hardware ray tracing (hit lighting for finals), virtual shadow maps, sky atmosphere with the sun of the real date and place (43.773 N, 11.256 E, 14 April 1505 Julian = 24 April Gregorian), TSR, 24 fps target at 2560 x 1440. Watch video memory: stay under 10 GB.
+4. Set up: Nanite on all solid meshes, Lumen with hardware ray tracing (hit lighting for finals), virtual shadow maps, sky atmosphere with the sun of the real date and place (43.773 N, 11.256 E, 14 April 1505 Julian = 24 April Gregorian), TSR, 24 fps target at 2560 x 1440. Watch video memory: stay under 13 GB on a 16 GB card, and keep a setting for 10 GB.
 5. Shoot the same views as the present engine and compare:
    - the dome: camera x -17.5, y 131.5, z 34.5, 25 mm lens on 36 mm, looking at 90, 96, 78, golden hour and midday
    - the street: x 82, z -361, 5 m above the paving, heading 213 degrees
@@ -23,6 +23,14 @@ Here: metres, x east, y up, z south, origin at the Duomo, heading 0 north and cl
 - Light: deep shade that can still be read, warm bounce in the streets, haze as real air. Glare, a little bloom, fine grain: a little.
 - Measured from photographs, linear: sunlit roof R:G:B 2.2:1:0.6 at noon and 1.8:1:0.47 at golden hour, roof 0.30 to 0.35 as bright as a sunlit white wall, shade 0.04 to 0.07 of a sunlit wall.
 - People: adults of 1505, clothed. No cars, no modern things.
+
+## What we learned elsewhere, 31 December
+- The same geo.bin path traced in Blender Cycles (sun disc 0.53 degrees, elevation 9, azimuth 277 for golden hour, sun about 80 times the sky fill, colour 1 / 0.66 / 0.36, haze length about 19 km) already gives believable light with crude materials. If Lumen looks flatter than that, look for the fault in exposure and sky strength before touching materials. The Path Tracer in Unreal is the fair check.
+- Pietraforte paving: too dark reads as asphalt, joints along the street read as floorboards. Albedo about 0.24 to 0.32, warm grey-brown.
+- Even ridge lines, even orange and rows of equal tiles betray a roof first. Tone must change from tile to tile and from house to house.
+- `src/world/worker-geo.js` `buildBatch(records, detail, ...)` holds far more than the flat export: per-house seed, style, age, facades, rafters. `src/world/materials/roofchain.js` and `rooftiles.js` hold real tile shapes to use as Nanite instances.
+- The city plan changed in commit 082f530 (gardens, woods, new roofs): export from there or later.
+- Full detail landmark models (`data/florence/landmarks/cine`) are still being rebuilt; the Duomo with its true flat tiles comes last.
 
 ## The flight
 Do not write new physics by feel. `docs/PHYSICS.md` and `src/flight/` hold the tested model: wing sections, bending spars, cloth, gusts, the gust that turns you at the city's edge, the last-moment lift in streets, the knock against walls. Port it as C++ with the same numbers and check it against `tools/flight/*.mjs`: trimmed glide 12 m/s, sink 1.42 m/s, 118 kg, span 6.56 m. Two views: the pilot's own eyes (wide, arms visible, look all round) and straight behind and above. Calm air with occasional gusts, a slow heavy wing beat.
