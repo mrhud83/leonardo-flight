@@ -33,7 +33,7 @@ void panDirt(inout vec3 c, inout vec2 nd, inout float moss, inout float ao, vec2
   moss=sat(smoothstep(0.50,0.72,wet+silt*0.20+(so.h-0.5)*0.30))*mix(0.25,1.0,silt);
   if(fByte(gg,2)>0.93&&fine>0.0){ float a=(fByte(h,2)-0.5)*1.6, k=q.y-0.45-q.x*a*0.5-0.05*sin(q.x*9.0+float(h&7u))-0.02*sin(q.x*31.0), cr=1.0-smoothstep(0.006,0.022,abs(k)); c*=1.0-0.78*cr*fine; ao*=1.0-0.5*cr*fine; c*=k>0.0?1.10:0.94; } }
 // two centuries of soot, dust and lichen: a thin warm brown film, thinner on new tile. k 0..1
-vec3 aged(vec3 c, RoofTone t, float k){ float l=dot(c,vec3(0.30,0.55,0.15)); vec3 f=0.9*mix(vec3(0.106,0.060,0.040),vec3(0.246,0.134,0.083),sat(l*5.2-0.2)); c=mix(c,f,sat((0.18+0.20*t.age+0.25*t.patchy)*k*(1.0-0.7*t.fresh))); return mix(dot(c,vec3(0.30,0.55,0.15))*vec3(1.06,0.98,0.93),c,0.79); }
+vec3 aged(vec3 c, RoofTone t, float k){ float l=dot(c,vec3(0.30,0.55,0.15)); vec3 f=0.9*mix(vec3(0.106,0.060,0.040),vec3(0.246,0.134,0.083),sat(l*5.2-0.2)); c=mix(c,f,sat((0.18+0.20*t.age+0.25*t.patchy)*k*(1.0-0.7*t.fresh))); return mix(dot(c,vec3(0.30,0.55,0.15))*vec3(1.05,0.96,0.85),c,0.80)*0.94; }
 // what settles where the wind drops: wide soft clouds of soot under the ridge and wherever a flue has smoked. 1 clean .. 0.62
 float sootCloud(vec4 mm, vec4 mb, float toRidge){ float r=exp(-toRidge*0.55); return 1.0-0.38*smoothstep(0.42,0.80,mb.g*0.60+mm.g*0.22+r*0.30)*(0.75+0.5*mm.r); }
 vec3 mossBrown(float k){ return mix(vec3(0.086,0.064,0.040),vec3(0.165,0.122,0.074),k); }
@@ -221,9 +221,9 @@ void main(){
     if(rel>0.5) s.Ng=N;
   } else {
     int id=kind==3?L_METAL:kind==4?L_PLASTER_C:L_STONE_FINE; vec2 o=vec2(float(seed&255u),float(seed>>8u))*0.31; vec4 m=mask(vT+o,7.0); Tex t=surf2(id,vT+o,g,m.r,1.1,0.83); s.albedo=t.c*(0.75+0.5*m.g); vec3 nf=t.n; 
-    if(kind>4){ bool slab=fByte(fHash(seed,5u,6u),0)<0.45; vec2 sz=slab?vec2(0.92,0.58):vec2(0.30,0.15); vec2 q=vT/sz; q.x+=0.5*mod(floor(q.y),2.0)+(slab?0.37*fByte(fHash(seed,uint(int(floor(q.y))),8u),0):0.0); vec2 id2=floor(q), f=abs(fract(q)-0.5); uint hb=fHash(seed,uint(int(id2.x)),uint(int(id2.y))); float near=1.0-smoothstep(0.25,0.8,fw/sz.y), jw=slab?0.007:0.005, e=min((0.5-f.x)*sz.x,(0.5-f.y)*sz.y), jt=(1.0-smoothstep(jw-fw*0.5,jw+fw*0.5+0.001,e))*min(1.0,2.0*jw/max(fw,2.0*jw));
-      vec3 c=(slab?vec3(0.262,0.225,0.168):vec3(0.232,0.142,0.092))*pat(L_STONE_FINE,t,0.8)*mix(1.0,mix(0.78,1.20,fByte(hb,0)),near)*mix(vec3(1.04,1.0,0.93),vec3(0.96,1.0,1.06),fByte(hb,1)); c=mix(c,vec3(0.110,0.088,0.062),jt*0.8); 
-      float dirt=smoothstep(0.45,0.75,m.g*0.5+mask(vT+o,2.7).r*0.5); c=mix(c,vec3(0.135,0.112,0.080)*(0.7+0.6*t.h),dirt*0.55); s.albedo=c; nf=vec3(t.n.xy*0.7+(vec2(fByte(hb,2),fByte(hb,3))-0.5)*0.05*near,1.0); t.r=0.85; }
+    if(kind>4){ bool slab=fByte(fHash(seed,5u,6u),0)<0.35; vec2 sz=slab?vec2(0.46,0.31):vec2(0.29,0.145); vec2 q=vT/sz; q.x+=0.5*mod(floor(q.y),2.0)+(slab?0.37*fByte(fHash(seed,uint(int(floor(q.y))),8u),0):0.0); vec2 id2=floor(q), f=abs(fract(q)-0.5); uint hb=fHash(seed,uint(int(id2.x)),uint(int(id2.y))); float near=1.0-smoothstep(0.25,0.8,fw/sz.y), jw=slab?0.007:0.005, e=min((0.5-f.x)*sz.x,(0.5-f.y)*sz.y), jt=(1.0-smoothstep(jw-fw*0.5,jw+fw*0.5+0.001,e))*min(1.0,2.0*jw/max(fw,2.0*jw));
+      vec3 c=(slab?vec3(0.178,0.152,0.112):vec3(0.176,0.106,0.070))*pat(L_STONE_FINE,t,0.8)*mix(1.0,mix(0.86,1.12,fByte(hb,0)),near)*mix(vec3(1.04,1.0,0.93),vec3(0.98,1.0,1.03),fByte(hb,1)); c=mix(c,vec3(0.092,0.074,0.053),jt*0.6); 
+      float dirt=smoothstep(0.45,0.75,m.g*0.5+mask(vT+o,2.7).r*0.5); c=mix(c,vec3(0.105,0.086,0.060)*(0.7+0.6*t.h),dirt*0.6); s.albedo=c; nf=vec3(t.n.xy*0.7+(vec2(fByte(hb,2),fByte(hb,3))-0.5)*0.05*near,1.0); t.r=0.85; }
     if(kind==3){ s.albedo=t.c*vec3(0.95,1.0,1.06); s.metal=0.0; } s.N=normalize(M*normalize(nf)); s.rough=t.r; }
   s.albedo*=vC.rgb; s.ao*=vC.a; outColor=litSurface(s,cameraPosition);
 }`;

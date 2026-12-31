@@ -21,6 +21,7 @@ three.js r188 (MIT), `vendor/`.
 - **Known heights for the check:** Comune di Firenze (Monte Morello panels, tree register), OpenStreetMap (Monte Ceceri), Wikipedia (Fiesole).
 - **LiDAR index:** Ministero dell'Ambiente (MASE), Piano Straordinario di Telerilevamento, CC BY 4.0; coverage looked up only, no point data used.
 - **Plants** (`data/common/trees`): baked by `tools/geo/trees_bake.py` from eight CC0 scans of Poly Haven: searsia_lucida, searsia_burchellii, island_tree_02, tree_small_02, shrub_04, shrub_02, jacaranda_tree, fir_sapling. They stand in for Tuscan species in shape and leaf colour; none is a scan of the real species.
+- **Looked at only, nothing copied:** C. Ricci, *Cento vedute di Firenze antica* (1906), for river houses, market, gates and open land; the owner's photographs from the bell tower and the dome, for the shape of blocks and roofs.
 - Code and placement: original.
 
 ## florence

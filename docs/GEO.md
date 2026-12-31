@@ -3,7 +3,7 @@
 Metres. x east, z south, y above sea level. Origin: the Duomo, 43.7731 N 11.2560 E. Everything here is built by `tools/geo/*.py` from the sources in `docs/SOURCES.md` and is city-generic: another city needs a plan script like `plan_florence.py` and an entry in `PLACE` in `src/world/world.js`.
 
 ## Terrain
-Five height grids: town river 2.5 m (2.6 x 2.6 km), core 5 m (5 x 5 km), Monte Ceceri 5 m (2.5 x 2.5 km), middle 20 m (20 x 20 km), far 60 m (61 x 61 km). Base: TINITALY 1.1 (10 m bare-earth model of Italy), checked against Copernicus GLO-30.
+Six height grids: shore 1.25 m (2.6 x 1.3 km, both banks inside the walls), town river 2.5 m (2.6 x 2.6 km), core 5 m (5 x 5 km), Monte Ceceri 5 m (2.5 x 2.5 km), middle 20 m (20 x 20 km), far 60 m (61 x 61 km). Base: TINITALY 1.1 (10 m bare-earth model of Italy), checked against Copernicus GLO-30.
 
 Changed from today to 1505:
 | Change | Standing |
@@ -45,26 +45,44 @@ Bare ground, no buildings, from about 300 m above the Duomo: `docs/img/terrain_s
 LiDAR was not used. The national survey lists 20 tiles over the old centre without a flight date, so surveyed coverage there is 0 %. 255 flown tiles (January and February 2009) lie around it, the nearest about 1.8 km from the centre's edge.
 
 ## Houses
-18,457 buildings, 10,858 of them houses inside the walls (tax and census figures of the 1400s and 1500s suggest roughly 9,000 to 10,000; that figure is from memory, not checked). Plots come from today's footprints (Overture / OpenStreetMap), then:
+21,728 buildings, 14,013 of them houses inside the walls, wings and back houses counted singly (tax and census figures of the 1400s and 1500s suggest roughly 9,000 to 10,000 houses; that figure is from memory, not checked). The ground they cover comes from today's footprints (Overture / OpenStreetMap):
 | Area | How | Standing |
 |---|---|---|
-| Blocks inside the walls | today's footprints without anything mapped as modern; footprints over 340 m2, and later 'palazzi' over 620 m2 that did not stand by 1505, split back into plots about 9 m wide round courts | street lines documented, plot lines mostly plausible |
-| Mercato Vecchio and the Ghetto (razed 1885-95) | rebuilt as lanes, small lots, towers, four churches, the market square | the quarter is documented; **single lots are invented** |
-| Ground of the Uffizi (from 1560) | two sides of small houses with San Pier Scheraggio | documented that houses stood there; lots invented |
-| Avenues of the 1800s, station, Piazza Beccaria and so on | removed; gardens, vines and open land inside the walls | documented (large open areas until the 1800s); planting invented |
-| River side of Borgo San Jacopo west of the Ponte Vecchio | rebuilt after 1944, so a row of houses standing on the river was drawn in | the row is documented, lots invented |
+| Blocks inside the walls | the ground covered today, without anything mapped as modern; then laid out again as closed blocks by `massing.py` | street lines documented; **plot lines, depths, courts and wings are estimates** |
+| Mercato Vecchio and the Ghetto (razed 1885-95) | lanes, small lots, towers, four churches, the market square | the quarter is documented; **single lots are invented** |
+| Ground of the Uffizi (from 1560) | small houses on both sides with San Pier Scheraggio | documented that houses stood there; lots invented |
+| Gardens between the houses and the wall | `orti.py`: walled plots of 500 to 2,600 m2: kitchen gardens, orchards, vines, olives, meadow | large open areas documented; **every single plot, use and wall is invented** |
+| River side of Borgo San Jacopo, Via dei Bardi, parts of the north bank | houses with their feet in the water, some with upper rooms on struts | the rows are documented in drawings, lots invented |
 | Outside the walls | farms, villas, barns, dovecotes along lanes | density plausible, places invented unless on an old church or villa name |
 
-Checked against period pictures: the "Chain view" (drawn between 1470 and 1482, in C. Ricci, *Cento vedute di Firenze antica*, 1906, plate X) shows the same arrangement: open land with trees inside the north and west walls, rows of houses along the roads across it, the southern quarter built up close to its wall, a borgo outside Porta San Frediano, a stony bare bank below the Prato, many private towers. The same book's plates LXX to LXXVI (drawings of 1841 to 1870) confirm the market square with a column, tiled stall roofs and lanes crossed by arches. **Not yet compared:** Buonsignori's plan of 1584, Rosselli, Botticini and the Siege view; the pictures had not arrived. Single lots of the market quarter are therefore still invented, and lane arches are missing.
+**Closed blocks** (`massing.py`, model: the owner's photographs from the bell tower and the dome). Houses stand side by side on one front line, 5.2 to 12.3 m wide at the street (median 8.0) and 6.4 to 17.5 m deep (median 12.7), these being the 5th and 95th percentile. The ridge runs along the street, the eaves step a little from house to house, corner roofs are hipped. Behind them lie courts, light wells and lower wings. Main streets keep at least 6 m between new fronts, other streets 4 m, alleys 3 m; palaces and churches keep their mapped outline, so a street can be narrower beside them. `check_streets.py` measures axis, width and closed front of the main streets.
 
-Heights: **none is a measured height.** All are estimates by type, plot size and distance from the old market. For 615 houses (3.3 % of all buildings) today's number of floors was mixed in, less the storey usually added since. The map data does carry a height for 927 footprints in the centre, but these describe today's raised houses and were not used. Eaves come out at 4.4 / 6.8 / 9.6 / 12.0 / 14.2 m (5th, 25th, 50th, 75th and 95th percentile).
+Widths are those of today. Streets widened later are therefore too wide for 1505, for example Via dei Calzaiuoli and Via dei Martelli (both widened in the 1800s; from memory, not checked).
 
-Roofs: every plan is cut into convex cells of at most 14.5 m depth (churches 23 m). Roof height = eave + slope (15.5 to 20.5 degrees) x distance to the nearest edge that drains. Party walls get no eave.
+**Heights: none is a measured height.** All are estimates by type, street and distance from the old market: about 4 to 5 storeys in the old core, 3 farther out. For 73 larger buildings (0.3 %) today's number of floors was mixed in. The map data does carry a height for 927 footprints in the centre, but these describe today's raised houses and were not used. Eaves come out at 4.5 / 7.5 / 11.7 / 15.3 / 18.9 m (5th, 25th, 50th, 75th and 95th percentile of all buildings).
+
+**Roofs**: slope 17 to 20 degrees on street houses, 15 to 19 on wings. Near and middle detail has a 13 cm board edge and raised ridge and hip rows; rafter ends are built in `ultra` and `cine`. About one larger house in eight carries a covered terrace (altana); others a raised room or an open loft. Party walls get no eave. All vertices pass through `bend()`, so nothing is quite straight.
+
+## River banks
+`shore.py` lists stretches of both banks as open ground, low wall, river wall or houses; `banks.py` builds walls, stairs, slipways, drains, buttresses, jetties and the stone feet of the houses. On open stretches the water line is where the sloping ground meets the water. Old drawings show this mixture; **the exact stretches and every single piece are estimates.**
+
+## Slopes and fields
+`fields.py`: dry-stone terrace walls along the contour lines, walled lanes, vine rows, olives on terraces, hedges and brush, cypress avenues at villas and convents. Walls and rows are stored as lines with a seed (`terrain/lines.bin`), not as single stones or plants. The terrain grid is not stepped: `src/world/fields.js` draws a levelled strip above each wall. That these slopes were terraced and planted is documented; **every single wall and row is invented.**
+
+## What follows which picture
+| Feature | Picture (C. Ricci, *Cento vedute di Firenze antica*, 1906) |
+|---|---|
+| Open land with trees inside the walls, rows of houses along the roads, stony bank below the Prato, private towers | plate X, the "Chain view" (1470-82) |
+| Outer guardhouses before the gates | plates X, XI and XIV; sizes estimated |
+| River houses, bridges and banks | plates XXX to XLIII |
+| Market square with column, stall roofs, rooms over the lanes | plates LXX to LXXVI (drawings of 1841 to 1870) |
+
+**Not compared:** Buonsignori's plan of 1584.
 
 ## Files
 - `tiles/`: one compact record per building, 256 m tiles. The browser worker (`src/world/worker*.js`) makes walls and roofs at three levels of detail; the main thread uses the same record for collisions.
-- `terrain/*.bin`: `river`, `core`, `ceceri`, `mid`, `far`: 16-bit steps, plane predictor, low bytes then high bytes, gzip. `water.bin`, `quay.bin`: meshes.
-- `streets/class_*.bin`: what covers the ground (row order of `src/world/materials/ground.js`), 1 m, 4 m and 30 m. `skyvis.bin`: share of open sky over each 2 m of ground, so narrow streets are dark. `roofh.bin`: roof height near by.
+- `terrain/*.bin`: `river`, `core`, `ceceri`, `mid`, `far`: 16-bit steps, plane predictor, low bytes then high bytes, gzip. `shore.bin` likewise. `water.bin`: mesh. `quay.bin`: river walls, stairs and feet of the houses, grouped by 192 m cell and material. `lines.bin`: walls and rows of the slopes and gardens.
+- `streets/class_*.bin`: what covers the ground (row order of `src/world/materials/ground.js`), 1 m, 4 m and 30 m. `skyvis.bin`: share of open sky over each 2 m of ground, so narrow streets are dark. `roofh.bin`: roof height near by. `dir.bin` (`streetdir.py`): direction of the paving courses, 2 m.
 - `trees/*.bin`: 381,269 trees and 267,350 patches of distant wood. Column order in `tools/geo/ground.py`. `data/common/trees`: the plants, baked from CC0 scans by `tools/geo/trees_bake.py`.
 
 ## Checks to run again

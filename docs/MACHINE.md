@@ -37,7 +37,7 @@ All geometry is original (`src/craft/parts.js`, pilot: `tools/craft/sculpt.py`).
 | Tail: twin ridge poles, two rails, rear centre pole, bent bar, open front arch, fan at the rear | 1 | 1.80 m long, 0.81 m wide at the end |
 
 ## Pilot
-Sculpted offline as solids (signed distances), meshed, fitted and written to `tex/craft/pilot/pilot-<level>.bin`. Head with brow, shallow hollows, planed nose ridge and a saw cut behind the face; collar cut into five points; chest with a pegged lid; carved fingers with leather stalls on the middle joints; knuckle plate; stirrups with a wound shank. Leather presses into the wood beside it. The left limbs are not copies of the right ones: each side has its own wobble, knocks and dirt.
+Sculpted offline as solids (signed distances), meshed, fitted and written to `tex/craft/pilot/pilot-<level>.bin`. Head with brow, shallow hollows, planed nose ridge and a saw cut behind the face; collar cut into five points; chest with a pegged lid; hands in worn leather gloves with a cuff (a real human hand, MakeHuman CC0, closed round the bar, see `tools/craft/hand/README.md`); stirrups with a wound shank. Leather presses into the wood beside it. The left limbs are not copies of the right ones: each side has its own wobble, knocks and dirt.
 
 Grain is projected in the space of each part, so it runs straight through a limb; cut ends show growth rings.
 
@@ -64,7 +64,11 @@ The course of each drive rope: from the butt of the opposite root pole, over the
 ## Detail levels
 | Quality | Triangles | Textures |
 |---|---|---|
-@@T@@
+| low | 107,000 | 512 |
+| medium | 171,000 | 1024 |
+| high | 316,000 | 1024, second finer look at each photograph |
+| ultra | 359,000 | 2048, second finer look |
+| cine | 4.3 million | timber, pilot and linen 4096, cloth sheets 3072, rope, iron and leather 2048 |
 
 One rig and one set of poses serves all levels. If a file of one level is missing, the nearest one is used, so the page always starts. `cine` is the level for recorded film.
 

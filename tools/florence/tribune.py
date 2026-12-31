@@ -155,7 +155,7 @@ def fly(m,L):
     if m.near:
         for q in range(4):
             with m.push(T(px,0,0),RY(q*pi/2),T(0,TE+1.5,pw+.004)): f=sbox(-.62,-.58,.62,.52); m.poly(GM,f.difference(f.buffer(-.12,join_style=2)),0); z=Polygon([(-.40,0),(0,-.34),(.40,0),(0,.34)]); m.poly(GM,z.difference(z.buffer(-.09,join_style=2)),0); m.poly(PM,circle(0,0,.09,8),0)
-    hip(m,[(px-pw,-pw),(px+pw,-pw),(px+pw,pw),(px-pw,pw)],TE+2.45,.62,over=.30)
+    hip(m,[(px-pw,pw),(px+pw,pw),(px+pw,-pw),(px-pw,-pw)],TE+2.45,.62,over=.30)
 def half_dome(m,iz,ap,y0,H,seed):
     """small dome over five sides: the same flat tiles, a little larger, courses level, the sides meeting in a bare hip; it climbs to a clay knob"""
     P=[np.array(p,float) for p in iz]; ap=np.array(ap,float); r0=np.mean([np.hypot(*(p-ap)) for p in P[1:-1]]); A=np.radians(80); K=lambda t:(np.cos(A*t)-np.cos(A))/(1-np.cos(A)); Y=lambda t:np.sin(A*t)/np.sin(A)

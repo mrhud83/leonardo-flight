@@ -1,6 +1,7 @@
 // src/render/sky.js — sun, moon and air. Table-based atmosphere after Hillaire (EGSR 2020): transmittance, multiple scattering, sky view, aerial perspective.
 // createSky({lat, lon}) can be made before the engine; hours are local solar time unless tz (hours east of UTC) is given;
 // date is in today's calendar, default 24 April 1505. The engine calls sky.update(renderer, camera) once per frame and only redoes what changed.
+import { LOOK } from './look.js';
 import * as THREE from 'three';
 import { UTIL, E_SUN } from './common.glsl.js';
 import { makePass, runPass, makeRT, u } from './pass.js';
@@ -30,13 +31,14 @@ const dirFrom = (el, az, v = new THREE.Vector3()) => v.set(Math.cos(el * deg) * 
 
 // what each named time looks like: sun height that defines it, haze (aerosol extinction per km at sea level), mist, clouds, and the photographer's settings
 export const TIMES = {
-  dawn:    { el: 2.0, rising: true,  haze: 0.050, basin: 1.0, mist: 1.0, cover: 0.16, dens: 0.8, cirrus: 0.55, ev: -0.10, wb: 5500, warm: 0.9, deep: 0.5, rich: 0.1 },
-  morning: { el: 26,  rising: true,  haze: 0.047, basin: 0.4, mist: 0.03, cover: 0.25, dens: 0.9, cirrus: 0.35, ev: 0.30, wb: 5600, con: 1.06, warm: 0.3, deep: 0.5, rich: 0.06 },
-  midday:  { hours: 12.2, haze: 0.032, basin: 0.2, mist: 0.0, cover: 0.32, dens: 1.0, cirrus: 0.20, ev: 0.5, wb: 6100, con: 1.15, sat: 1.08, warm: 0.0, deep: 0.45, rich: 0.85 },
-  golden:  { el: 7.0, rising: false, haze: 0.026, basin: 0.4, mist: 0.0, cover: 0.28, dens: 0.9, cirrus: 0.65, ev: 0.2, wb: 4800, blue: 1.17, shade: 0.34, toe: 1, warm: 1.0, deep: 0.9, rich: 0.16 },
-  dusk:    { el: -3.4, rising: false, haze: 0.050, basin: 1.0, mist: 0.06, cover: 0.24, dens: 0.8, cirrus: 0.7, ev: -0.80, wb: 5100, warm: 0.8, deep: 0.5, rich: 0.08 },
-  night:   { hours: 23.0, haze: 0.040, basin: 0.6, mist: 0.10, cover: 0.17, dens: 0.8, cirrus: 0.3, ev: -1.6, wb: 5000, warm: 0, deep: 0, rich: 0 },
+  dawn:    { el: 2.0, rising: true,  haze: 0.050, basin: 1.0, mist: 1.0, cover: 0.16, dens: 0.8, cirrus: 0.55, warm: 0.9, deep: 0.5, rich: 0.1 },
+  morning: { el: 26,  rising: true,  haze: 0.047, basin: 0.4, mist: 0.03, cover: 0.25, dens: 0.9, cirrus: 0.35, warm: 0.3, deep: 0.5, rich: 0.06 },
+  midday:  { hours: 12.2, haze: 0.032, basin: 0.2, mist: 0.0, cover: 0.32, dens: 1.0, cirrus: 0.20, warm: 0.0, deep: 0.45, rich: 0.85 },
+  golden:  { el: 7.0, rising: false, haze: 0.026, basin: 0.4, mist: 0.0, cover: 0.28, dens: 0.9, cirrus: 0.65, warm: 1.0, deep: 0.9, rich: 0.16 },
+  dusk:    { el: -3.4, rising: false, haze: 0.050, basin: 1.0, mist: 0.06, cover: 0.24, dens: 0.8, cirrus: 0.7, warm: 0.8, deep: 0.5, rich: 0.08 },
+  night:   { hours: 23.0, haze: 0.040, basin: 0.6, mist: 0.10, cover: 0.17, dens: 0.8, cirrus: 0.3, warm: 0, deep: 0, rich: 0 },
 };
+for (const k in TIMES) Object.assign(TIMES[k], LOOK.hours[k]);      // exposure, white balance and curve: look.js
 
 const ATM = /* glsl */`
 const float RG = ${RG.toFixed(1)}, RT = ${RT.toFixed(1)};

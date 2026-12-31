@@ -544,7 +544,7 @@ def ridge_tiles(m,a,b,mat='roof_coppo',r=0.14,L=0.45,tint=None):
     a=np.asarray(a,float); b=np.asarray(b,float); d=b-a; D=np.linalg.norm(d); d/=D; n=max(1,int(D/L)) if m.near else 1; s=np.cross([0,1.,0],d); s/=np.linalg.norm(s); up=np.cross(d,s); th=np.linspace(0,pi,6 if m.near else 3)
     ring=np.cos(th)[:,None]*s+np.sin(th)[:,None]*up; rng=np.random.default_rng(int(D*100)%9973)
     for i in range(n):
-        c0=a+d*(i*D/n); c1=a+d*((i+1)*D/n+(.04 if m.near else 0)); P=np.stack([c0+ring*r*1.08,c1+ring*r*.92]); m.grid(mat+('__edge' if m.cine and mat.startswith('roof') else ''),P,tint=rng.uniform(.8,1.1)*(np.ones(3) if tint is None else np.asarray(tint)),flip=True)
+        c0=a+d*(i*D/n); c1=a+d*((i+1)*D/n+(.04 if m.near else 0)); P=np.stack([c0+ring*r*1.08,c1+ring*r*.92]); m.grid(mat+('__edge' if m.cine and mat.startswith('roof') else ''),P,tint=rng.uniform(.8,1.1)*(np.ones(3) if tint is None else np.asarray(tint)))
 def slope(m,pts,mat='roof_coppo',tint=None,eave=(0,1),thick=.12,rake=()):
     """roof plane polygon (3D, ccw from outside), pts[eave[0]]->pts[eave[1]] is the eave edge; UV u along the eave, v up the slope"""
     P=np.asarray(pts,float); n=len(P); a,b=P[eave[0]],P[eave[1]]; u=(b-a)/np.linalg.norm(b-a); N=np.zeros(3)

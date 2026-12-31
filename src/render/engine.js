@@ -3,6 +3,7 @@
 //   -> depth of field / shutter blur -> bloom -> light meter -> film.
 // Film recording (quality `cine`): accumBegin(); { render(dt); accumAdd(); } x n; await accumRead(). Averaging is done in linear light before the film curve.
 import * as THREE from 'three';
+import { LOOK, gains, exposure } from './look.js';
 import { createSky } from './sky.js';
 import { createBounce } from './bounce.js';
 import { createLight, LIGHT_UNIFORMS } from './light.js';
@@ -15,15 +16,14 @@ import * as G from './post.js';
 export const QUALITY = {
   low:    { mp: 1.3, dpr: 1.5, scale: 1.0, min: 0.6, msaa: 4, taa: false, ao: false, taps: 4, pcss: false, dof: 0, blur: 6, wide: 1.0, mips: 5, dyn: true },
   medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.6, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 20, nearOnly: true, blur: 8, wide: 1.05, mips: 6, dyn: true },
-  high:   { mp: 5.6, dpr: 2, scale: 1.0, min: 0.6, msaa: 2, taa: true, ao: true, taps: 7, pcss: true, dof: 36, blur: 12, wide: 1.2, mips: 6, dyn: true },
-  ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.6, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 44, blur: 16, wide: 1.35, mips: 7, dyn: true },
+  high:   { mp: 5.6, dpr: 2, scale: 1.0, min: 0.6, msaa: 2, taa: true, ao: true, taps: 7, pcss: true, dof: 36, blur: 12, wide: 1.2, mips: 6, dyn: true, contact: true },
+  ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.6, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 44, blur: 16, wide: 1.35, mips: 7, dyn: true, contact: true },
   cine:   { mp: 40, dpr: 2, scale: 1.0, min: 1, msaa: 4, taa: true, ao: true, taps: 16, pcss: true, dof: 56, blur: 16, wide: 1.7, mips: 8, dyn: false, film: true, bounce: 24, gi: 160 },
 };
 const FAR = 60000, V2 = THREE.Vector2, V3 = THREE.Vector3, V4 = THREE.Vector4, M4 = THREE.Matrix4;
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // colour of a light of k kelvin in linear sRGB, green = 1
-function kelvin(k) { const t = k / 100, s = (x) => Math.pow(clamp(x, 0, 255) / 255, 2.2); const r = t <= 66 ? 255 : 329.7 * Math.pow(t - 60, -0.1332), g = t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * Math.pow(t - 60, -0.0755), b = t >= 66 ? 255 : t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04; const c = [s(r), s(g), s(b)]; return c.map((x) => x / c[1]); }
 
 export function createEngine({ canvas, quality = 'high', sky = null, still = false, forceLogDepth = false } = {}) {
   if (!QUALITY[quality]) quality = 'high';
@@ -60,11 +60,11 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     uDepth: u(null), uDepthP: u(new V4(near, FAR, reversed ? 1 : 2, 0)), uLensO: u(lensO), uLensB: u(lensB), uCur: u(null), uCurSize: u(new V4()), uOutSize: u(new V4()), uJit: u(new V2()), uEx: u(0.1), uAO: u(null), uAOk: u(0), uSharpK: u(3.2),
     uHist: u(null), uReproj: u(new M4()), uReprojM: u(new M4()), uKeep: u(0), uFrameJit: shared.uFrameJit, uDof: u(new V4(10, 0, 1, 12)), uBlur: u(new V2(0, 40)), uMotion: u(null), uTile: u(null), uVel: u(null), uBounce: u(null), uHalo: u(0), uHaloTex: u(null), uCamWorld: u(new M4()), uTex: u(null), uTexel: u(new V2()), uFirst: u(0), uPrev: u(null), uMix: u(new V4(0.5, 1, 1, 0)), uRad: u(1.6),
     uPrevE: u(null), uExpo: u(null), uMeter: u(new V4(1, 0, 0, 0)), uRate: u(new V2(1, 1)), uBloom: u(null), uFilm: u(new V4(0.03, 0.02, 0.25, 1)), uGrade: u(new V4(1.50, 1.0, 0.41, 1.02)), uWB: u(new V3(1, 1, 1)), uManual: u(new V4()), uSeed: u(0), uSharp: u(0.25), uShadeTint: u(new V3(1, 1, 1)), uShadeSat: u(0.6), uFade: u(1), uShake: u(new V4()),
-    uSum: u(null), uK: u(new V2(1, 0)),
+    uSum: u(null), uK: u(new V2(1, 0)), uThr: u(1), uSunV: u(new V4()), uSunVis: u(null), uGlare: u(new V4()), uSunCol: u(new V3()), uFloor: u(new V2(LOOK.curve.floor, LOOK.curve.knee)), uCamPos: u(new V3()), uSunRate: u(1), uSunDiscL: u(1),
   };
   E.post = P;
   let mAO = null, mBounce = null; const mAOb = makePass('ao-blur', G.aoBlurFrag, P), mDown = makePass('bloom-down', G.bloomDownFrag, P), mUp = makePass('bloom-up', G.bloomUpFrag, P), mMeter = makePass('meter', G.meterFrag, P), mFinal = makePass('film', G.finalFrag, P), mAdd = makePass('accumulate', G.addFrag, P);
-  const mTaa = makePass('resolve-history', G.resolveFrag, P, { HISTORY: 1 }), mRes = makePass('resolve', G.resolveFrag, P), mResB = makePass('resolve-film', G.resolveFrag, P, { BOUNCED: 1 }); const mVel = makePass('shutter-speed', G.velFrag, P), mVelT = makePass('shutter-tiles', G.velTileFrag, P), mVelN = makePass('shutter-near', G.velNearFrag, P); let mLens = null, mShut = null;
+  const mTaa = makePass('resolve-history', G.resolveFrag, P, { HISTORY: 1 }), mRes = makePass('resolve', G.resolveFrag, P), mResB = makePass('resolve-film', G.resolveFrag, P, { BOUNCED: 1 }), mTaaB = makePass('resolve-history-contact', G.resolveFrag, P, { HISTORY: 1, BOUNCED: 1 }); const mVel = makePass('shutter-speed', G.velFrag, P), mVelT = makePass('shutter-tiles', G.velTileFrag, P), mVelN = makePass('shutter-near', G.velNearFrag, P); let mLens = null, mShut = null;
   // ---- the sky as part of the scene, so its edges against roofs are as clean as any other edge
   const skyU = { uClouds: u(null), uRes: u(new V2()), uFarZ: u(reversed ? 0 : 1), uInvP: u(new M4()), uSpread: u(0.001), uFrameJit: shared.uFrameJit };
   const skyGeo = new THREE.BufferGeometry(); skyGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -96,7 +96,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     if (T.hdr) { T.hdr.depthTexture.dispose(); T.hdr.dispose(); T.ao?.dispose(); T.aoB?.dispose(); T.gi?.dispose(); T.gi = null; T.mot?.dispose(); T.mot = null; } bufW = w; bufH = h;
     const dt = new THREE.DepthTexture(w, h, THREE.FloatType); dt.minFilter = dt.magFilter = THREE.NearestFilter;
     T.hdr = makeRT(w, h, { depthBuffer: true, depthTexture: dt, samples: q.msaa, name: 'hdr', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    if (q.ao) { const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGFormat }; const d = q.film ? 0 : 1; T.ao = makeRT(w >> d, h >> d, o); T.aoB = makeRT(w >> d, h >> d, o); } else T.ao = T.aoB = null; if (q.bounce) T.gi = makeRT(w, h);
+    if (q.ao) { const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGFormat }; const d = q.film ? 0 : 1; T.ao = makeRT(w >> d, h >> d, o); T.aoB = makeRT(w >> d, h >> d, o); } else T.ao = T.aoB = null; if (q.bounce) T.gi = makeRT(w, h); else if (q.contact && q.ao) T.gi = makeRT(w >> 1, h >> 1);
     P.uDepth.value = dt; P.uCur.value = T.hdr.texture; P.uCurSize.value.set(w, h, 1 / w, 1 / h); P.uAO.value = T.aoB ? T.aoB.texture : null;
     if (resW !== outW || resH !== outH || T.q !== q) {
       T.h?.forEach((t) => t.dispose()); T.lens?.dispose(); T.mb?.dispose(); T.vel?.dispose(); T.vt?.dispose(); T.vn?.dispose(); T.bloom?.forEach((t) => t.dispose()); T.up?.forEach((t) => t.dispose()); dropAccum(); resW = outW; resH = outH; keep = false;
@@ -113,9 +113,9 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   function grids() { if (gi) { gi.dispose(); gi = null; } if (q.gi) { gi = createBounce({ renderer, reversed, shared, getSky: () => E.sky, rays: q.gi }); Object.assign(shared, gi.uniforms); } E.bounce = gi; }
   function defs() {
     for (const k in uniforms.defines) delete uniforms.defines[k];
-    Object.assign(uniforms.defines, { NIB_CASCADES: shadows.cascades, NIB_TAPS: q.taps }, q.pcss ? { NIB_PCSS: 1 } : {}, q.taa ? {} : { NIB_STILL: 1 }, q.fewTaps === false ? { NIB_FULLTAPS: 1 } : {}, q.film ? { NIB_FILM: 1 } : {}, light?.active ? { NIB_BAKE: 1 } : gi ? { NIB_GI: 1 } : {}); refreshMaterials(uniforms);
+    Object.assign(uniforms.defines, { NIB_CASCADES: shadows.cascades, NIB_TAPS: q.taps }, q.pcss ? { NIB_PCSS: 1 } : {}, q.taa ? {} : { NIB_STILL: 1 }, q.fewTaps === false ? { NIB_FULLTAPS: 1 } : {}, q.film ? { NIB_FILM: 1 } : {}, light?.active ? { NIB_BAKE: 1 } : gi ? { NIB_GI: 1 } : {}); refreshMaterials(uniforms); mSun?.dispose(); mSun = null;
   }
-  function passes() { [mLens, mShut, mAO, mBounce].forEach((m) => m?.dispose()); mLens = mShut = mAO = mBounce = null; mAO = makePass('ao', G.aoFrag, P, { AO_N: q.film ? 24 : 12 }); if (q.bounce) mBounce = makePass('bounce', G.bounceFrag, { ...P, uSH: shared.uSH, uKeyDir: shared.uKeyDir }, { BOUNCE: q.bounce }); if (q.dof) mLens = makePass('lens-dof', G.lensFrag, P, { DOF: q.dof }); if (q.blur) mShut = makePass('shutter', G.shutterFrag, P, { BLUR: q.blur }); }
+  function passes() { [mLens, mShut, mAO, mBounce].forEach((m) => m?.dispose()); mLens = mShut = mAO = mBounce = null; mAO = makePass('ao', G.aoFrag, P, { AO_N: q.film ? 24 : 12 }); if (q.bounce || q.contact) mBounce = makePass('bounce', G.bounceFrag, { ...P, uSH: shared.uSH, uKeyDir: shared.uKeyDir }, { BOUNCE: q.bounce || 0 }); if (q.dof) mLens = makePass('lens-dof', G.lensFrag, P, { DOF: q.dof }); if (q.blur) mShut = makePass('shutter', G.shutterFrag, P, { BLUR: q.blur }); }
   E.setQuality = (id) => {
     if (!QUALITY[id]) return; q = { ...QUALITY[id] }; E.quality = id; scale = 1;
     E.sky?.setFine?.(!!q.film); if (shadows) { shadows.setQuality(id); clouds.setQuality(id); clouds.tune(true); } else E.setSky(sky || (own = createSky()));
@@ -123,12 +123,13 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   };
   // Switch single parts of the picture live, to time them. Only the keys given change; tune(null) goes back to the level's own settings; returns what is in force.
   // msaa 0|2|4 · ao true|false · taps (soft shadow samples) · pcss true|false · clouds true|false|size 0.1..1 · dof, blur: samples, 0 = off · bloom true|false (off holds the exposure)
+  // scale 0.4..1: size of the drawing buffer against the picture (set E.dynamic = false, or it moves on by itself)
   // fewTaps: spend all shadow samples only on shadow edges · order: draw front to back, land last · motion: the machine's own motion picture
   E.tune = (o = {}) => {
     const base = QUALITY[E.quality], was = q; if (o === null) { q = { ...base }; o = { clouds: true }; } else { q = { ...q }; for (const k of ['msaa', 'ao', 'taps', 'pcss', 'dof', 'blur', 'bloom', 'fewTaps', 'order', 'motion']) if (o[k] !== undefined) q[k] = o[k] === true && typeof base[k] === 'number' ? base[k] : o[k] === false && typeof base[k] === 'number' ? 0 : o[k]; }
     q.taps = Math.max(1, q.taps | 0); if (o.clouds !== undefined) { if (o.clouds === true) clouds.setQuality(E.quality); clouds.tune(o.clouds); q.clouds = o.clouds; }
-    if (was.taps !== q.taps || was.pcss !== q.pcss || was.fewTaps !== q.fewTaps) defs(); if (was.dof !== q.dof || was.blur !== q.blur) passes(); alloc();
-    return { msaa: q.msaa, ao: q.ao, taps: q.taps, pcss: q.pcss, clouds: q.clouds ?? true, dof: q.dof, blur: q.blur, bloom: q.bloom ?? true, fewTaps: q.fewTaps ?? true, order: q.order ?? true, motion: q.motion ?? true };
+    if (was.taps !== q.taps || was.pcss !== q.pcss || was.fewTaps !== q.fewTaps) defs(); if (was.dof !== q.dof || was.blur !== q.blur) passes(); if (o.scale) scale = clamp(o.scale, 0.4, 1); alloc();
+    return { scale, msaa: q.msaa, ao: q.ao, taps: q.taps, pcss: q.pcss, clouds: q.clouds ?? true, dof: q.dof, blur: q.blur, bloom: q.bloom ?? true, fewTaps: q.fewTaps ?? true, order: q.order ?? true, motion: q.motion ?? true };
   };
   // Nearly every material of the town cuts holes, which stops the chip from sorting out hidden surfaces by itself: draw near things first whatever their material, and the wide land last.
   const far = (i) => { const b = i.geometry.boundingSphere, r = b ? b.radius : 0; return r > 1500 ? 1e9 + i.z : i.z; }, nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || far(a) - far(b) || a.material.id - b.material.id || a.id - b.id;
@@ -140,7 +141,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   // forget the past (cut, teleport, start of a take). While filming the clock goes back too, so the same calls give the same pixels
   E.resetHistory = () => { keep = seen = false; subStep = 0; seq = 0; clouds.reset(); shadows.refresh(); E.expoReset = true; if (film) E.setClock(E.clockStart ?? 0); };
   E.setClock = (t) => { E.time = t; clouds.time = t; };
-  E.nominalExposure = () => { const s = E.sky, L = (v) => 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z; return 1.2 * Math.PI / Math.max(1e-5, L(s.skyIrradiance) + L(s.keyColor) * (0.25 + 0.45 * Math.max(0, s.keyDir.y))); };
+  E.nominalExposure = () => { const s = E.sky; return exposure(s.skyIrradiance.toArray(), s.keyColor.toArray(), s.keyDir.y); };
 
   // ---- timing. One query spans a whole frame, now and then. Queries per pass overlap on tile-based chips (Apple, phones), so their sum means nothing:
   // E.profile = true fills stats.passes for comparing passes with each other, and no more. A frame time longer than the frames really take is thrown away.
@@ -227,7 +228,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     P.uReproj.value.multiplyMatrices(prevView, eye);
     if (mach) { tmp2.copy(mach.matrixWorld).invert(); P.uReprojM.value.copy(prevView).multiply(prevMach).multiply(tmp2).multiply(eye); } else P.uReprojM.value.copy(P.uReproj.value);
     let out; const o = hist; hist = taa ? 1 - hist : 0;
-    timed('resolve', () => { P.uSharpK.value = taa ? 3.3 : accum ? 4.4 : 3.2; P.uKeep.value = keep && taa ? 0.93 : 0; if (taa) P.uHist.value = T.h[o].texture; runPass(renderer, taa ? mTaa : T.gi && q.ao ? mResB : mRes, T.h[hist]); }); out = T.h[hist];
+    timed('resolve', () => { P.uSharpK.value = taa ? 3.3 : accum ? 4.4 : 3.2; P.uKeep.value = keep && taa ? 0.93 : 0; if (taa) P.uHist.value = T.h[o].texture; runPass(renderer, taa ? (T.gi && q.ao ? mTaaB : mTaa) : T.gi && q.ao ? mResB : mRes, T.h[hist]); }); out = T.h[hist];
     // depth of field: full circle in live view, only the gaps between lens points when filming
     let dof = q.dof && ap > 0 && (I || !q.nearOnly); const blur = T.mb && seen && dt > 0 && E.shutter > 0 && (accum || (!F && keep));
     if (dof) { const k = accum ? 1.35 / Math.sqrt(accum.samples) : 1, px = ap * 0.5 / lensO.y * k, max = I ? Math.min(outH * 0.056, 120) : Math.min(outH * 0.05, 64); P.uDof.value.set(focus, px, F?.lens === 'anamorphic' ? 0.55 : 1, max); if (px * (1 / (I ? Math.min(focus, .2) : focus)) * outH * 0.5 < (accum ? 0.4 : F ? 0.35 : 0.7)) dof = false; }      // a blur nobody can see is not worth a pass
@@ -246,29 +247,41 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
 
   // ---- from linear light to a picture. target null = the canvas
   function develop(src, dt, target) {
-    const F = film, flat = !!F?.flat, s = E.sky, p = s.preset, noBloom = q.bloom === false, bl = noBloom ? 0 : F ? (F.bloom ?? (flat ? 0 : 0.35)) * 0.04 : wide ? 0.016 : 0.012;
+    const F = film, flat = !!F?.flat, s = E.sky, p = s.preset, noBloom = q.bloom === false, G0 = LOOK.lens[F ? 'film' : wide ? 'gopro' : 'chase'], wideFilm = F?.lens === 'gopro', L = E.look = {}; for (const k in G0) L[k] = F?.[k] ?? E.lensLook?.[k] ?? (flat ? 0 : wideFilm ? LOOK.lens.gopro[k] : G0[k]);
+    const bl = noBloom ? 0 : L.bloom * 0.075, ev = (F?.exposureEV ?? 0) + (E.exposure.ev || 0) + p.ev, nom = E.nominalExposure(), ex = nom * Math.pow(2, ev);
     timed('bloom', () => {
-      if (bl <= 0 && (noBloom || F?.exposureEV !== undefined)) return;
-      const nom = E.nominalExposure(); let from = src; for (let i = 0; i < T.bloom.length; i++) { P.uTex.value = from.texture; P.uTexel.value.set(1 / from.width, 1 / from.height); P.uFirst.value = i === 0 ? 260 / nom : 0; runPass(renderer, mDown, T.bloom[i]); from = T.bloom[i]; }
-      for (let i = T.up.length - 1; i >= 0; i--) { const t = i === T.up.length - 1 ? T.bloom[i + 1] : T.up[i + 1]; P.uTex.value = t.texture; P.uPrev.value = T.bloom[i].texture; P.uTexel.value.set(1 / t.width, 1 / t.height); P.uMix.value.set(0.62, 1, 1, 0); runPass(renderer, mUp, T.up[i]); }
+      if (bl <= 0 && L.halation <= 0 && (noBloom || F?.exposureEV !== undefined)) return;
+      let from = src; for (let i = 0; i < T.bloom.length; i++) { P.uTex.value = from.texture; P.uTexel.value.set(1 / from.width, 1 / from.height); P.uFirst.value = i === 0 ? 260 / nom : 0; runPass(renderer, mDown, T.bloom[i]); from = T.bloom[i]; }
+      if (bl > 0) for (let i = T.up.length - 1; i >= 0; i--) { const last = i === T.up.length - 1, t = last ? T.bloom[i + 1] : T.up[i + 1]; P.uTex.value = t.texture; P.uPrev.value = T.bloom[i].texture; P.uTexel.value.set(1 / t.width, 1 / t.height); P.uThr.value = 1.5 / ex; P.uMix.value.set(0.66, 1, 1, last ? 1 : 0); runPass(renderer, mUp, T.up[i]); }
     });
-    P.uBloom.value = T.up[0].texture; const ev = (F?.exposureEV ?? 0) + (E.exposure.ev || 0) + p.ev, nom = E.nominalExposure();
-    if (F?.exposureEV !== undefined) P.uManual.value.x = nom * Math.pow(2, ev);
+    P.uBloom.value = T.up[0].texture; sunSeen(L, flat, dt, !!target || !!F);
+    if (F?.exposureEV !== undefined) P.uManual.value.x = ex;
     else {
-      P.uManual.value.x = 0; if (noBloom && T.eOk) return finish(); T.ei = 1 - (T.ei ?? 0); if (E.expoReset || !T.eOk) { P.uRate.value.set(1, 1); E.expoReset = false; T.eOk = true; } else P.uRate.value.set(1 - Math.exp(-dt / 0.9), 1 - Math.exp(-dt / 0.4));
+      P.uManual.value.x = 0; if (noBloom && T.eOk) return finish(); T.ei = 1 - (T.ei ?? 0); if (E.expoReset || !T.eOk) { P.uRate.value.set(1, 1); E.expoReset = false; T.eOk = true; } else P.uRate.value.set(1 - Math.exp(-dt / LOOK.meter.up), 1 - Math.exp(-dt / LOOK.meter.down));
       P.uTex.value = T.bloom[Math.min(3, T.bloom.length - 1)].texture; P.uPrevE.value = T.e[1 - T.ei].texture; P.uMeter.value.set(nom, ev, 0, 0); runPass(renderer, mMeter, T.e[T.ei]); P.uExpo.value = T.e[T.ei].texture;
     }
     finish();
     function finish() {
-    const con = 1.50 * (p.con ?? 1); P.uGrade.value.x = con; P.uGrade.value.z = 0.41 * Math.pow(0.3, con - 1.50);      // hard sun, hard film: the curve turns about the middle of the picture
-    const w = kelvin(p.wb), d = kelvin(6500), g = w.map((x, i) => d[i] / x), l = 0.2126 * g[0] + 0.7152 * (g[1] *= p.tint ?? 1) + 0.0722 * (g[2] *= p.blue ?? 1); P.uWB.value.set(g[0] / l, g[1] / l, g[2] / l);      // the camera's white balance, for the flat recording too
-    const toe = p.toe ?? 0; P.uShadeTint.value.set(1 + 0.05 * toe, 1, 1 - 0.17 * toe); P.uGrade.value.y = p.sat ?? 1; P.uShadeSat.value = p.shade ?? 0.6;
-    P.uFilm.value.set(bl, F ? (F.grain ?? 0) * 0.06 : 0.013, F ? F.vignette ?? 0.18 : wide ? 0.30 : 0.18, F ? (F.lens === 'gopro' ? 1 : 0.25) : wide ? 1.0 : 0.3); P.uManual.value.y = flat ? 1 : 0; P.uManual.value.z = target ? 1 : 0;
-    P.uSharp.value = flat ? 0 : q.taa ? 0.6 : 0.25; P.uSeed.value = still || F ? (E.frame % 97) / 97 : (E.frame * 0.618034) % 1; P.uFade.value = E.fade; if (F) P.uSeed.value = ((E.shotFrame ?? 0) * 0.618034) % 1;
+    const C = LOOK.curve, con = C.contrast * (p.con ?? 1); P.uGrade.value.set(con, p.sat ?? 1, C.half * Math.pow(0.3, con - 1.50), C.white);      // hard sun, hard film: the curve turns about the middle of the picture
+    P.uWB.value.fromArray(gains(p)); const toe = p.toe ?? 0; P.uShadeTint.value.set(1 + 0.05 * toe, 1, 1 - 0.17 * toe); P.uShadeSat.value = p.shade ?? 0.6;      // the camera's white balance, for the flat recording too
+    P.uFilm.value.set(bl, L.grain, L.vignette, L.fringe); P.uManual.value.y = flat ? 1 : 0; P.uManual.value.z = target ? 1 : 0; P.uManual.value.w = L.soft;
+    P.uSharp.value = flat ? 0 : q.taa ? Math.min(1.5, 0.6 * Math.pow(q.scale * scale, -1.7)) : 0.25; P.uSeed.value = still || F ? (E.frame % 97) / 97 : (E.frame * 0.618034) % 1; P.uFade.value = E.fade; if (F) P.uSeed.value = ((E.shotFrame ?? 0) * 0.618034) % 1;
     P.uShake.value.set(wide && !F ? E.vibration.x / outW : 0, wide && !F ? E.vibration.y / outH : 0, E.vibrationHz * 0.02 * 6.283, E.time * E.vibrationHz * 6.283);
-    P.uHalo.value = F && bl > 0 ? F.halation ?? 0.5 : 0; P.uHaloTex.value = T.bloom[1].texture; P.uTex.value = src.texture; timed('film', () => runPass(renderer, mFinal, target));
+    P.uHalo.value = bl > 0 ? L.halation : 0; P.uHaloTex.value = T.bloom[1].texture; P.uTex.value = src.texture; timed('film', () => runPass(renderer, mFinal, target));
     }
   }
+  // Where the sun stands for the lens, and how much of its disc the camera sees past roofs, wing and cloud: from the picture itself while it is in it, from the shadow maps when it is just outside.
+  let sunN = 0; const sv = new V3(), sc = new V3();
+  function sunSeen(L, flat, dt, film) {
+    const s = E.sky, S = P.uSunV.value; if (!T.sun) T.sun = [0, 1].map(() => makeRT(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
+    sv.copy(s.keyDir).transformDirection(eyeInv); S.set(sv.x, sv.y, sv.z, 0); let out = 9;
+    if (sv.z < -0.05) { const x = sv.x / -sv.z, y = sv.y / -sv.z; sc.set(clamp(x, -lensO.x, lensO.x), clamp(y, -lensO.y, lensO.y), -1).normalize(); out = Math.acos(clamp(sc.dot(sv), -1, 1)); }      // radians outside the frame
+    const near_ = s.sunEl < -1 ? 0 : 1 - clamp(out / 0.32, 0, 1), k = near_ * near_ * (3 - 2 * near_); S.w = k; P.uGlare.value.set(L.glare * k, out > 0.02 ? 0 : L.star, out > 0.02 ? 0 : L.ghosts, 0); P.uSunCol.value.copy(s.keyColor);
+    P.uSunVis.value = T.sun[sunN].texture; if (!(k > 0) || L.glare + L.star + L.ghosts <= 0) { P.uGlare.value.set(0, 0, 0, 0); return; }
+    if (!mSun || mSun.rev !== uniforms.defines) { mSun?.dispose(); mSun = makePass('sun-seen', G.sunFrag, { ...shared, ...P }, { ...uniforms.defines }); mSun.rev = uniforms.defines; }
+    P.uCamPos.value.setFromMatrixPosition(eye); P.uPrevE.value = T.sun[sunN].texture; P.uSunRate.value = film || !(dt > 0) ? 1 : 1 - Math.exp(-dt / 0.10); sunN = 1 - sunN; runPass(renderer, mSun, T.sun[sunN]); P.uSunVis.value = T.sun[sunN].texture;
+  }
+  let mSun = null;
 
   // ---- film accumulation
   function dropAccum() { T.sum?.forEach((t) => t.dispose()); T.avg?.dispose(); T.read?.dispose(); T.sum = T.avg = T.read = null; }

@@ -47,7 +47,7 @@ void main(){
   Surface s = nibSurface(vP, N, cameraPosition); s.Ng = normalize(mix(N, Ng, 0.25)); s.albedo = vC.rgb * vTint; s.ao = vC.a; float seed = vI.x, foot = length(fwidth(vP)) * 0.7;
   if (mat <= 2) {
     vec3 t; vec4 c; if (mat == 0) { c = texture(tHead, vec2(vT.x, 1.0 - vT.y)); t = texture(tHeadN, vec2(vT.x, 1.0 - vT.y)).xyz; } else if (mat == 1) { c = texture(tHand, vec2(vT.x, 1.0 - vT.y)); t = texture(tHandN, vec2(vT.x, 1.0 - vT.y)).xyz; } else { float a = n3(vL * 26.0), b = n3(vL * 90.0), e = n3(vL * 420.0); c = vec4(vC.rgb * (0.78 + 0.20 * a + 0.16 * b + 0.10 * e) * mix(vec3(1.0), vec3(1.05, 0.9, 0.86), a), 1.0); t = vec3(0.5, 0.5, 0.52); }
-    s.albedo = c.rgb; vec2 b = (t.xy - 0.5) * 2.0; if (mat < 2) { mat3 F = frame(N, mat == 0 ? vT * vec2(0.36, 0.42) : vT * vec2(0.4, 0.2)); s.N = normalize(F * vec3(b * 1.15, 1.0)); } s.rough = t.z;
+    s.albedo = c.rgb; vec2 b = (t.xy - 0.5) * 2.0; if (mat < 2) { mat3 F = frame(N, mat == 0 ? vT * vec2(0.36, 0.42) : vT * vec2(0.4, 0.2)); s.N = normalize(F * vec3(b * 1.15, 1.0)); } s.rough = max(t.z, 0.3); { float nv = dot(s.N, s.V); if (!(nv > 0.12)) s.N = normalize(s.N * 0.5 + s.V * (0.6 - min(nv, 0.0))); }          // seen from the side a fingertip is one pixel: no highlight from a normal that looks away
     float ear = vM.y; s.ao = mix(1.0, s.ao, 0.92); nibSkin(s, mat == 1 ? 34.0 : 22.0 + 50.0 * ear, ear * 0.7); s.scatter *= vec3(0.58, 0.72, 0.85); s.shadowSoft = 0.004;
     s.albedo *= mix(vec3(1.0), vec3(1.0, 0.86, 0.80), (1.0 - s.ao) * 0.5);
   } else if (mat == 3) {
@@ -75,7 +75,7 @@ void main(){
     if (mat == 6) { s.metal = 1.0; s.rough = 0.35; }
     s.ao *= mix(1.0, 0.80, se * se); if (back) s.ao *= 0.6;
   }
-  outColor = litSurface(s, cameraPosition);
+  outColor = litSurface(s, cameraPosition); { vec3 top = (uKeyE + nibIrradiance(vec3(0.0, 1.0, 0.0))) * 0.42; if (mat != 3) outColor.rgb = min(outColor.rgb, top); if (any(isnan(outColor))) outColor = vec4(s.albedo * top * 0.3, 1.0); }          // cloth and skin never shine brighter than white paper in the same light
 }`;
 const CAST_FRAG = /* glsl */`
 #include <common>

@@ -38,6 +38,23 @@ Footprints from Overture (OpenStreetMap) fix place and direction. City frame: x 
 ## How it is built and shown
 Each landmark has four levels: far (one file for the whole city), mid, near, and `cine` for films. Film models carry their stones as records (`*.stones`) and their roofs as planes (`*.roofs.json`); the page cuts every stone, lays every tile, and leans, sags and wears the building when it loads (`stones.js`, `age.js`). Church and palace glass is made of single tilted panes (`glass.js`). Statues are cut from one block, so they carry no joints. Crowd, stalls, boats and smoke are in `life.js`, flags in `flags.js`, and who notices the flying machine in `notice.js`; all of it follows the passed time only.
 
+## The cathedral against the owner's photographs
+The four aerial photographs are private references and are not in the project. The camera of the picture taken on the bell tower at noon was fitted to the plan (corners of the south tribune from Overture, position of the tower, foot of the drum set to about 42 m). Remaining error 5 to 14 pixels in 1400, so heights below are good to about 1 m [M = measured this way].
+
+| Part | Built | Source |
+|---|---|---|
+| Tiles of the great dome | flat, 0.37 m wide, 0.43 m showing, straight columns, level courses | counted in the dusk picture [M, 10 %] |
+| Tiles of the tribune domes | flat, 0.40 x 0.40 m showing, bare hips, no marble ribs, clay knob | view down from the lantern [M, 10 %] |
+| Round lights | three rows of three on each face, at 0.12, 0.39 and 0.73 of the slope | dusk picture [M] |
+| Ledge of the tribune chapels | 21 m | [M] |
+| Gallery round aisles, corner blocks and tribunes | rail at 33.3 m | [M]; it was 26 m on the aisles before |
+| Tribune domes | 10.4 m high, top at 43 m | [M]; they were 5.5 m high before |
+| Exedrae | foot 33.2 m, eave 39 m, 13.4 m wide | [M] |
+| Foot of the drum | 41.9 m | [E] |
+| Inner drawing of the marble panels | rhythm and bands after the pictures, single motifs simplified | [E] |
+
+Left out because later than 1505: railings, lamps, lightning wires, scaffolding, the finished side of the drum gallery (1512 to 1515), the west front of the 1880s, and the fresh cleaning: marble here is grey and streaked. Of the little doors at the foot of the dome only the one in the picture is known; the second, opposite, is a guess.
+
 ## Statues
 | Work | Place in April 1505 | State |
 |---|---|---|

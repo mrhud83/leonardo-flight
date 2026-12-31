@@ -140,7 +140,7 @@ function wing(b, s, lite) {
   const LP = resample(path, .02), Lr = LP.L, rr = t => { const p = LP[Math.round(t * (LP.length - 1))], x = p[0] * s; return x < .6 ? SPARS.root.radius : table(SPARS.leading.radius, clamp(leadingCurve.solve(0, Math.max(x, le[0][0])), 0, 1)); };
   const onX = x => LP.reduce((a, q) => Math.abs(q[0] * s - x) < Math.abs(a[0] * s - x) ? q : a), tn = tone(R, .22);
   W({ tint: [.92, .90, .80].map((v, i) => v * tn[i]) }); b.pole(LP, t => rr(t) * (t > .985 ? .8 : 1), { m: 22, knots: 9, endTint: [1.7, 1.6, 1.5], rough: 1.15, bevel: .004, marks: [[onX(.714), .034, .0022, .62], [onX(.775), .034, .0022, .62], [onX(.335), .024, .0012, .45], [onX(.560), .022, .0012, .45], [onX(-FRAME.wheels.x), .016, .0024, .6], [onX(0), .05, .001, .45], ...CORDS.map(c => [onX(c.from.p[0]), .016, .0012, .5])] });
-  W({ tint: tone(R, .22).map((v, i) => v * [.80, .78, .69][i]) }); const mp = Array.from({ length: 60 }, (_, i) => M(midCurve.at(i / 59))), mrad = t => table(SPARS.mid.radius, t); b.pole(mp, mrad, { m: 20, knots: 7, endTint: [1.6, 1.5, 1.4], rough: 1.2, bevel: .004, marks: [[mp[0], .10, .0015, .5], ...RIBS.slice(1).map((_, i) => [M(SPARS.mid.pts[i + 2]), .012, .0016, .62])] });
+  W({ tint: tone(R, .22).map((v, i) => v * [1.14, 1.08, .97][i]) }); const mp = Array.from({ length: 60 }, (_, i) => M(midCurve.at(i / 59))), mrad = t => table(SPARS.mid.radius, t); b.pole(mp, mrad, { m: 20, knots: 7, endTint: [1.6, 1.5, 1.4], rough: 1.2, bevel: .004, marks: [[mp[0], .10, .0015, .5], ...RIBS.slice(1).map((_, i) => [M(SPARS.mid.pts[i + 2]), .012, .0016, .62])] });
   const leT = x => leadingCurve.solve(0, x), LE = t => { const a = leadingCurve.at(clamp(t - .004, 0, 1)), c = leadingCurve.at(clamp(t + .004, 0, 1)), p = leadingCurve.at(t), T = V.norm(M(V.sub(c, a))); return { c: M(p), T }; };
   const about = (P, T, up = [0, 1, 0]) => { const Y = V.norm(V.mad(up, T, -V.dot(up, T))); return { c: P, X: V.cross(Y, T), Y, T }; };
   // --- leather bands round the root pole, pinned
@@ -167,7 +167,7 @@ function nailSkin(b, col, row, p) { b.lathe([p[0], p[1] + .001, p[2]], [0, -1, 0
 function ribs(b, s, k, lite) {
   const R = b.rnd; b.tag = 'ribs';
   for (const r of RIBS) {
-    const n = Math.round(30 * Math.sqrt(b.D)) + 2, sd = R() * 99, [r0, r1] = r.radius, v0 = r.isTipPole ? 0 : .012, rings = [], cut = 1 - R() * .02; b.set({ mode: MODE.skin, index: k, layer: LAYER.timber, tint: tone(R, .25).map((x, i) => x * [.86, .76, .68][i]), ao: 1 });
+    const n = Math.round(30 * Math.sqrt(b.D)) + 2, sd = R() * 99, [r0, r1] = r.radius, v0 = r.isTipPole ? 0 : .012, rings = [], cut = 1 - R() * .02; b.set({ mode: MODE.skin, index: k, layer: LAYER.timber, tint: tone(R, .25).map((x, i) => x * [1.05, .96, .86][i]), ao: 1 });
     const rad = v => mix(r0, r1, v) * (1 + .5 * smooth(.86, .90, v) * 0) * (v > .985 ? mix(1, .72, (v - .985) / .015) : 1);
     for (let i = 0; i < n; i++) { const v = mix(v0, cut, i / (n - 1)), z = v * r.length; rings.push({ c: [.0025 * noise(v * 7, sd), -(rad(v) + .0042) + .0015 * noise(v * 6, sd + 9), z], X: [1, 0, 0], Y: [0, 1, 0], T: [0, 0, 1], sub: [0, 0, z], s: z, a: r.col, b: rowOfV(v), v, ao: mix(.72, 1, smooth(.80, .92, v)) }); }
     b.loft(rings, (i, th) => { const v = rings[i].v, q = rad(v) * (1 + .10 * noise(v * 16, Math.cos(th) * 1.4 + sd, Math.sin(th) * 1.4) + .04 * Math.cos(5 * th + sd)); return [Math.cos(th) * q, Math.sin(th) * q]; }, { m: b.sides(10), cap: [true, true], bevel: r1 * .35, endTint: [2.6, 2.6, 2.6] });

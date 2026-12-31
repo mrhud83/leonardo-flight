@@ -36,7 +36,10 @@ def put(m,W,outline,ops=(),inl=(),**k):
         keep.append(it)
     cut=[o['g'] for o in ops]+[i[1] for i in keep]
     if cut: face=face.difference(unary_union(cut))
-    slabs(m,W,face,0)
+    if m.cine or not m.near: slabs(m,W,face,0)
+    else:      # cut into cells first: one great plate full of holes would fall into needles, bad to shade and slow to bake
+        x0,y0,x1,y1=face.bounds; nx,ny=max(1,round((x1-x0)/2.2)),max(1,round((y1-y0)/2.2)); G=[sbox(x0+(x1-x0)*i/nx,y0+(y1-y0)*j/ny,x0+(x1-x0)*(i+1)/nx,y0+(y1-y0)*(j+1)/ny) for i in range(nx) for j in range(ny)]
+        for q in shapely.intersection(np.array(G),face): m.poly(W,q,0) if not q.is_empty else None
     rng=np.random.default_rng(int(outline.area*10)%99991)
     for it in keep: relief(m,it[0],it[1],-it[2]) if m.cine and it[0] in MARBLE else m.poly(it[0],it[1],-it[2],rng.uniform(.88,1.1))
     if ops: wall(m,W,Polygon(),[dict(o) for o in ops],**k)

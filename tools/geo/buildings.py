@@ -8,7 +8,7 @@ from shapely.ops import unary_union, split
 from shapely import affinity
 from scipy.ndimage import map_coordinates
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from massing import street_roof
+from massing import street_roof, wings
 from geo_io import polys
 WORK = '/home/user/data/geo/work'; ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 TILE = 256.0
@@ -214,6 +214,14 @@ def main(city):
                 if not any(t in (EAVE, GUTTER) for t in ty): ty[int(np.argmin(((c + np.roll(c, -1, 0)) / 2) @ np.array(p['n'])))] = GUTTER
                 cells.append((c, ty)); cells_n += 1
             info = []
+        if 'u' not in p and k in ('palazzo', 'convent', 'house', 'villa') and not flat and g.area > 60 and (len(info) > 5 or any(len(v[1]) == 3 and v[0].area > 7 for v in info)):
+            info = []; g_ = Polygon(shapely.get_coordinates(g.exterior), [shapely.get_coordinates(h) for h in g.interiors])
+            for w_, u_, n_ in wings(g_, float(np.clip(math.sqrt(g.area) * .42, 6.5, 11.))):
+                for q in decompose(shapely.geometry.polygon.orient(w_)):
+                    if q.area < 1.2: continue
+                    q, c, e, *_ = cell_info(shapely.geometry.polygon.orient(q.simplify(.05)), EXT, F, free_edges); ty = [{'E': EAVE, 'G': GABLE, 'P': PARTY, 'V': GUTTER}[t] for t in street_roof(dict(u=u_, n=n_, g=g_), c, [t == 'free' for t in e], None)]
+                    if not any(t in (EAVE, GUTTER) for t in ty): ty[int(np.argmin(((c + np.roll(c, -1, 0)) / 2) @ n_))] = GUTTER
+                    cells.append((c, ty)); cells_n += 1
         for q, c, e, m, u, la, lb in info:
             n = len(c); dv = np.roll(c, -1, 0) - c; L = np.hypot(*dv.T); al = np.abs(dv @ u) / np.maximum(L, 1e-6); side = al > .7; ty = [PARTY] * n; fr = [t == 'free' for t in e]
             fl = [j for j in range(n) if fr[j] and side[j] and L[j] > 1]; fs = [j for j in range(n) if fr[j] and not side[j] and L[j] > 1]; rt = h01(*sd, 15); hip = h01(*sd, 5) < (.24 if k == 'house' else .5 if k in ('palazzo', 'villa', 'convent') else .12); ext = None
@@ -248,6 +256,13 @@ def main(city):
                         ov = min(lb * .5, w[6] * .5); a, b = c[j], c[(j + 1) % n]; c = c.copy(); c[j] = a + (a - c[j - 1]) / max(np.hypot(*(a - c[j - 1])), 1e-6) * ov; bb = c[(j + 2) % n]; c[(j + 1) % n] = b + (b - bb) / max(np.hypot(*(b - bb)), 1e-6) * ov
                         if Polygon(c).is_valid and Polygon(c).equals(Polygon(c).convex_hull) is False: c = ring_ccw(c)
             cells.append((c, ty)); cells_n += 1
+        if k != 'church':                                                                          # no cell may climb far above its eaves: a wedge drains over its longest side too
+            for c, ty in cells:
+                for _ in range(3):
+                    d = np.roll(c, -1, 0) - c; L = np.maximum(np.hypot(*d.T), 1e-6); nn = np.column_stack([-d[:, 1], d[:, 0]]) / L[:, None]; dr = [j for j in range(len(c)) if ty[j] in (EAVE, GUTTER)]; pa = [j for j in range(len(c)) if ty[j] == PARTY]
+                    up = np.min([np.abs((c - c[j]) @ nn[j]) for j in dr], axis=0)
+                    if up.max() * pit < (4.4 if k in ('palazzo', 'convent') else 3.4) or not pa: break
+                    ty[max(pa, key=lambda j: L[j])] = GUTTER
         st = {'house': 1, 'palazzo': 2, 'church': 7, 'convent': 1, 'tower': 7, 'farm': 6, 'villa': 6, 'barn': 6, 'shed': 6, 'dovecote': 6, 'loggia': 0}[k] if p['src'] != 'gate' else 0
         out.append(dict(p=p, rings=rings, cells=cells, pitch=0. if flat else pit, style=st, seed=int(h01(*sd, 7) * 65535), pal=7 if p['src'] == 'gate' or p.get('roofed') and k == 'tower' else palette(k, h01(*sd, 8)), flat=flat, c=cen[i], y=p['base']))
         if i % 4000 == 0: print(i, len(P), flush=True)

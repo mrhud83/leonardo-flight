@@ -1,5 +1,5 @@
 // src/render/post.js — GLSL of the camera: sky picture, ambient occlusion, temporal resolve through the lens, depth of field, motion blur, bloom, meter, film.
-import { UTIL, AERIAL } from './common.glsl.js';
+import { UTIL, AERIAL, PARS } from './common.glsl.js';
 
 // depth buffer value -> metres in front of the camera. uDepthP: near, far, mode (0 plain, 1 reversed, 2 logarithmic)
 export const DEPTHFN = /* glsl */`
@@ -71,7 +71,9 @@ float contact(vec3 p, vec3 n){
   return 1.0;
 }
 void main(){
-  outColor = vec4(0.0, 0.0, 0.0, 1.0); vec3 p = vp(vUv); if (p.z > 2500.0) return; vec3 n = nrm(vUv, p); float open = contact(p, n); outColor.a = open; const float REACH = 6.0;      // farther light comes from the grids of bounce.js
+  outColor = vec4(0.0, 0.0, 0.0, 1.0); vec3 p = vp(vUv); if (p.z > 2500.0) return; vec3 n = nrm(vUv, p); float open = contact(p, n); outColor.a = open;
+#if BOUNCE > 0
+  const float REACH = 6.0;      // farther light comes from the grids of bounce.js
   float r0 = 3.0 * uCurSize.w * 2.0 * uLensB.y, r1 = min(REACH / p.z, 0.8 * uLensB.y); if (r1 < r0 * 2.0) return;                 // radii on the lens plane
   float ph = nibHash(gl_FragCoord.xy + uFrameJit.xy * 3.17), u0 = nibHash(gl_FragCoord.yx + uFrameJit.yx * 5.03 + 9.0), lr = log(r1 / r0); vec3 E = vec3(0.0);
   for (int i = 0; i < BOUNCE; i++) {
@@ -82,6 +84,7 @@ void main(){
   }
   vec3 N = mat3(uCamWorld) * vec3(n.xy, -n.z), sky = max(uSH[0] + uSH[1] * N.y + uSH[2] * N.z + uSH[3] * N.x + uSH[4] * (N.x * N.y) + uSH[5] * (N.y * N.z) + uSH[6] * (3.0 * N.z * N.z - 1.0) + uSH[7] * (N.x * N.z) + uSH[8] * (N.x * N.x - N.y * N.y), vec3(1e-4));
   outColor = vec4(min(E / sky, vec3(4.0)) * (1.0 - smoothstep(1200.0, 2500.0, p.z)), open);
+#endif
 }`;
 export const aoBlurFrag = /* glsl */`uniform sampler2D uTex; uniform vec2 uTexel; void main(){ ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uTex, 0) - 1; vec4 c = texelFetch(uTex, p, 0); float s = 0.0, w = 0.0; for (int j = -1; j <= 2; j++) for (int i = -1; i <= 2; i++) { vec4 t = texelFetch(uTex, clamp(p + ivec2(i, j), ivec2(0), mx), 0); float k = exp(-abs(t.y - c.y) / (0.02 * c.y + 0.05)); s += t.x * k; w += k; } outColor = vec4(s / max(w, 1e-4), c.y, 0.0, 1.0); }`;
 
@@ -131,7 +134,7 @@ void main(){
     m1 /= 9.0; vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, vec3(0.0))); float speed = length((pv - vUv) * uOutSize.xy); float g = mix(1.35, 0.9, nibSat(speed / 12.0));
     vec3 h = ycc(tm(cubic(pv))), cy = ycc(cur), lo = min(m1 - sd * g, cy), hi = max(m1 + sd * g, cy);
     vec3 e = 0.5 * (hi - lo) + 1e-5, mid = 0.5 * (hi + lo), dv = h - mid, au = abs(dv / e); float mm = max(au.x, max(au.y, au.z)); if (mm > 1.0) h = mid + dv / mm;
-    float k = mix(1.0 - uKeep, 0.16, nibSat(speed / 60.0)); k *= mix(0.45, 1.0, nibSat(best)); vec2 hp = 1.0 / uOutSize.xy; float h0 = texture(uHist, pv).a, h1 = texture(uHist, pv + hp).a, h2 = texture(uHist, pv - hp).a, h3 = texture(uHist, pv + vec2(hp.x, -hp.y)).a, h4 = texture(uHist, pv + vec2(-hp.x, hp.y)).a; float off = mach > 0.5 ? 1.0 - max(h0, max(max(h1, h2), max(h3, h4))) : min(h0, min(min(h1, h2), min(h3, h4))); k = max(k, smoothstep(0.3, 0.8, off) * 0.92);      // the machine has just left (or covered) this point: the past is of no use
+    float k = mix(1.0 - uKeep, 0.16, nibSat(speed / 60.0)); k *= mix(0.45, 1.0, nibSat(best)) * mix(1.0, clamp(fp.x * fp.y * 1.4, 0.45, 1.0), nibSat(speed / 4.0));       // a small buffer needs more pictures to fill in the detail vec2 hp = 1.0 / uOutSize.xy; float h0 = texture(uHist, pv).a, h1 = texture(uHist, pv + hp).a, h2 = texture(uHist, pv - hp).a, h3 = texture(uHist, pv + vec2(hp.x, -hp.y)).a, h4 = texture(uHist, pv + vec2(-hp.x, hp.y)).a; float off = mach > 0.5 ? 1.0 - max(h0, max(max(h1, h2), max(h3, h4))) : min(h0, min(min(h1, h2), min(h3, h4))); k = max(k, smoothstep(0.3, 0.8, off) * 0.92);      // the machine has just left (or covered) this point: the past is of no use
     cur = unycc(mix(h, cy, k));
   }
 #endif
@@ -194,21 +197,29 @@ void main(){
 }`;
 export const bloomDownFrag = /* glsl */`uniform sampler2D uTex; uniform vec2 uTexel; uniform float uFirst; vec4 s(float x, float y){ vec4 c = texture(uTex, vUv + vec2(x, y) * uTexel); if (uFirst > 0.0) { float m = max(c.r, max(c.g, c.b)); c.rgb *= min(1.0, uFirst / max(m, 1e-4)); c.a = m; } return c; }
 void main(){ vec4 a = s(-1.0, -1.0) + s(1.0, -1.0) + s(-1.0, 1.0) + s(1.0, 1.0), b = s(-2.0, -2.0) + s(2.0, -2.0) + s(-2.0, 2.0) + s(2.0, 2.0), c = s(0.0, -2.0) + s(-2.0, 0.0) + s(2.0, 0.0) + s(0.0, 2.0); outColor = a * 0.125 + b * 0.03125 + c * 0.0625 + s(0.0, 0.0) * 0.125; }`;
-export const bloomUpFrag = /* glsl */`uniform sampler2D uTex; uniform sampler2D uPrev; uniform vec2 uTexel; uniform vec4 uMix; void main(){ vec2 t = uTexel * uMix.yz; vec3 c = texture(uTex, vUv).rgb * 4.0;
+// only what is brighter than a sunlit white wall gives light away (uThr); uMix.w: 1 for the first, smallest level, which has not been through this yet
+export const bloomUpFrag = /* glsl */`uniform sampler2D uTex; uniform sampler2D uPrev; uniform vec2 uTexel; uniform vec4 uMix; uniform float uThr; vec3 br(vec3 c){ float m = max(c.r, max(c.g, c.b)), k = max(0.0, 1.0 - uThr / max(m, 1e-6)); return c * k; }
+void main(){ vec2 t = uTexel * uMix.yz; vec3 c = texture(uTex, vUv).rgb * 4.0;
   c += (texture(uTex, vUv + vec2(-t.x, 0.0)).rgb + texture(uTex, vUv + vec2(t.x, 0.0)).rgb + texture(uTex, vUv + vec2(0.0, -t.y)).rgb + texture(uTex, vUv + vec2(0.0, t.y)).rgb) * 2.0;
-  c += texture(uTex, vUv - t).rgb + texture(uTex, vUv + t).rgb + texture(uTex, vUv + vec2(-t.x, t.y)).rgb + texture(uTex, vUv + vec2(t.x, -t.y)).rgb; outColor = vec4(mix(texture(uPrev, vUv).rgb, c / 16.0, uMix.x), 1.0); }`;
+  c += texture(uTex, vUv - t).rgb + texture(uTex, vUv + t).rgb + texture(uTex, vUv + vec2(-t.x, t.y)).rgb + texture(uTex, vUv + vec2(t.x, -t.y)).rgb; c /= 16.0; if (uMix.w > 0.5) c = br(c); outColor = vec4(mix(br(texture(uPrev, vUv).rgb), c, uMix.x), 1.0); }`;
+// how much of the sun's disc reaches the camera, 0..1
+export const sunFrag = 'uniform vec3 uCamPos;\n#define cameraPosition uCamPos\n' + PARS + DEPTHFN + LENSFN + /* glsl */`uniform vec4 uSunV; uniform sampler2D uCur; uniform sampler2D uPrevE; uniform float uSunRate;
+void main(){ float v = 0.0, sh = nibSunShadow(uCamPos, uKeyDir, 0.05, 0.004) * nibCloudShadow(uCamPos); vec2 p = uSunV.xy / max(-uSunV.z, 0.05); vec2 uv = p / uLensB * 0.5 + 0.5; float e = max(abs(uv.x - 0.5), abs(uv.y - 0.5)), in_ = uSunV.z < -0.05 ? 1.0 - smoothstep(0.485, 0.5, e) : 0.0;
+  if (in_ > 0.0) { for (int i = 0; i < 32; i++) { vec2 q = clamp(uv + nibVogel(i, 32, 0.4) * 0.0058 / uLensB * 0.5, 0.0, 1.0); float z = linZ(texture(uDepth, q).r); if (z > 20000.0) v += smoothstep(0.0, 0.5, nibLum(texture(uCur, q).rgb) / max(nibLum(uKeyE) * 60.0, 1e-4)); } v = min(v / 24.0, 1.0); }
+  float o = mix(sh, v, in_), was = texture(uPrevE, vec2(0.5)).r; outColor = vec4(uSunRate >= 1.0 ? o : mix(was, o, uSunRate), sh, v, 1.0); }`;
 
 // light meter: centre-weighted log average, held back by the brightest part of the frame; r = adapted exposure
-export const meterFrag = UTIL + /* glsl */`uniform sampler2D uTex; uniform sampler2D uPrevE; uniform vec4 uMeter; uniform vec2 uRate;    // uMeter: nominal exposure, EV bias;  uRate: up, down (0..1, 1 = at once)
+export const meterFrag = UTIL + /* glsl */`uniform sampler2D uTex; uniform sampler2D uPrevE; uniform vec4 uMeter; uniform vec2 uRate; uniform sampler2D uSunVis; uniform vec4 uSunV; uniform vec4 uGlare;    // uMeter: nominal exposure, EV bias;  uRate: up, down (0..1, 1 = at once)
 void main(){ float s = 0.0, w = 0.0, hi = 0.0, hw = 0.0; for (int j = 0; j < 14; j++) for (int i = 0; i < 24; i++) { vec2 p = (vec2(float(i), float(j)) + 0.5) / vec2(24.0, 14.0); float l = nibLum(texture(uTex, p).rgb); vec2 q = p - vec2(0.5, 0.55); float k = exp(-dot(q, q) * 3.0); s += log(max(l, 1e-6)) * k; w += k; float x = min(l * uMeter.x, 30.0); hi += x * x * x * x; hw += 1.0; }
   float avg = exp(s / w), peak = pow(hi / hw, 0.25); float e = 0.30 / max(avg, 1e-6), rel = clamp(e / uMeter.x, 0.55, 2.2); rel = min(rel, 1.8 / max(peak, 1e-3)); rel = max(rel, 0.45);      // stay near what a hand-held meter would say for this sun
-  float t = uMeter.x * exp2(uMeter.y) * pow(rel, 0.75), o = texture(uPrevE, vec2(0.5)).r; float r = t > o ? uRate.x : uRate.y; if (!(o > 0.0)) r = 1.0; outColor = vec4(exp(mix(log(max(o, 1e-9)), log(t), r)), avg, peak, 1.0); }`;
+  float t = uMeter.x * exp2(uMeter.y - 0.7 * texture(uSunVis, vec2(0.5)).r * uSunV.w * step(0.001, uGlare.x)) * pow(rel, 0.75), o = texture(uPrevE, vec2(0.5)).r; float r = t > o ? uRate.x : uRate.y; if (!(o > 0.0)) r = 1.0; outColor = vec4(exp(mix(log(max(o, 1e-9)), log(t), r)), avg, peak, 1.0); }`;
 
-export const finalFrag = UTIL + /* glsl */`
+export const finalFrag = UTIL + LENSFN + /* glsl */`
 uniform sampler2D uTex; uniform sampler2D uBloom; uniform sampler2D uExpo; uniform vec4 uOutSize; uniform vec4 uFilm;   // bloom, grain, vignette, fringe
 uniform vec4 uGrade; uniform vec3 uWB; uniform vec4 uManual; uniform float uSeed; uniform float uSharp; uniform vec3 uShadeTint; uniform float uShadeSat; uniform float uFade; uniform vec4 uShake; uniform float uHalo; uniform sampler2D uHaloTex;
 // uGrade: contrast, saturation, half-way point, white; uManual: exposure (0 = metered), flat, flip
-float press(float x){ return x > 1.5 ? 1.5 + 1.5 * log(x / 1.5) : x; }      // stops over the middle are pressed together, so a sunlit wall keeps its drawing when the shade is exposed
+uniform vec2 uFloor; uniform vec4 uSunV; uniform vec4 uGlare; uniform vec3 uSunCol; uniform sampler2D uSunVis;
+float press(float x){ return x > uFloor.y ? uFloor.y + uFloor.y * log(x / uFloor.y) : x; }      // stops over the middle are pressed together, so a sunlit wall keeps its drawing when the shade is exposed
 float curve(float x){ x = pow(press(max(x, 1e-7)), uGrade.x); return uGrade.w * x / (x + uGrade.z); }
 vec3 film(vec3 v){
   const mat3 A = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
@@ -219,25 +230,43 @@ vec3 film(vec3 v){
 }
 float cct(float x){ return x <= 0.0078125 ? 10.5402377416545 * x + 0.0729055341958355 : (log2(x) + 9.72) / 17.52; }
 vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
-float gr(vec2 p){ return nibHash(p + uSeed * 61.7) + nibHash(p.yx * 1.31 + uSeed * 37.1 + 11.0) - 1.0; }
+float gr(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 o = vec2(uSeed * 61.7, uSeed * 37.1); return mix(mix(nibHash(i + o), nibHash(i + o + vec2(1.0, 0.0)), f.x), mix(nibHash(i + o + vec2(0.0, 1.0)), nibHash(i + o + 1.0), f.x), f.y) - 0.5; }
+// light of the sun that goes astray between the glasses. e: exposure
+vec3 glare(vec2 uv, float asp, float e){
+  float see = texture(uSunVis, vec2(0.5)).r; if (see <= 0.002) return vec3(0.0); vec3 E = uSunCol * e * see, S = uSunV.xyz, d = normalize(vec3((toBuffer(uv) * 2.0 - 1.0) * uLensB, -1.0)); float th = degrees(acos(clamp(dot(d, S), -1.0, 1.0)));
+  vec3 c = E * uGlare.x * (1.25 / (th * th + 38.0) + 0.0007);                        // the veil: falls with the square of the angle, as measured in real lenses
+  if (uGlare.y + uGlare.z > 0.0 && S.z < -0.05) {
+    vec2 su = toPicture(S.xy / -S.z), q = (uv - su) * vec2(asp, 1.0); float r = length(q), px = uOutSize.w, st = 0.0;
+    for (int i = 0; i < 3; i++) { float a = 0.42 + float(i) * 1.0472; vec2 k = vec2(cos(a), sin(a)); float al = abs(dot(q, k)), pe = abs(q.x * k.y - q.y * k.x), w = px * 0.8 + al * 0.012; st += exp(-pe * pe / (w * w)) * exp(-al / (0.036 + 0.014 * float(i))); }
+    c += E * uGlare.y * (st * 0.16 + 0.30 * exp(-r / 0.010));
+    vec2 ax = vec2(0.5) - su; float edge = 1.0 - smoothstep(0.42, 0.5, max(abs(su.x - 0.5), abs(su.y - 0.5)));
+    for (int i = 0; i < 5; i++) { float f = float(i), k = i == 0 ? 0.55 : i == 1 ? 1.28 : i == 2 ? 1.62 : i == 3 ? 2.05 : 0.80, R = i == 0 ? 0.018 : i == 1 ? 0.034 : i == 2 ? 0.060 : i == 3 ? 0.095 : 0.011, g = length((uv - su - ax * k) * vec2(asp, 1.0)) / R;
+      vec3 t = i == 0 ? vec3(1.0, 0.72, 0.40) : i == 1 ? vec3(0.45, 1.0, 0.65) : i == 2 ? vec3(0.95, 0.55, 0.75) : i == 3 ? vec3(0.45, 0.70, 1.0) : vec3(1.0, 0.95, 0.7);
+      c += E * uGlare.z * edge * t * (0.0030 * (1.0 - smoothstep(0.82, 1.06, g)) * (0.55 + 0.45 * g * g)) * (0.018 / R + 0.35); }
+  }
+  return c;
+}
 void main(){
   vec2 uv = uManual.z > 0.5 ? vec2(vUv.x, 1.0 - vUv.y) : vUv, px = 1.0 / uOutSize.xy, q = uv * 2.0 - 1.0; float asp = uOutSize.x / uOutSize.y; vec2 qa = q * vec2(asp, 1.0) / length(vec2(asp, 1.0)); float r2 = dot(qa, qa);
   if (uShake.x + uShake.y != 0.0) { float a = sin(uShake.w + uv.y * uShake.z), b = sin(uShake.w * 1.27 + uv.y * uShake.z * 1.1 + 1.3); uv = (uv - 0.5) * (1.0 - 2.0 * max(abs(uShake.x), abs(uShake.y))) + 0.5 + uShake.xy * vec2(a, b); }      // read-out runs down the picture, so a shudder bends it
   vec3 c; float fr = uFilm.w * r2;
   if (fr > 0.0) { c.r = texture(uTex, uv + q * fr * 0.0008).r; c.g = texture(uTex, uv).g; c.b = texture(uTex, uv - q * fr * 0.0007).b; } else c = texture(uTex, uv).rgb;
+  if (uManual.w > 0.0) { float k = smoothstep(0.45, 1.0, r2) * uManual.w; if (k > 0.0) { vec2 o = px * 1.5; vec3 b = texture(uTex, uv + o).rgb + texture(uTex, uv - o).rgb + texture(uTex, uv + vec2(o.x, -o.y)).rgb + texture(uTex, uv + vec2(-o.x, o.y)).rgb; c = mix(c, b * 0.25, 0.55 * k); } }      // no lens is as sharp in the corners
   float e = uManual.x > 0.0 ? uManual.x : texture(uExpo, vec2(0.5)).r;
   if (uSharp > 0.0) { vec3 n = texture(uTex, uv + vec2(0.0, px.y)).rgb * e, s = texture(uTex, uv - vec2(0.0, px.y)).rgb * e, w = texture(uTex, uv - vec2(px.x, 0.0)).rgb * e, x = texture(uTex, uv + vec2(px.x, 0.0)).rgb * e;
     float k = nibLum(c) * e, tc = k / (1.0 + k), ln = nibLum(n), ls = nibLum(s), lw = nibLum(w), lx = nibLum(x), lm = min(min(ln, ls), min(lw, lx)), lM = max(max(ln, ls), max(lw, lx)), av = (ln / (1.0 + ln) + ls / (1.0 + ls) + lw / (1.0 + lw) + lx / (1.0 + lx)) * 0.25;
-    float sh = clamp(tc + clamp((tc - av) * uSharp, -0.05, 0.05), min(tc, lm / (1.0 + lm)), min(max(tc, lM / (1.0 + lM)), 0.9998));      // brightness only, so fine rows never turn green and magenta; never beyond its neighbours: no outlines
+    float sh = clamp(tc + clamp((tc - av) * uSharp, -0.08, 0.08), min(tc, lm / (1.0 + lm)), min(max(tc, lM / (1.0 + lM)), 0.9998));      // brightness only, so fine rows never turn green and magenta; never beyond its neighbours: no outlines
     c *= sh / (1.0 - sh) / max(k, 1e-6); }
-  c = mix(c, texture(uBloom, uv).rgb, uFilm.x) * e;
+  c = (c + texture(uBloom, uv).rgb * uFilm.x) * e; if (uGlare.x + uGlare.y + uGlare.z > 0.0) c += glare(uv, asp, e);
   if (uHalo > 0.0) c += max(texture(uHaloTex, uv).rgb * e - c - 0.6, vec3(0.0)) * vec3(0.060, 0.016, 0.004) * uHalo;      // light that went through the film, came back from its base and glowed red round the brightest edges
   if (uManual.y > 0.5) { c *= uWB * (1.0 - 0.10 * r2); float l = max(nibLum(c), 1e-7); c = mix(vec3(l) * uShadeTint, c, mix(uShadeSat * 0.7, 1.0, smoothstep(0.025, 0.21, l))) * (press(l) / l);      // the same two things for the recording: calm shade, held highlights
     outColor = vec4(cct(c.r), cct(c.g), cct(c.b), 1.0); return; }
   c *= uWB; c *= 1.0 - uFilm.z * r2 * (0.35 + 0.65 * r2);
-  c = film(c); float l;
+  c = film(c) * (1.0 - uFloor.x) + uFloor.x; float l;
   c = srgb(clamp(c, 0.0, 1.0));
-  float g = gr(gl_FragCoord.xy) * 0.5 + gr(floor(gl_FragCoord.xy * 0.5) + 91.0) * 0.5; l = nibLum(c); c += g * uFilm.y * (0.25 + 1.6 * l * (1.0 - l)) * (1.0 - 0.6 * l);
+  if (uFilm.y > 0.0) {                                                              // silver grain: a new pattern each frame, sized to the picture, strongest in the darker middle, gone in the light
+    vec2 p = gl_FragCoord.xy / max(uOutSize.y / 1000.0, 1.0); l = nibLum(c); float g = gr(p * 0.93) * 0.62 + gr(p.yx * 0.47 + 91.0) * 0.50, w = (0.30 + 0.70 * exp(-pow((l - 0.30) / 0.22, 2.0))) * (1.0 - smoothstep(0.55, 0.95, l) * 0.88);
+    c += (vec3(g) + vec3(gr(p + 17.0), gr(p + 43.0), gr(p + 71.0)) * 0.22) * uFilm.y * 0.085 * w; }
   if (uManual.z < 0.5) c += (nibHash(gl_FragCoord.xy + 3.7 + uSeed) - 0.5) / 255.0;
   outColor = vec4(clamp(c * uFade, 0.0, 1.0), 1.0);
 }`;

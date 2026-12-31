@@ -52,6 +52,27 @@ def rebuild(plots, ring, keepopen, main, mid, lots, rnd, srcs=('osm', 'split', '
     return rest + out, courts
 
 
+def wings(g, depth):
+    """a large house of irregular plan: one wing along each side, the longest first, what is left inside in one or two pieces. -> [(polygon, u, n)]"""
+    left = shapely.set_precision(shapely.make_valid(g), .01); out = []; e = shapely.get_coordinates(g.simplify(.8).exterior); e = e[::-1] if shapely.is_ccw(shapely.linearrings(e)) else e; S = []
+    for a, b in zip(e[:-1], e[1:]):
+        L = np.hypot(*(b - a))
+        if L < 2.5: continue
+        u = (b - a) / L; n = np.array([u[1], -u[0]]); m = (a + b) / 2
+        if not g.contains(Point(*(m + n * .5))): n = -n
+        S.append((L, a, b, u, n))
+    for L, a, b, u, n in sorted(S, key=lambda t: -t[0]):
+        q = left.intersection(Polygon([a - u * 2 - n * 1.5, b + u * 2 - n * 1.5, b + u * 2 + n * depth, a - u * 2 + n * depth])); rest = left.difference(q)
+        for r in polys(rest):
+            if r.area < 9 or r.buffer(-1.1).is_empty: q = unary_union([shapely.set_precision(shapely.make_valid(v), .01).buffer(.02, join_style=2) for v in (q, r)]).buffer(-.02, join_style=2)         # no slivers
+        for r in polys(q):
+            if r.area > 5: out.append((r, u, n)); left = shapely.set_precision(shapely.make_valid(left.difference(r)), .01)
+    for r in polys(left):
+        if r.area < 4: continue
+        o = shapely.get_coordinates(shapely.oriented_envelope(r)); e_, f = o[1] - o[0], o[2] - o[1]; v = e_ if np.hypot(*e_) > np.hypot(*f) else f; v = v / np.hypot(*v); out.append((r, v, np.array([-v[1], v[0]])))
+    return out
+
+
 def street_roof(p, c, free, party):
     """edge kinds of a street house: water to the street and to the court, ridge between them along the street. c ring, free / party per edge -> list of 'E' eave, 'G' gable, 'P' party, 'V' eave plane without overhang"""
     u, n = np.array(p['u']), np.array(p['n']); d = np.roll(c, -1, 0) - c; L = np.hypot(*d.T); al = np.abs(d @ u) / np.maximum(L, 1e-6); m = (c + np.roll(c, -1, 0)) / 2 @ n; lo, hi = m.min(), m.max(); wide = (c @ u).max() - (c @ u).min(); deep = (c @ n).max() - (c @ n).min(); r = (p['g'].centroid.x * 7.13 + p['g'].centroid.y * 3.71) % 1.; ty = []
