@@ -51,11 +51,12 @@ void main(){ if(vClip>0.0) discard; vec3 N=normalize(vN); vec4 g=vec4(dFdx(vT),d
   Tex grain=surf(L_STONE_FINE,p*2.7+float(h&15u),vec4(dFdx(p),dFdy(p))*2.7); col*=mix(1.0,0.72+0.56*grain.h,0.5*detail); 
   if(!gl_FrontFacing) N=-N; Surface S=nibSurface(vP,N,cameraPosition); S.N=normalize(N+(vX*(nd.x+grain.n.x*0.35*detail)+vY*(nd.y+grain.n.y*0.35*detail))*0.9); S.albedo=max(col,vec3(0.004)); S.rough=clamp(rr*0.35+0.58,0.5,1.0); S.spec=0.035; S.ao=ao; outColor=litSurface(S,cameraPosition); }`;
 
-// planes: [{ pts:[Vector3...], uv:[[u,v]...], seed, kind, age 0..1, edges?:['eave'|'ridge'|'hip'|'rake'|'valley'...] }]. pts run round the plane anticlockwise seen from outside.
+// planes: [{ pts:[Vector3...], uv:[[u,v]...], seed, kind, age 0..1, edges?:['eave'|'ridge'|'hip'|'rake'|'valley'...] }]. pts may run either way round.
 export function buildRoofTiles({ planes, material, engine }) {
   const G = geos(), out = { a: [], b: [], chip: [], chip2: [], pan: [], ridge: [], bed: [] }, m = new THREE.Matrix4(), X = new V3(), Y = new V3(), Z = new V3(), O = new V3(), ridges = new Map();
   const add = (list, tile, clip) => list.push({ m: m.clone(), tile, clip });
-  for (const pl of planes) {
+  for (let pl of planes) {
+    { const q = pl.pts, a = q[0], b = q[1], c = q[q.length - 1]; if ((b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z) < 0) pl = { ...pl, pts: [...q].reverse(), uv: [...pl.uv].reverse(), edges: pl.edges && q.map((_, i) => pl.edges[(2 * q.length - 2 - i) % q.length]) }; }      // the houses hand theirs out clockwise: turned the wrong way, nearly every tile is taken for one outside the roof
     const { pts, uv, seed } = pl, kind = pl.kind > 1 ? 0 : pl.kind || 0, K = KINDS[kind], age = Math.min(0.99, pl.age ?? 0.6), n = pts.length, N = new V3().subVectors(pts[1], pts[0]).cross(new V3().subVectors(pts[n - 1], pts[0])).normalize();
     // affine map uv -> world from three corners
     const a = pts[0], ab = new V3().subVectors(pts[1], a), ac = new V3().subVectors(pts[n - 1], a), [u0, v0] = uv[0], du1 = uv[1][0] - u0, dv1 = uv[1][1] - v0, du2 = uv[n - 1][0] - u0, dv2 = uv[n - 1][1] - v0, det = du1 * dv2 - du2 * dv1;
