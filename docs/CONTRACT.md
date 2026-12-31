@@ -43,6 +43,7 @@ x = (lon-lon0)*cos(lat0)*N, z = -(lat-lat0)*M, with N, M the prime-vertical and 
   (1 request per 2 s, User-Agent `FlightSimResearch/1.0`, no personal details). Keep them out of the repo; record any that become textures.
 - CC0 scans: `api.polyhaven.com`, `dl.polyhaven.org`, `ambientcg.com`.
 - Machine references: `/home/user/data/refs/machine/` (barn-machine.png, flying-machine-barn.jpg, renders from the owner's portfolio).
+- **Owner's ruling:** the renders decide shape, structure, parts and counts. The barn pictures are a reference for believable surface texture only.
 
 ## Modules and interfaces (all exports named)
 ```
