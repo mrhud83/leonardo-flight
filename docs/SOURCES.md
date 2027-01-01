@@ -32,6 +32,7 @@ three.js r188 (MIT), `vendor/`.
 - **Statues:** the unclothed bodies start from the MakeHuman base mesh and its shape targets (makehumancommunity, CC0 1.0), posed and reshaped by `figlib.py`; cloth, hair, beards and attributes are ours (`drape.py`, `statues.py`). They follow the pose and dress of the named works as described in the literature; no scan of any statue was used. Owner's pictures were used as framing and mood targets only.
 - **Footprints:** Overture Maps (c) OpenStreetMap contributors, ODbL 1.0. **Ground heights:** the geo role's terrain (TINITALY, CC BY 4.0).
 - **Dimensions and dates:** facts from the pages listed in `docs/FLORENCE.md`; no text or image copied.
+- **Books read for facts only** (archive.org, public domain): G. Poggi, Il duomo di Firenze, 1909; C. Guasti, La cupola, 1857, and Santa Maria del Fiore, 1887; S. Horner, Walks in Florence, 1884; V. Follini, Firenze antica e moderna, 1789 to 1802; E. Staley, The Guilds of Florence, 1906; G. Biagi, Men and Manners of Old Florence, 1909; L. Landucci, A Florentine Diary, English edition 1927. No text or picture copied.
 - `vendor/addons/loaders/GLTFLoader.js`, `utils/SkeletonUtils.js`, `utils/BufferGeometryUtils.js`, `controls/OrbitControls.js`: three.js r188, MIT. Compression with gltfpack (meshoptimizer, MIT).
 
 ## surface artist
@@ -55,6 +56,7 @@ three.js r188 (MIT), `vendor/`.
 ## people
 The people of `data/florence/people/` and the tools in `tools/people/`.
 - **Body**: base mesh, shape targets and expression targets of MakeHuman, taken from `data/mpfb2` of the package `anny` 0.6.2. Licence of these files: CC0 1.0 (licence note `data/mpfb2/LICENSE.md` in the package, read before use). Of the package only these data files were used, none of its code. No other body, scan, photograph or motion capture is in the files.
+- **Animals**: shapes, coats, harness straps on them and movements are our own work (`beast.py`), no scan or model was used. Packs and harness parts are taken from our own street models (landmark builder).
 - **Everything else is our own work**, made by the scripts: skeleton and movements, pattern pieces, cloth solver (`core.c`), hair, caps, baskets, broom, board, pictures of skin, shaders.
 - **Build only, not shipped**: meshoptimizer simplifier and encoder (MIT), NumPy, SciPy, Shapely, Pillow.
 - **Looked at, not shipped**: notes on dress from an earlier draft of this project. What is known and what is guessed about the clothes stands in `docs/PEOPLE.md`.

@@ -143,25 +143,31 @@ if want('cloth'):
         px=(2.85 if k<2 else 2.25)/W0
         r=[seg_dist(P,q,1) for q in lines]; dr=np.min([a[0] for a in r],0); ir=np.argmin([a[0] for a in r],0); al=np.choose(ir,[a[1] for a in r]); sd=np.choose(ir,[a[2] for a in r])
         de=seg_dist(P,edge,1)[0]; dm=seg_dist(P,mid,1)[0]; dh,ah,_=seg_dist(P,hem,1) if hem else (np.full_like(de,9.),de,0)
-        p1,p2,p3,p5=[np.roll(np.flip(a,1) if k==1 else np.flip(a,0) if k==2 else a,(k*H0//3,k*W0//4),(0,1)) for a in (P1,P2,P3,P5)]
-        grime=.26*np.exp(-dr/.045)+.40*np.exp(-de/.10)+.20*np.exp(-dm/.07)+.22*np.exp(-dh/.05)
-        blot=np.clip((N(7,1)*.6+N(19,2)*.4-.46)*2.6+p1*.045,0,1); speck=np.clip((p2*.5+N(40,3)*1.2+N(9,4)*1.6-1.95)*1.8,0,1)
-        blot2=np.clip((N(9,41)*.55+N(22,42)*.30+N(60,43)*.15-.50)*4.2,0,1); dark=np.clip(grime*(.45+.85*N(11,5)+.12*p3)+blot*.30+blot2*.52+speck*.08,0,1.15)
-        run=np.clip((N(26,6,(7.,1.)) if k<2 else N(26,6))-.52,0,1)*1.3*np.exp(-de/.6)                    # water runs aft from the leading spar
-        dark=np.clip(dark+run*.8,0,1.08)[...,None]
-        tint=np.array([1.12,1.12,1.10])*(1-dark)+np.array([.50,.415,.275])*dark
-        tint*=(1+.10*p5[...,None]*np.array([1.,.85,.6]))*(.90+.20*N(4,7)[...,None])
-        ring=np.exp(-((N(9,8)+.10*N(45,18)-.70)/.012)**2)*np.clip((N(5,9)-.5)*5,0,1); tint*=(1-.20*ring[...,None]*np.array([.7,.9,1.1]))   # dried tide marks
+        p1,p2,p3,p5=[np.flip(a,1) if k==1 else np.flip(a,0) if k==2 else a for a in (P1,P2,P3,P5)]      # turned over, never wrapped: the photographs do not tile
+        # Sized linen as it looks against the light: even ground, strokes of the size brush (colour and thickness), dirt close to ribs, spars and hem, a few small hard-edged stains. No large soft clouds: those read as mould.
+        grime=.42*np.exp(-dr/.022)+.40*np.exp(-de/.055)+.16*np.exp(-dm/.035)+.24*np.exp(-dh/.028)
+        speck=np.clip((p2*.5+N(40,3)*1.2+N(9,4)*1.6-1.95)*1.8,0,1)
+        mk=[np.clip((N(3.1,84+q)-.5)*3.2+.5,0,1) for q in range(3)]; mk=[m/(mk[0]+mk[1]+mk[2]+.05) for m in mk]; lay=.25+.95*np.clip((N(4.3,88)-.33)*2.6,0,1)      # the brush turned as the arm did: three ways of working, each in its own places
+        brush=sum(m*(.60*ori(a,l,w,80+4*q)+.40*ori(a+.13,l*.7,w*.45,81+4*q)+.30*ori(a+.05,l,.0042,82+4*q)) for q,(m,a,l,w) in enumerate(zip(mk,(.16,.85,-.52),(.34,.26,.30),(.046,.038,.052)))); brush=np.clip(brush*lay,-1.2,1.2)
+        dark=np.clip(grime*(.55+.75*N(16,5)+.10*p3)+speck*.05+.05*brush,0,.9)[...,None]
+        tint=np.array([1.02,1.02,1.00])*(1-dark)+np.array([.50,.415,.275])*dark
+        tint*=(1+.035*p5[...,None]*np.array([1.,.85,.6]))*(.965+.07*N(4,7)[...,None])*(1-.045*brush[...,None]*np.array([.8,1.,1.35]))
+        sr=np.random.default_rng(s+77)
+        for _ in range(11 if k<2 else 7):                                 # drops of tallow, rust and dirty water: small, sharp, with a dried rim
+            cx,cy=(sr.uniform(.8,3.0),sr.uniform(-.5,.65)) if k<2 else (sr.uniform(.3,1.9),sr.uniform(-.35,.35)); q=.004+.022*sr.random()**2.2; e=np.hypot(P[...,0]-cx,(P[...,1]-cy)*sr.uniform(.7,1.3))
+            if e.min()>.02: continue
+            e=e/q+.55*(N(70,90)-.5)+.35*(N(160,91)-.5); c=np.array([[.80,.70,.52],[.74,.56,.38],[.78,.74,.66]][sr.integers(3)]); w=sr.uniform(.35,.8); tint*=1-(w*.55*np.clip((1.-e)*7,0,1)+w*.45*np.exp(-((e-1.)/.07)**2))[...,None]*(1-c)*1.5
+        ring=np.exp(-((N(9,8)+.10*N(45,18)-.70)/.008)**2)*np.clip((N(5,9)-.58)*6,0,1); tint*=(1-.09*ring[...,None]*np.array([.7,.9,1.1]))   # a tide mark or two
         # thickness: selvedge seams between loom widths, patches, hem, rib tapes
-        thick=np.ones_like(u); hgt=np.zeros_like(u)
+        thick=1.06+.085*brush; hgt=np.zeros_like(u)
         X=P[...,0]+.10*P[...,1]*(1 if k==0 else -1); seams=[1.31,1.98,2.63] if k==0 else [1.12,1.83,2.49] if k==1 else [.86,1.52]
         for q in seams:
             d=np.abs(X-q+.004*np.sin(P[...,1]*9+q)); thick+=1.0*(d<.011); hgt+=.0016*np.clip(1-d/.013,0,1)**.5; st=(np.sin((P[...,1]+.0060*(N(60,61)-.5)+.004*(N(170,62)-.5))*2*np.pi/.0085)>.1+.9*(N(45,63)-.5))&(np.abs(d-.0085+.0022*(N(80,64)-.5))<.0010); hgt+=.0011*np.exp(-np.abs(d-.010)/.012)*ori(0,.030,.006,65); tint[st]*=[.62,.58,.5]; hgt-=.0010*st
         pr=np.random.default_rng(s); pat=[]
-        for _ in range(0):                                            # no patches: the renders show none
+        for _ in range(2 if k<2 else 1):                              # a patch or two, sewn on by hand
             cx,cy=(pr.uniform(1.,2.9),pr.uniform(-.45,.6)) if k<2 else (pr.uniform(.4,1.6),pr.uniform(-.3,.3)); w,h=pr.uniform(.035,.085,2); an=pr.uniform(-.5,.5); ca,sa=np.cos(an),np.sin(an)
-            a=(P[...,0]-cx)*ca+(P[...,1]-cy)*sa; b=-(P[...,0]-cx)*sa+(P[...,1]-cy)*ca; jag=.0045*(N(90,17)-.5)+.006*(N(26,18)-.5); d=np.maximum(np.abs(a)-w,np.abs(b)-h)+jag
-            m=d<0; thick+=m; hgt+=.0015*np.clip(-d/.0025,0,1); g=pr.uniform(.86,1.06); tint[m]=tint[m]*.65*np.array([g,g*.985,g*.94])+.35*np.array([1.,.97,.90])*g; e=(np.abs(d+.007)<.0011)&(np.sin((a+b)*2*np.pi/.011)>0); tint[e]*=[.5,.42,.32]; hgt-=.0014*e
+            a=(P[...,0]-cx)*ca+(P[...,1]-cy)*sa; b=-(P[...,0]-cx)*sa+(P[...,1]-cy)*ca; jag=.006*(N(90,17)-.5)+.026*(N(17,18)-.5); d=np.maximum(np.abs(a)-w,np.abs(b)-h)+jag
+            m=d<0; thick+=.55*m; hgt+=.0015*np.clip(-d/.0025,0,1); g=pr.uniform(.90,1.08); tint[m]=tint[m]*.65*np.array([g,g*.985,g*.94])+.35*np.array([1.,.97,.90])*g; e=(np.abs(d+.007)<.0011)&(np.sin((a+b)*2*np.pi/.011)>0); tint[e]*=[.5,.42,.32]; hgt-=.0014*e
         hemm=np.clip(1-dh/.017,0,1)>0; thick+=1.*hemm*(dh<.017); hst=(np.abs(dh-.0135-.0050*(N(50,66)-.5))<.0009)&(np.sin((ah+.010*(N(40,67)-.5))*2*np.pi/.011)>.9*(N(35,68)-.45)); hgt+=.0016*np.exp(-dh/.016)*(ori(np.pi/2,.030,.0075,69) if hem else 0); tint[hst]*=[.6,.55,.45]
         # puckers: short folds square to the laced ribs, one per stitch, plus drag lines and old fold creases
         pit=.036; q0=np.round(al/pit); best=np.full_like(al,9.)                              # same uneven stitches as stitchShift() in parts.js
