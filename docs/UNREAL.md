@@ -15,6 +15,13 @@ Known faults of the proof: shade at midday too dark (target 0.04 to 0.07 of a su
 Memory: under 13 GB for the main setting on the 16 GB card, a lower setting for 10 GB, unless the owner has set another limit on that PC.
 Nothing striped, painted or hung needs a guess there: `docs/STREET_LIFE.md` and `docs/HISTORY.md` mark what has a source [S] and what is an estimate [E].
 
+## Who does what, so that nothing is made twice
+- **This repository makes the content:** city plan, terrain, house fronts, landmarks, street things, carts, stalls, people, animals and all their movements, the machine with its moving parts, physics numbers, light and camera numbers, history.
+- **The Unreal project on the PC makes the version you fly and film:** import, materials set up from our maps and rules, Lumen and Nanite settings, crowd placement and playback, wind on cloth, the C++ flight, cameras, streaming, film output, the app.
+- **Found a fault in the content?** Do not rebuild it there. Note it in the closing report of the session: what, where, a picture. It is fixed here and comes with the next handover. A quick stand-in is fine when it unblocks work, if it is named as one.
+- **Movements of people exist already:** every `data/florence/people/*.bin` holds the walk, talk, look up, point and more with simulated clothes (`docs/PEOPLE.md`; reader in `src/world/florence/people.js`). Play these. Animals and carts: a simple moving stand-in is enough, the made ones are on their way.
+- **Flight:** ported there, from `src/flight/`. Nobody here writes a second one.
+
 ## The proof (done)
 One view, one street, one roofscape. Only when its frames clearly beat the present engine side by side does the rest move over.
 
