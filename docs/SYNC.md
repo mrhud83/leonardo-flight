@@ -19,7 +19,8 @@ Wishes of the owner, given in either session, are collected here. Take the first
 2. If the rig of `tommaso` came through after the sign-in: assemble him and make ONE close picture. If not, note why and leave it.
 3. Motion blur: done on the PC (reported 05:10). Shade too blue and marble not neutral: one change, no series.
 Done on the PC: MetaHuman core data installed, owner signed in, first test rig back from Epic in 97 s; about 928,000 trees in every direction; haze and field colours.
-Package two gets houses out to about 2600 m (`--ring`) if its size allows; what was used will be written here.
+Package two gets houses out to 2600 m (now the default ring; proof street 1.8 GB, 73 s, far houses 118 MB). Its joinery (linen frames, doors, leaves, pots, washing, irons) comes as repeated parts with place lists, `joinery/` in the package, see `docs/HANDOVER.md`: a small addition to the importer, in the morning.
+Shade in a street that lies wholly in shade: measured white shirt 0.83 : 1 : 1.18, so gain about 1.2 red and 0.85 blue takes the blue out.
 Not tonight: filming, flying again, more of the old street, helpers, a second try at anything that failed twice. Package two is taken over in the morning, in one go.
 **The houses on GitHub have changed with this commit (six flying streets, about 250 houses moved), street things and crowd follow later in the night.** Until package two is announced here, keep the package you have, or make it again from commit 08377e3; do not export from newer commits: carts and people would stand in walls.
 A second package with six wider streets, a fuller market and a new crowd plan follows; do not thin out or rebuild the crowd plan by hand until then.

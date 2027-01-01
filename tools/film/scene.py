@@ -390,7 +390,7 @@ def nodes_of(name):
         for p in j['meshes'][d['mesh']]['primitives']: yield j['materials'][p['material']]['name'], np.array(d.get('translation', (0, 0, 0)), np.float32), {k: arr(i) for k, i in p['attributes'].items()}, arr(p['indices']).reshape(-1, 3)
 def m_runoff(rim):      # waste water of the dyers on the ground: dark, glossy, with gaps and ragged edges; rim is the soaked earth beside it
     def f(g):
-        P = g.geo('Position'); c, _ = g.rgba('c'); n = g.noise(P, 7.0, 5.0, .65); fine = g.noise(P, 38.0, 3.0, .6); k = n * .7 + fine * .3; water = solid(g, (.060, .044, .032) if rim else c * g.mix(.35, .75, n), g.mix(.28, .62, fine) if rim else g.mix(.03, .16, g.smooth(.45, .65, n)), g.bump(k, .006 if rim else .0012), .45)
+        P = g.geo('Position'); c, _ = g.rgba('c'); n = g.noise(P, 7.0, 5.0, .65); fine = g.noise(P, 38.0, 3.0, .6); k = n * .7 + fine * .3; thin = (c + (.050, .036, .024)) * .5; water = solid(g, (.060, .044, .032) if rim else g.mix((.046, .036, .027), g.mix(thin, (.046, .036, .027), .55), g.smooth(.50, .72, n)), g.mix(.28, .62, fine) if rim else g.mix(.03, .16, g.smooth(.45, .65, n)), g.bump(k, .006 if rim else .0012), .45)
         t = g.n('ShaderNodeBsdfTransparent'); m = g.n('ShaderNodeMixShader'); g.put(m.inputs[0], g.smooth(.40, .56, k) if rim else g.smooth(.30, .44, k)); g.L.new(t.outputs[0], m.inputs[1]); g.L.new(water, m.inputs[2]); return m.outputs[0]
     return f
 def placed():
