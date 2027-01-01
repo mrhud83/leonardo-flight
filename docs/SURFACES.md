@@ -54,8 +54,8 @@ Use `mats.setGroundClasses(data, w, h, box)`, or `groundUniforms()` for a materi
 | no. | name | finish | albedo (linear) |
 |---|---|---|---|
 | 0 | greyed white | lime plaster | .56, .52, .435 |
-| 1 | straw | lime plaster | .52, .445, .315 |
-| 2 | pale earth | lime plaster | .46, .375, .25 |
+| 1 | straw | lime plaster | .52, .455, .345 |
+| 2 | pale earth | lime plaster | .46, .39, .28 |
 | 3 | old grey | lime plaster | .40, .36, .285 |
 | 4 | warm grey | lime plaster | .46, .40, .30 |
 | 5 | crumbling | lime plaster | .45, .39, .285 |
@@ -68,9 +68,9 @@ Use `mats.setGroundClasses(data, w, h, box)`, or `groundUniforms()` for a materi
 | 12 | brick | brick | .27, .155, .10 |
 | 13 | limewash new | lime plaster | .66, .63, .555 |
 | 14 | sgraffito | sgraffito plaster | .50, .455, .37 |
-| 15 | ochre earth | lime plaster | .45, .365, .25 |
+| 15 | ochre earth | lime plaster | .45, .405, .33 |
 
-Each house multiplies this by its own 0.80 to 1.14 and shifts it a little warm or cool.
+Each house multiplies this by its own 0.80 to 1.14 and shifts it a little, between 1.03, 1, .94 (warm) and .98, 1, 1.06 (cool). Paler old coats, damp and losses are drawn on top. Final since commit fd11f64: the bake uses these numbers.
 
 ## E. Near joinery: `mats.buildFacades(walls)`
 wall = `{ L, H, floors, seed, style, palette, matrix, eave?: { over, slope }, jetty?: { y, out }, cloth?, awnings?, banner? }`. Matrix: x along the wall from its left end seen from outside, y up from the ground line, z out of the wall.
@@ -129,7 +129,7 @@ Photographs set the detail; the mean colour is set to the value below. Nothing h
 | gold | ambientCG Metal032 | .83, .60, .27 | est |
 | glass_window | ambientCG Metal032 | .035, .042, .038 | est |
 | glass_dark | ambientCG Metal032 | .018, .020, .018 | est |
-| paving_flag | paving_flag | .168, .152, .128, as the streets | est |
+| paving_flag | paving_flag | .160, .152, .139, as the streets | est |
 | paving_sampietrini | cobblestone_floor_08 | .13, .125, .118 | est |
 | paving_brick | herringbone_brick | .225, .140, .095 | est |
 | gravel | gravel_ground_01 | .30, .25, .18 | est |
@@ -141,11 +141,12 @@ Photographs set the detail; the mean colour is set to the value below. Nothing h
 | majolica | ambientCG Marble012 | .55, .55, .52 | est |
 | rope | worn_mossy_plasterwall | .25, .195, .12 | est |
 | cloth_awning | plastered_wall_03 | .50, .44, .33 | est |
-| trim_pietraforte | rock_surface | .295, .245, .182 | pub |
+| trim_pietraforte | rock_surface | .288, .248, .196 | pub |
 | trim_serena | rock_surface | .225, .217, .198 | pub |
 | terracotta | plaster_grey_04 | .25, .145, .092 | pub |
 | cured | rock_surface | .17, .075, .045 | est |
 | interior | plastered_wall_03 | .030, .026, .022 | est |
+| room | plastered_wall_03 | a dark room drawn on one plane behind an open window or door: limewashed walls, a door, a chest, brick floor, joists, 2.6 to 4.2 m deep, different for each opening. Needs `uv` = metres from the middle of the opening, metres above the room's floor; add 20 k to u for room k | est |
 | cloth_oiled | plastered_wall_03 | .40, .33, .21 | est |
 | cloth_canvas | plastered_wall_03 | .50, .435, .315 | est |
 | cloth_banner | plastered_wall_03 | .60, .57, .49 | est |
@@ -170,5 +171,5 @@ Most samplers in one program (limit 16), counted on the bench: roof 13 at ultra,
 - `busyAt(p)` in `masonry.glsl.js`: how much traffic a place has, 0.08 to 1. The lines follow the bridge, Por Santa Maria, Calimala, the market and Orsanmichele. Their strength is an estimate.
 - `tradeAt(p)`: dyers, charcoal and iron, the market, leather. Trades after `STREET_LIFE.md`; the places are from memory of today's map, good to about 30 m.
 - Where traffic is high: mud splash, damp line with salt, grease by doors, soot over arches and torches, rust under rings, runs under sills; on the paving silt in the gutter, dust and straw along the walls, dung, wheel marks, stains by trade, small litter. All amounts are estimates.
-- Traces of earlier building, shares of house fronts, estimates: plaster patches 60 %, beam sockets 27 %, walled-up arch 13 %, narrowed door 20 % of doors.
-- Paving: the scan in its stone tint, times 0.70, about .16, .15, .12. Estimate, set by the coordinator from a photograph.
+- Traces of earlier building, shares of house fronts, estimates: plaster patches 60 %, beam sockets 18 %, walled-up arch 13 %, narrowed door 20 % of doors.
+- Paving: the scan in its stone tint, times 0.70, about .155, .147, .134. Estimate, set by the coordinator from a photograph.

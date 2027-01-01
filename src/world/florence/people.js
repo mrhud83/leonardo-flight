@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { personMaterial } from '../materials/people.js';
 
-const LEVEL = {   // up to which distance (metres) each of the five weights of a person is drawn, and the share of people kept
-  low: { d: [0, 0, 9, 45, 240], keep: 0.4 }, medium: { d: [0, 0, 16, 70, 420], keep: 0.65 }, high: { d: [0, 7, 28, 110, 800], keep: 1 }, ultra: { d: [0, 12, 45, 170, 1400], keep: 1 }, cine: { d: [10, 34, 120, 420, 6000], keep: 1, full: true } };
+const LEVEL = {   // up to which distance (metres) each of the five weights of a person is drawn, the share of people kept, and how many different people are loaded (whoever is not loaded is not drawn: .46 of the crowd is left at low, .65 at medium)
+  low: { d: [0, 0, 9, 45, 240], keep: 0.85, people: 7 }, medium: { d: [0, 0, 16, 70, 420], keep: 0.87, people: 14 }, high: { d: [0, 7, 28, 110, 800], keep: 1 }, ultra: { d: [0, 12, 45, 170, 1400], keep: 1 }, cine: { d: [10, 34, 120, 420, 6000], keep: 1, full: true } };
 const TYPES = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, uint32: Uint32Array, float32: Float32Array }, ROWS = 24, BAND = 0.06;
 export const rnd = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -51,7 +51,11 @@ export async function createPeople(ctx) {
   const none = { group, update() {}, setTime() {}, settled: async () => {}, dispose() {}, stats: () => ({}) }; if (!engine?.litShader) return none;
   const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' ' + r.status); return r; }, crowd = await (async () => { let b = await (await get('crowd.json.gz')).arrayBuffer(); const u = new Uint8Array(b, 0, 2); if (u[0] === 0x1f && u[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return JSON.parse(new TextDecoder().decode(b)); })();
   // ready.json lists the people whose files are whole (tools/people/cast.py writes it last); nobody else is asked for or drawn
-  const ready = new Set(await (await get('ready.json')).json()), names = [...new Set([...crowd.stand.map((s) => s[3]), ...crowd.walk.map((w) => w[0])])].filter((n) => ready.has(n)), models = {}; const load = (async () => { for (let i = 0; i < names.length; i += 4) await Promise.all(names.slice(i, i + 4).map(async (n) => { try { const m = models[n] = await createModel({ base: dir, name: n, engine, light: !L.full }); for (const o of m.meshes) group.add(o); } catch (e) { console.warn('people', n, e.message); } })); })();
+  // the most seen first; the first ten are loaded with the city, the others once it runs, so that they do not hold up the start
+  const ready = new Set(await (await get('ready.json')).json()), seen = new Map(); for (const n of [...crowd.stand.map((s) => s[3]), ...crowd.walk.map((w) => w[0])]) if (ready.has(n)) seen.set(n, (seen.get(n) ?? 0) + 1);
+  const names = [...seen.keys()].sort((a, b) => seen.get(b) - seen.get(a) || (a < b ? -1 : 1)).slice(0, L.people ?? 99), models = {}; let go, gone = false; const runs = new Promise((r) => { go = r; });
+  const some = async (list, n) => { for (let i = 0; i < list.length; i += n) await Promise.all(list.slice(i, i + n).map(async (n) => { try { const m = await createModel({ base: dir, name: n, engine, light: !L.full }); if (gone) { m.dispose(); return; } models[n] = m; for (const o of m.meshes) group.add(o); } catch (e) { console.warn('people', n, e.message); } })); };
+  const first = some(names.slice(0, 10), 4), load = first.then(() => runs).then(() => some(names.slice(10), 2));
   // ---- one entry per person: everything that never changes is worked out once
   const folk = [], tint = (who, seed) => { const d = models[who]?.H.dyes; if (!d) return null; const row = d[Math.floor(rnd(seed * 3.7 + 1) * d.length)], v = (k) => 0.82 + 0.36 * rnd(seed * 1.9 + k); return row.map((c, i) => c.map((x, q) => x * v(i * 5 + 2) * (0.96 + 0.08 * rnd(seed + i * 7 + q)))); };
   crowd.stand.forEach((s, i) => { folk.push({ id: i, x: s[0], z: s[1], a: s[2], who: s[3], clip: s[4], seed: s[5] + i * 0.137, size: s[6], y: s[7] === null || s[7] === undefined ? null : POOL + s[7], go: s[8] ?? null, mate: s[9] ?? null, side: s[10] ?? 0, by: s[11] ?? 0, drawn: rnd(i * 3.1 + 5) <= L.keep }); });
@@ -99,5 +103,5 @@ export async function createPeople(ctx) {
     }
     for (const k in models) models[k].end();
   }
-  return { group, folk, models, react, can: (id, move) => !!folk[id] && can(folk[id], move), forget() { for (const f of folk) f.ev = null; }, update(dt, camera = ctx.camera, t = now + dt) { pose(t, camera); }, setTime(t) { pose(t, ctx.camera); }, settled: () => load, stats: () => ({ ...out, people: folk.filter((f) => f.drawn).length, bytes: Object.values(models).reduce((s, m) => s + m.bytes(), 0) }), dispose() { for (const k in models) models[k].dispose(); group.clear(); } };
+  return { group, folk, models, react, can: (id, move) => !!folk[id] && can(folk[id], move), forget() { for (const f of folk) f.ev = null; }, update(dt, camera = ctx.camera, t = now + dt) { go(); pose(t, camera); }, setTime(t) { pose(t, ctx.camera); }, first, settled: () => { go(); return load; }, stats: () => ({ ...out, people: folk.filter((f) => f.drawn).length, bytes: Object.values(models).reduce((s, m) => s + m.bytes(), 0) }), dispose() { gone = true; for (const k in models) models[k].dispose(); group.clear(); } };
 }

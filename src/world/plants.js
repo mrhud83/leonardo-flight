@@ -44,8 +44,8 @@ void main(){ if(NIB_NOISE>=vK) discard; vec2 g=vec2(dFdx(vT.x),dFdy(vT.x)); floa
   if(a.a<cut) discard;
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP), F=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(F,V)<0.0) F=-F; vec3 q=texture(tTwigN,vT).xyz*2.0-1.0;
   vec3 dp1=dFdx(vP), dp2=dFdy(vP); vec2 du1=dFdx(vT), du2=dFdy(vT); float det=du1.x*du2.y-du2.x*du1.y; vec3 T=normalize((dp1*du2.y-dp2*du1.y)*(det<0.0?-1.0:1.0)+1e-9), B=normalize((dp2*du1.x-dp1*du2.x)*(det<0.0?-1.0:1.0)+1e-9);
-  Surface s=nibSurface(vP,N,cameraPosition); vec3 L=normalize(F*max(q.z,0.3)+T*q.x-B*q.y); s.N=normalize(N*1.05+L*0.75); s.Ng=N;                      // crown shape first, single leaves second
-  bool pet=vS==2.0; s.albedo=pet?a.rgb*vC*mix(vec3(0.42,0.36,0.30),vec3(0.80,0.73,0.70),smoothstep(0.3,1.1,vD)):calm(a.rgb*vC,vR,vS); s.trans=s.albedo*(pet?vec3(0.42,0.38,0.35):vS==1.0||vS==8.0||vS==11.0?vec3(0.30,0.36,0.14):vS==0.0?vec3(0.45,0.50,0.28):vec3(0.72,0.80,0.30)); s.rough=vS==0.0||vS==11.0?0.58:0.64; s.spec=0.035; s.shadowSoft=0.02;
+  Surface s=nibSurface(vP,N,cameraPosition); vec3 L=normalize(F*max(q.z,0.3)+T*q.x-B*q.y); s.N=normalize(N*1.05+L*0.75); s.N=normalize(s.N+V*max(0.0,0.38-dot(s.N,V))); s.Ng=s.N;                      // crown shape first, single leaves second
+  bool pet=vS==2.0; s.albedo=pet?a.rgb*vC*mix(vec3(0.42,0.36,0.30),vec3(0.80,0.73,0.70),smoothstep(0.3,1.1,vD)):calm(a.rgb*vC,vR,vS); s.trans=s.albedo*(pet?vec3(0.42,0.38,0.35):vS==1.0||vS==8.0||vS==11.0?vec3(0.30,0.36,0.14):vS==0.0?vec3(0.45,0.50,0.28):vec3(0.72,0.80,0.30)); s.rough=vS==0.0||vS==11.0?0.66:0.76; s.spec=vS==1.0?0.008:vS==0.0||vS==11.0?0.018:0.014; s.shadowSoft=0.02;
   s.ao=clamp(mix(0.30,1.0,smoothstep(0.15,1.5,vD))*(0.42+0.40*dot(N,vec3(0.0,1.0,0.0))*0.5+0.30*smoothstep(0.0,1.6,vY)+0.12*dot(N,V)),0.12,1.0); outColor=litSurface(s,cameraPosition); }`;
 const BARK_FRAG = /* glsl */`
 #include <nib_pars>
@@ -79,8 +79,8 @@ layout(location=0) out vec4 outColor; ${FAR_PICK}
 ${CALM}
 void main(){ float n=NIB_NOISE; if(n<vK) discard; float a,e; vec4 q=pick(fract(n*7.13+vD.w),fract(n*13.7+vD.w*3.1),a,e); vec4 c=textureLod(tFar,q.xy,q.z); float need=mix(0.42,0.12+0.5*fract(n*3.77+0.31),smoothstep(1.0,4.0,q.w)); float gap=f2(vQ*7.5+vD.w*133.0), clmp=f2(vQ*3.4+vD.w*57.0); need+=0.34*smoothstep(0.55,0.95,gap)*smoothstep(-0.6,0.0,vQ.y); if(c.a<need) discard;
   vec3 m=textureLod(tFarN,q.xy,q.z).xyz*2.0-1.0; float ca=cos(a), sa=sin(a), ce=cos(e), se=sin(e); vec3 f=vec3(sa*ce,se,ca*ce), x=vec3(ca,0.0,-sa), y=cross(f,x), k=normalize(x*m.x+y*m.y+f*m.z+1e-5), N=vec3(k.x*vD.x-k.z*vD.y,k.y,k.x*vD.y+k.z*vD.x);
-  int sp=int(vD.z+0.5); vec3 V=normalize(cameraPosition-vP), P=vP+N*vH.x*0.30+V*vH.x*0.15; Surface s=nibSurface(vP,N,cameraPosition); s.P=P; s.Ng=N; float r=vD.w; 
-  s.albedo=sp==2?c.rgb*mix(vec3(0.34,0.30,0.24),vec3(0.80,0.73,0.70),smoothstep(0.25,0.70,clmp)):calm(c.rgb,r,vD.z)*mix(0.62,1.14,smoothstep(0.25,0.75,clmp)); s.trans=s.albedo*(sp==2?vec3(0.40):sp==1||sp==8||sp==11?vec3(0.26,0.32,0.13):sp==0?vec3(0.40,0.45,0.25):vec3(0.62,0.70,0.27)); s.rough=0.72; s.spec=0.03; s.shadowSoft=0.02; float up=clamp((vP.y-vO.y)/vH.y+0.5,0.0,1.0);
+  int sp=int(vD.z+0.5); vec3 V=normalize(cameraPosition-vP), P=vP+N*vH.x*0.30+V*vH.x*0.15; N=normalize(N+V*max(0.0,0.38-dot(N,V))); Surface s=nibSurface(vP,N,cameraPosition); s.P=P; s.Ng=N; float r=vD.w; 
+  s.albedo=sp==2?c.rgb*mix(vec3(0.34,0.30,0.24),vec3(0.80,0.73,0.70),smoothstep(0.25,0.70,clmp)):calm(c.rgb,r,vD.z)*mix(0.62,1.14,smoothstep(0.25,0.75,clmp)); s.trans=s.albedo*(sp==2?vec3(0.40):sp==1||sp==8||sp==11?vec3(0.26,0.32,0.13):sp==0?vec3(0.40,0.45,0.25):vec3(0.62,0.70,0.27)); s.rough=0.85; s.spec=sp==1?0.005:0.008; s.shadowSoft=0.02; float up=clamp((vP.y-vO.y)/vH.y+0.5,0.0,1.0);
   s.ao=clamp(mix(0.30,1.0,up)*(0.70+0.30*N.y)*mix(0.50,1.0,smoothstep(0.2,0.6,clmp)),0.12,1.0); outColor=litSurface(s,cameraPosition); }`;
 const NEAR_CAST = /* glsl */`in vec2 vT; in float vK; uniform sampler2D tTwig; layout(location=0) out vec4 o; void main(){ if(vK<0.5) discard;
 #ifdef LEAF

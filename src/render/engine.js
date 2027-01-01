@@ -205,8 +205,8 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   let told = null;
   function lateOnes() {
     const all = renderer.info.programs; if (!told || all.length === told.size) return; const fresh = new Set(all.filter((p) => !told.has(p))); told = new Set(all); if (!fresh.size) return; const own = new Map();
-    const look = (m) => { const l = renderer.properties.get(m).programs; if (l) for (const p of l.values()) if (fresh.has(p) && !own.has(p)) own.set(p, m.name || m.type); };
-    scene.traverse((o) => { if (o.isMesh) for (const m of [o.material, o.customDepthMaterial].flat()) if (m) { look(m); if (m.userData.nibDepth) look(m.userData.nibDepth); } }); for (const w of uniforms.materials) { const m = w.deref(); if (m) look(m); }
+    const look = (m, o) => { const l = renderer.properties.get(m).programs; if (l) for (const p of l.values()) if (fresh.has(p) && !own.has(p)) own.set(p, (m.name || m.type) + (o ? ` (${o.isInstancedMesh ? 'instanced' + (o.instanceColor ? ' coloured' : '') : o.type}: ${Object.entries(o.geometry.attributes).map(([k, a]) => k + a.itemSize).join(' ')})` : '')); };
+    scene.traverse((o) => { if (o.isMesh) for (const m of [o.material, o.customDepthMaterial].flat()) if (m) { look(m, o); if (m.userData.nibDepth) look(m.userData.nibDepth, o); } }); for (const w of uniforms.materials) { const m = w.deref(); if (m) look(m); }
     for (const p of fresh) E.stats.late.push([own.get(p) ?? '?', +E.time.toFixed(2), p.name]);
   }
   E.warm = async (at = null) => {

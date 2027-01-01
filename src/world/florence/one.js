@@ -58,7 +58,7 @@ void main(){
   if(kind==1){ uint seed=uint(dot(floor(N*20.0+20.5),vec3(1.0,41.0,1681.0)))&65535u; farRoof(s,vP,N,M,vT,g,vC,seed); outColor=litSurface(s,cameraPosition); return; }      // the town's own far roof, so that both look alike
   if(kind==4){                               // the great dome: flat tiles 0.37 x 0.43 m, every one its own tone, dark joints; finer than a pixel their mean
     vec2 id=floor(vT/vec2(0.37,0.43)), f=vT/vec2(0.37,0.43)-id; uint h=fHash(uint(int(id.x)+4000),uint(int(id.y)+4000),uint(int(dot(floor(N.xz*3.0+4.0),vec2(1.0,9.0)))+900)); float a=fByte(h,0), one=1.0-smoothstep(0.20,0.50,fw), e=min(min(f.x,1.0-f.x)*0.37,f.y*0.43);
-    vec3 tn=(a<0.45?vec3(1.05,1.0,0.96):a<0.62?vec3(1.24,1.16,1.05):a<0.84?vec3(0.78,0.72,0.72):vec3(0.46,0.47,0.52))*mix(0.86,1.14,fByte(h,1)); c=vec3(0.245,0.112,0.060)*mix(vec3(0.93,0.90,0.88),tn,one)*mix(0.72,1.22,m1.g*0.5+m2.r*0.5); c*=1.0-0.55*(1.0-smoothstep(0.008,0.008+max(fw,0.006),e))*one;
+    vec3 tn=(a<0.50?vec3(1.03,1.0,0.98):a<0.66?vec3(1.12,1.08,1.03):a<0.90?vec3(0.88,0.85,0.85):vec3(0.68,0.68,0.72))*mix(0.93,1.07,fByte(h,1)); c=vec3(0.245,0.112,0.060)*mix(vec3(0.93,0.90,0.88),tn,one)*mix(0.82,1.16,m1.g*0.5+m2.r*0.5); c*=1.0-0.55*(1.0-smoothstep(0.008,0.008+max(fw,0.006),e))*one;
     n=normalize(vec3((fByte(h,2)-0.5)*0.08*one,((fByte(h,3)-0.5)*0.08-0.05)*one,1.0)); s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=0.86; s.spec=0.035; s.ao=ao; outColor=litSurface(s,cameraPosition); return; }
 #ifndef HANGS
   if(kind==5){ vec4 gw=vec4(dFdx(wp),dFdy(wp)); Tex t=surf(id,wp,gw); c=texture(tPaint,vT*0.01).rgb*vC.rgb; float dark=1.0-sat(dot(c,vec3(1.1))); c*=mix(pat(id,t,1.0),vec3(1.0),dark*0.6)*mix(0.90,1.10,m1.r)*mix(0.95,1.05,m2.g);
