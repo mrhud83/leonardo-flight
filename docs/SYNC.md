@@ -43,5 +43,8 @@ Last change: 1 January 2027, 03:10 UTC
 - Ultra real is the goal: no rigid forms, no repeated patterns, nothing plastic.
 - Florence first and alone, until it passes the reviewers.
 
+## Please send with every Unreal frame that is to be judged
+EV100 and whether clouds were on; the same frame from the Path Tracer; lux on a white card in the open and in the shade of the street at x 82, z -361. Without these the look can be judged, but not the cause of a fault.
+
 ## Open questions
 - C++ flight needs a compiler on the PC; none is installed. The owner decides on the install when that step comes.

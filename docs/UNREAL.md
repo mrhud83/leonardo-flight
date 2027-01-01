@@ -174,6 +174,7 @@ Grey cubes and a white card in the open: the lux table. Then the card in the str
 
 ### Left open in the browser version, 1 January 2027
 Stopped so that everything goes to Unreal. Open, in case the browser gets its turn again:
+- `src/render` holds changes that are not published. They pass the syntax check, but **nobody has seen them in a picture**: more colour in the shade at midday and golden hour and a greener, harder dusk (`look.js`); less bounce in reveals and more in shut lanes where no bake exists (`common.glsl.js`); a wider first shadow map in low flight, so that shadows of walkers keep up (`shadows.js`). The picture run for them crashed, probably for lack of memory. The brick buffer (`light.js`), the lamps and the night sky did run and were seen, in software rendering only. First step later: one street at midday and golden hour, dusk from the bell tower.
 - Stops at first sight of a new part of town: 84 to 131 MB of mesh data goes to the card in a single picture (seen with `engine.probe`). Loading has to be portioned there. The new buffer for the light bricks has not been timed on a graphics card.
 - Some shaders are still built late: grass and wood_grey at first sight of the river (a first fix did not help), litter-dung and its shadow, glass_dark, tile_flat_field, cloth_awning, wood_shutter_brown.
 - Not checked after the last changes: quality levels low, medium, ultra and max; films giving the same pixels twice; log depth; the grown crowd against its budget.
