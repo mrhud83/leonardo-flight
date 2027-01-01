@@ -29,14 +29,37 @@ def bargello(m):
         n=max(2,int(L/6.3)); p=L/n; o=[dict(g=rect((k+.5)*p,2.4,.8,1.2),depth=.6,back=GD) for k in range(n)]
         for k in range(n): o.append(bifora(m,(k+.5)*p,10.2,2.1,4.3,ST,depth=.8,round_=False))
         o+= [dict(g=rect((k+.5)*p,18.0,.8,1.3),depth=.6) for k in range(n)]; return o
-    ring_walls(m,pts,AT_BG,22.0,PF,ops,seed=61); P=loc(pts,AT_BG); E=P
-    for i in range(4): corbel_table(m,PF,P[i],P[(i+1)%4],20.6,1.4,.45,1.1); merlons(m,PF,P[i],P[(i+1)%4],22.0,w=1.35,gap=1.1,h=1.6,t=.6,base=1.0)
-    court_roof(m,pts,AT_BG,21.4,9.0,over=-.8,rise=1.7,inner=PF)
-    with m.push(T(150.8-AT_BG[0],0,-(-314.2-AT_BG[1])),RY(np.radians(-3))):
-        w=7.2; p=[(-w/2,w/2),(w/2,w/2),(w/2,-w/2),(-w/2,-w/2)]; H=50.5
+    import fort; HB=29.2
+    def ops(i,L):      # [P] not one even row: barred squares, two-light windows on a string course, small squares, large round-headed windows high up
+        n=max(2,int(L/8.4)); p=L/n; rng=np.random.default_rng(600+i); o=[dict(g=rect((k+.5)*p+rng.normal(0,.4),3.0,.9,1.1),depth=.6,back=GD) for k in range(n)]
+        o+=[bifora(m,(k+.5)*p+rng.normal(0,.3),9.6,2.0,4.0,ST,depth=.7,round_=True,oculus=None) for k in range(n) if rng.random()<.7]; o+=[dict(g=rect((k+.5)*p+rng.normal(0,.5),16.6,.8,1.1),depth=.6) for k in range(n)]; o+=[dict(g=round_arch((k+.5)*p,20.6,2.2,4.3,14),depth=.7,frame=(ST,.3,.06)) for k in range(n)]
+        if i==3: o=[q for q in o if not q['g'].buffer(.5).intersects(round_arch(L*.42,.2,2.6,4.6))]+[dict(g=round_arch(L*.42,.2,2.6,4.6),depth=.8,back='wood_dark',leaves=True,frame=(ST,.4,.1))]
+        return o
+    ring_walls(m,pts,AT_BG,HB,PF,ops,seed=61,ch=(.18,.34),bl=(.3,.9)); P=loc(pts,AT_BG); q=P
+    for i in range(4):
+        with m.push(wallframe(P[i],P[(i+1)%4],0)): L=np.hypot(P[(i+1)%4][0]-P[i][0],P[(i+1)%4][1]-P[i][1]); [m.sweep(ST,[(0,0),(.16,.06),(.16,.24),(0,.3)],[(0,y,0),(L,y,0)]) for y in(8.7,19.9)]
+    fort.machicoulis(m,PF,P,HB-1.5,HB-.35,HB+.35,.75,[int(np.hypot(P[(i+1)%4][0]-P[i][0],P[(i+1)%4][1]-P[i][1])/1.25) for i in range(4)],bw=.3,arch='pointed',k=.9,closed=True,seed=640,foot=.05,slab=.1)
+    o=.75; Q=offset_(P,o)
+    for i in range(4): a,b=Q[i],Q[(i+1)%4]; merlons(m,PF,a,b,HB+.35,w=1.8,gap=1.7,h=1.6,t=.55,base=1.0)
+    for i in range(4):      # back of the parapet over the roof
+        a,b=np.array(Q[i],float),np.array(Q[(i+1)%4],float)
+        with m.push(wallframe(a,b,0)): m.poly(PF,sbox(.3,HB-.6,np.hypot(*(b-a))-.3,HB+1.35),-.55,flip=True)
+    m.poly('paving_flag',Polygon(Q).buffer(-.3).difference(Polygon(offset_(P,-.7))),HB+.02,plane='xz')
+    hole=[(186.5,-291.0),(165.5,-290.0),(166.3,-309.3),(187.3,-310.3)]; hl=loc(hole,AT_BG); I=offset_(P,-.6); fort.skel_roof(m,I,hl,HB+.1,.22); cq=np.mean(hl,0)
+    for i in range(4):      # court: round arches on stout piers, loggia over the east walk [P]
+        a,b=np.array(hl[i],float),np.array(hl[(i+1)%4],float); L=np.hypot(*(b-a)); d=(b-a)/L
+        if np.array([-d[1],d[0]])@(cq-a)<0: a,b=b,a
+        with m.push(wallframe(a,b,0)): n=4; p=L/n; wall(m,PF,sbox(0,-.5,L,HB-.2),[dict(g=round_arch((k+.5)*p,.2,p-1.1,6.4,16),depth=1.2,back=GD,open_bottom=True) for k in range(n)]+[dict(g=round_arch((k+.5)*p,10.2,p-1.4,4.6,14),depth=.9) for k in range(n)]+[dict(g=rect((k+.5)*p,19.5,1.0,1.7),depth=.5,frame=(ST,.16,.05)) for k in range(n)]); [m.sweep(ST,[(0,0),(.2,.06),(.2,.26),(0,.32)],[(0,y,0),(L,y,0)]) for y in(8.6,18.4)]
+    m.poly('paving_brick',Polygon([(x,z) for x,z in hl]),.05,plane='xz')
+    with m.push(T(156-AT_BG[0],0,-(-283.6-AT_BG[1])),RY(np.radians(-7))):
+        wx,wz=7.9,6.6; p=[(-wx/2,wz/2),(wx/2,wz/2),(wx/2,-wz/2),(-wx/2,-wz/2)]; H=54.0
         for i in range(4):
-            with m.push(wallframe(p[i],p[(i+1)%4],0)): o=[dict(g=round_arch(w/2,42.0,2.4,5.6,12),depth=1.0,open_bottom=True)]+[dict(g=rect(w/2,y,.4,1.3),depth=.6) for y in(24,30,36)]; wall(m,PF,sbox(0,0,w,H),o); blocks(m,PF,sbox(0,20,w,H),[q['g'].buffer(.1) for q in o],seed=70+i,ch=(.34,.52),bl=(.5,1.3),proud=(.01,.05)); corbel_table(m,PF,(0,0),(w,0),H-1.3,1.3,.5,1.0)
-        l=offs2(p,.5); [merlons(m,PF,l[i],l[(i+1)%4],H,w=1.2,gap=.95,h=1.6,t=.5,base=1.1) for i in range(4)]; m.box(PF,-w/2,H,-w/2,w/2,H+.1,w/2); m.tube('wood_dark',[(0,H,0),(0,H+4.5,0)],.12,6); m.lathe('bronze_verdigris',[(.75,43.6),(.68,43.8),(.45,44.6),(.36,45.2),(0,45.5)],14)
+            w=wx if i%2==0 else wz
+            with m.push(wallframe(p[i],p[(i+1)%4],0)): o=[dict(g=round_arch(w/2,41.6,2.0,8.2,14),depth=1.0,open_bottom=True)]+[dict(g=rect(w/2,y,.4,1.3),depth=.6) for y in(33,37)]; wall(m,PF,sbox(0,0,w,H),o); blocks(m,PF,sbox(0,25,w,H-1.6),[q['g'].buffer(.1) for q in o],seed=70+i,ch=(.24,.42),bl=(.4,1.1),proud=(.01,.05)); m.sweep(ST,[(0,0),(.18,.06),(.18,.26),(0,.32)],[(0,40.6,0),(w,40.6,0)])
+        fort.machicoulis(m,PF,p,H-1.5,H-.3,H+.3,.6,[7,6,7,6],bw=.26,arch='pointed',k=.9,closed=True,seed=660,foot=.04,slab=.1); l=offset_(p,.6); [merlons(m,PF,l[i],l[(i+1)%4],H+.3,w=1.15,gap=.95,h=1.5,t=.5,base=1.0) for i in range(4)]; m.box(PF,-wx/2,H,-wz/2,wx/2,H+.1,wz/2); m.tube('wood_dark',[(0,H,0),(0,H+4.5,0)],.12,6); m.lathe('bronze_verdigris',[(.75,43.6),(.68,43.8),(.45,44.6),(.36,45.2),(0,45.5)],14); m.box('wood_dark',-wx/2+.5,45.5,-.15,wx/2-.5,45.9,.15)
+def offset_(P,d):
+    from basilica import offset
+    return [tuple(q) for q in offset(P,d)]
 def offs2(P,o): return [(p[0]+o*np.sign(p[0]),p[1]+o*np.sign(p[1])) for p in P]
 AT_BD=(127,-289)
 def badia(m):
@@ -119,7 +142,7 @@ def orsanmichele(m):
             for k in range(n+1):
                 x=np.clip(k*L/n,1.5,L-1.5); y=2.3; tabernacle(m,x,y,k0)
                 guild(m,i,k,x,y+.02,k0); k0+=1
-        corbel_table(m,PF,P[i],P[(i+1)%4],H-1.9,1.9,.75,1.5)
+        corbel_table(m,PF,P[i],P[(i+1)%4],H-1.9,1.9,.75,1.5,nxt=P[(i+2)%4])
     q=np.array(P); c=q.mean(0); hip(m,[tuple(c+(p-c)*1.0) for p in q],H+.4,3.4,1.2); m.prism(PF,[tuple(c+(p-c)*1.045) for p in q],H,H+.5)
 # ---------------------------------------------------------------------------------- San Lorenzo
 AT_SL=(-155,200)
@@ -136,17 +159,20 @@ def san_lorenzo(m):
                     slope(m,[(-.2,h-.2,z+.7),(L+.2,h-.2,z+.7),(L+.2,h2,z-ww),(-.2,h2,z-ww)])
         with m.push(RY(-pi/2)):
             g=Polygon([(-15.8,-1.5),(15.8,-1.5),(15.8,8.6),(11.6,10.6),(11.6,14.6),(6.8,17.4),(6.8,22.7),(0,26.4),(-6.8,22.7),(-6.8,17.4),(-11.6,14.6),(-11.6,10.6),(-15.8,8.6)]); ops=[dict(g=rect(x,1.0,w,h),depth=.9,back='wood_dark',leaves=True,frame=(ST,.35,.12)) for x,w,h in((0,3.2,6.4),(-9.6,2.2,4.6),(9.6,2.2,4.6))]+[dict(g=round_arch(x,12.6 if x==0 else 9.4,1.7,3.6),depth=.8) for x in(0,-9.6,9.6)]
-            with m.push(T(0,0,.6)): wall(m,PF,g,ops); blocks(m,PF,g.intersection(sbox(-99,0,99,99)).buffer(-.03),[o['g'].buffer(.35) for o in ops],seed=100,ch=(.18,.34),bl=(.3,.9),proud=(.02,.16),bevel=.03); m.extrude(PF,g.difference(g.buffer(-.02)),-1.0,0,back=True) if False else None
+            with m.push(T(0,0,.6)): wall(m,PF,g,ops); m.poly(PF,g.intersection(sbox(-99,7,99,99)),-.95,flip=True); m.reveal(PF,np.asarray(g.exterior.coords),-.95,0,outward=True,smooth=False); blocks(m,PF,g.intersection(sbox(-99,0,99,99)).buffer(-.03),[o['g'].buffer(.35) for o in ops],seed=100,ch=(.18,.34),bl=(.3,.9),proud=(.02,.16),bevel=.03); m.extrude(PF,g.difference(g.buffer(-.02)),-1.0,0,back=True) if False else None
             [m.box(PF,x-.9,-1,.6,x+.9,h,1.1,skip='kb') for x,h in((-15,8),(-6.6,21),(6.6,21),(15,8))]; [m.box(ST,-17,-1,0,17,1.0-k*.2,2+k*.45,skip='kb') for k in range(5)]
-        with m.push(T(L+7,0,0),RY(pi/2)): nave(m,46,13.6,22.5,3.4,PF,win=(6,15.0,1.4,3.6,'r'),wmat=ST,x0=-23,over=1.0)
+        with m.push(T(L+7,0,0),RY(pi/2)): nave(m,40.4,13.6,22.5,3.4,PF,win=(6,15.0,1.4,3.6,'r'),wmat=ST,x0=-20.2,over=1.0)
+        for s in(1,-1):      # chapels one storey lower round the arms, 54 m over all
+            with m.push(S(1,1,s),T(L+7,0,0)):
+                m.box(PF,-9.5,-1,15.9,9.5,10.2,27.0,skip='b'); gable_=[(-10.2,10.0,27.7),(10.2,10.0,27.7),(10.2,13.0,20.2),(-10.2,13.0,20.2)]; slope(m,gable_); [m.add(PF,[(x,10.2,27.0),(x,10.2,20.2),(x,12.9,20.2)],[[0,1,2]] if x<0 else [[0,2,1]]) for x in(-9.5,9.5)]
         m.box(PF,L+14,-1,-7,L+22,22,7,skip='b'); gable(m,L+13.8,L+22,-7,7,22,3.2,.8,ends=PF); m.lathe('roof_embrice',[(7.0,25.0),(5.6,27.6),(3.2,29.2),(.8,30.0)],8,pi/8,2*pi+pi/8,smooth=False) if False else None
         # low dome over the crossing, under a plain tiled roof
         with m.push(T(L+7,0,0)): m.box(PF,-6.4,22,-6.4,6.4,27.0,6.4,skip='b'); hiprect(m,-6.4,6.4,-6.4,6.4,27.0,2.9,.7)
         # Old Sacristy on the left of the choir (south)
-        with m.push(T(L+9,0,29.4)):
+        with m.push(T(76.7-.0,0,-29.6)):
             m.box('wall_plaster_cream',-6.6,-1,-6.6,6.6,13.4,6.6,skip='b'); hiprect(m,-6.7,6.7,-6.7,6.7,13.4,1.2,.6); m.lathe('wall_plaster_cream',[(6.0,13.4),(6.0,17.4)],24); [ (m.push(RY(k*pi/6),T(0,0,6.02)),pane(m,circle(0,15.6,.55,14)),m.pop()) for k in range(12)]; m.lathe('roof_embrice',[(6.5,17.3),(4.8,19.1),(2.6,20.5),(.8,21.1)],24); m.lathe(WM,[(.8,21.0),(.8,23.3),(1.05,23.4),(1.05,23.7),(.6,24.4),(.5,25.2),(.05,26.0)],10); m.lathe('gold',[(0,25.9),(.22,26.15),(0,26.4)],8)
-        with m.push(T(L+18,0,-11)): belltower(m,0,0,4.2,31,[(24,29,'bif')],'brick_medieval','spire',6,seed=101)
-        with m.push(T(0,0,0)): cloister(m,6,-54,38,36,m.lod)
+        with m.push(T(L+18,0,11)): belltower(m,0,0,4.2,31,[(24,29,'bif')],'brick_medieval','spire',6,seed=101)
+        with m.push(T(0,0,0)): cloister(m,8.5,-47.4,29.2,29.2,m.lod)
 # ---------------------------------------------------------------------------------- Santo Spirito
 AT_SS=(-618,-628)
 def santo_spirito(m):
@@ -187,8 +213,8 @@ def palace3_(m,pts,at,storeys,nb,seed,cornice_=None,doors=(),top='cornice',plain
                         else: o.append(dict(g=rect(x,y0+3.9,.95,1.15),depth=.5,frame=(trim,.12,.04)))
                 else: o=bifore_row(m,L,n,y0+1.05,win[0],win[1],trim)
                 o=[q for q in o]; bx=sbox(0,y0 if s else -1.5,L,y1); wall(m,PF,bx,o); r=rust[s]
-                blocks(m,PF,sbox(0,y0+.02,L,y1-.45),[q['g'].buffer(.8 if q['g'].area>5 else .08) for q in o],seed=seed+i*7+s,ch=(.42,.62) if s==0 else (.4,.5),bl=(.8,2.0) if s==0 else (.7,1.5),proud=(.05*r,.30*r),bevel=.09 if s==0 else .04,joint=.03)
-                [ring_(m,q['g'],k) for k,q in enumerate(o) if q['g'].area>5]; m.sweep(trim,[(0,0),(.22,.06),(.3,.3),(0,.36)],[(0,y1-.4,0),(L,y1-.4,0)]); [m.box(trim,(k+.2)*L/int(L/.24),y1-.56,0,(k+.8)*L/int(L/.24),y1-.38,.17,skip='kt') for k in range(int(L/.24))] if m.near and s<len(storeys)-1 else None
+                blocks(m,PF,sbox(0,y0+.02,L,y1-.45),[arched(q['g'],.78) if q['g'].area>5 else q['g'].buffer(.16) for q in o],seed=seed+i*7+s,true=True,**(dict(ch=(.40,.60),bl=(.8,1.6),proud=(.10*r,.24*r),joint=.045,film=((.40,.60),(.80,1.60))) if r>=.6 else dict(ch=(.40,.52),bl=(.7,1.5),proud=(.045*r,.11*r),bevel=.022,joint=.020,film=((.36,.52),(.65,1.45))) if r>=.2 else dict(ch=(.36,.50),bl=(.7,1.5),proud=(.006,.014),bevel=.006,joint=.008,film=((.34,.50),(.65,1.45)))))
+                [voussoirs(m,'trim_pietraforte',q['g'],15,.75,.20 if s==0 and r>=.6 else .05 if s else .09,tint=(.87,.84,.79),seed=k) for k,q in enumerate(o) if q['g'].area>5]; m.sweep(trim,[(0,0),(.22,.06),(.3,.3),(0,.36)],[(0,y1-.4,0),(L,y1-.4,0)]); [m.box(trim,(k+.2)*L/int(L/.24),y1-.56,0,(k+.8)*L/int(L/.24),y1-.38,.17,skip='kt') for k in range(int(L/.24))] if m.near and s<len(storeys)-1 else None
             if m.near: m.box(trim,0,-.5,0,L,.55,.75,skip='kb') if not any(d[0]==i for d in doors) else [m.box(trim,x0,-.5,0,x1,.55,.75,skip='kb') for x0,x1 in((0,(min(d[1] for d in doors if d[0]==i)+.1)*L/n),((max(d[1] for d in doors if d[0]==i)+.9)*L/n,L)) if x1>x0]
             if m.near: [m.tube('iron',[(x,4.6,.1),(x,4.7,.45),(x,5.5,.5)],.03,5) for x in np.arange(L/n,L-1,L/n)]
     return P,H
@@ -204,7 +230,7 @@ def strozzi(m):
 AT_MD=(-27,240)
 def medici(m):
     """Palazzo Medici, Michelozzo 1444-: rustic below, smooth above, the corner loggia still open (one arch on each street), three great arches on Via Larga as in Granacci's view of 1494 (Cento vedute LXXVII), ten bays. The Signoria's since 1494; Donatello's bronzes gone. The Riccardi wing (1670) is left out"""
-    pts=[(-54.5,212.0),(-17,195),(-.6,232.3),(-38.2,249)]; P,H=palace3(m,pts,AT_MD,[(0,9.2),(9.2,16.0),(16.0,22.4)],(10,10,10,10),240,doors=((1,4),),loggia=((0,9),(1,0),(1,8)),rust=(1.25,.35,.08),trim='trim_pietraforte',win=(2.2,4.3)); court_roof(m,pts,AT_MD,H+2.4,14.0,over=2.1,rise=2.45)
+    pts=[(-54.5,212.0),(-17,195),(-.6,232.3),(-38.2,249)]; P,H=palace3(m,pts,AT_MD,[(0,9.2),(9.2,16.0),(16.0,22.4)],(10,10,10,10),240,doors=((1,4),),loggia=((0,9),(1,0),(1,8)),rust=(1.05,.35,.08),trim='trim_pietraforte',win=(2.2,4.3)); court_roof(m,pts,AT_MD,H+2.4,14.0,over=2.1,rise=2.45)
     for i in range(4):
         a,b=P[i],P[(i+1)%4]; L=np.hypot(b[0]-a[0],b[1]-a[1])
         TR='trim_pietraforte'
@@ -237,7 +263,7 @@ def pitti(m):
                     x=(k+.5)*LL/nb
                     if s==0: o.append(dict(g=round_arch(x,.3,3.9,8.8,18),depth=1.2,back='wood_dark',leaves=True) if i==0 and k in(1,3,5) else dict(g=rect(x,5.4,1.5,1.9),depth=.9,frame=(ST,.25,.08)))
                     else: o.append(dict(g=round_arch(x,y0+1.2,3.6,7.4,18),depth=1.1,frame=None))
-                wall(m,PF,sbox(0,y0 if s else -4,LL,y1),o); blocks(m,PF,sbox(0,y0,LL,y1-.9),[g['g'].buffer(1.0 if g['g'].area>5 else .1) for g in o],seed=280+i*5+s,ch=(.7,1.0),bl=(1.2,3.6),proud=(.06,.55 if s==0 else .32),bevel=.12,joint=.04); [ring_(m,g['g'],k,1.0) for k,g in enumerate(o) if g['g'].area>5]
+                wall(m,PF,sbox(0,y0 if s else -4,LL,y1),o); blocks(m,PF,sbox(0,y0,LL,y1-.9),[g['g'].buffer(1.0 if g['g'].area>5 else .1) for g in o],seed=280+i*5+s,ch=(.7,1.0),bl=(1.2,3.6),proud=(.08,.42 if s==0 else .28),bevel=.12,joint=.05,true=True,film=((.7,1.0),(1.2,3.4))); [ring_(m,g['g'],k,1.0) for k,g in enumerate(o) if g['g'].area>5]
                 m.box(ST,0,y1-.9,0,LL,y1-.55,.5,skip='k'); [m.lathe(ST,[(0,0)],3) for _ in()]
     hiprect_on(m,P,36.0,4.6,1.3)
 def hiprect_on(m,P,y,h,over):
@@ -268,7 +294,7 @@ def innocenti(m):
         for k in range(n): # shallow sail vaults
             m.quad(mt,(W0+k*p,8.9,-D),(W0+(k+1)*p,8.9,-D),(W0+(k+1)*p,8.9,-.6),(W0+k*p,8.9,-.6))
         for x in(0,L): m.quad(mt,*([(x,0,-13),(x,0,0),(x,17.4,0),(x,17.4,-13)] if x==0 else [(x,0,0),(x,0,-13),(x,17.4,-13),(x,17.4,0)]))
-        gable(m,0,L,-13,0,17.4,2.6,1.1,ends=mt)
+        gable(m,0,L,-13,0,17.4,2.6,1.1,ends=mt); rng=np.random.default_rng(8); m.push(wallframe((L,-13),(0,-13),0)); wall(m,mt,sbox(0,-1,L,17.4),[dict(g=rect((k+.5)*L/12+rng.normal(0,.4),y,1.0,1.7),depth=.35,frame=(ST,.15,.05)) for y in(5.2,12.6) for k in range(12) if rng.random()<.8]); m.pop()
 SK=dict(bargello=(bargello,AT_BG),badia=(badia,AT_BD),orsanmichele=(orsanmichele,AT_OR),san_lorenzo=(san_lorenzo,AT_SL),santo_spirito=(santo_spirito,AT_SS),palazzo_strozzi=(strozzi,AT_ST),palazzo_medici=(medici,AT_MD),palazzo_pitti=(pitti,AT_PT),innocenti=(innocenti,AT_IN))
 if __name__=='__main__':
     for k in(sys.argv[1:] or SK): m=Mesh(0); SK[k][0](m); D=merged(m); print(k,sum(len(v[4]) for v in D.values()),max(v[0][:,1].max() for v in D.values()))

@@ -79,11 +79,56 @@ def split(q,joint,depth=0):
                 if best is None or v>best[0]: best=(v,L)
     return [q] if best is None else [z for t in best[1] for z in split(t,joint,depth+1)]
 STYLE=dict(ashlar=0,rustic=1,smooth=2,rubble=3,slab=4,gone=5,marble=6,bead=7)
-def blocks(m,mat,outline,ops=(),ch=(.38,.58),bl=(.6,1.5),proud=(.03,.09),bevel=.035,seed=0,tint=None,joint=.02,z=0,fine=False,style=None,film=None,mend=1.0):
+def arched(g,w):
+    """what a round-headed opening takes out of the coursed wall: itself and its ring of wedge stones, not the jambs"""
+    x0,y0,x1,y1=g.bounds; r=(x1-x0)/2; ys=y1-r; a=np.linspace(0,pi,40); return unary_union([g.buffer(.03),Polygon([((x0+x1)/2+(r+w)*np.cos(t),ys+(r+w)*np.sin(t)) for t in a]).buffer(.005)])
+def boss_poly(m,mat,s,z,d,tint,rng):
+    """one hewn stone of any outline: drafted edge, bulging face broken in large planes"""
+    from scipy.spatial import Delaunay
+    if s.geom_type!='Polygon' or s.area<.02: return
+    out=np.array(s.segmentize(.16).exterior.coords)[:-1]; ins=s.buffer(-.045); mid=s.buffer(-.13); R=[np.array(q.segmentize(.16).exterior.coords)[:-1] for q in(ins,mid) if q.geom_type=='Polygon' and q.area>.004]; c=np.array(s.representative_point().coords)
+    P=np.vstack([out,*R,c]); k=np.r_[np.zeros(len(out)),*[np.full(len(r),i+1.) for i,r in enumerate(R)],3]; P=P+(k[:,None]>1)*rng.normal(0,.02,P.shape); h=d*np.choose(k.astype(int),[.18,.62,.98,1.15])
+    for _ in range(3): a=rng.uniform(0,2*pi); h=np.where(k>0,np.minimum(h,d*rng.uniform(.8,1.5)+rng.uniform(.1,.5)*((P-c)@np.array([np.cos(a),np.sin(a)]))),h)
+    h=np.maximum(h,d*.15); T_=Delaunay(P).simplices; g=shapely.prepared.prep(s.buffer(.002)); T_=np.array([t for t in T_ if g.contains(shapely.Point(P[t].mean(0)))]); 
+    if not len(T_): return
+    V=np.c_[P,z+h]; u_,v_=P[T_[:,1]]-P[T_[:,0]],P[T_[:,2]]-P[T_[:,0]]; cr=u_[:,0]*v_[:,1]-u_[:,1]*v_[:,0]; T_=np.where(cr[:,None]<0,T_[:,[0,2,1]],T_); n=len(out); V=np.vstack([V,np.c_[out,np.full(n,z-.03)]]); i=np.arange(n); e=(i+1)%n; b=len(P); F=np.r_[T_,np.c_[b+i,b+e,e],np.c_[b+i,e,i]] if s.exterior.is_ccw else np.r_[T_,np.c_[b+e,b+i,i],np.c_[b+e,i,e]]
+    N=np.zeros_like(V); fn=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); [np.add.at(N,F[:,q],fn) for q in range(3)]; N/=np.linalg.norm(N,axis=1)[:,None]+1e-9
+    m.add(mat,V,F,N=N,UV=V[:,:2]+rng.uniform(0,7,2),tint=np.r_[np.choose(k.astype(int),[.72,.96,1.,1.]),np.full(n,.4)][:,None]*np.asarray(tint)*np.ones(3))
+def bossed(m,mat,outline,ops,ch,bl,proud,seed,tint,joint,z=0,facets=3):
+    """rough-hewn blocks at their true size for the light model: each one bulges in its own way, broken off in a few large planes, edges drafted back into a deep joint"""
+    rng=np.random.default_rng(seed); x0,y0,x1,y1=outline.bounds; U=unary_union([o.buffer(.02) for o in ops]) if ops else None; pu=shapely.prepared.prep(U) if ops else None; B=[]; y=y0; rest=[]
+    while y<y1-.12:
+        h=rng.uniform(*ch); h=y1-y if y1-y-h<ch[0]*.7 else h; x=x0-rng.uniform(0,bl[1]*.6)
+        while x<x1:
+            L=rng.uniform(*bl); a,b=max(x,x0)+joint/2,min(x+L,x1)-joint/2; x+=L
+            if b-a<.15: continue
+            g=sbox(a,y+joint/2,b,y+h-joint/2)
+            if pu and pu.intersects(g):
+                g=g.difference(U); q=max(g.geoms,key=lambda s:s.area) if hasattr(g,'geoms') and len(g.geoms) else g
+                if g.is_empty or q.area<.03: continue
+                bb=q.bounds
+                if q.area<.96*(bb[2]-bb[0])*(bb[3]-bb[1]): rest.append(q); continue
+                B.append(bb); continue
+            B.append(g.bounds)
+        y+=h
+    tn=np.ones(3) if tint is None else np.asarray(tint)*np.ones(3)
+    for s in rest: boss_poly(m,mat,s.buffer(-joint*.25),z,rng.uniform(*proud),tn*rng.uniform(.80,1.14),rng)       # stones cut to the curve of an arch
+    if not B: return
+    B=np.array(B); n=len(B); a,c,b,d=B.T; U_=np.array([0,0,.06,.28,.52,.76,.94,1,1]); V_=np.array([0,0,.11,.38,.66,.89,1,1]); nu,nv=len(U_),len(V_); uu,vv=np.meshgrid(U_,V_); bd=(np.minimum(np.arange(nu),nu-1-np.arange(nu))[None],np.minimum(np.arange(nv),nv-1-np.arange(nv))[:,None]); ring=np.minimum(*np.broadcast_arrays(*bd))
+    W,H_=(b-a)[:,None,None],(d-c)[:,None,None]; J=rng.normal(0,.05,(2,n,nv,nu))*(ring>2); X=a[:,None,None]+W*(uu+J[0]); Y=c[:,None,None]+H_*(vv+J[1]); wob=rng.normal(0,.008,(2,n,nv,nu))*(ring<3); wob[:,:,0]=wob[:,:,1]; wob[:,:,-1]=wob[:,:,-2]; wob[:,:,:,0]=wob[:,:,:,1]; wob[:,:,:,-1]=wob[:,:,:,-2]; X=X+wob[0]; Y=Y+wob[1]
+    P=rng.uniform(*proud,n)[:,None,None]; cx,cy=((a+b)/2)[:,None,None],((c+d)/2)[:,None,None]; px,py=rng.uniform(-.25,.25,(2,n,1,1)); ex=np.clip(1-np.abs((X-cx)/W*2-px)**2.6,0,1); ey=np.clip(1-np.abs((Y-cy)/H_*2-py)**2.2,0,1); h=P*(.42+.95*ex**.6*ey**.7*rng.uniform(.6,1.25,(n,1,1)))
+    for k in range(facets): t=rng.uniform(0,2*pi,(n,1,1)); s=rng.uniform(.10,.55,(n,1,1)); h=np.minimum(h,P*rng.uniform(.75,1.5,(n,1,1))+s*((X-cx)*np.cos(t)+(Y-cy)*np.sin(t)))
+    h=np.maximum(h,P*.18)+rng.normal(0,.007,h.shape); h=np.where(ring==0,-.03,np.where(ring==1,np.maximum(P*.16,.012),h)); pts=np.stack([X,Y,z+h],-1).reshape(-1,3)
+    i=np.arange(nu*nv).reshape(nv,nu); q=np.stack([i[:-1,:-1],i[:-1,1:],i[1:,1:],i[1:,:-1]],-1).reshape(-1,4); F=np.r_[q[:,[0,1,2]],q[:,[0,2,3]]]; F=(F[None]+nu*nv*np.arange(n)[:,None,None]).reshape(-1,3)
+    N=np.zeros_like(pts); fn=np.cross(pts[F[:,1]]-pts[F[:,0]],pts[F[:,2]]-pts[F[:,0]]); [np.add.at(N,F[:,k],fn) for k in range(3)]; N/=np.linalg.norm(N,axis=1)[:,None]+1e-9
+    sh=np.where(ring==0,.35,np.where(ring==1,.70,np.where(ring==2,.96,1.0)))[None]*rng.uniform(.95,1.05,h.shape); tt=(sh*rng.uniform(.80,1.16,(n,1,1))).reshape(-1,1)*tn*(1+np.repeat(rng.normal(0,.035,(n,1)),nu*nv,0)*np.array([1,0,-1.])); uo=np.repeat(rng.uniform(0,7,(n,2)),nu*nv,0); m.add(mat,pts,F,N=N,UV=pts[:,:2]+uo,tint=tt)
+def blocks(m,mat,outline,ops=(),ch=(.38,.58),bl=(.6,1.5),proud=(.03,.09),bevel=.035,seed=0,tint=None,joint=.02,z=0,fine=False,style=None,film=None,mend=1.0,true=False):
     """squared masonry with real raised blocks over the wall plane. openings: polygons that stay free. film: (course heights, lengths) of the film model when the light one is coarser"""
     if not m.near: return
     if m.cine:
-        style=style or ('rubble' if mat=='stone_rubble' else 'slab' if mat.startswith('paving') else 'rustic' if proud[1]>.10 else 'ashlar'); ch,bl=film or ((ch,bl) if style=='slab' else ((ch[0]*.55,ch[1]*.80),(bl[0]*.48,bl[1]*.78)) if style=='rustic' else ((max(.17,ch[0]*.68),ch[1]*.72),(bl[0]*.62,bl[1]*.72))); return masonry(m,mat,outline,ops,ch,bl,proud,seed,tint,min(joint,.014) if style!='rubble' else joint,z,style,0 if style=='slab' else mend)
+        style=style or ('rubble' if mat=='stone_rubble' else 'slab' if mat.startswith('paving') else 'rustic' if proud[1]>.10 else 'ashlar'); ch,bl=film or ((ch,bl) if style=='slab' else ((ch[0]*.55,ch[1]*.80),(bl[0]*.48,bl[1]*.78)) if style=='rustic' else ((max(.17,ch[0]*.68),ch[1]*.72),(bl[0]*.62,bl[1]*.72))); return masonry(m,mat,outline,ops,ch,bl,proud,seed,tint,min(joint,.030 if style=='rustic' else .014) if style!='rubble' else joint,z,style,0 if style=='slab' else mend)
+    if true and mat==PF: mat='trim_pietraforte'; tint=(np.ones(3) if tint is None else np.asarray(tint)*np.ones(3))*np.array([.87,.84,.79]); fine=True      # stones at true size; the plain skin, whose shader draws no joints of its own
+    if true and proud[1]>.10: return bossed(m,mat,outline,ops,ch,bl,proud,seed,tint,joint,z)
     rng=np.random.default_rng(seed); x0,y0,x1,y1=outline.bounds; k=1.0 if fine else getattr(m,'bk',1.5); y=y0; full=shapely.box(x0,y0,x1,y1).equals(outline)
     U=unary_union([o.buffer(.01) for o in ops]) if ops else None; pu=shapely.prepared.prep(U) if ops else None; po=shapely.prepared.prep(outline); B=[]
     while y<y1-.1:
@@ -119,7 +164,9 @@ def voussoirs(m,mat,g,n=11,w=.55,proud=.09,z=0,tint=None,seed=0,keyed=False):
             for r0,r1 in two: rec(m,smat,[P_(a,r0),P_(a,r1),P_(b,r1),P_(b,r0)],z,proud*rng.uniform(.75,1.2),'rustic' if proud>.10 else 'ashlar',tn,int(rng.integers(1<<30)))
         return
     for i in range(n):
-        a,b=pi*i/n+.008,pi*(i+1)/n-.008; R=r+w*(1.0 if not keyed else 1.0+.25*np.sin((a+b)/2)); m.extrude(mat,Polygon([(cx+r*np.cos(a),cy+r*np.sin(a)),(cx+R*np.cos(a),cy+R*np.sin(a)),(cx+R*np.cos(b),cy+R*np.sin(b)),(cx+r*np.cos(b),cy+r*np.sin(b))]),z,z+proud*rng.uniform(.8,1.2),tint=rng.uniform(.88,1.1)*(np.ones(3) if tint is None else np.asarray(tint)),smooth=False)
+        a,b=pi*i/n+.008,pi*(i+1)/n-.008; R=r+w*(1.0 if not keyed else 1.0+.25*np.sin((a+b)/2)); g_=Polygon([(cx+r*np.cos(a),cy+r*np.sin(a)),(cx+R*np.cos(a),cy+R*np.sin(a)),(cx+R*np.cos(b),cy+R*np.sin(b)),(cx+r*np.cos(b),cy+r*np.sin(b))]); t_=rng.uniform(.88,1.1)*(np.ones(3) if tint is None else np.asarray(tint)*np.ones(3)); d=proud*rng.uniform(.8,1.2)
+        if proud>.15: boss_poly(m,mat,g_.buffer(-.012),z,d,t_,rng)
+        else: m.extrude(mat,g_,z,z+d,tint=t_,smooth=False)
 def jambs(m,mat,g,rng,w=.26,z=0):
     """dressed stones round an opening in a film wall: long and short ones up the sides, wedges or a lintel on top"""
     x0,y0,x1,y1=g.bounds; arch=len(g.exterior.coords)>6; W=x1-x0; ys=y1-W/2 if arch else y1; y=y0; smat='stone_pietraforte' if mat in(PF,'trim_pietraforte') else mat; sd=lambda: int(rng.integers(1<<30)); tn=lambda: quarry(rng,.2)*1.04
@@ -177,14 +224,14 @@ def house(m,W,D,H,seed,front='z',floors=None,jetty=None,mat=None,shop=None,roof=
         if top<H:      # open drying loggia (altana) under the eaves
             m.box(mat,0,top,-.3,W,top+.95,0,tint=t); q=max(2,int(W/2.2)); 
             for i in range(q+1): column(m,ST,.15+i*(W-.3)/q,-.15,top+.95,H-.18,.13,seg=8,cap='doric') if m.near else m.box(ST,.05+i*(W-.3)/q,top,-.25,.25+i*(W-.3)/q,H,-.05)
-            m.box('wood_dark',0,H-.18,-.3,W,H,0); m.box(GD,0,top,-3.0,W,H,-2.9,skip='kb')
+            m.box('wood_dark',0,H-.18,-.3,W,H,0); m.box(GD,0,top,-3.0,W,H,-2.9,skip='kb'); m.quad(mat,(.02,top,-.02),(.02,top,-2.9),(.02,H,-2.9),(.02,H,-.02),tint=t*.9); m.quad(mat,(W-.02,top,-2.9),(W-.02,top,-.02),(W-.02,H,-.02),(W-.02,H,-2.9),tint=t*.9); m.quad('wood_dark',(0,H-.19,-2.9),(W,H-.19,-2.9),(W,H-.19,0),(0,H-.19,0)); m.quad('paving_brick',(0,top+.01,0),(W,top+.01,0),(W,top+.01,-2.9),(0,top+.01,-2.9))
         for y in ((gh,) if m.near else ()): m.box(ST,0,y-.02,-J,W,y+.12,.05,skip='k')
         if J: 
             m.quad(mat,(0,gh,0),(0,gh,-J),(W,gh,-J),(W,gh,0),tint=t*.8)
             if m.near:
                 for i in range(int(W/1.2)+1): x=.12+i*(W-.24)/max(1,int(W/1.2)); m.add('wood_dark',[(x-.09,gh,-.02),(x+.09,gh,-.02),(x+.09,gh-1.0,-J),(x-.09,gh-1.0,-J),(x-.09,gh-.2,-.02),(x+.09,gh-.2,-.02)],[[0,1,5],[0,5,4],[4,5,2],[4,2,3]]); m.add('wood_dark',[(x-.09,gh,-.02),(x-.09,gh-.2,-.02),(x-.09,gh-1.0,-J),(x-.09,gh,-J),(x+.09,gh,-.02),(x+.09,gh-.2,-.02),(x+.09,gh-1.0,-J),(x+.09,gh,-J)],[[0,2,1],[0,3,2],[4,5,6],[4,6,7]])
-            for x,s in((0,-1),(W,1)): P=[(x,gh,0),(x,H,0),(x,H,-J-(0 if m.cine else .31)),(x,gh,-J-(0 if m.cine else .31))]; m.add(mat,P,[[0,2,1],[0,3,2]] if s>0 else [[0,1,2],[0,2,3]],tint=t)
-    if m.cine:      # side and back walls with their own faces: old window holes walled up, beam holes, plaster gone here and there
+            for x,s in((0,-1),(W,1)): P=[(x,gh,0),(x,H,0),(x,H,-J),(x,gh,-J)]; m.add(mat,P,[[0,2,1],[0,3,2]] if s>0 else [[0,1,2],[0,2,3]],tint=t)
+    if m.near:      # side and back walls with their own faces: old window holes walled up, beam holes, plaster gone here and there
         for a,b,h0 in (((W,0),(W,-D),-1.5),((W,-D),(0,-D),-1.5),((0,-D),(0,0),-1.5)):
             LL=np.hypot(b[0]-a[0],b[1]-a[1]); o=[]
             with m.push(wallframe(a,b,0)):
@@ -263,7 +310,7 @@ def tower_house(m,W,D,H,seed=0,mat=PF,top='flat',windows=True,crown=False,galler
                     if not o.get('hole') and m.cine: jambs(m,mat,o['g'],rng)
                 for x,y in br: bracket(m,x,y,rng,mat)
     if crown:
-        for i in range(4): a,b=np.array(p[i]),np.array(p[(i+1)%4]); corbel_table(m,mat,a,b,H-1.8,1.8,.6,1.2); 
+        for i in range(4): a,b=np.array(p[i]),np.array(p[(i+1)%4]); corbel_table(m,mat,a,b,H-1.8,1.8,.6,1.2,nxt=p[(i+2)%4]); 
         q=[(x+.6*np.sign(x),z+.6*np.sign(z)) for x,z in p]; m.prism(mat,q,H-.1,H+.1); [merlons(m,mat,q[i],q[(i+1)%4],H+.1,1.0,.8,1.4,.45,base=.9) for i in range(4)]
     elif top=='roof': hiprect(m,-W/2,W/2,-D/2,D/2,H,min(W,D)*.16,.5)
     else: m.prism(mat,p,H-.6,H-.5); [m.box(mat,*q) for q in ((-W/2,H-.5,D/2-.4,W/2,H+.5,D/2),(-W/2,H-.5,-D/2,W/2,H+.5,-D/2+.4),(-W/2,H-.5,-D/2,-W/2+.4,H+.5,D/2),(W/2-.4,H-.5,-D/2,W/2,H+.5,D/2))]

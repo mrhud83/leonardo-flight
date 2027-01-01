@@ -50,6 +50,7 @@ def baptised():
     s.sheet(np.array(G)[:,::-1],1.,STONE,wrap=True); return s
 NEW=dict(
  angel_kneel=S_('angel_kneel',101,dict(KN,**PRAY),head='x8 y-6',extra=W(up=.62,out=.50),**AN),
+ angel_bronze=S_('angel_bronze',121,dict(KN,**PRAY),head='x10 y6',extra=W(up=.58,out=.46,seed=7,k=1),**AN),      # marble, wings of bronze (Canonici door)
  angel_pray=S_('angel_pray',102,dict(CP,**PRAY),head='x10 y8',extra=W(up=.50,out=.44,back=.40,seed=1),**AN),
  angel_scroll=S_('angel_scroll',103,dict(CM,**SPEAK('R'),**HOLD('L')),head='y18 x6',extra=W(lambda s:s.scroll('L',.55),up=.55,out=.46,seed=2),**AN),
  angel_curtain=S_('angel_curtain',104,dict(CP,**OUT_('R'),**HANG('L')),head='y-20 x6',extra=W(up=.52,out=.50,seed=3),**AN),

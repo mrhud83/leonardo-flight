@@ -60,19 +60,20 @@ def santa_croce(m):
     gabled bays along the aisles; the first bell tower stood beside the south transept until lightning brought it down in 1512"""
     ax=np.array([.8707,-.4918]); 
     with m.push(RY(np.arctan2(ax[1],ax[0]))):       # city axis east,north -> x east, z south
-        W=38.4; NW=20.5; Hn=30.5; Ha=17.5; Ln=76; tz=0
+        W=40.4; NW=20.5; Hn=27.0; Ha=17.0; Ln=93.3; tz=0
         # front
         with m.push(T(0,0,0),RY(-pi/2)):
-            pr=Polygon([(-W/2,-1),(W/2,-1),(W/2,Ha+3.2),(NW/2+.3,Ha+8.0),(NW/2+.3,Hn+1.0),(0,Hn+8.6),(-NW/2-.3,Hn+1.0),(-NW/2-.3,Ha+8.0),(-W/2,Ha+3.2)])
+            pr=Polygon([(-W/2,-1),(W/2,-1),(W/2,Ha+3.2),(NW/2+.3,Ha+8.0),(NW/2+.3,Hn+1.0),(0,Hn+7.6),(-NW/2-.3,Hn+1.0),(-NW/2-.3,Ha+8.0),(-W/2,Ha+3.2)])
             ops=[dict(g=rect(0,1.2,3.4,6.6),depth=1.0,back='wood_dark',leaves=True,frame=(ST,.5,.2)),dict(g=rect(-13.6,1.2,2.4,4.8),depth=.9,back='wood_dark',leaves=True,frame=(ST,.4,.15)),dict(g=rect(13.6,1.2,2.4,4.8),depth=.9,back='wood_dark',leaves=True,frame=(ST,.4,.15)),
-                 dict(g=circle(0,22.4,3.1,40),depth=1.5,frame=('brick_medieval',.55,.08),open_bottom=False)]+[dict(g=pointed(s*13.6,10.2,1.6,6.0),depth=1.0,frame=('brick_medieval',.35,.05)) for s in(-1,1)]
+                 dict(g=circle(0,20.8,3.1,40),depth=1.5,frame=('brick_medieval',.55,.08),open_bottom=False)]+[dict(g=pointed(s*13.6,10.2,1.6,6.0),depth=1.0,frame=('brick_medieval',.35,.05)) for s in(-1,1)]
             wall(m,PF,pr,ops); blocks(m,PF,pr.intersection(sbox(-99,0,99,99)).buffer(-.02),[o['g'].buffer(.6) for o in ops],seed=11,proud=(.01,.07),ch=(.26,.42),bl=(.35,1.0),bevel=.025)
             with m.push(T(0,0,1.55)): m.reveal('brick_medieval',circle(0,22.4,.01,8).exterior.coords,0,.01) if False else None
+            m.poly(PF,pr.intersection(sbox(-99,12,99,99)).difference(circle(0,20.8,3.3,40)),-1.05,flip=True); m.reveal(PF,np.asarray(pr.exterior.coords),-1.05,0,outward=True,smooth=False)
             for x in(-W/2+.9,-NW/2,NW/2,W/2-.9):      # flat piers waiting for marble
                 m.box(PF,x-1.1,0,0,x+1.1,(Ha+2.0 if abs(x)>12 else Hn-.5),.75,skip='kb')
                 if m.near: blocks(m,PF,sbox(x-1.1,.2,x+1.1,(Ha+2.0 if abs(x)>12 else Hn-.5)),seed=int(x+90),z=.75,proud=(.01,.05),ch=(.26,.42),bl=(.35,.8))
             if m.near:
-                for y in np.arange(9.5,30,2.3):
+                for y in np.arange(9.5,28,2.3):
                     for x in np.arange(-W/2+3,W/2-2,2.9):
                         b=sbox(x,y,x+.25,y+.27)
                         if pr.buffer(-.8).contains(b) and not any(o['g'].buffer(.7).intersects(b) for o in ops): m.box(GD,x,y,0,x+.25,y+.27,.075,skip='kb')
@@ -83,7 +84,8 @@ def santa_croce(m):
             m.lathe(ST,[(.0,0)],3) if False else None
             with m.push(T(0,9.6,.0)): m.extrude(ST,round_arch(0,0,2.1,4.0).difference(round_arch(0,.0,1.5,3.6)),0,.7); m.poly('wood_dark',round_arch(0,0,1.5,3.6),.03); carved_figure(m,'louis',0,.24,.42,2.55) or statue(m,0,.05,.4,2.7,'gold',77)
         # nave and aisles: aisle bays have cross gables, a very Florentine row of points
-        nave(m,Ln,NW,Hn,6.4,PF,win=(7,20.6,2.1,8.2,'bif'),corb=True,wmat=ST,over=.9)
+        nave(m,Ln,NW,Hn,6.0,PF,win=(7,20.4,2.0,5.7,'bif'),corb=True,wmat=ST,over=.9,ends=(False,False)); nave(m,15.0,NW,Hn,6.0,PF,x0=Ln,corb=True,over=.9,ends=(False,False))      # the high roof runs on over the crossing [P]
+        with m.push(T(Ln+15.0,0,0),RY(pi/2)): g=Polygon([(-NW/2-.5,0),(NW/2+.5,0),(NW/2+.5,Hn+.9),(0,Hn+7.5),(-NW/2-.5,Hn+.9)]); wall(m,PF,g,[]); m.poly(PF,g.intersection(sbox(-99,Hn-1,99,99)),-.6,flip=True); m.reveal(PF,np.asarray(g.exterior.coords),-.6,0,outward=True,smooth=False); blocks(m,PF,g.intersection(sbox(-99,18,99,99)).buffer(-.05),[],seed=17,ch=(.2,.36),bl=(.3,.9),proud=(.01,.05)) if m.near else None
         n=7; bw=Ln/n
         for s in(1,-1):
             with m.push(S(1,1,s)):
@@ -97,25 +99,32 @@ def santa_croce(m):
                         ridge_tiles(m,(bw/2,Ha+3.0,.6),(bw/2,Ha+3.0,-(W-NW)/2))
                 m.box(PF,Ln-.55,0,W/2,Ln+.2,Ha-1.0,W/2+.8,skip='b')
         # transept, chapels, polygonal choir
-        TL=74.0; TW=14.5; xt=Ln+TW/2
-        with m.push(T(xt,0,0),RY(pi/2)): nave(m,TL,TW,28.5,5.0,PF,win=(8,19.5,1.6,6.2,'pt'),x0=-TL/2,over=.9,corb=True); 
-        with m.push(T(xt,0,TL/2)): 
-            set_window(m,0,8.5,4.2,15.5,ST,2,.5); m.box(PF,-TW/2,0,.0,TW/2,.1,.1)
-        m.box(PF,Ln+TW,-1,-28,Ln+TW+7.5,14.5,28,skip='b'); slope(m,[(Ln+TW+8.2,14.2,28.4),(Ln+TW+8.2,14.2,-28.4),(Ln+TW-.1,18.2,-28.4),(Ln+TW-.1,18.2,28.4)])
-        for z in [q for q in np.arange(-25.4,26,5.65) if abs(q)>5]:
-            with m.push(T(Ln+TW+7.5,0,z),RY(pi/2)): set_window(m,0,4.0,1.35,7.5,ST,2 if int(z)%2 else 1)
+        TL=60.6; TW=14.7; xt=Ln+TW/2; Ht=19.6
+        for s in(1,-1):      # two lower arms, a gable and a round window at each end, chapel one storey lower beyond [F, M, P]
+            with m.push(T(xt,0,0),RY(-s*pi/2)):
+                a0,a1=NW/2,TL/2; nave(m,a1-a0,TW,Ht,5.0,PF,win=(3,11.5,1.5,5.2,'pt'),x0=a0,ends=(False,False),corb=True,over=.8)
+                with m.push(T(a1,0,0),RY(pi/2)):
+                    g=Polygon([(-TW/2,-1.5),(TW/2,-1.5),(TW/2,Ht+.1),(0,Ht+5.2),(-TW/2,Ht+.1)]); ops=[dict(g=circle(0,14.7,2.15,32),depth=.8,frame=(ST,.35,.08),open_bottom=False)]+([dict(g=pointed(0,8.6,1.5,3.0),depth=.7,frame=(ST,.25,.06))] if s>0 else []); putlogs(np.random.default_rng(31+s),TW,3,Ht,[],pitch=2.6) if False else None; wall(m,PF,g,ops); m.reveal(PF,np.asarray(g.exterior.coords),-.5,0,outward=True,smooth=False); blocks(m,PF,g.intersection(sbox(-99,0,99,99)).buffer(-.03),[o['g'].buffer(.4) for o in ops],seed=32+s,ch=(.2,.36),bl=(.3,.9),proud=(.01,.05))
+                w_=11.4; m.box(PF,a1-.1,-1,-w_/2,a1+7.4,8.2,w_/2,skip='b'); gable(m,a1,a1+7.4,-w_/2,w_/2,8.2,2.6,.6,ends=PF)
+        xc=Ln+TW; dw=(TL/2-7.0)/5
+        for s in(1,-1):      # five chapels a side, each under its own gable to the east [P]
+            for k in range(5):
+                z0=s*(7.0+(k+.5)*dw)
+                with m.push(T(xc+6.6,0,z0),RY(pi/2)): g=Polygon([(-dw/2,-1.5),(dw/2,-1.5),(dw/2,15.0),(0,17.9),(-dw/2,15.0)]); o=bifora(m,0,5.0,1.5,7.6,ST,depth=.7); wall(m,PF,g,[o]); blocks(m,PF,g.intersection(sbox(-99,0,99,99)).buffer(-.03),[o['g'].buffer(.3)],seed=40+k+5*(s>0),ch=(.2,.36),bl=(.3,.9),proud=(.01,.05)) if m.near else None; m.box(PF,-dw/2-.35,-1,0,-dw/2+.35,14.2,.7,skip='kb')
+                gable(m,xc-.1,xc+6.6,z0-dw/2,z0+dw/2,15.0,2.9,.0,ends=None)
+            with m.push(wallframe(*(((xc-.1,TL/2),(xc+6.6,TL/2)) if s>0 else ((xc+6.6,-TL/2),(xc-.1,-TL/2))),0)): wall(m,PF,sbox(0,-1.5,6.7,15.0),[]); blocks(m,PF,sbox(0,0,6.7,14.9),[],seed=55+s,ch=(.2,.36),bl=(.3,.9),proud=(.01,.05)) if m.near else None
         # choir: seven sides of a polygon, tall lights between buttresses
-        ch=[(-5.4,0),(-5.4,6.5),(-3.0,11.2),(3.0,11.2),(5.4,6.5),(5.4,0)]; ch=[(Ln+TW+b,-a) for a,b in ch]; ch=ch[::-1]; ch=ch if True else ch; Hc=29.5
+        ch=[(-6.4,0),(-6.4,8.0),(-3.1,12.9),(3.1,12.9),(6.4,8.0),(6.4,0)]; ch=[(Ln+TW+b,-a) for a,b in ch]; ch=ch[::-1]; ch=ch if True else ch; Hc=23.5
         P=[(q[0],q[1]) for q in ch]; 
         if area2(P)>0: P=P[::-1]
         for a,b in zip(P[:-1],P[1:]):
             a,b=np.array(a),np.array(b); L=np.hypot(*(b-a))
-            with m.push(wallframe(a,b,0)): wall(m,PF,sbox(0,-1,L,Hc),[bifora(m,L/2,9.5,1.9,17.0,ST,depth=.8)] if L<7 else []); m.box(PF,-.5,0,-.2,.5,Hc-2,.9,skip='b')
-        c=np.array([Ln+TW+3.5,0]); PP=[(a[0],a[1]) for a in P]; hip(m,PP,Hc,5.0,.6,apex=c)
+            with m.push(wallframe(a,b,0)): ga=Polygon([(0,-1),(L,-1),(L,Hc),(L/2,Hc+L*.62),(0,Hc)]); o_=[bifora(m,L/2,7.0,1.9,14.5,ST,depth=.8)]; wall(m,PF,ga,o_); m.poly(PF,ga.intersection(sbox(-9,Hc-.5,99,99)),-.5,flip=True); m.reveal(PF,np.asarray(ga.exterior.coords),-.5,0,outward=True,smooth=False); blocks(m,PF,ga.intersection(sbox(-9,0,99,99)).buffer(-.03),[o_[0]['g'].buffer(.35)],seed=int(70+a[1]),ch=(.2,.36),bl=(.3,.9),proud=(.01,.05)) if m.near else None; m.box(PF,-.5,0,-.2,.5,Hc-2,.9,skip='b')
+        c=np.array([Ln+TW+4.5,0]); PP=[(a[0],a[1]) for a in P]; hip(m,PP,Hc-.3,5.2,-.45,apex=c)
         # the medieval bell tower (fell in 1512): position beside the south transept arm and height are estimates from the first plan and early views
-        with m.push(T(Ln+TW+4.0,0,10.6)): belltower(m,0,0,7.2,46,[(9,14,'mono'),(16,22,'mono'),(24,31,'pt'),(33,43,'pt')],PF,'spire',14,seed=5)
+        with m.push(T(Ln+TW+10.6,0,11.2)): belltower(m,0,0,7.2,46,[(9,14,'mono'),(16,22,'mono'),(24,31,'pt'),(33,43,'pt')],PF,'spire',14,seed=5)
         pazzi(m,W)
-        cloister(m,8,W/2+1.5,40,34,m.lod,PF); cloister(m,58,W/2+36,44,42,m.lod,PF)
+        cloister(m,3.4,23.4,43.2,29.2,m.lod,PF); cloister(m,37.6,80.2,39.0,45.9,m.lod,PF)
 def cloister(m,x0,z0,Lx,Lz,lod,mat=PF,H=5.2,up=True):
     """arcaded court with a lean-to walk all round and garden"""
     w=4.6; m.poly('grass',sbox(x0+w,z0+w,x0+Lx-w,z0+Lz-w),.05,plane='xz')
@@ -129,7 +138,7 @@ def cloister(m,x0,z0,Lx,Lz,lod,mat=PF,H=5.2,up=True):
             m.quad('wall_plaster_cream',(L+w,-1,-w),(-w,-1,-w),(-w,H+1.6,-w),(L+w,H+1.6,-w)) 
 def pazzi(m,W):
     """Pazzi chapel: porch of six columns with a central arch, square hall, ribbed umbrella dome with lantern and ring of oculi. Porch attic was still under a plain roof"""
-    with m.push(T(52,0,W/2+22),RY(-pi/2)):       # porch looks west down the first cloister
+    with m.push(T(71.3,0,39.7),RY(-pi/2)):       # porch looks west down the first cloister
         Lx=18.2; D=5.4; z0=0
         for s in(-1,1):
             for k in range(3): column(m,ST,s*(2.75+k*2.95),z0,.5,7.3,.36,seg=16 if m.near else 6)
@@ -145,15 +154,15 @@ def pazzi(m,W):
             if m.near:
                 for k in range(12):
                     with m.push(RY(k*pi/6),T(0,0,5.92)): m.extrude(ST,circle(0,15.6,.62,18).difference(circle(0,15.6,.45,18)),0,.08); pane(m,circle(0,15.6,.45,18),.02)
-            m.lathe('roof_embrice',[(6.4,17.1),(4.6,18.9),(2.4,20.4),(.8,21.1)],36 if m.near else 12,smooth=True); m.lathe(WM,[(.75,21.0),(.75,23.2),(1.0,23.3),(1.0,23.5),(.05,25.2)],12); m.lathe('gold',[(0,25.1),(.2,25.3),(0,25.55)],8)
+            m.lathe('roof_embrice',[(6.5,17.1),(2.1,20.7),(.8,21.1)],36 if m.near else 12,smooth=True); m.lathe(WM,[(.75,21.0),(.75,23.2),(1.0,23.3),(1.0,23.5),(.05,25.2)],12); m.lathe('gold',[(0,25.1),(.2,25.3),(0,25.55)],8)
 # ---------------------------------------------------------------------------------------- Santa Maria Novella
 AT_NV=(-535.8,123.7)
 def smn(m):
     """front to the south, finished by Alberti for Giovanni Rucellai in 1470; bell tower about 69 m"""
     W=34.8; NWd=14.4
-    with m.push(RY(np.radians(1.5))):
+    with m.push(RY(np.radians(-1.5))):
         with m.push(T(0,0,0)): smn_front(m,W)
-        with m.push(RY(pi/2)):    # x now runs north, into the building
+        with m.push(RY(pi/2-np.radians(1.0))):    # x now runs north, into the building, 2.5 degrees east of square [M]
             nave(m,64,13.6,24.0,4.6,PF,win=(6,20.6,2.0,2.0,'ro'),ends=(False,True),corb=True,x0=.3)
             for s in(1,-1):
                 with m.push(S(1,1,s)):
@@ -162,10 +171,10 @@ def smn(m):
                         with m.push(T(.3+i*bw,0,W2/2)): o=bifora(m,bw/2,6.0,1.9,7.0,WM,depth=.8); wall(m,PF,sbox(0,-1,bw,15.0),[o]); m.box(PF,-.5,0,0,.5,14.0,.8,skip='kb'); m.box(PF,0,14.4,0,bw,15.0,.35,skip='k')
                     slope(m,[(.3,14.8,W2/2+.7),(64.3,14.8,W2/2+.7),(64.3,18.6,6.8),(.3,18.6,6.8)])
             with m.push(T(64+7,0,0),RY(pi/2)): nave(m,61,13.4,24.5,4.6,PF,win=(8,17,1.6,5.0,'pt'),x0=-30.5,corb=True)
-            m.box(PF,78,-1,-22,86,12.5,22,skip='b'); slope(m,[(86.6,12.3,22.4),(86.6,12.3,-22.4),(77.7,16.0,-22.4),(77.7,16.0,22.4)]); nave(m,14,13.2,23.5,4.4,PF,x0=77,ends=(False,True))
-            with m.push(T(91,0,0),RY(pi/2)): set_window(m,0,6.0,6.2,14.5,WM,3,.5)
-        with m.push(T(-19.6,0,-78)): belltower(m,0,0,7.4,46,[(10,15,'mono'),(17.5,23,'mono'),(25,30,'bif'),(32,37,'bif'),(39,44.5,'trif')],PF,'spire',22,seed=9)
-        with m.push(T(-63,0,-44)): cloister(m,4,6,38,40,m.lod)
+            m.box(PF,77.6,-1,-22,91.5,12.5,22,skip='b'); slope(m,[(92.1,12.3,22.4),(92.1,12.3,-22.4),(77.5,18.0,-22.4),(77.5,18.0,22.4)]); [m.add(PF,[(91.5,12.5,s*22),(77.6,12.5,s*22),(77.6,17.9,s*22)][::-s],[[0,1,2]]) for s in(-1,1)]; nave(m,26.3,13.2,23.5,4.4,PF,x0=77,ends=(False,True))
+            with m.push(T(103.3,0,0),RY(pi/2)): set_window(m,0,6.0,6.2,14.5,WM,3,.5)
+        with m.push(T(-19.6,0,-81)): belltower(m,0,0,7.4,46,[(10,15,'mono'),(17.5,23,'mono'),(25,30,'bif'),(32,37,'bif'),(39,44.5,'trif')],PF,'spire',22,seed=9)
+        cloister(m,-55.3,-62.4,38.2,36.2,m.lod)
         # avelli: the row of Gothic tomb niches in white and green marble along the old cemetery wall, east of the front
         with m.push(T(W/2,0,.2)): avelli(m,0,26,0)
         with m.push(T(W/2+26,0,.2),RY(pi/2)): avelli(m,0,48,0)
@@ -214,7 +223,7 @@ def smn_front(m,W):
         n=15; p=(W-1.0)/n
         for i in range(n):
             x=-hw+.5+(i+.5)*p; y=(y0+y1)/2; q=sbox(x-1.0,y-1.0,x+1.0,y+1.0); m.poly(GM,q.difference(q.buffer(-.13,join_style=2)),.012); k=(3,4,6,8,5)[i%5]; c=circle(x,y,.72,28); m.poly(GM,c.difference(foil(x,y,.62,k,i*.4,6)),.012)
-    cornice(m,WM,path,y1,.7,.5)
+    cornice(m,WM,path,y1,.7,.5); m.box('stone_rubble',-hw+.02,h1+.1,-1.0,hw-.02,y1+.72,-.45); gu=Polygon([(-8.3,y1),(8.3,y1),(8.3,y1+9.3),(8.3,y1+11.4),(0,y1+15.2),(-8.3,y1+11.4)]).difference(circle(0,y1+4.8,2.7,32)); m.poly('stone_rubble',gu,-.42,flip=True); m.extrude('stone_rubble',gu,-.9,-.42,back=True,smooth=False)
     # upper temple front: four striped pilasters, rose window, frieze with the inscription, pediment with the sun; two great volutes
     yu=y1+.7; ht=8.6; hu=8.3; ro=dict(g=circle(0,yu+4.1,2.55,44 if m.near else 16),depth=1.1,frame=(WM,.3,.12),open_bottom=False)
     put(m,WM,sbox(-hu,yu,hu,yu+ht),[ro],[])
@@ -320,13 +329,14 @@ def san_miniato(m):
                 with m.push(T(i*21,0,16)): house(m,L,14,H,600+i,mat=PF,shop=False,jetty=False,floors=3 if i==0 else 2,roof='hip')
 def san_salvatore(m):
     """San Francesco (San Salvatore) al Monte, Cronaca, dedicated 1504: Michelangelo's 'pretty country girl'"""
-    ax=np.array([.80,-.60]); 
-    with m.push(RY(np.arctan2(ax[1],ax[0]))):
+    ax=np.array([.8988,-.4384]); 
+    with m.push(T(-5.0,0,-1.2),RY(np.arctan2(ax[1],ax[0]))):
         L,W=40,13.5; nave(m,L,W,15.5,3.2,PF,win=(6,10.2,1.3,3.0,'r'),x0=-20,ends=(True,True),wmat=ST,over=1.0)
         for s in(1,-1): 
             with m.push(S(1,1,s)): m.push(T(-20,0,W/2+4.4)); wall(m,PF,sbox(0,-3,L,8.2),[dict(g=round_arch(4+i*6.4,4.4,.9,2.0),depth=.5) for i in range(6)]); m.pop(); slope(m,[(-20.3,8.0,W/2+5.0),(20.3,8.0,W/2+5.0),(20.3,10.0,W/2),(-20.3,10.0,W/2)]); m.quad(PF,(-20,-3,W/2),(-20,-3,W/2+4.4),(-20,8.2,W/2+4.4),(-20,10,W/2))
         with m.push(T(-20,0,0),RY(-pi/2)): 
-            m.extrude(ST,rect(0,0,3.2,5.6).difference(rect(0,0,2.1,4.7)),0,.3); m.poly('wood_dark',rect(0,0,2.1,4.7),.03); [m.box(ST,x-.4,0,0,x+.4,15.2,.18,skip='kb') for x in(-6.3,-2.6,2.6,6.3)]; [m.box(ST,-W/2,y,0,W/2,y+.5,.35) for y in(7.6,14.9)]; m.extrude(ST,circle(0,11.4,1.4,24).difference(circle(0,11.4,1.05,24)),0,.12); pane(m,circle(0,11.4,1.05,24),.02)
+            m.extrude(ST,rect(0,0,3.2,5.6).difference(rect(0,0,2.1,4.7)),0,.3); m.poly('wood_dark',rect(0,0,2.1,4.7),.03); m.extrude(ST,Polygon([(-2.0,5.7),(2.0,5.7),(0,6.9)]),0,.4,smooth=False); [m.box(ST,-W/2,y,0,W/2,y+.5,.35) for y in(7.6,14.9)]; 
+            for x in(-4.2,0,4.2): g=rect(x,9.3,1.15,2.6); m.extrude(ST,g.buffer(.22,join_style=2).difference(g),0,.14,smooth=False); pane(m,g,.02); m.box(ST,x-.95,9.0,0,x+.95,9.2,.24); m.extrude(ST,circle(x,11.75,.95,24).intersection(sbox(-99,12.15,99,99)) if x==0 else Polygon([(x-.95,12.15),(x+.95,12.15),(x,12.75)]),0,.26,smooth=False)
         m.box(PF,20,-3,-5,28,13.0,5,skip='b'); gable(m,20,28,-5,5,13.0,2.2,.6,ends=PF); m.push(T(24,0,-7.5)); belltower(m,0,0,3.4,20,[(15,19,'mono')],PF,'pyr',2.2); m.pop()
 if __name__=='__main__':
     for f in(santa_croce,smn,san_miniato,san_salvatore): m=Mesh(0); f(m); D=merged(m); print(f.__name__,sum(len(v[4]) for v in D.values()),max(v[0][:,1].max() for v in D.values()))

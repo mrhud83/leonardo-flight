@@ -30,7 +30,7 @@ def spini(m):
         return o
     ring_walls(m,pts,AT_SP,H,PF,ops,seed=310,ch=(.36,.55),bl=(.6,1.5),proud=(.015,.07)); P=loc(pts,AT_SP); n=len(P)
     for i in range(n):
-        a,b=np.array(P[i]),np.array(P[(i+1)%n]); L=np.hypot(*(b-a)); corbel_table(m,PF,a,b,H-1.7,1.7,.6,1.25); merlons(m,PF,a,b,H,w=1.3,gap=1.05,h=1.6,t=.55,base=1.0)
+        a,b=np.array(P[i]),np.array(P[(i+1)%n]); L=np.hypot(*(b-a)); corbel_table(m,PF,a,b,H-1.7,1.7,.6,1.25,nxt=P[(i+2)%n]); merlons(m,PF,a,b,H,w=1.3,gap=1.05,h=1.6,t=.55,base=1.0)
         with m.push(wallframe(a,b,0)):
             for y in(7.9,14.1): m.sweep(ST,[(0,0),(.18,.06),(.2,.24),(0,.3)],[(0,y,0),(L,y,0)])
             if L>20:

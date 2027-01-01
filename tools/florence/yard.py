@@ -46,7 +46,7 @@ def ware(m,kind,x0,x1,y,z,rng,deep=.28,low=.30):
     elif kind=='wool':
         for x in along(rng,x0+.20,x1-.16,.40): 
             if rng.random()<.5: lump(m,CL,(x,y+.12,z),.16,rng,np.array(LINEN[rng.integers(3)])*rng.uniform(.75,1.02),(1.1,.75,.9),.2,9,4)
-            else: [m.tube(RO,[(x-.1+.05*i,y+.05+.03*(i%2),z-deep*.4),(x-.1+.05*i,y+.06+.03*(i%2),z+deep*.45)],.034,7 if N else 4,tint=np.array(DYE[rng.integers(len(DYE))])*1.3,caps=True) for i in range(5)]
+            else: [m.tube(RO,[(x-.1+.05*i,y+.05+.03*(i%2),z-deep*.4),(x-.1+.05*i,y+.06+.03*(i%2),z+deep*.45)],.034,7 if N else 4,tint=np.array(noflag(SEEN,DYE[rng.integers(len(DYE))],[WOAD,WELD]))*1.3,caps=True) for i in range(5)]
     elif kind=='iron':
         for x in along(rng,x0+.12,x1-.10,.24):
             r=rng.uniform(.06,.12); k=rng.random()
@@ -100,7 +100,7 @@ def room(kind,v):
             for x in along(rng,-.5,.5,.28,.2):
                 l=rng.uniform(.25,.75); y=rng.uniform(1.55,2.05); m.tube(FE,[(x,y+.03,.0),(x,y+.02,.05)],.006,3); k=kind
                 if k in('iron','candles','wood'): r=rng.uniform(.07,.12); m.tube(GR if k=='wood' else FE,[(x,y,.04),(x+rng.normal(0,.02),y-l,.05)],.010,4,tint=(1.3,1,.8)); m.box(FE,x-.05,y-l-.05,.03,x+.05,y-l+.02,.06) 
-                elif k in('wool','cloth'): skein(m,x,y,.06,l,DYE[rng.integers(len(DYE))],rng,.05)
+                elif k in('wool','cloth'): skein(m,x,y,.06,l,noflag(SEEN,DYE[rng.integers(len(DYE))],[WOAD,WELD]),rng,.05)
                 elif k in('cheese','greens','bread','wine'): [lump(m,PL,(x+rng.normal(0,.02),y-.05-.045*i,.05),.032,rng,(1.25,1.1,.9) if rng.random()<.5 else (.95,.55,.32),(1,.9,1),.08,6) for i in range(rng.integers(5,11) if N else 2)]
                 else: m.tube(LE,[(x-.02,y,.04),(x,y-l,.06),(x+.03,y,.04)],.011,4,tint=np.array((.9,.6,.4))*rng.uniform(.5,1.4))
         t=s*(X-.30)

@@ -15,22 +15,23 @@ Footprints from Overture (OpenStreetMap) fix place and direction. City frame: x 
 | Santa Maria del Fiore | total 114.5 m, springing about 54 m, outer base about 54 m, lantern about 22 m, nave about 153 x 38 m [S] | top 115.9 m | Outer gallery not begun on any side: competition 1507, one side built 1512 to 1515 [S]. Arnolfo's lower front with statues, bare masonry above; old front pulled down 1587/88 [S]. Lantern and gilded ball in place [G] |
 | Campanile | 84.70 m, side 14.45 m [S] | 85.4 m to the tip of the parapet detail | Complete. Hexagon subjects follow the known programme [G]; five on the east side because of the door [G] |
 | Baptistery | footprint measured; height [E] | 38.3 m with lantern cross | Complete. Gilded east doors in ten squares, the other doors in 28 quatrefoils [G]. Scenes are invented in their manner, not copies |
-| Palazzo della Signoria | tower 94 to 95 m; council hall about 53 x 22 m [S] | 93.4 m | Ringhiera; David at the door since 1504 [S]; Judith in the courtyard after David took her place, moved to the Loggia in 1506 [S], so not seen from the square; old Marzocco [G]; no Neptune, no Uffizi |
-| Loggia della Signoria | footprint; height [E] | 21.4 m | Empty of sculpture; no roof garden |
-| San Pier Scheraggio and houses | [E] | 22.8 m | Stand on the later Uffizi site; plan estimated |
+| Palazzo della Signoria | tower 94 to 95 m; council hall about 53 x 22 m [S] | 93.1 m | Rebuilt after LANDMARK_REVIEW.md part 1: windows with a three-lobed head, closed gallery with nine painted arms, raised platform, council hall 12.5 m further east with its own gabled roof, connecting wing and customs court. Platform form north of the door [E]. David at the door since 1504 [S]. Donatello's bronze David in the first court [G], near levels only |
+| Loggia della Signoria | three arches, bays 12.7 m, arch 10.6 m, crown 17.4 m [P, review part 2] | 22.4 m | Rebuilt: solid wall to the west, steps in the middle bay only, Virtues on blue above the piers, carved shields, parapet of paired foils. Iron ties [E]. Empty of sculpture; no roof garden |
+| San Pier Scheraggio and houses | [E] | 22.8 m | On the later Uffizi site. North aisle already gone: cut off in 1410 [S, review part 3]; its arches show walled up in the flank |
 | Ponte Vecchio | way 16 braccia, shops 8 each side, 32 in all; 43 to 46 shops; three low arches [S] | same widths | Mixed trades in 1495, goldsmiths only from 1593, back rooms over the river 17th century [S], so only small closets hang out [E]. Mannelli tower free, no corridor |
 | Santa Trinita, alla Carraia | [E] | | Medieval bridges; Santa Trinita rebuilt after 1557 [S] |
 | Ponte alle Grazie | nine arches, two closed in 1347 [S] | | Small houses and chapels on the piers [S] |
-| Santa Croce | about 115 x 39 m [S] | tower 60.4 m | Bare front. The old tower over the choir end still stands: it fell in 1512 [S] |
-| Santa Maria Novella | tower about 68 m [G] | 68.3 m | Alberti's front finished 1470 [S] |
+| Santa Croce | 115.6 m inside [F]; seven bays, cross arm 93 to 108 m from the front, choir to 121 m [M] | tower 60.4 m | Length, arms lower than the nave, high roof over the crossing to a tall east gable, ten chapels with own gables, Pazzi chapel moved 20 m [M, P]. Still to do: painted detail of cloisters, refectory, sacristy, dormitory; ordinary houses stand there. The old tower over the choir end still stands: it fell in 1512 [S]; its place and form [E] |
+| Santa Maria Novella | choir 103 m from the front [M, F]; tower about 68 m [G] | 68.3 m | Length and lean of the nave (2.5 degrees to the east) right now. Still to do: levels of the front (ours 1.7 to 3.5 m too high), scrolls, four bays a side, Green Cloister in two colours |
 | San Miniato | [E] | 22.2 m | No tower: fell 1499, new one begun 1523 [S]. Stump and a bell frame [E]. Leonardo was consulted about 1500 [S, one tourism page] |
-| San Salvatore al Monte | [E] | | Newly finished [G] |
-| Bargello | tower 57 m [S, one tourism page] | see size table | Prison and court |
+| San Salvatore al Monte | front centre (725, -1291) east, north, axis 26 degrees south of east [M] | | Turned by 11 degrees; front with three pedimented windows [P]. Convent missing |
+| Bargello | tower 57 m, at the north-west corner [M, P] | 57 m | One court 21 x 19 m [M]; battlements near 31 m [P, error 2 m]; windows in uneven rows [P]. Court stair, shields and loggia missing |
 | Badia | tower 70 m [S, one tourism page] | 71.0 m | Spire complete |
 | Orsanmichele | about 40 m [G] | 42.4 m | Statues in the niches |
-| San Lorenzo, Santo Spirito | [E] | 37.4 m, 46.1 m | Bare fronts; tower of Santo Spirito under scaffold [G] |
+| San Lorenzo | 79.7 m inside [F] | 37.4 m | Old Sacristy now at the south arm [M], cross arm 54 m over all [F]. Front, chapel wall and cloister still to do |
+| Santo Spirito | 97.9 m [M] | 46 m | Rebuilt: front to the south-west, dome over the north-east end, low aisles round arms and choir [M, P]; sacristy and tower stump on the left flank [M]; refectory [M, P]; two courts and ranges of the convent: places [M], form [E]. Tower height in 1505 [E] |
 | Palazzo Strozzi | [E] | 32.8 m | Cronaca in charge to 1504; cornice never finished, work stopped 1538 [S] |
-| Palazzo Medici, Innocenti | [E] | 27.5 m, 20.1 m | Corner loggia open; della Robbia roundels [G] |
+| Palazzo Medici, Innocenti | [E] | 27.5 m, 20.1 m | Corner loggia open; della Robbia roundels [G]. Ground floor of Medici in rough-hewn blocks 0.4 to 0.6 m high and 0.8 to 1.6 m long, each bulging in its own way, first floor smooth blocks with joints, second floor plain [G]; single block sizes [E]. Back of the Innocenti loggia closed; ordinary houses stand for the hospital behind it |
 | Palazzo Pitti | seven windows on each upper floor, three doors [S] | 40.7 m | Work stopped about 1464; no wings (after 1549) [S] |
 | Third wall circuit | walls 20 braccia, towers 40 every 200, gates 60 [G, said to be in Villani; two sites that may confirm it were blocked] | same figures | Gates not lowered yet; San Niccolo keeps its height today, 1324 [S]. Water in the ditch [E] |
 | Mercato Vecchio | column height [E] | | Donatello's Dovizia, about 1430/31, on its column [S] |
@@ -72,7 +73,12 @@ All five lie about 1 m low together, so the distance between two lines is safer 
 | Marble | white panels on a green ground, green bands 0.45 m between the storeys, red between; single motifs simplified | photographs 006096, 006084 |
 | Side doors | four different ones with real openings and wooden or bronze leaves; Mandorla with Nanni di Banco's Assumption and the gold and blue mosaic of the Annunciation | Poggi 1909 [S]; the figures are our own carving [E] |
 | Old west front | coloured marbles, red arch, gables standing forward, steps along the whole front, rough stone above about 20 m | Poggi 1909 [S] |
-| Figures of the west front | four seated evangelists, ten standing figures, Boniface VIII with two deacons, four Doctors, groups over three doors | subjects [S], **places and sizes [E]** |
+| Figures of the west front, lowest order | the four seated evangelists only; on the piers and beside the side doors blind windows without figures | Poggi 1909, pp. LV-LVI [S] |
+| second order | Stephen, Lawrence, Victor, Barnabas in four large niches under a straight entablature, two small angels to each; double niches with pointed gables beside the side doors, four figures at the north door, none at the one towards the tower; a standing figure on each pier | places and number [S]; **sizes, and the heads and dress, [E]: our carvings of other saints stand in for the four named ones** |
+| third order | the four Doctors, Boniface VIII with his deacons | [S] |
+| fourth order, just begun | two large statues on the piers beside the small round window on the right | [S]; **2.75 m high, and who they are, [E]** |
+| Upper edge of the old facing | ragged, corners knocked off, blocks out of true, dark runs of rain | that it stopped there [S]; **line and weathering [E]** |
+| Bare stone of front and north aisle | laid in lifts of about 2 m, each with its own height of course and tone, scaffold holes, stones left out to tie the marble | bare to 1587 [S]; **look of the stone [E]**, after the bare band of the drum |
 | White giant | Donatello's Joshua of brick and white painted clay (1410) on the first buttress of the north tribune | Poggi 1909, pp. LXXV to LXXVII [S]; **5 m high is [E]** |
 | Giant on the south tribune | not built | [?] |
 | Gable at the north-west corner, survey width over the cross arms and the octagon, panels below the drum cornice, date of the drum's marble, older frieze of the dome | left as they were | [?] |
@@ -80,6 +86,10 @@ All five lie about 1 m low together, so the distance between two lines is safer 
 | Statues of the bell tower, north | sibyl, king, older John, sibyl | expert's table; likeness [E] |
 | Pole on the tower's roof, first cornice, passage from church to tower | left as they were | [?] |
 | Baptistery | attic with fluted pilasters and one slit a face, dark frieze 0.9 m, arches with two green lines and corner triangles, three arched panels a bay | photograph 006063 |
+| Openings of the tower | bell storey open, with bells on timber frames; storeys below dark inside | open [G]; **number and hanging of the bells [E]** |
+| Foot of the tower | shields over the inner corners clear of the reliefs; upper lozenges blue glazed with white figures | [G] |
+| Windows of nave and drum | nave: three panels a side, 1.9 m apart, ring 5.7 m; drum: band of diamonds over half the splay | [M] by the expert |
+| Middle storey of the Baptistery | green grid beside the windows, two green lines on each arch, pale capitals | photograph [M] |
 | Porphyry shafts | two, dark red, free of the wall beside the east door, with iron hoops | Horner 1884, p. 31 [S] |
 | Groups over the Baptistery doors | south Baptism of Christ, north Preaching of the Baptist [S]; east three Virtues [E, inference] | |
 | Outer width, roof and lantern of the Baptistery | as before | [?] |
@@ -90,10 +100,11 @@ Left out because later than 1505: railings, lamps, lightning wires, the finished
 
 | Part | Built | Source |
 |---|---|---|
-| Column of San Zanobi | plain marble shaft with an iron tree and a cross, 15 m north of the Baptistery, 8.7 m high | that it stood there [S]; **place to the metre and every size [E]** |
+| Column of San Zanobi | plain marble shaft with an iron tree and a cross, 15 m north of the Baptistery, 8.7 m high | ring round the shaft close [E]; that it stood there [S]; **place to the metre and every size [E]** |
 | Loggia of the Misericordia, later del Bigallo | one rich arch to each street, painted tabernacles, paired windows, wide eave | site from the map; Horner 1884 [S]; details [E] |
-| Row of equal house fronts | one sill line at 12 braccia (7.0 m), stone piers, arches below | Guasti 1887, p. CVII and documents 386 to 390 [S]; **that it is the south side is [E]** |
-| House of the cathedral works | seven windows and carved shields behind the choir | Guasti 1887, document 393 [S]; **place and height [E]** |
+| Row of equal house fronts of 1388 | north and north-east side; sill line at 12 braccia (7.0 m), rusticated piers 0.88 m wide, arches deeper at the crown, stone to 15 braccia (8.75 m) | Guasti 1887, documents 385 to 390 [S]. **Distance [E]:** it stands 20 to 21 m from the aisle wall on today's house line; document 387 asks for 27 braccia = 15.8 m |
+| Houses south of the cathedral | ordinary houses, from the city model | [E] |
+| House of the cathedral works | behind the choir; seven window arches with a carved shield over each, a round lamb stone at each end | Guasti 1887, document 393 [S]; **place and height [E]** |
 
 ## Statues
 | Work | Place in April 1505 | State |
@@ -115,7 +126,8 @@ The hillside lane, its houses, garden walls, terrace, pergola and banner at Cost
 ## Comparison with pictures
 | Landmark | Period picture | Photograph | Result |
 |---|---|---|---|
-| all | not yet available | not yet available | open |
+| Cathedral, bell tower, Baptistery | Poggi's drawing of the old front, as read by the expert | photographs in `docs/DUOMO_REVIEW.md` | three reviews; the third list is worked off |
+| all others | | | second expert at work |
 
 ## Not built here
 Carmine, San Marco, the church of the Annunziata, Rucellai, the Mercanzia, tower houses, Fiesole and the villas are left to the ordinary buildings of the geo role.

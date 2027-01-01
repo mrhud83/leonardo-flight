@@ -22,6 +22,10 @@ def gallery(m,path,y,h=GH,out=1.05,closed=False,pitch=1.12,style='star'):
         a,b=np.asarray(path[i],float),np.asarray(path[(i+1)%n],float); L=np.hypot(*(b-a))
         if L<.3: continue
         e0,e1=mitre(i),mitre(i+1); hc=h*.47; corbel_table(m,WM,a,b,y,hc,out,pitch,arch='trefoil' if m.near else 'pointed')
+        if m.near:      # the arch band turns the corner
+            with m.push(wallframe(a,b,y)):
+                if e0>.02: m.box(WM,-e0*out,hc*.52,0,.02,hc,out,skip='k')
+                if e1>.02: m.box(WM,L-.02,hc*.52,0,L+e1*out,hc,out,skip='k')
         with m.push(wallframe(a,b,y+hc)):
             k=max(1,int(round(L/pitch))); p=L/k
             m.box(WM,-e0*(out+.10),0,-.3,L+e1*(out+.10),.10,out+.10); m.box(WM,-e0*out,.10,0,L+e1*out,.40,out,skip='b')
@@ -178,7 +182,7 @@ def fly(m,L):
     # coping: moulded edge and roof tiles that run down with it, a hipped cap on the pier
     d=np.array([Lw,yb-ya]); d=d/np.hypot(*d); up=np.array([-d[1],d[0]]); o=th+.26
     m.extrude(WM,Polygon([(0,ya),(Lw,yb),(Lw+up[0]*.14,yb+up[1]*.14),(up[0]*.14,ya+up[1]*.14)]),-o,o,back=True,smooth=False)
-    a=np.array([0,ya])+up*.16; b=np.array([Lw+.12,yb-.05])+up*.16; slope(m,[(b[0],b[1],o+.06),(b[0],b[1],-o-.06),(a[0],a[1],-o-.06),(a[0],a[1],o+.06)],'roof_coppo',eave=(0,1),thick=.06)
+    a=np.array([0,ya])+up*.16; b=np.array([Lw+.12,yb-.05])+up*.16; slope(m,[(b[0],b[1],o+.06),(b[0],b[1],-o-.06),(a[0],a[1],-o-.06),(a[0],a[1],o+.06)],'roof_coppo',eave=(0,1),thick=.06,rake=((1,2),(3,0)))
     px=L-.70; pw=.78; m.box(WM,px-pw-.12,TE-.2,-pw-.12,px+pw+.12,TE+.75,pw+.12); m.box(WM,px-pw,TE+.75,-pw,px+pw,TE+2.25,pw); m.box(WM,px-pw-.14,TE+2.1,-pw-.14,px+pw+.14,TE+2.35,pw+.14)
     if m.near:
         for q in range(4):
@@ -214,7 +218,7 @@ def tribune(m,i):
             with m.push(wallframe(a,b,0)): upper(m,L,win=L>6.0)
             # low roof over each chapel, behind the ledge, on whitewashed walls
             A,B=ou[j],ou[j+1]; q0,q1,q2,q3=[mix(mix(A,B,s),mix(a,b,s),t) for s,t in((.16,.20),(.84,.20),(.84,.76),(.16,.76))]; ye,yt=TE+.75,TE+1.95
-            slope(m,[(q0[0],ye,q0[1]),(q1[0],ye,q1[1]),(q2[0],yt,q2[1]),(q3[0],yt,q3[1])],'roof_coppo')
+            slope(m,[(q0[0],ye,q0[1]),(q1[0],ye,q1[1]),(q2[0],yt,q2[1]),(q3[0],yt,q3[1])],'roof_coppo',rake=((1,2),(3,0)))
             for p,q,y1,y2 in((q0,q1,ye,ye),(q1,q2,ye,yt),(q2,q3,yt,yt),(q3,q0,yt,ye)): m.add('wall_plaster_white',[(p[0],TE-.1,p[1]),(q[0],TE-.1,q[1]),(q[0],y2-.03,q[1]),(p[0],y1-.03,p[1])],[[0,1,2],[0,2,3]],tint=(.9,.88,.82))
         for j in range(1,5):
             p,q=np.array(iz[j]),np.array(ou[j]); d=(q-p)/np.hypot(*(q-p)); L=np.hypot(*(q-p))-.75
@@ -232,10 +236,25 @@ def toothed(x0,x1,y,rng,d=1.,c=.34):
         if len(P)>1: P.append((max(P[-1][0],x+lean),q))
         else: P=[(x0,q)]
         tl=rng.normal(0,.012)
-        if rng.random()<.16 and e-P[-1][0]>.4: b=min(rng.uniform(.10,.24),(e-P[-1][0])*.45); P+= [(e-b*1.3,q+tl),(e-b*.4,q-b*.55),(e,q-b*.8)]      # corner knocked off
+        if rng.random()<.44 and e-P[-1][0]>.35: b=min(rng.uniform(.10,.24),(e-P[-1][0])*.45); P+= [(e-b*1.3,q+tl),(e-b*.4,q-b*.55),(e,q-b*.8)]      # corner knocked off
         else: P.append((e,q+tl))
         x=e
     P[-1]=(x1,P[-1][1]); return P
+def worn_edge(m,P,rng,back=.30,stop=(),deep=1.25,blocks_=True):
+    """what two centuries of rain do to a marble facing that ends in the open: the last course lies open, its blocks out of true and blackened on top, and dark runs come down from it"""
+    if not m.near: return
+    for (xa,ya),(xb,yb) in zip(P[:-1],P[1:]):
+        if xb-xa<.05 or any(xa<b and xb>a for a,b in stop): continue
+        n=max(2,int((xb-xa)/.10)+1); u=np.linspace(0,1,n); x=xa+(xb-xa)*u; y=ya+(yb-ya)*u; d=np.array([0,.07,.18,.36,.7,1.25])*deep/1.25; k=(.50+.16*np.sin(x*2.1+1.3)+.14*np.sin(x*7.7)+rng.normal(0,.07,n)).clip(.1,.78)
+        L=((.10+.42*rng.random(n)**2)*min(1,deep/.9))[None]; s=1-k[None]*np.exp(-d[:,None]/L); s[-1]=1
+        G=np.stack([np.repeat(x[None],6,0),y[None]-d[:,None]-.004,np.full((6,n),.007)],-1); m.add(WM,G.reshape(-1,3),[t for i in range(5) for j in range(n-1) for a,b,c,e in[(i*n+j,(i+1)*n+j,(i+1)*n+j+1,i*n+j+1)] for t in((a,b,c),(a,c,e))],tint=(1-(1-s[...,None])*np.array([1.,1.05,1.16])).clip(.05).reshape(-1,3))
+        if abs(yb-ya)>.06 or xb-xa<.16 or not blocks_: continue
+        q=xa
+        while q<xb-.1:
+            e=min(q+rng.uniform(.32,1.05),xb); e=xb if xb-e<.2 else e; h=rng.uniform(.16,.34); y_=min(ya,yb)
+            if rng.random()<.80:
+                dz=rng.uniform(-.01,.055); up=rng.uniform(-.05,.07); cupola.rough_block(m,WM,q+.008,y_-h,-back-.1,e-.008,y_+up,dz+.006,rng,.020,tint=rng.uniform(.58,.92),skip='kb',drop=rng.uniform(0,.05),top=.42)
+            q=e
 def rough(m,pol,z,seed,tint=(.74,.69,.67),mat='stone_rubble',k=1.,ops=()):
     """a wall never faced: rubble with brick patches, a grid of putlog holes that is none too regular, here and there the stump of a scaffold pole, stones left to tie the facing"""
     rng=np.random.default_rng(seed); x0,y0,x1,y1=pol.bounds
@@ -256,7 +275,15 @@ def rough(m,pol,z,seed,tint=(.74,.69,.67),mat='stone_rubble',k=1.,ops=()):
     with m.push(T(0,0,z)):
         wall(m,mat,pol,hol,tint=tint)
         for x,y,r,l in T_: m.tube('wood_grey',[(x,y,-.3),(x+rng.normal(0,.02),y+rng.normal(0,.03),l)],r,7)
-        for q in range(int(pol.area*(.9 if m.cine else .22)*k)):
+        # laid in lifts, one between two rows of scaffold holes: each season its own bed of stone, its own height of course and tone, a levelling line of flat stones on top
+        from arch import blocks; HO=[o['g'].buffer(.03) for o in hol]; y=y0; base=np.asarray(tint)*1.34
+        while y<y1-.3:
+            e=min(y+rng.uniform(1.7,2.3),y1); e=y1 if y1-e<.6 else e; a=rng.uniform(.13,.20); tn=base*rng.uniform(.86,1.12)*np.array([1+rng.normal(0,.018),1,1+rng.normal(0,.03)]); full=sbox(x0,y,x1,e); band=pol.intersection(full)
+            for g in getattr(band,'geoms',[band]):
+                if g.geom_type!='Polygon' or g.area<.2: continue
+                near_=[h for h in HO if h.intersects(g)]; blocks(m,mat,g,near_,ch=(a,a*1.75),bl=(.24,.78),proud=(.008,.050),bevel=.014,seed=int(rng.integers(1<<30)),tint=tn,joint=.022,fine=True,style='rubble',film=((a,a*1.75),(.22,.72)))
+            y=e
+        for q in range(int(pol.area*(.25 if m.cine else .07)*k)):
             x,y=rng.uniform(x0,x1),y0+rng.integers(0,int((y1-y0)/.27)+1)*.27; w,h=rng.uniform(.16,.62),rng.uniform(.09,.23); g=sbox(x,y,x+w,y+h)
             if inn.contains(g) and not any(o['g'].intersects(g) for o in hol): cupola.rough_block(m,('stone_pietraforte','brick_medieval','stone_rubble','stone_pietraforte')[rng.integers(4)],x,y,-.1,x+w,y+h,rng.uniform(.015,.10) if rng.random()<.86 else rng.uniform(.12,.28),rng,.014,tint=rng.uniform(.7,1.12),skip='k')
 def gapped(m,x0,x1,rows,gaps=(),top=99.,z=0.):
@@ -273,19 +300,23 @@ def aisle(m,w,H=HW,ops=(),gaps=(),top=None,seed=0):
     strips. top: height at which the marble stops with a toothed edge; over it the wall stands rough"""
     inl=[]; rng=np.random.default_rng(seed); f=sbox(0,0,w,H); cut=99.
     if top is not None:
-        t=toothed(0,w,top,rng); f=Polygon([(w,0),(0,0)]+t).buffer(0); cut=min(q[1] for q in t); rough(m,sbox(0,top-1.6,w,H+(1.5 if top<20 else 0)),-.30,seed); m.reveal(WM,np.array(t),-.30,0,closed=False,smooth=False,tint=.6) if m.near else None
+        t=toothed(0,w,top,rng); f=Polygon([(w,0),(0,0)]+t).buffer(0); cut=min(q[1] for q in t); rough(m,sbox(0,top-1.6,w,H+(1.5 if top<20 else 0)),-.30,seed); (m.reveal(WM,np.array(t),-.30,0,closed=False,smooth=False,tint=.6),worn_edge(m,t,np.random.default_rng(seed+5),deep=.42)) if m.near else None
     if m.lod<1:
         n=max(3,int(round((w-1.9)/1.5))); a,b=1.0,w-1.0; k=int((b-a)/.74); s=(b-a)/k
         for y0,y1 in AR: inl+=hexes(a,b,y0,y1,n,.34,.18)
         inl+=lozenges(a,b,22.68,23.45,.62)+[(GM,sbox(a+q*s+.13,24.25,a+(q+1)*s-.17,H-.35),0) for q in range(k)]
         if top is not None: inl=[(mt,h,z) for mt,g,z in inl for c in [g.intersection(f.buffer(-.01))] for h in getattr(c,'geoms',[c]) if h.geom_type=='Polygon' and h.area>.01]
     D().put(m,WM,f,ops,inl); foot(m,w) if not any(g[2]<1 for g in gaps) else gapped(m,0,w,FOOT,gaps); gapped(m,0,w,AB,gaps,cut)
+def pier_core(m,x,hw,o,y0,y1,a,rng):
+    from arch import blocks
+    for M_,w_ in((T(x,0,o-.30),2*hw-.56),(T(x-hw+.28,0,(o-.6)/2)@RY(-pi/2),o),(T(x+hw-.28,0,(o-.6)/2)@RY(pi/2),o)):
+        with m.push(M_): m.poly('stone_rubble',sbox(-w_/2,y0,w_/2,y1),0,tint=(.74,.69,.67)); blocks(m,'stone_rubble',sbox(-w_/2,y0,w_/2,y1),(),ch=(a,a*1.7),bl=(.22,.70),proud=(.006,.045),bevel=.014,seed=int(rng.integers(1<<30)),tint=np.array((.99,.92,.90))*rng.uniform(.86,1.1),joint=.022,fine=True,style='rubble',film=((a,a*1.7),(.2,.65)))
 def pier(m,x,H=HW,hw=.98,o=.66,top=None,seed=0):
     """the buttress between two bays: one large green pointed panel in every storey, pairs of slim ones on its cheeks, all bands carried round"""
     rng=np.random.default_rng(seed); Y=H if top is None else top
     m.box(WM,x-hw,0,0,x+hw,Y,o,skip='kb'); foot(m,x+hw+.06,x-hw-.06,o*.9); gapped(m,x-hw-.03,x+hw+.03,AB,(),Y,o)
     if top is not None:
-        h1=H+(1.5 if top<20 else 0); m.box('stone_rubble',x-hw+.28,Y-.5,-.3,x+hw-.28,h1,o-.30,skip='kb',tint=(.74,.69,.67))
+        h1=H+(1.5 if top<20 else 0); m.box('stone_rubble',x-hw+.28,Y-.5,-.3,x+hw-.28,h1,o-.30,skip='kb' if not m.near else 'kbf',tint=(.74,.69,.67))
         if m.near:
             y=Y
             while y<h1-.1:      # stones left standing out to bind the marble
@@ -293,7 +324,14 @@ def pier(m,x,H=HW,hw=.98,o=.66,top=None,seed=0):
                 for a,b in((x-hw+.05,x-rng.uniform(.1,.5)),(x+rng.uniform(.0,.4),x+hw-.05)):
                     if rng.random()<.62: cupola.rough_block(m,('stone_pietraforte','brick_medieval')[rng.random()<.35],a+rng.uniform(0,.3),y,-.2,b-rng.uniform(0,.3),min(y+h,h1),o-.30+rng.uniform(.03,.26),rng,.016,tint=rng.uniform(.7,1.1),skip='k')
                 y+=h
-            for q in range(7): a=x-hw+q*hw*2/7; cupola.rough_block(m,WM,a,Y-.02,-.1,a+hw*2/7-.01,Y+rng.integers(0,3)*.16,o-.02,rng,.006,tint=.9,skip='k')
+            from arch import blocks; y=Y-.5      # the core of the pier is laid in courses like the wall beside it
+            while y<h1-.05: e=min(y+rng.uniform(1.6,2.4),h1); a=rng.uniform(.14,.21); pier_core(m,x,hw,o,y,e,a,rng); y=e
+            with m.push(T(0,0,o)): worn_edge(m,[(x-hw,Y),(x+hw,Y)],rng,deep=.5,blocks_=False)
+            a=x-hw-.02
+            while a<x+hw-.1:      # the last course: a few slabs already up, corners gone, black with rain
+                e=min(a+rng.uniform(.30,.85),x+hw+.02); e=x+hw+.02 if x+hw-e<.18 else e
+                if rng.random()<.72: cupola.rough_block(m,WM,a,Y-.05,-.1,e-.01,Y+rng.choice((.04,.09,.22,.36))+rng.normal(0,.02),o-.02+rng.uniform(-.06,.04),rng,.022,tint=rng.uniform(.58,.9),skip='k',drop=rng.uniform(0,.08),top=.42)
+                a=e
     if not m.near: return
     def panels_(W,z,k=1):
         for y0,y1 in AR+((24.25,H-.5),):

@@ -138,10 +138,12 @@ class Mesh:
             q=4*i[:,None]; F=np.concatenate([q+[0,1,2],q+[0,2,3]])
             s.add(mat,P,F,UV=UV,tint=tint)
         if caps and not closed:
-            for r,fl in ((R[0],False),(R[-1],True)):
-                V=np.vstack([r]); c=[[0,k,k+1] for k in range(1,m-1)]; F=np.array(c); 
-                nn=np.cross(V[1]-V[0],V[2]-V[0]) 
-                s.add(mat,V,F if fl else F[:,::-1],tint=tint)
+            if m>2 and len({(round(a_,5),round(b_,5)) for a_,b_ in prof})>2:
+                g_=Polygon(prof); g_=g_ if g_.is_valid else g_.buffer(0)
+                for r,w_ in ((R[0],-d[0]),(R[-1],d[-1])):
+                    for h_ in (g_.geoms if hasattr(g_,'geoms') else [g_]):
+                        if h_.geom_type!='Polygon' or h_.area<1e-7: continue
+                        V2,F=tri(h_); ix=[int(np.argmin(np.hypot(prof[:,0]-v[0],prof[:,1]-v[1]))) for v in V2]; V=r[ix]; nn=sum(np.cross(V[f[1]]-V[f[0]],V[f[2]]-V[f[0]]) for f in F); s.add(mat,V,F if nn@w_>0 else np.asarray(F)[:,::-1],tint=tint)
     # ------------------------------------------------------------ round things
     def lathe(s,mat,prof,seg=16,a0=0,a1=2*pi,tint=None,smooth=True,flute=0,scale=(1,1),inside=False):
         """prof: (r,y) bottom to top around the y axis; a=0 is +z (towards the viewer), growing to +x"""
@@ -443,6 +445,10 @@ def splay(m,mat,g0,g1,z0,z1,tint=None,steps=1):
     a=np.array(g0.exterior.coords)[:-1]; b=np.array(g1.exterior.coords)[:-1]; n=min(len(a),len(b)); a=a[:n]; b=b[:n]
     P=np.stack([np.c_[a,np.full(n,z0)],np.c_[b,np.full(n,z1)]]); P=np.concatenate([P,P[:,:1]],1)
     m.grid(mat,P,tint=tint,flip=area2(a)<0)
+def leaf(w,y0,y1,r,fine):
+    """one leaf of a capital: a rib, lobed edges, the tip rolled over"""
+    U=np.linspace(-1,1,9 if fine else 5); V=np.linspace(0,1,11 if fine else 5); u,v=np.meshgrid(U,V); wd=w*(1.02-.28*v**2-.45*np.maximum(0,v-.80)/.2)*(1-(.16*np.abs(np.sin(v*pi*3.5)) if fine else 0)*np.abs(u)**2)
+    out=r*(.03+.13*v+.34*np.maximum(0,v-.55)**1.3/.35); y=y0+(y1-y0)*np.where(v<.86,v/.86,1-(v-.86)*.9); z=out+r*(.10*(1-u*u)-.03*np.abs(u)**3+(.035*np.cos(u*pi*3) if fine else 0)); return np.stack([u*wd,y,z],2)
 def column(m,mat,x,z,y0,y1,r,seg=None,cap='corinthian',base=True,tint=None,entasis=0.12,capmat=None):
     seg=seg or (14 if m.near else 6); hb=r*0.9 if base else 0; hc={'corinthian':r*2.3,'ionic':r*1.1,'doric':r*0.9,'cushion':r*1.6,None:0}[cap]
     with m.push(T(x,0,z)):
@@ -457,8 +463,7 @@ def column(m,mat,x,z,y0,y1,r,seg=None,cap='corinthian',base=True,tint=None,entas
                 for row,(h0,h1,rr,k,off) in enumerate(((.06,.42,1.0,8,0),(.3,.72,1.04,8,.5))):
                     for i in range(k):
                         with m.push(RY(2*pi*(i+off)/k),T(0,yt,rt*rr)):
-                            w=rt*.36; P=[[(-w,h0*hc,0),(0,h0*hc,.05*r),(w,h0*hc,0)],[(-w,(h0+.6*(h1-h0))*hc,.05*r),(0,(h0+.6*(h1-h0))*hc,.16*r),(w,(h0+.6*(h1-h0))*hc,.05*r)],[(-w*.6,h1*hc,.3*r),(0,h1*hc,.42*r),(w*.6,h1*hc,.3*r)],[(-w*.3,(h1-.08)*hc,.42*r),(0,(h1-.1)*hc,.5*r),(w*.3,(h1-.08)*hc,.42*r)]]
-                            m.grid(cm,P,tint=tint)
+                            G=leaf(rt*.40,h0*hc,h1*hc,r,m.cine); m.grid(cm,G,tint=tint); m.grid(cm,G[:,::-1]-[0,0,min(.03*r,.004)],tint=(np.ones(3) if tint is None else np.asarray(tint)*np.ones(3))*.7)
                 for i in range(4):
                     with m.push(RY(pi/4+i*pi/2),T(0,yt+.8*hc,rt*1.45)): m.lathe(cm,[(0,-.12*hc),(.18*r,-.06*hc),(.2*r,0),(.12*r,.07*hc)],6,tint=tint)
             else: m.lathe(cm,[(rt,yt),(rt*1.1,yt+.5*hc),(rt*1.5,yt+.86*hc)],seg,tint=tint)
@@ -514,8 +519,25 @@ def open_reveal(m,mat,g,z0,z1,tint=None):
     c=np.roll(c,-(k[0]+1),0); e=n
     while e>1 and c[e-1,1]<y+1e-4 and c[e-2,1]<y+1e-4: e-=1
     m.reveal(mat,c[:e],z0,z1,tint,closed=False)
-def corbel_table(m,mat,a,b,y,h,out,pitch,tint=None,arch='round',thick=0.5,ends=True,facemat=None):
-    """arches on brackets carrying a wall face that stands `out` metres proud; y is the springing foot of the brackets, y+h the top of the arch band"""
+def corbel_profile(out,h,yb): return np.array([(0,0),(out*.3,h*.08),(out*.34,h*.2),(out*.62,h*.26),(out*.66,h*.38),(out*.97,h*.44),(out,yb),(0,yb)])
+def corbel_corner(m,fm,mat,a,b,c,y,h,out,bw=None,pitch=1.,tint=None):
+    """the same arch band and one slanting bracket at an outward corner b"""
+    a,b,c=(np.asarray(q,float)[:2] for q in(a,b,c)); f=lambda d:np.array([-d[1],d[0]])/np.hypot(*d); n1,n2=f(b-a),f(c-b); d1=(b-a)/np.hypot(*(b-a))
+    if d1@n2>-.05 and d1@n2<.05 or d1@n2<0 or n1@n2<-.9: return
+    bi=(n1+n2)/(1+n1@n2); yb=h*.52; o=b+bi*out; m.prism(fm,[b+n1*out,o,b+n2*out,b],y+yb,y+h)
+    if not m.near: return
+    k=np.hypot(*bi); u=bi/k; w=min(pitch*.24,.5)*1.1; q=corbel_profile(out*k*.97,h,yb); t=np.array([-u[1],u[0]])*-1
+    M=np.eye(4); M[:3,2]=(u[0],0,u[1]); M[:3,0]=np.cross((0,1,0),M[:3,2]); M[:3,3]=(b[0],y,b[1])
+    with m.push(M):
+        P=np.vstack([np.c_[np.full(8,-w/2),q[:,1],q[:,0]],np.c_[np.full(8,w/2),q[:,1],q[:,0]]]); F=[]
+        for j in range(6): F+=[[j,j+8,j+9],[j,j+9,j+1]]
+        V_,G_=tri(Polygon(q[:,::-1])); ix=np.array([int(np.argmin(np.hypot(q[:,1]-v[0],q[:,0]-v[1]))) for v in V_]); G_=ix[G_]
+        for g_ in G_: y_,z_=q[g_,1],q[g_,0]; g_=g_ if (y_[1]-y_[0])*(z_[2]-z_[0])-(z_[1]-z_[0])*(y_[2]-y_[0])<0 else g_[::-1]; F+=[g_.tolist(),(g_[::-1]+8).tolist()]
+        m.add(mat,P,F,tint=tint)
+def corbel_table(m,mat,a,b,y,h,out,pitch,tint=None,arch='round',thick=0.5,ends=True,facemat=None,nxt=None):
+    """arches on brackets carrying a wall face that stands `out` metres proud; y is the springing foot of the brackets, y+h the top of the arch band.
+    nxt: the plan point after b; where the wall turns outward there, band and brackets are carried round the corner"""
+    if nxt is not None: corbel_corner(m,facemat or mat,mat,a,b,nxt,y,h,out,bw=None,pitch=pitch,tint=tint)
     a=np.asarray(a,float); b=np.asarray(b,float); L=np.hypot(*(b-a)); n=max(1,int(round(L/pitch))); p=L/n; bw=p*.24; clear=p-bw
     lob=arch=='trefoil'; arch='pointed' if lob else arch
     with m.push(wallframe(a,b,y)):
@@ -574,8 +596,9 @@ def slope(m,pts,mat='roof_coppo',tint=None,eave=(0,1),thick=.12,rake=()):
         if np.linalg.det(m.M[:3,:3])<0: q=q[::-1]
         q=q[q.index(eave[0]):]+q[:q.index(eave[0])]; m.planes.append(dict(pts=np.round(W[q],3).tolist(),uv=np.round(UV[q],3).tolist(),hip=bool(m.hip)))
     if m.near:
-        dn=np.array([0,thick,0]); m.quad('wood_dark',a-dn,b-dn,b,a); m.quad('wood_dark',(a-dn),(a-dn)+v*1.2*0+np.array([-N[0],0,-N[2]])*1.0*0+v*.9,(b-dn)+v*.9,b-dn)
-        for i,j in rake: m.quad('wood_dark',P[i]-dn,P[j]-dn,P[j],P[i]); 
+        dn=np.array([0,thick,0]); m.quad('wood_dark',a-dn,b-dn,b,a); up=lambda p,q: p+(q-p)*min(1.,.9/max((q-p)@v,.9 if (q-p)@v<1e-6 else 1e-6))      # the boarding follows the hips
+        ra,rb=(up(a,P[eave[0]-1]),up(b,P[(eave[1]+1)%n])) if eave[1]==(eave[0]+1)%n else (a+v*.9,b+v*.9); m.quad('wood_dark',a-dn,ra-dn,rb-dn,b-dn)
+        for i,j in rake: m.quad('wood_dark',P[i]-dn,P[j]-dn,P[j],P[i]); m.quad('wood_dark',P[j]-dn,P[i]-dn,P[i]-dn+u*(s_:=.48*(1 if (P.mean(0)-P[i])@u>0 else -1)),P[j]-dn+u*s_) if (P.mean(0)-P[i])@u>0 else m.quad('wood_dark',P[j]-dn,P[i]-dn,P[i]-dn-u*.48,P[j]-dn-u*.48)
         eave_tiles(m,a,b,mat,slope=float(np.arcsin(np.clip(v[1],0,1))),tint=tint)
 def gable(m,x0,x1,z0,z1,y,h,over=.5,mat='roof_coppo',ends='wall_plaster_ochre',tint=None,rover=.3,endz=(True,True)):
     """ridge along x between x0 and x1; eaves at z0 and z1 at height y"""
@@ -624,7 +647,7 @@ def bifora(m,x,y,w,h,mat='marble_white',depth=.45,lights=2,oculus='quatrefoil',c
         hol.append(foil(x,oy,r*(1.12 if m.cine else 1),(4,4,5,3,6)[vr%5] if m.cine and oculus=='quatrefoil' else 4,((pi/4,0,pi/2,pi/2,0)[vr%5] if m.cine else pi/4)) if oculus=='quatrefoil' and m.near else circle(x,oy,r,16))
     pl=big.difference(unary_union([g.intersection(big.buffer(-.04)) for g in hol]))
     zc=z-depth*.55
-    if m.near: m.extrude(mat,pl,zc-plate,zc)
+    if m.near: m.extrude(mat,pl,zc-plate,zc,back=not m.glass)
     else: m.poly(mat,pl,zc)
     if m.cine:      # carved mouldings: two stepped orders round every hole and round the great arch
         for g in hol:

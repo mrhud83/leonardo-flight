@@ -162,8 +162,7 @@ def zanobi(m,x,z):
                 s=(-1)**q; y=3.75+q*.13; r=.30-.018*q; p=[(0,y,.30),(s*r*.5,y+.10,.33),(s*r,y+.26,.28)]; m.tube('iron',p,.011,4)
                 for d in(0,.5,1.): c=np.array(p[1])*(1-d)+np.array(p[2])*d; m.poly('iron',foil(c[0],c[1],.045,3,rng.uniform(0,6),3),c[2]+.02)
         else: m.box('iron',-.25,3.6,.28,.25,4.9,.33)
-        for a in(0,pi/2,pi,3*pi/2):
-            with m.push(RY(a)): m.box('iron',-.30,2.62,.28,.30,2.67,.31)
+        m.lathe('iron',[(.292,2.60),(.318,2.605),(.320,2.675),(.292,2.68)],n); m.box('iron',-.035,2.585,.30,.035,2.695,.365)      # a hoop close round the shaft, shut with a wedge
 def bigallo(m,at=(-53.2,30.6)):
     """corner x -53.2, z 30.6; one rich round arch to the square, one to the street, on twisted corner piers; small chapel storey with paired windows; broad eave. west of it the plain house of the company"""
     W,D=7.7,6.8; X0,Z0=at[0]-W,at[1]; Hc=10.9
@@ -202,7 +201,7 @@ def bigallo(m,at=(-53.2,30.6)):
     with m.push(wallframe((X0,Z0+.0),(X0-11.1,Z0+.55),0)): house(m,11.1,11.8,12.6,353,floors=3,jetty=False,shop=False,mat='wall_plaster_cream',roof='gable'); m.box('wall_plaster_cream',-.03,0,-.9,.02,12.5,-.01)
     with m.push(wallframe((X0+W,43.0),(X0+W,Z0+D),0)): house(m,43.0-Z0-D,7.6,16.8,355,floors=4,jetty=False,shop=True,roof='gable'); m.box('wall_plaster_cream',43.0-Z0-D-.02,0,-.9,43.0-Z0-D+.03,16.7,-.01)
 def opera(m,a=(138.3,-13.2),b=(145.1,13.9)):
-    """front of the works: rough stone below with a cart gate into the yard, seven windows above in one line, shields of the Wool Guild (lamb) and of the works between them"""
+    """front of the works: rough stone below with a cart gate into the yard, seven windows above in one line, a shield over each, a round stone with the lamb of the Wool Guild at either end"""
     a,b=np.array(a),np.array(b); d=(b-a)/np.hypot(*(b-a)); n=np.array([d[1],-d[0]]); a,b=a-n*.0,b; a,b=b,a
     L=np.hypot(*(b-a)); rng=np.random.default_rng(393); H=10.2
     nn=np.array([-(b-a)[1],(b-a)[0]])/L
@@ -220,10 +219,11 @@ def opera(m,a=(138.3,-13.2),b=(145.1,13.9)):
             voussoirs(m,PF,gate,15,.55,.07,seed=1); voussoirs(m,PF,dr,11,.42,.06,seed=2)
             for j,x in enumerate(X):
                 voussoirs(m,TP,up[j]['g'],9,.30,.05,seed=10+j)
-                if j<6:
-                    xs=x+L/14; g=Polygon([(xs-.42,8.9),(xs+.42,8.9),(xs+.42,8.25),(xs,7.75),(xs-.42,8.25)]); m.extrude(WM,g.buffer(.07,join_style=2),0,.07,smooth=False); m.extrude(WM,g,.07,.10,smooth=False,tint=.85)
-                    if j%2: m.poly(GM,Polygon([(xs-.20,8.05),(xs+.20,8.05),(xs+.12,8.6),(xs-.12,8.6)]),.106)
-                    else: sculpt.carve(m,WM,g.buffer(-.06),.10,.07,[sculpt.put_(sculpt.beast,0,.2,0,.8)],1.9,7.95,N=40 if m.cine else 14)
+                g=Polygon([(x-.36,9.74),(x+.36,9.74),(x+.36,9.18),(x,8.78),(x-.36,9.18)]); m.extrude(WM,g.buffer(.06,join_style=2),0,.07,smooth=False); m.extrude(WM,g,.07,.10,smooth=False,tint=.85)      # seven shields, one over each window arch (Guasti 1887, doc. 393)
+                if j%2: m.poly(GM,Polygon([(x-.17,9.05),(x+.17,9.05),(x+.10,9.55),(x-.10,9.55)]),.106)
+                else: sculpt.carve(m,WM,g.buffer(-.05),.10,.06,[sculpt.put_(sculpt.beast,0,.2,0,.8)],1.9,8.95,N=40 if m.cine else 14)
+            for x in(.55,L-.55):      # a round stone with the lamb of the Wool Guild at either end of the row
+                c_=circle(x,9.24,.42,28); m.extrude(WM,c_.buffer(.08).difference(c_),0,.09); m.poly(WM,c_,.03,tint=.9); sculpt.carve(m,WM,circle(x,9.24,.38,20),.03,.08,[sculpt.put_(sculpt.beast,0,.2,0,.8)],1.9,8.98,N=44 if m.cine else 16)
         m.box(TP,0,H-.32,0,L,H-.14,.14,skip='k'); eave(m,0,L,H,.95,rng); D=10.5; r_=2.0; slope(m,[(-.1,H,1.0),(L+.1,H,1.0),(L+.1,H+r_+.2,-D/2),(-.1,H+r_+.2,-D/2)]); slope(m,[(L+.1,H,-D-.5),(-.1,H,-D-.5),(-.1,H+r_+.2,-D/2),(L+.1,H+r_+.2,-D/2)])
         m.box(PF,0,-1,-D,L,H,-.6,skip='bt'); e_=(r_+.2)/(D/2+1.0)
         for x in(0,L): m.add(PF,[(x,H-.5,0),(x,H-.5,-D),(x,H+.02,-D),(x,H+r_+.14,-D/2),(x,H+e_-.06,0)],[[0,1,2],[0,2,3],[0,3,4],[2,1,0],[3,2,0],[4,3,0]])

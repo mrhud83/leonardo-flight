@@ -63,7 +63,9 @@ def figure(P,L='hold',R='rest',dress='robe',pose='stand',seed=0,lean=0,beard=Fal
     d=smin(d,q,.03)
     if wings:
         for sd in(-1,1):
-            for j in range(7): t=j/6; n,_=cone(U,(sd*.12,1.36,-.08),(sd*(.95-.35*t),1.62-.95*t,-.1),.05,.028,.5); d=np.minimum(d,n)
+            for lay,(ln,nj,zz) in enumerate(((1.,10,-.115),(.66,8,-.090),(.38,6,-.066))):      # a bent wing: three rows of overlapping feathers, long ones at the edge, coverts on the shoulder
+                for j in range(nj):
+                    t=j/(nj-1); a_=np.array([sd*(.11+.03*t),1.40-.16*t,-.06]); e_=np.array([sd*(.80-.50*t**1.3),1.74-1.12*t,zz-.03]); n,_=cone(U,a_,a_+(e_-a_)*ln*(1+.05*np.sin(j*2.4)),.030,.050,.22); d=np.minimum(d,n)
     return d
 def beast(P,kind='ox'):
     d,_=cone(P,(-.45,.95,0),(.42,.95,0),.25,.24)

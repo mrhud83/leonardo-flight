@@ -168,9 +168,9 @@ def counter(v):
 def clothwall(v):
     """lengths hung from a rail over the shop front to be seen in daylight"""
     def f(m):
-        rng=R_(7410+v); W=[2.0,1.5,2.5][v]; [m.tube(FE,[(s*W/2,0,0),(s*W/2,.04,.34),(s*W/2,.11,.35)],.011,4) for s in(-1,1)]; m.tube(DK,[(-W/2-.1,.06,.33),(0,.05,.33),(W/2+.1,.06,.33)],.022,6 if m.near else 4); x=-W/2+.04; P=[MADDER,WOAD,CRIMSON,GREEN,WELD,(1.05,1.,.9),MADDER,WOAD]; i=rng.integers(8)
+        rng=R_(7410+v); W=[2.0,1.5,2.5][v]; [m.tube(FE,[(s*W/2,0,0),(s*W/2,.04,.34),(s*W/2,.11,.35)],.011,4) for s in(-1,1)]; m.tube(DK,[(-W/2-.1,.06,.33),(0,.05,.33),(W/2+.1,.06,.33)],.022,6 if m.near else 4); x=-W/2+.04; P=[MADDER,WOAD,CRIMSON,GREEN,WELD,(1.05,1.,.9),MADDER,WOAD]; i=rng.integers(8); seen=[]
         while x<W/2-.25:
-            w=min(rng.uniform(.42,.66),W/2-x); h=rng.uniform(1.2,2.1); G=over(flat((.085,.33)),x,w,h,.25,rng,d=.08,gather=.86,round_=.025); j=int(np.argmax(G[...,1].mean(1))); g,l=folds(finer(G[j:],int(h*6) if m.near else 4,13 if m.near else 5),rng,.085,w,.06); m.grid(CL,g,tint=np.ones(g.shape)*l*np.array(P[i%8])*rng.uniform(.85,1.1)); b=finer(G[:j+1],3,7); m.grid(CL,b,tint=np.array(P[i%8])*.8); i+=rng.integers(1,4); x+=w+rng.uniform(.0,.06)
+            w=min(rng.uniform(.42,.66),W/2-x); h=rng.uniform(1.2,2.1); G=over(flat((.085,.33)),x,w,h,.25,rng,d=.08,gather=.86,round_=.025); c_=noflag(seen,P[i%8],[WOAD,WELD]); j=int(np.argmax(G[...,1].mean(1))); g,l=folds(finer(G[j:],int(h*6) if m.near else 4,13 if m.near else 5),rng,.085,w,.06); m.grid(CL,g,tint=np.ones(g.shape)*l*np.array(c_)*rng.uniform(.85,1.1)); b=finer(G[:j+1],3,7); m.grid(CL,b,tint=np.array(c_)*.8); i+=rng.integers(1,4); x+=w+rng.uniform(.0,.06)
     return f
 def eagle(v):
     """arms of the cloth merchants: a gold eagle standing on a corded white bale, on red (painted wood under a little roof)"""

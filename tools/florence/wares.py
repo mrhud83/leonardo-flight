@@ -9,6 +9,16 @@ from shapely import affinity as AF
 CD='cured'; MJ='majolica'; TC='terracotta'; CV='cloth_canvas'; FE='iron'; RO='rope'; LE='wood_shutter_brown'
 MADDER=(.78,.17,.095); WOAD=(.15,.29,.58); CRIMSON=(.56,.045,.11); import goods; goods.MADDER,goods.WOAD=MADDER,WOAD      # new cloth, not faded: this is what the buyers come for
 WELD=(.96,.68,.13); WALNUT=(.34,.22,.14); GREEN=(.19,.45,.17); BLACK=(.13,.12,.12); DYE=[MADDER,WOAD,WELD,WALNUT,GREEN,BLACK,*WOOL,*LINEN,CRIMSON]
+SEEN=[]      # hues of the cloths of this part so far, one beside the other
+R0_=R_
+def R_(s): SEEN.clear(); return R0_(s)
+def hue_(c):
+    """r red, g green, w white, - any other"""
+    r,g,b=c[:3]; return 'r' if r>.3 and r>2.2*g and r>2.2*b else 'g' if g>1.5*r and g>1.5*b else 'w' if min(r,g,b)>.68*max(r,g,b) and max(r,g,b)>.7 else '-'
+def noflag(seen,c,others):
+    """green, white and red never hang side by side in that order or its reverse: today it would read as a flag. seen: hues of this rail so far"""
+    for q in [c,*others]:
+        if (''.join(seen[-2:])+hue_(q)) not in('gwr','rwg'): seen.append(hue_(q)); return q
 def hash_(s): return int(sum(ord(c)*31**i for i,c in enumerate(s))%9973)
 def flat(a): return lambda q:(np.full(np.shape(q),a[0]),np.full(np.shape(q),a[1]))
 def tab(m,W,rng,y=.80,d=.56,z0=.10,legs=True):
@@ -29,7 +39,7 @@ def skein(m,x,y,z,l,c,rng,r=.045):
 def stack(m,x,y,z,rng,n=5,w=.42,d=.34):
     """folded lengths of cloth, one on the other"""
     for i in range(n):
-        c=np.array(DYE[rng.integers(len(DYE))])*rng.uniform(.85,1.1); h=rng.uniform(.045,.075); W=w*rng.uniform(.86,1.05)/2; D_=d*rng.uniform(.9,1.05)/2
+        c=np.array(noflag(SEEN,DYE[rng.integers(len(DYE))],[WOAD,WELD]))*rng.uniform(.85,1.1); h=rng.uniform(.045,.075); W=w*rng.uniform(.86,1.05)/2; D_=d*rng.uniform(.9,1.05)/2
         with m.push(T(x+rng.normal(0,.012),y,z),RY(rng.normal(0,.05))):
             p=[(W*u,h*v) for u,v in((-1,0),(-1,.5),(-.97,1),(.97,1),(1,.5),(1,0))]; G=np.array([[(px,py+.004*np.sin(px*20+i),zz) for px,py in p] for zz in(D_,-D_)]); m.grid(CL,G,tint=c,smooth=False); m.poly(CL,Polygon(p),z=D_,tint=c*.9); m.poly(CL,Polygon(p),z=-D_,tint=c*.8,flip=True)
             if m.near: [m.tube(CL,[(-W,h*q,D_+.003),(W,h*q,D_+.003)],h*.17,4,tint=c*.78) for q in(.25,.72)]
@@ -124,10 +134,10 @@ def trade(kind,v):
         elif kind=='cloth':
             for x in np.arange(-W/2+.25,W/2-.1,.48): stack(m,x,y,.37,rng,rng.integers(3,8))
             G=over(flat((y+.012,.67)),.0 if v%2 else -.4,.62,.58,0,rng,d=.07,gather=.97); put(m,thin(G,N),np.array(DYE[rng.integers(6)]))
-            for i in range(4): a=X+(i-1.5)*.13; m.tube(CL,[(a,0,.36+rng.normal(0,.03)),(a+rng.normal(0,.05),1.02+rng.uniform(-.1,.15),.12)],.062,9 if N else 5,tint=np.array(DYE[rng.integers(len(DYE))])*rng.uniform(.9,1.1),caps=True)
+            for i in range(4): a=X+(i-1.5)*.13; m.tube(CL,[(a,0,.36+rng.normal(0,.03)),(a+rng.normal(0,.05),1.02+rng.uniform(-.1,.15),.12)],.062,9 if N else 5,tint=np.array(noflag(SEEN,DYE[rng.integers(len(DYE))],[WOAD,WELD]))*rng.uniform(.9,1.1),caps=True)
         elif kind=='wool':
             for x in xs: h=basket(m,x,y,.38,.21,.17,rng); lump(m,CL,(x,h+.05,.38),.18,rng,np.array(LINEN[rng.integers(3)])*rng.uniform(.85,1.05),(1,.75,1),.22,10,4)
-            sack(m,X,0,.40,rng,.85,(.86,.78,.62)); [skein(m,x,y+.02,.69,.42,DYE[rng.integers(len(DYE))],rng) for x in np.arange(-W/2+.1,W/2,.13)]; lump(m,CL,(-X,.20,.42),.25,rng,(1.02,.95,.80),(1.1,.8,1),.25,11,4)
+            sack(m,X,0,.40,rng,.85,(.86,.78,.62)); [skein(m,x,y+.02,.69,.42,noflag(SEEN,DYE[rng.integers(len(DYE))],[WOAD,WELD]),rng) for x in np.arange(-W/2+.1,W/2,.13)]; lump(m,CL,(-X,.20,.42),.25,rng,(1.02,.95,.80),(1.1,.8,1),.25,11,4)
         elif kind=='iron':
             for i in range(9 if N else 4):
                 r=rng.uniform(.06,.13)
@@ -178,14 +188,14 @@ def lintel(kind,v):
             elif kind=='pans':
                 r=rng.uniform(.08,.15); l=rng.uniform(.10,.30); m.tube(FE,[(x,.01,z),(x,-l,z)],.007,4); st=r*2+.05
                 with m.push(T(x,-l-r,z-.03),RX(pi/2)): m.lathe('gold' if rng.random()<.35 else FE,[(0,0),(r*.9,0),(r,.02),(r,.055),(r*.94,.055),(r*.88,.012),(0,.01)],15 if N else 7,tint=(.75,.42,.28))
-            elif kind=='skein': skein(m,x,0,z,rng.uniform(.45,.75),DYE[rng.integers(len(DYE))],rng,.05); st=rng.uniform(.10,.17)
+            elif kind=='skein': skein(m,x,0,z,rng.uniform(.45,.75),noflag(SEEN,DYE[rng.integers(len(DYE))],[WOAD,WELD]),rng,.05); st=rng.uniform(.10,.17)
             elif kind=='candles': n=rng.integers(5,10); [m.tube(PL,[(x+.032*i,-.02,z),(x+.032*i,-.32+rng.normal(0,.012),z)],[.004,.011],6 if N else 3,tint=(1.35,1.22,.85)) for i in range(n if N else 2)]; st=.032*n+.06
             elif kind=='rope': r=rng.uniform(.13,.2); a=np.linspace(0,2*pi*3,40 if N else 9); m.tube(RO,np.c_[x+r*np.sin(a)*(.6+.05*np.sin(a*.33)),-r-.02+r*np.cos(a)*1.1,z+.012*a/pi-.03],.013,5 if N else 3,tint=(1.1,.95,.7)); st=r*1.5
             elif kind=='baskets':
                 l=rng.uniform(.05,.25); m.tube(RO,[(x+.05,0,z),(x+.05,-l,z)],.005,3); st=.33
                 with m.push(T(x+.05,-l-.20,z),RX(rng.uniform(-.2,.9))): basket(m,0,0,0,.13,.17,rng)
             elif kind=='straps': m.tube(LE,[(x,0,z),(x+rng.normal(0,.01),-.35,z+.01),(x,-rng.uniform(.5,.8),z)],.010,4,tint=np.array((.9,.6,.4))*rng.uniform(.5,1.4)); st=.075
-            elif kind=='cloth': w=min(rng.uniform(.30,.55),W/2-x+.05); put(m,thin(over(flat((0,z)),x,w,rng.uniform(.45,.75),.15,rng,d=.06),N),DYE[rng.integers(len(DYE))]); st=w*.9+.05
+            elif kind=='cloth': w=min(rng.uniform(.30,.55),W/2-x+.05); put(m,thin(over(flat((0,z)),x,w,rng.uniform(.45,.75),.15,rng,d=.06),N),noflag(SEEN,DYE[rng.integers(len(DYE))],[WOAD,WELD])); st=w*.9+.05
             x+=st
     return f
 def barber(v):
@@ -246,7 +256,7 @@ def crates(v):
         if v==3: bale(m,.62,0,.38,rng)
         if v==4: [m.tube(GR,[(.55+.05*i,0,.35),(.50+.06*i,rng.uniform(1.4,1.9),.05)],.02,5) for i in range(4)]
     return f
-def rolls(m,x,n,rng,z=.35): [m.tube(CL,[(x+.14*i,0,z),(x+.15*i-.02,1.1+rng.uniform(-.15,.2),.10)],.068,9 if m.near else 5,tint=np.array(DYE[rng.integers(len(DYE))]),caps=True) for i in range(n)]
+def rolls(m,x,n,rng,z=.35): [m.tube(CL,[(x+.14*i,0,z),(x+.15*i-.02,1.1+rng.uniform(-.15,.2),.10)],.068,9 if m.near else 5,tint=np.array(noflag(SEEN,DYE[rng.integers(len(DYE))],[WOAD,WELD])),caps=True) for i in range(n)]
 def bales(v):
     def f(m):
         rng=R_(1810+v)

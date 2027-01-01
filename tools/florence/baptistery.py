@@ -85,7 +85,7 @@ def face(m,i,s):
         for q in(-1,1):
             if i==2:      # the two porphyry shafts from Pisa, free of the wall, broken and hooped (Horner 1884, p. 31)
                 cx=s/2+q*(bw/2+.05); m.box(WM,cx-.42,.0,.42,cx+.42,.62,1.28); m.lathe_=None
-                with m.push(T(cx,0,.86)): porphyry_shaft(m,q); m.lathe(WM,[(.35,6.35),(.42,6.45),(.35,6.55),(.30,6.6)],16)
+                with m.push(T(cx,0,.86)): porphyry_shaft(m,q); m.lathe(WM,[(0,6.34),(.35,6.35),(.42,6.45),(.35,6.55),(.30,6.6),(0,6.63)],16)
             column(m,GM if i!=2 else WM,s/2+q*1.95,.62,.35,6.0,.2,capmat=WM)
         m.box(WM,s/2-2.3,6.0,0,s/2+2.3,6.36,.95); group(m,i,s)
     # storey 2: three round arches on striped octagonal piers, in every bay round-headed fields, a small window under a gable, dark lines
@@ -96,7 +96,7 @@ def face(m,i,s):
         ac=[circle((X[k]+X[k+1])/2,sp,1,8) for k in range(3)]
         for k in range(3):
             x=(X[k]+X[k+1])/2; R_=lambda q: round_arch(x,sp-3,2*q,3+q,26)
-            for a,b in((r+.04,r+.14),(r+.30,r+.40)):
+            for a,b in((r+.075,r+.175),(r+.32,r+.42)):
                 g=R_(b).difference(R_(a)).intersection(sbox(0,sp+.05,s,99)).intersection(sbox(X[k]+.0,0,X[k+1],99)); inl+=[(GM,h,0) for h in getattr(g,'geoms',[g]) if h.area>.005]
         for k in range(4):      # corners between the arches: a triangle in a dark line
             x=X[k]; full=0<k<3; y1=sp+r+.16; w=.80
@@ -111,7 +111,7 @@ def face(m,i,s):
         if m.lod<1:
             c=(b-a-.20)/3; hd=[round_arch(a+.10+(q+.5)*c,H1+.95,c-.20,1.62,10) for q in range(3)]
             g=sbox(a+.02,H1+.78,b-.02,H1+2.72).difference(unary_union([round_arch(a+.10+(q+.5)*c,H1+.95,c-.06,1.80,10) for q in range(3)])); L+=[(GM,unary_union([round_arch(a+.10+(q+.5)*c,H1+.78,c+.0,1.9,10).difference(h) for q,h in enumerate(hd)]).intersection(sbox(a+.02,0,b-.02,99)),0)]
-            lines=unary_union([sbox(a,y-.36,b,y-.20),sbox(a,y+2.18,b,y+2.30),sbox(a+.10,y-.30,a+.22,y+2.25),sbox(b-.22,y-.30,b-.10,y+2.25),sbox(a,y+3.02,b,y+3.12),sbox(x-.05,y+2.95,x+.05,99)]+[sbox(x+q*.78-.05,y+2.2,x+q*.78+.05,y+3.05) for q in(-1,1)]); L+=[(GM,lines.intersection(f.buffer(-.02)).difference(sbox(x-.80,y-.15,x+.80,y+2.72)).difference(sbox(x-.45,y,x+.45,y+2.4)),0)]
+            lines=unary_union([sbox(a,y-.36,b,y-.20),sbox(a,y+2.18,b,y+2.30),sbox(a+.10,y-.30,a+.22,y+2.25),sbox(b-.22,y-.30,b-.10,y+2.25),sbox(a,y+3.02,b,y+3.12),sbox(x-.05,y+2.95,x+.05,99)]+[sbox(x+q*.78-.05,y+2.2,x+q*.78+.05,y+3.05) for q in(-1,1)]); q_=lines.intersection(f.buffer(-.02)).difference(sbox(x-.92,y-.28,x+.92,y+2.90)); L+=[(GM,h,0) for c in(sbox(a-1,0,x,99),sbox(x,0,b+1,99)) for g in [q_.intersection(c)] for h in getattr(g,'geoms',[g]) if h.geom_type=='Polygon' and h.area>.002]      # cut in two halves: put() drops a piece that closes round the window
         L=[(mt,h,z) for mt,g,z in L for h in getattr(g,'geoms',[g]) if h.geom_type=='Polygon' and h.area>.004]
         with m.push(T(0,0,-.30)):
             put(m,WM,f,[W],L)
@@ -127,12 +127,12 @@ def face(m,i,s):
             a0,a1=[pi/8+(q+d)*pi/4 for d in(-1,0)]; mid=(a0+a1)/2
             if np.cos(mid)<-.2: continue
             p=[(x+.275*np.sin(t),.10+.275*np.cos(t)) for t in(a0,a1)]; m.add((WM,GM)[q%2],[(p[0][0],H1+.55,p[0][1]),(p[1][0],H1+.55,p[1][1]),(p[1][0],sp-.62,p[1][1]),(p[0][0],sp-.62,p[0][1])],[[0,1,2],[0,2,3]])
-        with m.push(T(x,0,.10)): m.lathe(GM,[(.29,sp-.66),(.33,sp-.60),(.28,sp-.54),(.30,sp-.34),(.44,sp-.12),(.40,sp-.08)],8 if not m.near else 16)
+        with m.push(T(x,0,.10)): m.lathe(WM,[(.29,sp-.66),(.33,sp-.60),(.28,sp-.54),(.30,sp-.34),(.44,sp-.12),(.40,sp-.08)],8 if not m.near else 16)
         if m.near:
             for q in range(8):
                 t=q*pi/4; d=np.array([np.sin(t),0,np.cos(t)])
-                if d[2]>-.4: m.tube(GM,[np.array([x,sp-.52,.10])+d*.28,np.array([x,sp-.30,.10])+d*.36,np.array([x,sp-.16,.10])+d*.44,np.array([x,sp-.20,.10])+d*.49],[.06,.055,.045,.025],5)
-        m.box(GM,x-.44,sp-.10,-.28,x+.44,sp+.04,.50,skip='')
+                if d[2]>-.4: m.tube(WM,[np.array([x,sp-.52,.10])+d*.28,np.array([x,sp-.30,.10])+d*.36,np.array([x,sp-.16,.10])+d*.44,np.array([x,sp-.20,.10])+d*.49],[.06,.055,.045,.025],5)
+        m.box(WM,x-.44,sp-.10,-.28,x+.44,sp+.04,.50,skip='')
     # storey 3: fluted pilasters, three tall fields between each pair, one slit for light
     L=s-2*ed; inl=[]; pl=[ed+.22+k*(L-.44)/3 for k in range(4)]; ops=[dict(g=round_arch((pl[1]+pl[2])/2,H2+1.05,.24,.52,6),depth=.4)]
     if m.lod<1:
@@ -176,7 +176,7 @@ def build(m):
     for i in range(8):
         p=corner(i,1.55); column(m,WM,p[0],p[1],ho+.55,ho+3.3,.15,seg=8 if m.near else 4)
         with m.push(RY(i*pi/4),T(0,0,.95*np.cos(pi/8)+.01)): pane(m,round_arch(0,ho+.8,.42,2.1,8),0)
-    m.prism(WM,R(1.8),ho+3.3,ho+3.6); cornice(m,WM,R(1.7),ho+3.55,.4,.3,True); m.lathe('marble_aged',[(1.95,ho+3.95),(.16,ho+6.2)],8,pi/8,2*pi+pi/8,smooth=False)
+    m.prism(WM,R(1.8),ho+3.3,ho+3.6); cornice(m,WM,R(1.7),ho+3.55,.4,.3,True); m.lathe('marble_aged',[(0,ho+3.93),(1.95,ho+3.95),(.16,ho+6.2)],8,pi/8,2*pi+pi/8,smooth=False)
     with m.push(T(0,ho+6.2,0)): m.lathe('gold',[(.12,0),(.1,.2),(.32,.45),(.4,.7),(.3,.98),(.06,1.1),(.05,1.4)],14); g=unary_union([sbox(-.05,1.3,.05,2.8),sbox(-.42,2.1,.42,2.2)]); m.extrude('gold',g,-.04,.04,back=True)
     # scarsella, the square chapel on the west side
     with m.push(RY(-pi/2),T(0,0,AP)):
@@ -187,7 +187,7 @@ def build(m):
                 inl=[] if m.lod>0 else panels(.5,L-.5,1.2,6.6,max(2,int(L/2)),[1.2,1],m,.13,.1,pink=False)+panels(.5,L-.5,7.4,h-.9,max(2,int(L/2)),[1,1],m,.13,.1,pink=False); ops=[dict(g=round_arch(L/2,8.0,1.3,3.4),depth=.6,frame=(WM,.2,.12))] if L>8 else []
                 put(m,WM,sbox(0,0,L,h),ops,inl); m.box(GM,0,6.8,0,L,7.1,.08,skip='kb')
         path=[(-w,-1),(-w,d),(w,d),(w,-1)]; cornice(m,WM,path,h-.3,.8,.6,dent=.4); cornice(m,WM,path,.36,.5,.3)
-        slope(m,[(-w-.6,h+.5,d+.6),(w+.6,h+.5,d+.6),(w+.6,h+2.7,-.3),(-w-.6,h+2.7,-.3)],'marble_aged')
+        slope(m,[(-w-.6,h+.5,d+.6),(w+.6,h+.5,d+.6),(w+.6,h+2.7,-.3),(-w-.6,h+2.7,-.3)],'marble_aged',rake=((1,2),(3,0)))
         for s_ in(-1,1): m.add(WM,[(s_*w,h+.5,-.3),(s_*w,h+.5,d),(s_*w,h+2.5,-.3)],[[0,1,2]] if s_<0 else [[0,2,1]])
 if __name__=='__main__':
     m=Mesh(0); build(m); D=merged(m); print(sum(len(v[4]) for v in D.values()),max(v[0][:,1].max() for v in D.values()))

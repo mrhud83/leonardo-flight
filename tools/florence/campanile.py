@@ -1,7 +1,7 @@
 """Giotto's bell tower (Giotto, Andrea Pisano, Talenti, 1334-59): 14.45 m square over octagonal corner buttresses, five storeys, 84.7 m to the terrace parapet"""
 from lib import *
 import sculpt
-from duomo import WM,GM,PM,statue,put,panels,twist
+from duomo import WM,GM,PM,statue,put,panels,twist,crocket,finial
 import tribune as TR
 S0=5.25; BR=1.75      # half distance to the buttress centres; buttress radius
 H=[0,12.4,25.5,39.0,53.5,77.8]   # storey floors: two sculpted zones, two storeys of paired two-light windows, tall belfry
@@ -23,10 +23,10 @@ def hexa_(x,y,r,n=6,a=pi/6): return Polygon([(x+r*np.cos(2*pi*i/n+a),y+r*np.sin(
 def relief(m,x,y,z,r,hexa=True,seed=0,name='adam'):
     """small relief panel: hexagon (lower row) or lozenge (upper row), framed, with carved figures"""
     g=hexa_(x,y,r) if hexa else hexa_(x,y,r,4,0); m.extrude(WM,g.buffer(.08,join_style=2).difference(g),z,z+.07,smooth=False)
-    if not hexa: m.poly('majolica',g,z+.005)
+    if not hexa: m.poly('majolica',g,z+.005,tint=(.11,.20,.44))      # the blue glazed ground behind the white figures
     if m.near:
         if hexa: sculpt.carve(m,WM,g,z-.02,.17,sculpt.scene(name,seed),2.35,y-r*.80,N=66 if m.cine else 24)
-        else: sculpt.carved(m,x,y-r*.62,z-.06,r*1.35,WM,cell=.034 if m.cine else .075,L=str(np.random.default_rng(seed).choice(['hold','raise','point'])),R='hold',pose='sit',dress='mantle',hair=('veil','long','cap')[seed%3],seed=seed)
+        else: sculpt.carved(m,x,y-r*.66,z+.03,r*1.62,'marble_white',cell=.034 if m.cine else .075,L=str(np.random.default_rng(seed).choice(['hold','raise','point'])),R='hold',pose='sit',dress='mantle',hair=('veil','long','cap')[seed%3],seed=seed)
 def shield(m,x,y,z,k):
     """white shield in a lozenge: red cross of the people, red lily of the town"""
     g=Polygon([(x-.26,y+.30),(x+.26,y+.30),(x+.25,y-.02),(x,y-.36),(x-.25,y-.02)]); m.extrude(WM,g,z,z+.05,smooth=False); R_=(1.0,.30,.24)
@@ -51,8 +51,8 @@ def aed_window(m,W,x,y,w,h,lights,gab):
         for s in(-1,1):
             for i in range(n):
                 t=(i+.6)/(n+.4)
-                with m.push(T(x+s*a*(1-t),yb+(top-yb)*t+.03,.12)): m.lathe(WM,[(0,-.07),(.14,.05),(.09,.15),(0,.24)],5)
-        with m.push(T(x,top-.05,.12)): m.lathe(WM,[(.07,0),(.06,.2),(.19,.36),(.09,.55),(0,.74)],7)
+                crocket(m,WM,x+s*a*(1-t),yb+(top-yb)*t,.12,.27,-s*.9,s*pi/2,seed=i)
+        finial(m,WM,x,top-.05,.12,.80)
         m.box(WM,x-w/2-.5,y-.28,0,x+w/2+.5,y-.14,.34,skip='k'); m.box(GM,x-w/2-.44,y-.42,0,x+w/2+.44,y-.28,.16,skip='k'); m.box(WM,x-w/2-.44,y-.14,0,x+w/2+.44,y,.24)
         nb=max(2,int(round(w/.62))); p=w/nb; f=sbox(x-w/2,y,x+w/2,y+.95).difference(unary_union([foil(x-w/2+(q+.5)*p,y+.46,min(.27,p*.42),4,pi/4,5) for q in range(nb)])); m.extrude(WM,f,-.42,-.28,back=True,smooth=False); m.box(WM,x-w/2,y+.95,-.48,x+w/2,y+1.06,-.22)
     return o
@@ -75,7 +75,7 @@ def face(m,i):
     if m.lod<1:
         for q in range(7):
             x=-hw+(q+.5)*cw; k=SIDE[i]; o=(0,1,3,5,6) if k=='E' else range(7)      # five hexagons on the east side, one of them over the door
-            if q in o: relief(m,x,4.52 if not(k=='E' and q==3) else 4.85,.0,.43,True,q+i*10,sculpt.HEX[k][list(o).index(q)])
+            if q in o and not(k=='E' and q==3): relief(m,x,4.52 if not(k=='E' and q==3) else 4.85,.0,.43,True,q+i*10,sculpt.HEX[k][list(o).index(q)])
             relief(m,x,10.1,.0,.50,False,q+i*10+50)
     if i==1 and m.near:      # three small figures over the door, ordered in 1431 (Poggi 1909, doc. 307)
         m.box(WM,-.95,4.02,0,.95,4.14,.42)
@@ -100,13 +100,13 @@ def face(m,i):
                 m.extrude(PM,g.buffer(.09,join_style=2).difference(g).intersection(sbox(-99,y,99,99)),0,.05); m.poly(GM if f_ else WM,g,.012,tint=None if f_ else .95); m.extrude(WM,pointed(x,y,.60,h-.14,1.,6).buffer(0),.012,.03) if not f_ else None
                 if f_:
                     d=g.buffer(-.0); m.box(WM,x-.46,y-.20,0,x+.46,y+.02,.52); [column(m,WM,x+s*.43,.14,y+.02,y+h*.72,.055,seg=8,cap='doric') for s in(-1,1)]; m.extrude(WM,pointed(x,y+h*.70,1.0,h*.36,1.,6).difference(pointed(x,y+h*.70-.1,.76,h*.30,1.,6)).intersection(sbox(-99,y+h*.72,99,99)),0,.26)
-                    nm={'W':('baptist_young','zuccone','jeremiah','obadiah'),'E':('beardless','bearded','abraham','thinker'),'S':('moses','king','bearded','luke'),'N':('sibyl','king','john_old','sibyl')}[SIDE[i]][q]; ry={'S':.10,'N':-.12}.get(SIDE[i],0)*(1 if q%2 else -1)
-                    carved_figure(m,nm,x,y+.08,.29,1.92+.06*(q%2),'marble_aged',seed=i*4+q,ry=ry) or statue(m,x,y,.27,2.0,'marble_aged',i*4+q,ry=ry)
+                    nm={'W':('baptist_young','zuccone','jeremiah','obadiah'),'E':('beardless','bearded','abraham','thinker'),'S':('moses','king','bearded','luke'),'N':('sibyl','king','king','sibyl')}[SIDE[i]][q]; ry={'S':.10,'N':-.12}.get(SIDE[i],0)*(1 if q%2 else -1)
+                    carved_figure(m,nm,x,y+.08,.29,1.92+.06*(q%2),'marble_aged',seed=i*4+q,ry=ry,mir=SIDE[i]=='N' and q==2) or statue(m,x,y,.27,2.0,'marble_aged',i*4+q,ry=ry)
             elif f_: m.box(WM,x-.25,y,0,x+.25,y+2.0,.34); m.poly(GM,g,.012)
     # 3, 4 paired two-light windows
     for z in(2,3):
         y0,y1=H[z],H[z+1]; ops=[]; yt=y1-1.62
-        for x in(-1.72,1.72): ops.append(aed_window(m,W,x,y0+2.95,1.72,6.3,2,2.55))
+        for x in(-1.72,1.72): ops.append({**aed_window(m,W,x,y0+2.95,1.72,6.3,2,2.55),'back':'interior'})
         inl=[]
         if m.lod<1:
             inl+=[t for q in range(10) for c in [(-hw+(q+.5)*W/10)] for t in((GM,sbox(c-.37,y0+.46,c+.37,y0+1.36).difference(sbox(c-.24,y0+.60,c+.24,y0+1.22)),0),(PM,foil(c,y0+.91,.15,6,0,3),0))]
@@ -116,7 +116,9 @@ def face(m,i):
             inl+=mosaic(-hw+.05,hw-.05,y1-1.24,y1-.72)
         put2(m,sbox(-hw,y0,hw,y1),ops,inl); run(z)
     # 5 belfry, one great three-light window
-    y0,y1=H[4],H[5]; ops=[aed_window(m,W,0,y0+3.9,4.3,14.2,3,3.9)]; inl=[]; yt=y1-1.62
+    y0,y1=H[4],H[5]; ops=[{**aed_window(m,W,0,y0+3.9,4.3,14.2,3,3.9),'back':None}]; inl=[]
+    m.poly('stone_rubble',sbox(-5.3,y0+1.5,5.3,y1-1.2).difference(ops[0]['g']),-1.05,tint=(.9,.86,.8),flip=True)      # the bell room is open: one sees its walls, the bells and the sky beyond
+    yt=y1-1.62
     if m.lod<1:
         inl+=[t for q in range(10) for c in [(-hw+(q+.5)*W/10)] for t in((GM,sbox(c-.37,y0+.46,c+.37,y0+1.36).difference(sbox(c-.24,y0+.60,c+.24,y0+1.22)),0),(PM,foil(c,y0+.91,.15,6,0,3),0))]
         for a,b in((-hw+.08,-3.38),(3.38,hw-.08)): ym=(y0+2.0+yt)/2; inl+=side_field(a,b,y0+2.02,ym-.1)+side_field(a,b,ym+.1,yt)
@@ -126,7 +128,18 @@ def face(m,i):
 def put2(m,o,ops,inl):
     """as put(), but the fields may stand close round the window"""
     U=unary_union([q['g'] for q in ops]).buffer(.18); put(m,WM,o.difference(unary_union([q['g'] for q in ops])),(),[(a,h,c) for a,g,c in inl for d in [g.difference(U) if g.intersects(U) else g] for h in getattr(d,'geoms',[d]) if h.geom_type=='Polygon' and h.area>.01]); wall(m,WM,Polygon(),[dict(q) for q in ops])
-def build(m): m.glass=False; build_(m); m.glass=True      # open belfry
+def bells(m):
+    """bell room: floor, vault, a frame of oak beams and three bells that hang still; their number and sizes are estimates"""
+    y=H[4]+1.5; q=Polygon([(-5.3,-5.3),(5.3,-5.3),(5.3,5.3),(-5.3,5.3)]); m.poly('paving_brick',q,y,plane='xz',tint=.7); m.poly('stone_rubble',q,H[5]-1.2,plane='xz',flip=True,tint=.7)
+    if not m.near: m.lathe('bronze_verdigris',[(.95,y+5.2),(.62,y+6.1),(.0,y+6.9)],8); return
+    for z in(-1.5,1.5): m.box('wood_grey',-5.3,y+8.0,z-.17,5.3,y+8.36,z+.17); [m.box('wood_grey',s*3.4-.16,y,z-.16,s*3.4+.16,y+8.0,z+.16) for s in(-1,1)]; [m.tube('wood_grey',[(s*3.3,y+5.6,z),(s*1.6,y+8.0,z)],.11,6) for s in(-1,1)]
+    for x,r in((-2.0,.62),(.1,.86),(2.1,.50)):
+        m.box('wood_grey',x-.14,y+7.62,-1.6,x+.14,y+8.0,1.6); b=y+7.5-r*2.0; n=28 if m.cine else 14
+        with m.push(T(x,b,0)):
+            m.lathe('bronze_verdigris',[(r*.90,.0),(r,.02),(r*.97,r*.14),(r*.80,r*.42),(r*.66,r*.85),(r*.58,r*1.25),(r*.50,r*1.52),(r*.30,r*1.66),(0,r*1.72)],n); m.lathe('bronze_verdigris',[(0,r*1.45),(r*.5,r*1.2),(r*.72,r*.42),(r*.90,.0)],n,tint=.5)
+            for s in(-1,1): m.tube('iron',[(s*r*.16,r*1.66,0),(s*r*.16,r*2.05,0)],.035,6)
+            m.tube('iron',[(0,r*1.4,0),(0,-.10,0)],.03,6); m.lathe('iron',[(0,-.22),(.10,-.12),(.07,.02),(0,.06)],8)
+def build(m): m.glass=False; build_(m); bells(m); m.glass=True      # open belfry
 def build_(m):
     fz=S0+BR*.62      # front plane of the walls
     cor=lambda m,p,cl: [m.sweep(WM,[(0,0),(o*.5,h*.15),(o,h*.5),(o,h*.85),(0,h)] if m.near else [(0,0),(o,h*.5),(0,h)],[(a,y-.30,b_) for a,b_ in p],cl) for y in H[1:5] for h,o in ((.56,.40),)]
@@ -152,7 +165,7 @@ def build_(m):
                 with m.push(wallframe(a,b,0)):
                     for z in range(2):
                         for q,r in MOS[z]: [f(mt,g) for mt,g,_ in mosaic(.04,L-.04,(H[1] if z else 0)+q,(H[1] if z else 0)+r)]
-                    for j,(y0,y1) in enumerate(((3.25,5.65),(8.96,11.22))):
+                    for j,(y0,y1) in enumerate(((3.25,5.65),(8.96,11.22)) if min(mid[0]*sx,mid[1]*sz)>-.3 else ()):      # not on the two faces that run into the wall: they would cover the reliefs there
                         g=sbox(.18,y0+.08,L-.18,y1-.08); f(GM,sbox(.06,y0,L-.06,y1).difference(g)); ym=(y0+y1)/2; f(PM,g.buffer(-.12,join_style=2)); q=hexa_(L/2,ym,.44) if (k+j)%2 else hexa_(L/2,ym,.54,4,0); m.extrude(WM,q.buffer(.06,join_style=2).difference(q),0,.05,smooth=False); f(GM if (k+j)%2 else WM,q,.01)
                         if (k+j)%2==0: shield(m,L/2,ym,.012,k//2+j)
                     strip_=lambda y0,y1: [f(GM,g.difference(g.buffer(-.07,join_style=2))) or f(PM,g.buffer(-.18,join_style=2),.005,PP) for g in [sbox(L/2-.34,y0,L/2+.34,y1)]]
@@ -168,10 +181,12 @@ def build_(m):
     # walk with the outside on +z of wallframe: from the south-west going east along the south side
     n=8
     for k in range(n):
-        a,b=np.array(P[k]),np.array(P[(k+1)%n]); corbel_table(m,WM,a,b,H[5]-.3,3.0,1.15,1.05,arch='round')
+        a,b=np.array(P[k]),np.array(P[(k+1)%n]); corbel_table(m,WM,a,b,H[5]-.3,3.0,1.15,1.05,arch='round',nxt=P[(k+2)%n])
     y=H[5]+2.7; o=1.15; Q=[]
     for k in range(n):
         a=np.array(P[k]); d1=a-np.array(P[k-1]); d2=np.array(P[(k+1)%n])-a; n1=np.array([-d1[1],d1[0]])/np.hypot(*d1); n2=np.array([-d2[1],d2[0]])/np.hypot(*d2); mi=(n1+n2)/(1+n1@n2); Q.append(tuple(a+mi*o))
+    for k in range(n):      # the gap between two straight rows of brackets is closed at each corner
+        a=np.array(P[k]); d1=a-np.array(P[k-1]); d2=np.array(P[(k+1)%n])-a; n1=np.array([-d1[1],d1[0]])/np.hypot(*d1); n2=np.array([-d2[1],d2[0]])/np.hypot(*d2); c_=[tuple(a),tuple(a+n1*o),Q[k],tuple(a+n2*o)]; c_=c_ if area2(c_)<0 else c_[::-1]; m.prism(WM,c_,H[5]+1.18,y,bottom=True); m.prism(WM,[tuple(a+(np.array(v)-a)*.45) for v in c_],H[5]-.25,H[5]+1.18,bottom=True)
     m.prism(WM,Q,y-.05,y+.35,bottom=True); m.prism(WM,P,H[5]-.42,H[5]-.28,bottom=True); band(m,GM,Q,y+.35,.2,.05,True)
     for k in range(n):
         a,b=np.array(Q[k]),np.array(Q[(k+1)%n]); L=np.hypot(*(b-a)); q=max(1,int(round(L/1.05))); p=L/q

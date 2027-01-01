@@ -29,7 +29,7 @@ def wtower(m,H=23.3,W=8.2,D=6.4):
             else: ops=[dict(g=rect(L/2,y,.3,1.5),depth=.8,back=GD) for y in(6,12.5,18.5)]
             wall(m,PF,sbox(0,-4,L,H),ops); blocks(m,PF,sbox(0,0,L,H),[o['g'].buffer(.05) for o in ops],ch=(.28,.46),bl=(.4,1.1),proud=(.01,.06),seed=20+i)
     Q=offs_(P,.0); ledge=offs_(P,.38)
-    for i in range(4): corbel_table(m,PF,P[i],P[(i+1)%4],H-1.1,1.1,.38,.95); merlons(m,PF,ledge[i],ledge[(i+1)%4],H,w=1.2,gap=.95,h=1.5,t=.45,base=.9)
+    for i in range(4): corbel_table(m,PF,P[i],P[(i+1)%4],H-1.1,1.1,.38,.95,nxt=P[(i+2)%4]); merlons(m,PF,ledge[i],ledge[(i+1)%4],H,w=1.2,gap=.95,h=1.5,t=.45,base=.9)
     m.poly('paving_brick',sbox(-W/2,-z1,W/2,-z0),H+.05,plane='xz') if False else m.quad('paving_brick',(-W/2,H+.05,z1),(W/2,H+.05,z1),(W/2,H+.05,z0),(-W/2,H+.05,z0))
 def wcorner(m):
     """the great corner towers where the wall meets the river (Torre della Serpe, Santa Rosa, Zecca): far broader and higher than the others in the Chain view of 1471-82; closed on all sides, corbelled battlements"""
@@ -40,7 +40,7 @@ def wcorner(m):
             ops=[dict(g=rect(W/2+q,y,.4,1.5),depth=.9,back=GD) for y in(7,14,21.5) for q in(-2.6,2.6)]+[dict(g=round_arch(W/2+q,27.6,1.1,2.4,8),depth=.9) for q in(-2.6,2.6)]+([dict(g=round_arch(W/2,0,2.6,4.6,14),depth=1.0,back='wood_dark',leaves=True)] if i==2 else [])
             wall(m,PF,sbox(0,-7,W,H),ops); blocks(m,PF,sbox(0,-3,W,H),[o['g'].buffer(.06) for o in ops],ch=(.32,.55),bl=(.5,1.4),proud=(.02,.08),seed=70+i); m.extrude(PF,Polygon([(0,-7),(W,-7),(W,1.2),(0,1.2)]),0,.45) ; m.sweep(PF,[(0,0),(.2,.06),(.2,.3),(0,.36)],[(0,25.6,0),(W,25.6,0)])
     ledge=offs_(P,.7)
-    for i in range(4): corbel_table(m,PF,P[i],P[(i+1)%4],H-2.0,2.0,.7,1.4); merlons(m,PF,ledge[i],ledge[(i+1)%4],H,w=1.5,gap=1.15,h=1.9,t=.55,base=1.1)
+    for i in range(4): corbel_table(m,PF,P[i],P[(i+1)%4],H-2.0,2.0,.7,1.4,nxt=P[(i+2)%4]); merlons(m,PF,ledge[i],ledge[(i+1)%4],H,w=1.5,gap=1.15,h=1.9,t=.55,base=1.1)
     m.quad('paving_brick',(-W/2,H+.05,D/2),(W/2,H+.05,D/2),(W/2,H+.05,-D/2),(-W/2,H+.05,-D/2))
 def offs_(P,o): c=np.mean(P,0); return [(p[0]+o*np.sign(p[0]-c[0]),p[1]+o*np.sign(p[1]-c[1])) for p in P]
 def wgate(m,H=34.0,W=13.0,D=9.5):
@@ -64,7 +64,7 @@ def wgate(m,H=34.0,W=13.0,D=9.5):
     for s in(-1,1): m.box('wood_dark',s*2.35-.1,0,z1-4.1,s*2.35+.1,5.6,z1-1.7); m.quad(PF,*([(s*2.6,0,z1-1.6),(s*2.6,0,z0+1.6),(s*2.6,8,z0+1.6),(s*2.6,8,z1-1.6)] if s<0 else [(s*2.6,0,z0+1.6),(s*2.6,0,z1-1.6),(s*2.6,8,z1-1.6),(s*2.6,8,z0+1.6)]))
     m.quad(PF,(-2.6,7.9,z0+1.6),(2.6,7.9,z0+1.6),(2.6,7.9,z1-1.6),(-2.6,7.9,z1-1.6)); m.quad('paving_flag',(-2.7,.04,z1+4),(2.7,.04,z1+4),(2.7,.04,z0-3),(-2.7,.04,z0-3))
     ledge=offs_(P,.6)
-    for i in range(4): corbel_table(m,PF,P[i],P[(i+1)%4],H-1.7,1.7,.6,1.25); merlons(m,PF,ledge[i],ledge[(i+1)%4],H,w=1.4,gap=1.1,h=1.7,t=.5,base=1.0)
+    for i in range(4): corbel_table(m,PF,P[i],P[(i+1)%4],H-1.7,1.7,.6,1.25,nxt=P[(i+2)%4]); merlons(m,PF,ledge[i],ledge[(i+1)%4],H,w=1.4,gap=1.1,h=1.7,t=.5,base=1.0)
     m.quad('paving_brick',(-W/2,H+.05,z1),(W/2,H+.05,z1),(W/2,H+.05,z0),(-W/2,H+.05,z0))
     # timber bridge over the ditch
     if True:
