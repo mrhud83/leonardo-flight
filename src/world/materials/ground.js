@@ -184,7 +184,7 @@ void street(inout G a, int cls, vec2 p, vec4 g, float fw, float dist, vec4 m1, v
 #ifdef CITY_VIS
 float streetVis(vec2 p, out float fix){ Lay l=layAt(p); float a=cityVis(vP,vec3(0.0,1.0,0.0)), o=l.wall<3.4&&uCourseOn>0.5?min(a,cityVis(vP+vec3(l.wn.x,0.0,l.wn.y)*(3.6-l.wall),vec3(0.0,1.0,0.0))):a; fix=o/max(a,0.02); return o; }
 #endif
-vec3 streetLight(vec3 albedo, float shut){ return mix(vec3(dot(uKeyE,vec3(0.30,0.55,0.15))),uKeyE,0.55)*vec3(0.360,0.350,0.330)*albedo*(0.10*shut*smoothstep(0.0,0.32,uKeyDir.y)/3.14159); }
+vec3 streetLight(vec3 albedo, float shut){ return mix(vec3(dot(uKeyE,vec3(0.30,0.55,0.15))),uKeyE,0.55)*vec3(0.360,0.350,0.330)*albedo*(0.10*shut*smoothstep(0.0,0.215,uKeyDir.y)/3.14159); }
 void main(){
   vec3 N=normalize(vN); vec2 p=vP.xz; vec4 g=vec4(dFdx(p),dFdy(p)); float fw=max(max(length(g.xy),length(g.zw)),1e-5), dist=distance(cameraPosition,vP);
   // masks that never repeat: sums of hash noise across the whole plain
