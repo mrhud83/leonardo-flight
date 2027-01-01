@@ -223,10 +223,26 @@ def m_cloth_window(g):
     uv = g.attr('uv'); c0, _ = g.rgba('c'); op, _ = g.rgba('o'); s = g.attr('s'); w = op.z * 64.0; n = g.noise(g.xyz(uv.x, uv.y, s.x * 60), 3.0, 4.0); x = g.m('ABSOLUTE', uv.x - op.x * 64.0) / (op.x * 64.0); fr = g.m('ADD', g.smooth(.90, .92, x), g.smooth(.055, .035, x), clamp=True); bars = g.smooth(.045, .03, g.m('ABSOLUTE', g.m('PINGPONG', uv.y, .55) - .275)); fr = g.m('MAXIMUM', fr, bars); c = c0 * g.mix(.55, 1.25, n); weave = g.noise(g.xyz(uv.x * 40, uv.y * 40, 0), 1.0, 2.0); c = g.mix(c, (.10, .075, .05), fr); return solid(g, c, .6, g.bump(n * .5 + fr * .8 + weave * .02, .03), .35)
 def m_glass(g):
     uv = g.attr('uv'); s = g.attr('s'); k = .105; row = g.m('FLOOR', uv.y / (k * .87)); x = uv.x / k + g.m('MODULO', row, 2.0) * .5; i = g.m('FLOOR', x); dx = x - i - .5; dy = (uv.y / (k * .87) - row - .5) * .87; rr = g.m('SQRT', dx * dx + dy * dy); lead = g.smooth(.43, .47, rr); r = g.white(g.xyz(i, row, s.x * 80), True); c = g.mix(g.xyz(.030, .036, .030) * g.mix(.5, 1.6, r.x), (.10, .10, .095), lead); return solid(g, c, g.mix(.10, .6, lead), g.bump(rr * g.mix(.3, 1.0, r.y) + g.noise(uv, 9.0, 2.0) * .5 + lead * .5, .012), .6)
+SPOTS = None      # wet places and dirt of the street list near the camera, painted into one picture: red water, green straw and dung, blue refuse, alpha chips and dust
+def spots():
+    l = [q for L in SRC.get('lists', []) for q in L.get('puddles', [])]; c = SRC['cams'][o.cam]; n, half = 4096, 90.0; px = 2 * half / n; a = np.zeros((n, n, 4), np.float32)
+    if not l: return None
+    for x, z, r, k in l:
+        u, v = (x - c[0] + half) / px, (z - c[2] + half) / px; R = r * 1.25 / px; i0, i1, j0, j1 = int(max(0, v - R)), int(min(n, v + R + 1)), int(max(0, u - R)), int(min(n, u + R + 1))
+        if i0 >= i1 or j0 >= j1: continue
+        d = np.hypot(np.arange(i0, i1)[:, None] + .5 - v, np.arange(j0, j1)[None] + .5 - u) / R; w = a[i0:i1, j0:j1, int(k)]; np.maximum(w, np.clip(1 - d, 0, 1), out=w)
+    p = os.path.join(os.path.dirname(os.path.abspath(o.out)), '%s_%d_spots.png' % (SRC['view'], o.cam)); save(p, (np.concatenate([a[..., :3], 1 - a[..., 3:] * .5], -1) * 255 + .5).astype(np.uint8)); return p, (c[0] - half, c[2] - half, 2 * half)
+def spotted(g, P, base, rough, high, h, f):      # edges broken by noise; water fills the low places first and lies flat
+    pic, (x0, z0, wide) = SPOTS; m, chips = g.pic(pic, g.xyz((P.x - x0) / wide, 1.0 - (P.y * -1.0 - z0) / wide), False, 'EXTEND'); rag = (g.noise(P, 1.7, 5.0, .62, 21.0) - .5) * 1.1 + (f - .5) * .35; straw = g.noise(g.xyz(P.x * 9.0, P.y * 9.0, 0), 1.0, 3.0, .7)
+    wet = g.smooth(.20, .52, m.x + rag * g.smooth(.0, .15, m.x)); pool = g.smooth(.42, .58, m.x + rag * g.smooth(.0, .15, m.x) * .8 - (h - .5) * .5); dung = g.smooth(.22, .60, m.y + rag * g.smooth(.0, .15, m.y)); junk = g.smooth(.28, .62, m.z + rag * g.smooth(.0, .15, m.z)); chip = g.smooth(.25, .65, (1.0 - chips) * 2.0 + rag * g.smooth(.0, .15, (1.0 - chips) * 2.0))
+    base = g.mix(base, g.mix((.060, .042, .026), (.215, .160, .075), straw), dung * .85); base = g.mix(base, g.mix((.050, .044, .030), (.140, .120, .070), straw), junk * .70); base = g.mix(base, (.300, .235, .150), chip * .6); base = base * g.mix(1.0, .46, wet); rough = g.mix(g.mix(rough, .90, dung), .30, wet); rough = g.mix(rough, .035, pool); high = g.mix(high + dung * straw * .5, .5, pool)
+    return base, rough, high
 def m_slab(g):
     uv = g.attr('uv'); q, r4 = g.rgba('c'); P = g.geo('Position'); c, d, h, t = g.photo('stone_fine', g.xyz(uv.x / 1.7, uv.y / 1.7)); c2, d2, h2, t2 = g.photo('stone_hewn', g.xyz(uv.y / 1.9, uv.x / 1.9)); n = g.noise(P, .55, 4.0); f = g.noise(P, 5.0, 4.0, .65); st = g.mix(c / tuple(t['mean']), c2 / tuple(t2['mean']), g.smooth(.4, .7, q.y) * .6)
     tone = g.mix((.255, .238, .205), (.340, .322, .285), q.x) * g.mix((1.05, 1.0, .92), (.95, 1.0, 1.05), q.z) * g.mix(.86, 1.10, r4); base = g.vm('POWER', st, (.75, .75, .75)) * tone; dust = g.smooth(.40, .72, n * .65 + f * .35); base = g.mix(base, (.29, .245, .18), dust * .50); stain = g.smooth(.54, .70, g.noise(P, .9, 5.0, .7, 3.3)); base = base * g.mix(1.0, .50, stain * .75); worn = g.noise(P, .16, 3.0, .5, 9.1); base = base * g.mix(.74, 1.04, g.smooth(.35, .62, worn)); spot = g.smooth(.66, .72, g.noise(P, 6.5, 3.0, .6, 5.7)); base = g.mix(base, (.085, .068, .048), spot * .55)
-    return solid(g, base, g.mix(.50, .88, dust) + (h - .5) * .2, g.bump(h * .5 + h2 * .5 + f * .3, .009), .4)
+    rough = g.mix(.50, .88, dust) + (h - .5) * .2; high = h * .5 + h2 * .5 + f * .3; deep = .009
+    if SPOTS: base, rough, high = spotted(g, P, base, rough, high, h, f)
+    return solid(g, base, rough, g.bump(high, deep), .4)
 
 # ---- ground: the classes of the map as colours, the photographs give the grain
 ALBEDO = [[.12, .13, .05], [.208, .186, .156], [.225, .195, .155], [.21, .185, .15], [.21, .13, .087], [.27, .22, .155], [.150, .112, .075], [.082, .100, .042], [.118, .108, .058], [.105, .112, .052], [.30, .25, .175], [.27, .23, .18], [.23, .19, .14], [.088, .084, .044], [.155, .138, .070], [.100, .102, .050]]; GREEN = [1, 0, 0, 0, 0, 0, 0, 1, .7, .9, 0, 0, 0, .7, .8, 1]
@@ -245,7 +261,9 @@ def m_ground(g):
     far, fd, fh, ft = g.photo('grass_far', g.xyz(x / 15.0, y / 15.0)); near, nd, nh, nt = g.photo('grass_near', g.xyz(x / 2.0, y / 2.0)); dry, dd, dh, dt = g.photo('grass_dry', g.xyz(x / 2.0, y / 2.0), 1.0); road, rd, rh, rt = g.photo('road', g.xyz(x / 3.0, y / 3.0)); so, sd, sh, st = g.photo('soil', g.xyz(x / 2.0, y / 2.0)); big = g.noise(P, .010, 5.0, .6); mid = g.noise(P, .12, 4.0)
     grass = g.mix(near / tuple(nt['mean']), dry / tuple(dt['mean']) * (1.35, 1.12, .95), g.smooth(.45, .70, mid * .6 + big * .4) * .6) * g.mix((1.0, 1.0, 1.0), far / tuple(ft['mean']), .5); earth = g.mix(road / tuple(rt['mean']), so / tuple(st['mean']), g.smooth(.5, .65, mid) * .7); patchy = g.noise(P, .035, 6.0, .62, 4.0); c = c * g.mix(earth, grass, gr) * g.mix(.78, 1.20, big) * g.mix(.88, 1.12, mid) * g.mix(g.mix((.80, .88, .72), (1.22, 1.06, .96), g.smooth(.38, .62, patchy)), (1.0, 1.0, 1.0), g.smooth(.5, .2, gr)); far_road = g.smooth(1500.0, 2300.0, g.vm('LENGTH', g.xyz(x, y))) * g.smooth(.3, .1, gr); c = g.mix(c, c * (.72, .74, .74), far_road)
     high = g.smooth(180.0, 420.0, P.z + (big - .5) * 160.0); c = g.mix(c, g.mix((.060, .075, .034), (.125, .118, .066), g.smooth(.42, .62, g.noise(P, .0021, 6.0, .6))), high * .85)      # April woods and rough grazing above the fields
-    return solid(g, c, .95, g.bump(g.mix(rh, nh, gr) + mid * 2.0, .03), .15)
+    rough, rise = .95, g.mix(rh, nh, gr) + mid * 2.0
+    if SPOTS: c, rough, rise = spotted(g, P, c, rough, rise, g.mix(rh, nh, gr), g.noise(P, 5.0, 4.0, .65))
+    return solid(g, c, rough, g.bump(rise, .03), .15)
 def m_water(g):      # two sets of ripples travel through each other
     P = g.geo('Position'); t = g.n('ShaderNodeValue'); t.name = 'hour'; t.outputs[0].default_value = 0.0; t = X(g, 'f', t.outputs[0]); n = g.noise(g.xyz(P.x * .8 - t * .55, P.y * 1.2 + t * .20, t * .22), 1.1, 4.0, .55) * .55 + g.noise(g.xyz(P.x * .9 + t * .35, P.y * .8 + t * .42, t * .25 + 40.0), 1.6, 4.0, .55) * .45; big = g.noise(P, .05, 3.0); return solid(g, g.mix((.040, .045, .026), (.065, .062, .036), big), .045, g.bump(n * g.mix(.3, 1.0, big), .035), .5)
 def m_leaf(g):
@@ -370,6 +388,11 @@ def nodes_of(name):
     def arr(i): a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; t = np.dtype(D[a['componentType']]); w = W[a['type']]; st = v.get('byteStride', t.itemsize * w); return b[base + v['byteOffset']:base + v['byteOffset'] + v['byteLength']].view(t).reshape(-1, st // t.itemsize)[:, :w]
     for d in j['nodes']:
         for p in j['meshes'][d['mesh']]['primitives']: yield j['materials'][p['material']]['name'], np.array(d.get('translation', (0, 0, 0)), np.float32), {k: arr(i) for k, i in p['attributes'].items()}, arr(p['indices']).reshape(-1, 3)
+def m_runoff(rim):      # waste water of the dyers on the ground: dark, glossy, with gaps and ragged edges; rim is the soaked earth beside it
+    def f(g):
+        P = g.geo('Position'); c, _ = g.rgba('c'); n = g.noise(P, 7.0, 5.0, .65); fine = g.noise(P, 38.0, 3.0, .6); k = n * .7 + fine * .3; water = solid(g, (.060, .044, .032) if rim else c * g.mix(.35, .75, n), g.mix(.28, .62, fine) if rim else g.mix(.03, .16, g.smooth(.45, .65, n)), g.bump(k, .006 if rim else .0012), .45)
+        t = g.n('ShaderNodeBsdfTransparent'); m = g.n('ShaderNodeMixShader'); g.put(m.inputs[0], g.smooth(.40, .56, k) if rim else g.smooth(.30, .44, k)); g.L.new(t.outputs[0], m.inputs[1]); g.L.new(water, m.inputs[2]); return m.outputs[0]
+    return f
 def placed():
     from mathutils import Matrix, Quaternion
     S = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))); B = S.inverted()
@@ -382,7 +405,7 @@ def placed():
                 P = zup(np.concatenate([q[0] for q in l])); N_ = zup(np.concatenate([q[1]['NORMAL'] for q in l])); uv = np.concatenate([q[1]['TEXCOORD_0'] for q in l]); c = np.concatenate([q[1]['COLOR_0'] for q in l]); base = np.cumsum([0] + [len(q[0]) for q in l]); ix = np.concatenate([q[2].astype(np.int64) + base[m] for m, q in enumerate(l)]); dyed = n in ('cloth_awning', 'cloth_dyed'); made = {}
                 for r in R[R[:, 0] == k]:
                     key = tuple(np.round(r[11:14], 3)) if dyed else 0
-                    if key not in made: made[key] = mesh('thing ' + n, P, ix, dict(uv=uv, c=np.column_stack([c[:, :3] / 255.0 * r[11:14], c[:, 3] / 255.0]).astype(np.float32) if dyed else c), named(n), N_, False).data
+                    if key not in made: made[key] = mesh('thing ' + n, P, ix, dict(uv=uv, c=np.column_stack([c[:, :3] / 255.0 * r[11:14], c[:, 3] / 255.0]).astype(np.float32) if dyed else c), material('runoff_' + n, m_runoff(n == 'earth')) if os.path.basename(L['parts'][k]).startswith('l_dye') else named(n), N_, False).data
                     ob = bpy.data.objects.new('thing', made[key]); ob.matrix_world = S @ Matrix.LocRotScale(Vector(r[1:4].tolist()), Quaternion((r[7], r[4], r[5], r[6])), Vector(r[8:11].tolist())) @ B; COL.objects.link(ob)
         log('list', L['file'], len(R), 'things')
 
@@ -599,7 +622,7 @@ if o.check:      # the sky alone over a white ground with a post: does the sun s
     setup(); g = material('white', lambda g: solid(g, (.8, .8, .8), 1.0, None, 0.0)); g.node_tree.nodes.clear(); d = g.node_tree.nodes.new('ShaderNodeBsdfDiffuse'); d.inputs[0].default_value = (.8, .8, .8, 1); e = g.node_tree.nodes.new('ShaderNodeOutputMaterial'); g.node_tree.links.new(d.outputs[0], e.inputs[0])
     E = 4000 if o.shot else 50; mesh('floor', np.array([[-E, -E, 0], [E, -E, 0], [E, E, 0], [-E, E, 0], [-.2, -.2, 0], [.2, -.2, 0], [0, .2, 0], [0, 0, 2]], np.float32), np.array([[0, 1, 2], [0, 2, 3], [4, 5, 7], [5, 6, 7], [6, 4, 7]]), {}, g); c = SC.camera; c.data.type = 'PERSP' if o.shot else 'ORTHO'; c.data.ortho_scale = 40; c.location = (0, 0, 30); c.rotation_euler = (0, 0, 0); c.data.dof.use_dof = False
 else:
-    MAPS = ground_maps(); add_all(); placed(); tiles(); trees(); smoke(); birds(); setup(); log('triangles %.1fM corners %.1fM' % (TOTAL[0] / 1e6, TOTAL[1] / 1e6))
+    MAPS = ground_maps(); SPOTS = spots(); add_all(); placed(); tiles(); trees(); smoke(); birds(); setup(); log('triangles %.1fM corners %.1fM' % (TOTAL[0] / 1e6, TOTAL[1] / 1e6))
 if o.blend: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(o.blend))
 if o.shot:
     c = Craft(); c.camera(); a, b = (int(v) for v in o.frames.split(':')); os.makedirs(o.out, exist_ok=True)
