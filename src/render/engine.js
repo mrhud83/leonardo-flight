@@ -9,7 +9,7 @@ import { createBounce } from './bounce.js';
 import { createLight, LIGHT_UNIFORMS } from './light.js';
 import { createClouds } from './clouds.js';
 import { createShadows, SHADOW_LAYER } from './shadows.js';
-import { patchMaterial, litShader, refreshMaterials, motionMaterialFor } from './material.js';
+import { patchMaterial, litShader, refreshMaterials, motionMaterialFor, depthMaterialFor } from './material.js';
 import { makePass, runPass, makeRT, u } from './pass.js';
 import * as G from './post.js';
 
@@ -72,9 +72,10 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   const skyMesh = new THREE.Mesh(skyGeo, null); skyMesh.name = 'sky'; skyMesh.frustumCulled = false; skyMesh.renderOrder = 1e6; skyMesh.raycast = () => {}; scene.add(skyMesh);
 
   // baked light of a city: dir holds plan.json and its files (tools/light). Follows the time of day; await lightReady() before filming
+  let lightOpens = null;
   E.loadLight = async (dir) => {
     const l = light ?? (light = createLight({ renderer, uniforms: shared })); E.light = l; l.setBudget(q?.light ?? {}); if (!uniforms.defines.NIB_BAKE) { defs(); keep = false; }      // the shaders make room for it at once, so that nothing is built again in flight
-    l.setTime(E.sky.time); try { await l.open(dir); } catch (e) { console.warn('no baked light', e.message); if (light === l) { light = E.light = null; l.dispose(); defs(); } return null; } return l;
+    l.setTime(E.sky.time); const opens = l.open(dir); lightOpens = opens.catch(() => {}); try { await opens; } catch (e) { console.warn('no baked light', e.message); if (light === l) { light = E.light = null; l.dispose(); defs(); } return null; } return l;
   };
   E.lightReady = async () => { if (light) { light.setTime(E.sky.time); await light.wait(camera.getWorldPosition(new V3())); } };
   E.setSky = (s) => {
@@ -198,6 +199,16 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     if (mach) one(mach, prevMach); for (const [o, then] of movers) if (shown(o)) one(o, then);
   }
   const shown = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; } return false; };
+  // Call once behind the loading screen, after everything stands in the scene and the camera is in place: builds all shaders side by side, puts the light near the eye on the card
+  // and draws two pictures, so that the first seconds of flight do not stop for it. Returns what it cost.
+  E.warm = async (at = null) => {
+    const t0 = performance.now(), count = () => renderer.info.programs.length, n0 = count(); if (lightOpens) { await lightOpens; await new Promise((k) => setTimeout(k)); } if (!outW) E.resize(); scene.updateMatrixWorld(); const t1 = performance.now(), back = renderer.getRenderTarget();
+    const build = () => { renderer.setRenderTarget(T.hdr); const p = renderer.compileAsync(scene, camera); renderer.setRenderTarget(back); return p; }, own = [], jobs = [build()];
+    scene.traverse((o) => { if (o.isMesh && o.castShadow) own.push(o, o.material, o.customDepthMaterial || (Array.isArray(o.material) ? o.material.map((m) => depthMaterialFor(m, uniforms)) : depthMaterialFor(o.material, uniforms))); });
+    for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 2]; try { jobs.push(build()); } finally { for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 1]; }
+    await Promise.all(jobs); const t2 = performance.now(), n1 = count(); if (light) await light.wait(at ?? camera.getWorldPosition(new V3()), true); const t3 = performance.now(), time = E.time; E.render(1 / 24); E.render(1 / 24); E.time = clouds.time = time; E.resetHistory(); gl.finish(); lastWall = 0;
+    return (E.stats.warm = { before: n0, scene: n1 - n0, rest: count() - n1, planMs: Math.round(t1 - t0), buildMs: Math.round(t2 - t1), lightMs: Math.round(t3 - t2), drawMs: Math.round(performance.now() - t3) });
+  };
   E.render = (dt = 0) => {
     const wall = performance.now(); if (lastWall && !accum) { E.stats.frameMs += ((wall - lastWall) - E.stats.frameMs) * 0.1; adapt(wall - lastWall); } lastWall = wall;      // statistics and live resolution only
     if (!outW) E.resize(); renderer.info.reset(); if (timer && !still) collect();

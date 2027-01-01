@@ -10,14 +10,18 @@ import { MeshoptDecoder } from 'three/addons/meshopt_decoder.module.js';
 
 const W = 6;
 function table() {      // rows of 6 texels: layer, colour | block | jitter, tone, weather, normal | rough, spec, kind | second layer, amount | light through
-  const d = new Float32Array(NAMES.length * W * 4); NAMES.forEach((n, i) => { const s = NAMED[n], o = i * W * 4, roof = !s; const j = s?.j; let lay = 0, two = [0, 0]; try { if (s) { lay = slot(s.l); if (s.two && s.two[0] !== s.l) two = [slot(s.two[0]), s.two[1]]; } } catch { /* a layer that went away: plain colour */ }
-    d.set([lay, ...(s?.c ?? CLAY), ...(j ? j.slice(0, 4) : [0, 0, 0, 0]), j?.[4] ?? 0, s?.tone ?? 0, s?.w ?? 0, s?.nrm ?? 0.8, ...(s?.r ?? [0.85, 0]), s?.spec ?? 0.04, roof ? (n.startsWith('tile_flat') ? 4 : 1) : s.metal ? 2 : s.trans ? 3 : 0, two[0], two[1], s?.k ?? 1, i * 37 + 11, ...(s?.trans ?? [0, 0, 0]), s?.transMul ? 1 : 0], o); });
+  const d = new Float32Array(NAMES.length * W * 4); NAMES.forEach((n, i) => { const s = NAMED[n === 'marble_painted' ? 'marble_white' : n], o = i * W * 4, roof = !s; const j = s?.j; let lay = 0, two = [0, 0]; try { if (s) { lay = slot(s.l); if (s.two && s.two[0] !== s.l) two = [slot(s.two[0]), s.two[1]]; } } catch { /* a layer that went away: plain colour */ }
+    d.set([lay, ...(s?.c ?? CLAY), ...(j ? j.slice(0, 4) : [0, 0, 0, 0]), j?.[4] ?? 0, s?.tone ?? 0, s?.w ?? 0, s?.nrm ?? 0.8, ...(s?.r ?? [0.85, 0]), s?.spec ?? 0.04, n === 'marble_painted' ? 5 : roof ? (n.startsWith('tile_flat') ? 4 : 1) : s.metal ? 2 : s.trans ? 3 : 0, two[0], two[1], s?.k ?? 1, i * 37 + 11, ...(s?.trans ?? [0, 0, 0]), s?.transMul ? 1 : 0], o); });
   const t = new THREE.DataTexture(d, W, NAMES.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
 const VERT = /* glsl */`
-in vec4 aMat;                               // row of the table; 1 = takes the colour of its instance (in cloth that hangs, in meshes laid together: which way it swings, 0..255 round the compass); 0..255 how far the surface is frayed away here; how far it may swing, 1/200 m
-uniform vec4 uBreeze;
+// aMat: row of the table; 1 = takes the colour of its instance (HANGS: which way the cloth swings, 0..255 round the compass); 0..255 how far the surface is frayed away here; HANGS: how far it may swing, 1/200 m
+#ifdef HANGS
+in vec4 aMat; uniform vec4 uBreeze;
 ${SWAY_GLSL}
+#else
+in vec3 aMat;
+#endif
 out vec3 vP; out vec3 vN; out vec2 vT; out vec4 vC; flat out ivec2 vM; out float vF;
 void main(){ vF=aMat.z/255.0; vec4 p=vec4(position,1.0); vec3 nn=normal; vC=vec4(1.0); vM=ivec2(int(aMat.x+0.5),0);
 #if defined(USE_COLOR_ALPHA)
@@ -29,11 +33,18 @@ void main(){ vF=aMat.z/255.0; vec4 p=vec4(position,1.0); vec3 nn=normal; vC=vec4
 #ifdef USE_INSTANCING_COLOR
   if(aMat.y>0.5) vC.rgb*=instanceColor;
 #endif
-  vec4 w=modelMatrix*p; vN=normalize(mat3(modelMatrix)*nn); if(aMat.w>0.5){ float b=aMat.y*0.0246399; vec3 o=clothSway(w.xyz,vec4(0.0,aMat.w*0.005,sin(b),cos(b))); w.xyz+=o; vN=normalize(vN+o*0.6); } vP=w.xyz; vT=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
+  vec4 w=modelMatrix*p; vN=normalize(mat3(modelMatrix)*nn);
+#ifdef HANGS
+ if(aMat.w>0.5){ float b=aMat.y*0.0246399; vec3 o=clothSway(w.xyz,vec4(0.0,aMat.w*0.005,sin(b),cos(b))); w.xyz+=o; vN=normalize(vN+o*0.6); }
+#endif
+  vP=w.xyz; vT=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = /* glsl */`
 #include <nib_pars>
 in vec3 vP; in vec3 vN; in vec2 vT; in vec4 vC; flat in ivec2 vM; in float vF;
 uniform sampler2D tSurf;
+#ifndef HANGS
+uniform sampler2D tPaint;      // the coloured marbles of the churches, laid flat (tools/florence/paint.py)
+#endif
 layout(location=0) out vec4 outColor;
 ${surfGLSL}
 ${FAR_ROOF_GLSL}
@@ -41,7 +52,7 @@ ${masonryGLSL}
 void main(){
   if(vF>0.004){ float e=mask(vP.xz,2.9).r*0.42+mask(vP.zx,0.83).g*0.33+mask(vP.xz,0.29).b*0.25; if(e<0.18+vF*0.62) discard; }
   vec4 A=texelFetch(tSurf,ivec2(0,vM.x),0), J=texelFetch(tSurf,ivec2(1,vM.x),0), K=texelFetch(tSurf,ivec2(2,vM.x),0), R=texelFetch(tSurf,ivec2(3,vM.x),0), T2=texelFetch(tSurf,ivec2(4,vM.x),0), Tr=texelFetch(tSurf,ivec2(5,vM.x),0);
-  int kind=int(R.w+0.5), id=int(A.x+0.5); vec3 N=normalize(vN), V=normalize(cameraPosition-vP); if(!gl_FrontFacing) N=-N;
+  int kind=int(R.w+0.5), id=int(A.x+0.5); vec3 N=normalize(vN), V=normalize(cameraPosition-vP); if(!gl_FrontFacing&&(TWO_SIDED||kind==3)) N=-N;
   vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5); mat3 M=frameOf(N,vP,vT); Surface s=nibSurface(vP,N,cameraPosition);
   vec2 wp=abs(N.y)>0.6?vP.xz:vec2(dot(vP.xz,vec2(M[0].x,M[0].z)),vP.y); vec4 m1=mask(wp,13.0), m2=mask(rot2(wp,0.7),4.7); float ao=vC.a, wear=sat((ao-0.35)*1.5); vec3 c, n=vec3(0.0,0.0,1.0);
   if(kind==1){ uint seed=uint(dot(floor(N*20.0+20.5),vec3(1.0,41.0,1681.0)))&65535u; farRoof(s,vP,N,M,vT,g,vC,seed); outColor=litSurface(s,cameraPosition); return; }      // the town's own far roof, so that both look alike
@@ -49,6 +60,10 @@ void main(){
     vec2 id=floor(vT/vec2(0.37,0.43)), f=vT/vec2(0.37,0.43)-id; uint h=fHash(uint(int(id.x)+4000),uint(int(id.y)+4000),uint(int(dot(floor(N.xz*3.0+4.0),vec2(1.0,9.0)))+900)); float a=fByte(h,0), one=1.0-smoothstep(0.20,0.50,fw), e=min(min(f.x,1.0-f.x)*0.37,f.y*0.43);
     vec3 tn=(a<0.45?vec3(1.05,1.0,0.96):a<0.62?vec3(1.24,1.16,1.05):a<0.84?vec3(0.78,0.72,0.72):vec3(0.46,0.47,0.52))*mix(0.86,1.14,fByte(h,1)); c=vec3(0.245,0.112,0.060)*mix(vec3(0.93,0.90,0.88),tn,one)*mix(0.72,1.22,m1.g*0.5+m2.r*0.5); c*=1.0-0.55*(1.0-smoothstep(0.008,0.008+max(fw,0.006),e))*one;
     n=normalize(vec3((fByte(h,2)-0.5)*0.08*one,((fByte(h,3)-0.5)*0.08-0.05)*one,1.0)); s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=0.86; s.spec=0.035; s.ao=ao; outColor=litSurface(s,cameraPosition); return; }
+#ifndef HANGS
+  if(kind==5){ vec4 gw=vec4(dFdx(wp),dFdy(wp)); Tex t=surf(id,wp,gw); c=texture(tPaint,vT*0.01).rgb*vC.rgb; float dark=1.0-sat(dot(c,vec3(1.1))); c*=mix(pat(id,t,1.0),vec3(1.0),dark*0.6)*mix(0.90,1.10,m1.r)*mix(0.95,1.05,m2.g);
+    float run=smoothstep(0.50,0.85,mask(wp*vec2(1.0,0.16)+2.0,3.3).r*0.6+m2.r*0.4); c=mix(c,c*vec3(0.60,0.585,0.54),sat(run*0.75+(1.0-wear)*0.6)*K.z*0.5); s.albedo=max(c,vec3(0.003)); s.N=N; s.rough=clamp(R.x+R.y*t.r,0.05,1.0); s.spec=R.z; s.ao=ao; outColor=litSurface(s,cameraPosition); return; }
+#endif
   vec2 q=vT; float tone=0.0, joint=0.0, cav=1.0; vec2 bn=vec2(0.0);
   if(J.x>0.0){ Block bk=ashlar(vT,uint(T2.w+0.5),J.xy,K.x); Face fc=faceOf(bk,vT,J.z,J.w,fw); q=vT+fc.off; tone=fc.tone; joint=fc.joint; bn=fc.n; cav=fc.cav; }
   Tex t=surf(id,q,g); c=A.yzw*pat(id,t,T2.z)*(1.0+tone*K.y); float r=t.r;
@@ -60,9 +75,14 @@ void main(){
 }`;
 // the same swing for the shadow, for meshes laid together that hold hanging cloth
 export const swayDepth = (mats) => new THREE.ShaderMaterial({ name: 'florence-one-depth', glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uBreeze: mats.air ?? { value: new THREE.Vector4(1.2, 0.5, 0.3, 0) } }, vertexShader: `in vec4 aMat; uniform vec4 uBreeze;\n${SWAY_GLSL}\nvoid main(){ vec4 w=modelMatrix*vec4(position,1.0); if(aMat.w>0.5){ float b=aMat.y*0.0246399; w.xyz+=clothSway(w.xyz,vec4(0.0,aMat.w*0.005,sin(b),cos(b))); } gl_Position=projectionMatrix*viewMatrix*w; }`, fragmentShader: 'layout(location=0) out vec4 c; void main(){ c=vec4(1.0); }' });
-let last = null;
-export function oneMaterial(mats) {
-  if (last && last.of === mats) return last.m; const m = mats.make({ name: 'florence-one', vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: THREE.DoubleSide, uniforms: { tSurf: { value: table() }, uBreeze: mats.air ?? { value: new THREE.Vector4(1.2, 0.5, 0.3, 0) } } }); last = { of: mats, m }; return m;
+const paint = { value: new THREE.DataTexture(new Uint8Array([188, 182, 168, 255]), 1, 1) }; paint.value.colorSpace = THREE.SRGBColorSpace; paint.value.needsUpdate = true; let painting = null;
+// the picture of the marbles; small = half the size
+export const loadPaint = (base, small = false, aniso = 8) => painting ??= new THREE.TextureLoader().loadAsync(`${base}data/florence/landmarks/paint${small ? '_s' : ''}.webp`).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; paint.value = t; }).catch((e) => console.warn('painted marbles', e));
+let last = null, table_ = null;
+// hangs: the variant for things in the street, where cloth swings and leaves and rags are seen from behind
+export function oneMaterial(mats, hangs = false) {
+  if (last?.of !== mats) last = { of: mats }; const k = hangs ? 'h' : 'm'; if (last[k]) return last[k]; table_ ??= table();
+  return (last[k] = mats.make({ name: hangs ? 'florence-one-hangs' : 'florence-one', vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: THREE.DoubleSide, defines: { TWO_SIDED: hangs ? 'true' : 'false', ...(hangs ? { HANGS: 1 } : {}) }, uniforms: { tSurf: { value: table_ }, ...(hangs ? { uBreeze: mats.air ?? { value: new THREE.Vector4(1.2, 0.5, 0.3, 0) } } : { tPaint: paint }) } }));
 }
 export async function readSet(url) { const r = await fetch(url); if (!r.ok) return null; /* not there: the caller stays with the next lower model */ const b = new Uint8Array(await r.arrayBuffer()), n = new DataView(b.buffer).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + n))); await MeshoptDecoder.ready; const out = {}; for (const [k, p] of Object.entries(H.parts)) out[k] = { ...p, bytes: b.subarray(8 + n + p.vo, 8 + n + p.vo + p.vl), index: b.subarray(8 + n + p.io, 8 + n + p.io + p.il) }; return out; }
 const DYED = new Set(['cloth_awning', 'cloth_dyed'].map((n) => NAMES.indexOf(n)));

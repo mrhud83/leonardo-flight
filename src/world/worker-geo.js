@@ -26,7 +26,8 @@ export function cellHeight(r, C, x, z) { let h = 1e9; for (const e of C) if (e.t
 // how far the roof reaches out over the wall at the eaves
 export const overhang = (r) => { const k = KINDS[r.kind]; return r.flat ? 0 : k === 'tower' ? 0.45 : k === 'palazzo' ? 1.15 + 0.5 * rnd(r.seed, 2) : k === 'shed' || k === 'barn' ? 0.35 : 0.5 + 0.45 * rnd(r.seed, 2); };
 // jet: the point is high enough for the floors that stand out over the lane (e.j metres)
-export function inCell(C, x, z, pad = 0, over = 0.6, jet = 0) { for (const e of C) if (dist(e, x, z) < -(e.t === EAVE ? over + jet * e.j : 0) - pad) return false; return true; }
+const reach = (e, over) => (e.j ? Math.min(over, 0.5) + e.j : over);                      // eaves over floors that stand out: a short overhang before the new wall
+export function inCell(C, x, z, pad = 0, over = 0.6, jet = 0) { for (const e of C) if (dist(e, x, z) < -(e.t === EAVE ? (jet ? reach(e, over) : over) : 0) - pad) return false; return true; }
 
 const wallSeed = (r, k, j) => (r.seed + j * 131 + k * 1009) & 65535;
 // height above the house's own ground (r.y) at which upper floors that stand out begin: the line between ground floor and first floor, as the windows know it
@@ -49,7 +50,7 @@ function clip(P, A, B, D, lab) {
 // roof planes of one cell. returns { hull, faces:[{ e, poly }] }
 export function roofFaces(r, C, over, verge) {
   const n = C.length; let P = [{ x: r.cx - 400, z: r.cz - 400, l: -1 }, { x: r.cx + 400, z: r.cz - 400, l: -1 }, { x: r.cx + 400, z: r.cz + 400, l: -1 }, { x: r.cx - 400, z: r.cz + 400, l: -1 }];
-  const off = C.map((e) => e.t === EAVE ? over + (e.j || 0) : e.t === GABLE ? verge : 0);
+  const off = C.map((e) => e.t === EAVE ? reach(e, over) : e.t === GABLE ? verge : 0);
   for (let j = 0; j < n; j++) { const e = C[j]; P = clip(P, e.mx, e.mz, off[j] - e.x * e.mx - e.z * e.mz, j); if (P.length < 3) return { hull: [], faces: [], off }; }
   const pl = []; for (let j = 0; j < n; j++) if (C[j].t === EAVE || C[j].t === GUTTER) pl.push(j); const faces = [];
   if (!pl.length || r.pitch === 0) { faces.push({ e: 0, poly: P, flat: true }); return { hull: P, faces, off }; }
@@ -103,6 +104,14 @@ function box(B, cx, cz, ax, az, hx, hz, y0, y1, seed, pal, top = true) {
   const c = [[-hx, hz], [hx, hz], [hx, -hz], [-hx, -hz]].map(([a, b]) => [cx + ax * a - az * b, cz + az * a + ax * b]);
   for (let j = 0; j < 4; j++) { const a = c[j], b = c[(j + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), rx = (b[0] - a[0]) / L, rz = (b[1] - a[1]) / L; wallPoly(B, [{ x: a[0], y: y0, z: a[1], u: 0, v: 0 }, { x: b[0], y: y0, z: b[1], u: L, v: 0 }, { x: b[0], y: y1, z: b[1], u: L, v: y1 - y0 }, { x: a[0], y: y1, z: a[1], u: 0, v: y1 - y0 }], -rz, rx, L, y1 - y0, 1, 0, seed, 0, pal); }
   if (top) { const w = c.map((p, i) => ({ x: p[0], y: y1, z: p[1], u: i % 3 ? 2 * hx : 0, v: i < 2 ? 0 : 2 * hz, ny: 1 })); wallPoly(B, w, 0, 0, 2 * hx, 1, 1, 0, seed, 0, pal); }
+}
+// inside of an open loft: inner faces of the parapet, its coping, and a floor of boards
+function rim(B, cx, cz, ax, az, hx, hz, y0, y1, seed, pal, floor) {
+  const ring = (w) => [[-hx + w, hz - w], [hx - w, hz - w], [hx - w, -hz + w], [-hx + w, -hz + w]].map(([a, b]) => [cx + ax * a - az * b, cz + az * a + ax * b]), o = ring(-0.03), c = ring(0.17);
+  for (let j = 0; j < 4; j++) { const k = (j + 1) % 4, a = c[j], b = c[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
+    wallPoly(B, [{ x: b[0], y: y0, z: b[1], u: 0, v: 0 }, { x: a[0], y: y0, z: a[1], u: L, v: 0 }, { x: a[0], y: y1, z: a[1], u: L, v: y1 - y0 }, { x: b[0], y: y1, z: b[1], u: 0, v: y1 - y0 }], nx, nz, L, y1 - y0, 1, 0, seed, 0, pal);
+    woodPoly(B, [[o[j][0], y1 + 0.02, o[j][1], 0, 0], [o[k][0], y1 + 0.02, o[k][1], L, 0], [b[0], y1 + 0.02, b[1], L, 0.2], [a[0], y1 + 0.02, a[1], 0, 0.2]], 0, 1, 0, 0.9, 0.45); }
+  if (floor) woodPoly(B, [...c].map((p, i) => [p[0], y0, p[1], i % 3 ? 2 * hx : 0, i < 2 ? 0 : 2 * hz]), 0, 1, 0, 0.8, 0.3);
 }
 
 // one roof cell -> roof triangles. detail: 0 near (planes handed out, eave underside), 1 mid, 2 far
@@ -202,12 +211,12 @@ export function addBuilding(B, r, detail) {
     if (a.nh === null) { const f = E[j], cs = corner(a, E[(j + n - 1) % n], f), ce = corner(b, f, E[(j + 1) % n]), s = cs || { x: a.x + nx * f.d, z: a.z + nz * f.d }, t = ce || { x: b.x + nx * f.d, z: b.z + nz * f.d }, W = Math.hypot(t.x - s.x, t.z - s.z), g0 = Math.min(a.g, b.g), h = r.H - r.pitch * f.d - g0, st = L > 1.7 ? r.style : 0, seed = wallSeed(r, k, j), near = detail === 0 && B.wantFacades && st ? 1 : 0, vi = B.wall.n;
       const plane = (o, v0, v1) => wallPoly(B, [{ x: t.x + nx * o, y: y + g0 + v0, z: t.z + nz * o, u: 0, v: v0 }, { x: s.x + nx * o, y: y + g0 + v0, z: s.z + nz * o, u: W, v: v0 }, { x: s.x + nx * o, y: y + g0 + v1, z: s.z + nz * o, u: W, v: v1 }, { x: t.x + nx * o, y: y + g0 + v1, z: t.z + nz * o, u: 0, v: v1 }], nx, nz, W, h, r.F, 0, seed, st, r.pal);
       const cheek = (p, i, o, v0, v1, m, vb = v1) => { const q = [{ x: p.x + nx * i, z: p.z + nz * i, v: vb }, { x: p.x + nx * o, z: p.z + nz * o, v: v1 }]; if (m < 0) q.reverse(); wallPoly(B, [[0, v0], [1, v0], [1, q[1].v], [0, q[0].v]].map(([w, v]) => ({ x: q[w].x, y: y + g0 + v, z: q[w].z, u: w * (o - i), v })), m * dx / L, m * dz / L, o - i, v1 - v0, 1, 0, seed, 0, r.pal); };        // m: 1 at the end of the ring edge, -1 at its start
-      const jy = f.j ? floorSpan(h, r.F, 1, r.style, seed)[0] : 0, jo = f.j - f.d, head = h + par; let jt = null;
+      const jy = f.j ? floorSpan(h, r.F, 1, r.style, seed)[0] : 0, jo = f.j - f.d, head = h + par - (f.eave && !par ? 0.08 : 0); let jt = null;
       if (f.j && jo > 0.2 && h - jy > 1.8) { const v1 = head - r.pitch * jo; jt = { y: jy, out: jo }; plane(0, -0.8, jy); plane(jo, jy, v1); cheek(t, 0, jo, jy, v1, 1, head); cheek(s, 0, jo, jy, v1, -1, head);
         const U = [[s, 0], [s, jo], [t, jo], [t, 0]].map(([p, o]) => ({ x: p.x + nx * o, z: p.z + nz * o, o, u: p === s ? W : 0 })); wallPoly(B, U.map((p) => ({ x: p.x, y: y + g0 + jy, z: p.z, u: p.u, v: p.o, ny: -1 })), 0, 0, W, 1, 1, 0, seed, 0, r.pal); if (detail === 0) woodPoly(B, U.map((p) => [p.x, y + g0 + jy - 0.03, p.z, p.u, p.o]), 0, -1, 0, 0.8, 0.5); }
       else plane(0, -0.8, head);
       if (f.d > 0.02) { if (!ce) cheek(t, -f.d, 0, -0.8, jt ? jy : head, 1); if (!cs) cheek(s, -f.d, 0, -0.8, jt ? jy : head, -1); }
-      if (near) B.facades.push({ cx: r.cx, cz: r.cz, over: !f.eave ? 0 : jt ? over : over - f.d, slope: r.pitch, kind: r.kind, vi, vn: B.wall.n - vi, x: t.x, y: y + g0, z: t.z, rx: -dx / L, rz: -dz / L, nx, nz, L: W, H: h, floors: r.F, seed, style: st, palette: r.pal, jetty: jt });
+      if (near) B.facades.push({ cx: r.cx, cz: r.cz, over: !f.eave ? 0 : jt ? Math.min(over, 0.5) : over - f.d, slope: r.pitch, kind: r.kind, vi, vn: B.wall.n - vi, x: t.x, y: y + g0, z: t.z, rx: -dx / L, rz: -dz / L, nx, nz, L: W, H: h, floors: r.F, seed, style: st, palette: r.pal, jetty: jt });
     } else { const h0 = Math.max(a.nh - 0.6, -1), up = top - a.nh - 0.5; if (up > 2.1 && L > 2.4 && (kind === 'house' || kind === 'palazzo') && rnd(r.seed + j, 21) < 0.78) {      // a wall that stands clear above the neighbour's roof has a few small windows
       const s0 = h0, o = a.nh + 0.5; wallPoly(B, [{ x: b.x, y: y + s0, z: b.z, u: 0, v: s0 - o }, { x: a.x, y: y + s0, z: a.z, u: L, v: s0 - o }, { x: a.x, y: y + top, z: a.z, u: L, v: top - o }, { x: b.x, y: y + top, z: b.z, u: 0, v: top - o }], nx, nz, L, top - o, Math.max(1, Math.round((top - o) / 3.3)), 0, (r.seed + j * 131) & 65535, 6, r.pal);
     } else if (h0 < top - (far ? 1.6 : 0.15)) wallPoly(B, [{ x: b.x, y: y + h0, z: b.z, u: 0, v: h0 }, { x: a.x, y: y + h0, z: a.z, u: L, v: h0 }, { x: a.x, y: y + top, z: a.z, u: L, v: top }, { x: b.x, y: y + top, z: b.z, u: 0, v: top }], nx, nz, L, r.H, r.F, 0, (r.seed + j * 131) & 65535, 0, r.pal); }
@@ -223,7 +232,7 @@ export function addBuilding(B, r, detail) {
   const lived = kind === 'house' || kind === 'palazzo' || kind === 'farm' || kind === 'villa' || kind === 'convent';
   // altana: a small covered loggia riding on the roof
   const alt = (kind === 'house' && r.F > 1 && ba > 42 && rnd(r.seed, 41) < 0.12) || (kind === 'palazzo' && rnd(r.seed, 41) < 0.16);
-  if (alt) { const hx = 1.7 + 2.3 * rnd(r.seed, 42) ** 1.5, hz = 1.5 + 0.9 * rnd(r.seed, 43), ry = cellHeight(r, best, mx, mz), h0 = r.H - 0.2, top = ry + 2.35; box(B, mx, mz, ax, az, hx, hz, y + h0, y + ry + 0.75, r.seed, r.pal, true);
+  if (alt) { const hx = 1.7 + 2.3 * rnd(r.seed, 42) ** 1.5, hz = 1.5 + 0.9 * rnd(r.seed, 43), ry = cellHeight(r, best, mx, mz), h0 = r.H - 0.2, top = ry + 2.35; box(B, mx, mz, ax, az, hx, hz, y + h0, y + ry + 0.75, r.seed, r.pal, far); if (!far) rim(B, mx, mz, ax, az, hx, hz, y + ry + 0.06, y + ry + 0.75, r.seed, r.pal, true);
     if (far) box(B, mx, mz, ax, az, hx * 0.96, hz * 0.96, y + ry + 0.7, y + top, r.seed, 3, false);
     else { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1]]) { const a1 = a * (hx - 0.17), b1 = b * (hz - 0.17); box(B, mx + ax * a1 - az * b1, mz + az * a1 + ax * b1, ax, az, 0.16, 0.16, y + ry + 0.7, y + top, r.seed, r.pal, false); } }
     const q = mini(r, mx, mz, ax, az, hx, hz, top, 0.34); roofCell(B, q, q.cells[0], detail, 0.5, 0); }
@@ -234,8 +243,9 @@ export function addBuilding(B, r, detail) {
       let lo = 1e9, hi = -1e9; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const h = cellHeight(r, best, x + ax * a * hx - az * b * hz, z + az * a * hx + ax * b * hz); lo = Math.min(lo, h); hi = Math.max(hi, h); } const top = Math.max(hi + 0.9, lo + 2.3 + 0.5 * rnd(r.seed, 147)), sill = open && !far ? hi + 0.25 : top;
       const c = [[-hx, hz], [hx, hz], [hx, -hz], [-hx, -hz]].map(([a, b]) => [x + ax * a - az * b, z + az * a + ax * b]);
       for (let j = 0; j < 4; j++) { const a = c[j], b = c[(j + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, H = sill - hi; wallPoly(B, [{ x: a[0], y: y + lo - 0.3, z: a[1], u: 0, v: lo - 0.3 - hi }, { x: b[0], y: y + lo - 0.3, z: b[1], u: L, v: lo - 0.3 - hi }, { x: b[0], y: y + sill, z: b[1], u: L, v: H }, { x: a[0], y: y + sill, z: a[1], u: 0, v: H }], nx, nz, L, Math.max(H, 0.3), 1, 0, (r.seed + j * 37) & 65535, !open && H > 1.7 ? 6 : 0, r.pal); }
+      if (open && !far) rim(B, x, z, ax, az, hx, hz, y + lo - 0.05, y + sill, r.seed, r.pal, false);
       if (open && !far) { const m = Math.max(1, Math.round(hx / 1.1)); for (let i = 0; i <= m; i++) for (const b of [-1, 1]) { const a1 = (2 * i / m - 1) * (hx - 0.13), b1 = b * (hz - 0.13); box(B, x + ax * a1 - az * b1, z + az * a1 + ax * b1, ax, az, 0.11, 0.11, y + sill - 0.02, y + top + 0.05, r.seed, 7, false); } }
-      const q = mini(r, x, z, ax, az, hx, hz, top, 0.3); if (rnd(r.seed, 148) < 0.55) { const s = sz > 0 ? 0 : 2; q.cells[0].forEach((e, i) => { e.t = i === s ? EAVE : GABLE; }); } roofCell(B, q, q.cells[0], Math.max(detail, 1), 0.32, 0.15); if (detail < 2) gables(B, q, q.cells[0], detail); } }
+      const q = mini(r, x, z, ax, az, hx, hz, top, 0.3); if (rnd(r.seed, 148) < 0.55) { const s = sz > 0 ? 0 : 2; q.cells[0].forEach((e, i) => { e.t = i === s ? EAVE : GABLE; }); } roofCell(B, q, q.cells[0], detail, 0.32, 0.15); if (detail < 2) gables(B, q, q.cells[0], detail); } }
   // few chimneys, tall ones
   const nc = far || !lived ? 0 : (rnd(r.seed, 51) < 0.62 ? 1 : 0) + (ba > 90 && rnd(r.seed, 52) < 0.45 ? 1 : 0) + (kind === 'palazzo' ? 1 : 0);
   for (let i = 0; i < nc; i++) { const t = (rnd(r.seed, 53 + i) - 0.5) * al * 0.62, w = (rnd(r.seed, 57 + i) - 0.5) * 2.4, x = mx + ax * t - az * w, z = mz + az * t + ax * w; if (!inCell(best, x, z, -0.6)) continue; const ry = cellHeight(r, best, x, z), h = 1.1 + 1.1 * rnd(r.seed, 61 + i), s = 0.27 + 0.14 * rnd(r.seed, 65 + i);

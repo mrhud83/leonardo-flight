@@ -35,19 +35,24 @@ export function createLight({ renderer, uniforms, onReady = () => {} }) {
     gl.texSubImage3D(gl.TEXTURE_3D, 0, x, y, z, w, h, d, gl.RGB, gl.UNSIGNED_INT_5_9_9_9_REV, data);
   }
   const cellOf = (p, i) => { const s = p.set, a = p.at; return s.from + ((a[i * 4 + 2] - s.lo[2]) * s.dim[1] + a[i * 4 + 1] - s.lo[1]) * s.dim[0] + a[i * 4] - s.lo[0]; };
-  function list(V) { let n = V.rows; for (let k = 0; n > 0; k++, n -= V.h) send(V, 0, 0, V.deep + k, V.w, Math.min(n, V.h), 1, V.table.subarray(k * V.w * V.h, k * V.w * V.h + V.w * Math.min(n, V.h))); }
-  function put(V, p, data) {
-    const S = V.state.get(p); S.slots = []; for (let i = 0; i < p.count; i++) { const b = V.free.pop(), X = b % V.cx, Y = Math.floor(b / V.cx) % V.cy, Z = Math.floor(b / V.cx / V.cy); S.slots.push(b); send(V, X * W, Y * NY, Z * NZ, W, NY, NZ, order(data, i)); V.table[cellOf(p, i)] = small(X + 1) | small(Y) << 9 | small(Z) << 18; } list(V); S.done = true;
+  // the list of bricks: only the rows from a to b
+  function list(V, a = 0, b = V.rows - 1) { while (a <= b) { const k = Math.floor(a / V.h), y = a % V.h, n = Math.min(b - a + 1, V.h - y); send(V, 0, y, V.deep + k, V.w, n, 1, V.table.subarray(a * V.w, (a + n) * V.w)); a += n; } }
+  const rowsOf = (V, p) => { let a = 1e9, b = -1; for (let i = 0; i < p.count; i++) { const y = Math.floor(cellOf(p, i) / V.w); a = Math.min(a, y); b = Math.max(b, y); } return [a, b]; };
+  // sends up to `most` bricks of a piece; the piece counts once the last one is there. Returns how many went
+  function put(V, job, most) {
+    const { p, data } = job, S = V.state.get(p); if (!S.slots) S.slots = Array.from({ length: p.count }, () => V.free.pop()); const from = job.n, to = Math.min(p.count, from + most);
+    for (let i = from; i < to; i++) { const b = S.slots[i], X = b % V.cx, Y = Math.floor(b / V.cx) % V.cy, Z = Math.floor(b / V.cx / V.cy); send(V, X * W, Y * NY, Z * NZ, W, NY, NZ, order(data, i)); } job.n = to;
+    if (to === p.count) { S.slots.forEach((b, i) => { V.table[cellOf(p, i)] = small(b % V.cx + 1) | small(Math.floor(b / V.cx) % V.cy) << 9 | small(Math.floor(b / V.cx / V.cy)) << 18; }); list(V, ...rowsOf(V, p)); S.done = true; } return to - from;
   }
   const order = (data, i) => data.subarray(i * BN * 6, (i + 1) * BN * 6);
-  function drop(V, p) { const S = V.state.get(p); if (S?.slots) { S.slots.forEach((b, i) => { V.free.push(b); V.table[cellOf(p, i)] = 0; }); list(V); } V.state.delete(p); }
+  function drop(V, p) { const S = V.state.get(p); if (S?.slots) { S.slots.forEach((b, i) => { V.free.push(b); V.table[cellOf(p, i)] = 0; }); if (S.done) list(V, ...rowsOf(V, p)); V.queue = V.queue.filter((x) => x.p !== p); } V.state.delete(p); }
   const far = (p) => p.set.n === 'air' ? -1 : Math.hypot(Math.max(0, Math.abs(eye.x - (p.i + .5) * square) - square / 2), Math.max(0, Math.abs(eye.z - (p.j + .5) * square) - square / 2));
   // which pieces should be here, nearest first
   function wish(V) { const l = sets.flatMap((s) => s.pieces).map((p) => [far(p), p]).filter(([d]) => d < reach).sort((a, b) => a[0] - b[0]), out = []; let room = V.free.length + [...V.state].reduce((a, [p, S]) => a + (S.slots ? p.count : 0), 0); for (const [d, p] of l) { if (p.count > room) break; room -= p.count; out.push([d, p]); } return out; }
   function feed(V, most) {
     const w = wish(V); if (V.state.size) { const keep = new Set(w.map((x) => x[1])); for (const p of [...V.state.keys()]) if (!keep.has(p) && V.state.get(p).slots && w.some(([, q]) => !V.state.has(q))) drop(V, p); }
-    for (const [, p] of w) { if (V.busy >= 4) break; if (V.state.has(p)) continue; V.state.set(p, {}); V.busy++; piece(`${base}${V.time}/${p.key}.lgt`, p.at).then((m) => { L.bytes += m.bytes; V.queue.push([p, m.data]); }, (e) => { V.state.get(p).done = true; if (!L.told) { L.told = true; console.warn('baked light', e.message); } }).finally(() => { V.busy--; }); }
-    for (let n = 0; n < most && V.queue.length; ) { const [p, data] = V.queue.shift(); if (!V.state.has(p) || V.free.length < p.count) { V.state.delete(p); continue; } put(V, p, data); n++; }
+    for (const [, p] of w) { if (V.busy >= 4) break; if (V.state.has(p)) continue; V.state.set(p, {}); V.busy++; piece(`${base}${V.time}/${p.key}.lgt`, p.at).then((m) => { L.bytes += m.bytes; V.queue.push({ p, data: m.data, n: 0 }); }, (e) => { V.state.get(p).done = true; if (!L.told) { L.told = true; console.warn('baked light', e.message); } }).finally(() => { V.busy--; }); }
+    for (let n = 0; n < most && V.queue.length; ) { const o = V.queue[0], S = V.state.get(o.p); if (!S || (!S.slots && V.free.length < o.p.count)) { V.queue.shift(); V.state.delete(o.p); continue; } n += put(V, o, most - n); if (S.done) V.queue.shift(); }
     V.full = w.every(([, p]) => V.state.get(p)?.done); return V.full || w.every(([d, p]) => d > start || V.state.get(p)?.done);
   }
   function show(V) {
@@ -55,9 +60,10 @@ export function createLight({ renderer, uniforms, onReady = () => {} }) {
     old?.t.dispose(); L.time = V.time; L.ready = true; onReady(L);
   }
   L.setTime = (time) => { want = time; if (!sets || (next ?? cur)?.time === time) return; next?.t.dispose(); next = null; if (cur?.time === time) return; try { next = make(time); } catch (e) { console.warn('baked light', e.message); sets = null; } };
-  // once a picture. all: finish everything that has arrived
-  L.update = (at, dt = 0, all = false) => { if (at) eye.copy(at); if (!sets) return; if (next) { if (feed(next, all ? 1e9 : 1)) show(next); } else if (cur) feed(cur, all ? 1e9 : 1); if (L.ready && U.uBakeK.value < 1) U.uBakeK.value = all || !(dt > 0) ? 1 : Math.min(1, U.uBakeK.value + dt / 1.5); };
-  L.wait = async (at) => { if (at) eye.copy(at); for (;;) { L.update(null, 0, true); if (!sets || (!next && cur?.full && !cur.queue.length) || dead) break; await new Promise((k) => setTimeout(k, 15)); } };
+  // once a picture: 32 bricks of 9.7 kB at most, 64 while a new hour is being fetched. all: finish everything that has arrived
+  L.update = (at, dt = 0, all = false) => { if (at) eye.copy(at); if (!sets) return; if (next) { if (feed(next, all ? 1e9 : 64)) show(next); } else if (cur) feed(cur, all ? 1e9 : 32); if (L.ready && U.uBakeK.value < 1) U.uBakeK.value = all || !(dt > 0) ? 1 : Math.min(1, U.uBakeK.value + dt / 1.5); };
+  // least: only what must be there before the light is switched on
+  L.wait = async (at, least) => { if (at) eye.copy(at); for (;;) { L.update(null, 0, true); if (!sets || (!next && cur && (least || (cur.full && !cur.queue.length))) || dead) break; await new Promise((k) => setTimeout(k, 15)); } };
   L.dispose = () => { dead = true; worker && worker.terminate(); cur?.t.dispose(); next?.t.dispose(); cur = next = sets = null; U.uBake.value = null; U.uBakeK.value = 0; L.active = L.ready = false; };
   return L;
 }

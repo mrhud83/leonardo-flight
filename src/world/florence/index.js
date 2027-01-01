@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/meshopt_decoder.module.js';
 import { fallbackMaterials } from './fallback.js';
-import { readSet, unpack, geometry, oneMaterial } from './one.js';
+import { readSet, unpack, geometry, oneMaterial, loadPaint } from './one.js';
 import { age, bend } from './age.js';
 import { loadStones, layStones, stoneSurface } from './stones.js';
 
 // Levels: cine (films), near (all relief, named surfaces, some twelve draws), mid and far (one draw each, tools/florence/lod.mjs). A level is good enough while
 // its measured error stays under SLIP pixels of a picture LINES high. FULL: triangles that places drawn in full may use together (the nearest one always is). FETCH: metres from which the full model is loaded ahead.
-const LINES = { low: 720, medium: 900, high: 1080, ultra: 1440, cine: 2160 }, SLIP = { low: 2.2, medium: 1.6, high: 1.25, ultra: 1, cine: 0.6 }, FULL = { low: 0, medium: 3.5e5, high: 7e5, ultra: 1.6e6, cine: 1e12 }, FETCH = { low: 90, medium: 180, high: 250, ultra: 320, cine: 400 };
+const LINES = { low: 720, medium: 900, high: 1080, ultra: 1440, cine: 2160 }, SLIP = { low: 2.2, medium: 1.6, high: 1.25, ultra: 1, cine: 0.6 }, FULL = { low: 0, medium: 3.5e5, high: 1.5e6, ultra: 1.6e6, cine: 1e12 }, FETCH = { low: 90, medium: 180, high: 250, ultra: 320, cine: 400 };
 export async function loadManifest(base = './') { return (await fetch(base + 'data/florence/landmarks/index.json')).json(); }
 
 export async function build(ctx) {
@@ -72,6 +72,7 @@ export async function build(ctx) {
   };
   const inHero = (e) => hero && hero.some(h => Math.hypot(e.origin[0] - h[0], e.origin[2] - h[1]) < h[2] + e.radius);
   const box = new THREE.Box3(), away = (it, c) => { const b = it.e.box, o = it.e.origin; box.min.set(o[0] + b[0][0], it.y + b[0][1], o[2] + b[0][2]); box.max.set(o[0] + b[1][0], it.y + b[1][1], o[2] + b[1][2]); return box.distanceToPoint(c); };
+  if (one) { jobs++; loadPaint(base, q === 'low').finally(done); }
   const first = one ? readSet(base + 'data/florence/landmarks/far.bin').then(S => { for (const it of S ? items : []) if (S[it.name] && it.e.files.far) { const f = place(it, S[it.name], 'far', one); it.lods.far = Promise.resolve(f); const w = it.twin = new THREE.Mesh(f.geometry, one); w.name = it.name + ':shadow'; w.matrixAutoUpdate = false; w.matrix.copy(f.matrix); w.matrixWorldNeedsUpdate = true; w.layers.set(shadowLayer); w.visible = false; w.userData = { shadowCascades: [2, 3], noMirror: true }; group.add(w); } }) : Promise.all(items.map(it => load(it, 'far')));
   const middle = (it) => { if (!it.lods.mid) { jobs++; it.lods.mid = readSet(`${base}data/florence/landmarks/mid/${it.name}.bin`).then(S => S?.mid ? place(it, S.mid, 'mid', one) : null).catch(e => console.warn('middle level', it.name, e)).finally(done); } return it.lods.mid; };
   function pick(cam, fov = 50) {
@@ -82,7 +83,7 @@ export async function build(ctx) {
       else {
         // the measured error is the worst corner of the model, so live play may cap it
         const film = q === 'cine', errF = Math.min(film ? 9 : 0.5, it.ready.far?.userData.err ?? 0.5), errM = Math.min(film ? 9 : 0.085, it.ready.mid?.userData.err ?? 0.085), lead = 1.5; if (d < errF * f * lead) middle(it);
-        want = d < errF * f * (was === 'far' ? 1 : 1.12) ? 'mid' : 'far'; if (d < errM * f * (was === 'near' ? 1.12 : 1) && (first_ || full + (e.tris?.near ?? 1e5) < (FULL[q] ?? 7e5))) { want = 'near'; full += e.tris?.near ?? 1e5; first_ = false; }
+        want = d < errF * f * (was === 'far' ? 1 : 1.12) ? 'mid' : 'far'; if (d < errM * f * (was === 'near' ? 1.12 : 1) && (first_ || (d < 45 && q !== 'low') || full + (e.tris?.near ?? 1e5) < (FULL[q] ?? 7e5))) { want = 'near'; full += e.tris?.near ?? 1e5; first_ = false; }
         if (q === 'cine' && e.files.cine && (inHero(e) || want === 'near')) want = 'cine';
         if (d < Math.max(FETCH[q] ?? 250, errM * f * lead) && ahead++ < 9 && want !== 'cine') load(it, 'near');      // on its way long before it is wanted: at street height a palace comes round the corner at 15 m
       }

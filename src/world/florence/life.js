@@ -34,10 +34,10 @@ export async function createLife(ctx) {
     });
     const dye = person || /^(stall|stall_big|tenter|hang|rack)$/.test(sort) ? ['cloth_awning'] : [], film = quality === 'cine' ? 60 : 14, swap = person || /^(tenter|hang|tiratoio|washline|dryline|rack)$/.test(sort) ? dyed : {}, prep = /^(hang|washline|dryline)$/.test(sort) ? (g, p) => swing(g, p) : person || /^(tenter|tiratoio|rack)$/.test(sort) ? (g, p) => swing(g, p, 'still') : undefined;
     if (RIVER.test(kind)) kit.add(kind, items, { tiers: [['@', film], ['', 110], ['_far', 1700]] });
-    else if (kind === 'tiratoio' || kind === 'beccherie') kit.add(kind, items, { tiers: [['', 90], ['_mid', 420], ['_far', Infinity]], shadow: 1e9 });
+    else if (/^(tiratoio|beccherie|lions|dovizia)$/.test(kind)) kit.add(kind, items, { tiers: [...(kind === 'beccherie' || kind === 'dovizia' ? [['@', film]] : []), ['', 90], ['_mid', 420], ['_far', Infinity]], shadow: 1e9 });
     else { const n = person ? 42 : NEAR[sort] ?? 80; kit.add(kind, items, { tiers: [['@', film], ['', n], ...(person ? [['_far', 110]] : [])], lay: person ? '_dot' : '_far', dye, swap, prep }); }
   }
-  const street = ctx.street === false ? null : await createStreet({ base, mats, quality }).catch((e) => { console.warn('street', e); return null; }); if (street) group.add(street.group);
+  const street = ctx.street !== true ? null /* on once the test street has been seen */ : await createStreet({ base, mats, quality }).catch((e) => { console.warn('street', e); return null; }); if (street) group.add(street.group);
   const laid = kit.settle({ low: 600, medium: 800 }[quality] ?? 1000);
   const R = new THREE.Matrix4(), E = new THREE.Matrix4();
   // smoke from chimneys and the dyers' vats: one thin veil a source, 10 to 40 m long, bent over by the wind and torn apart as it goes. The veil is a strip that turns its breadth to the eye
