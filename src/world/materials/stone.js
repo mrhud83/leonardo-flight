@@ -49,10 +49,11 @@ const S = {
   rope:                 { l: 'plaster_streak', c: [.25, .195, .12], k: .6, w: 0, r: [.8, .2] },
   cloth_awning:         { l: 'plaster_a', c: [.50, .44, .33], k: .4, w: .4, r: [.85, .15], trans: [.22, .19, .13] },
   // parts of the kit
-  trim_pietraforte:     { l: 'stone_fine', c: [.295, .245, .182], k: .7, w: .5, two: ['stone_hewn', .3], r: [.6, .32], nrm: .7 },
+  trim_pietraforte:     { l: 'stone_fine', c: [.288, .248, .196], k: .7, w: .5, two: ['stone_hewn', .3], r: [.6, .32], nrm: .7 },
   trim_serena:          { l: 'stone_fine', c: [.225, .206, .174], k: .8, w: .45, two: ['stone_hewn', .2], r: [.55, .32], nrm: .7 },
   terracotta:           { l: 'plaster_c', c: [.25, .145, .092], k: .9, w: .3, r: [.66, .3] },
   cured:                { l: 'stone_fine', c: [.17, .075, .045], k: 1, w: 0, r: [.42, .3] },
+  room:                 { l: 'plaster_a', c: [.30, .255, .19], k: .5, w: 0, r: [.9, .1] },                     // a dark room behind a window, drawn on one plane; uv = metres from the middle of the window and above the floor, u + 20 k for room k
   interior:             { l: 'plaster_a', c: [.030, .026, .022], k: .6, w: 0, r: [.85, .15] },
   cloth_oiled:          { l: 'plaster_a', c: [.225, .172, .098], k: .9, w: .2, r: [.42, .2], trans: [.10, .075, .035], lamp: [4.2, 3.9, 3.4] },
   cloth_canvas:         { l: 'plaster_a', c: [.50, .435, .315], k: .22, w: .35, r: [.85, .15], trans: [.20, .165, .105], sway: 1 },
@@ -172,6 +173,14 @@ ${d.trans || d.ground || d.spec || d.metal ? '' : 'tide(c,r,ao,bn,vP,N,wp,t.h,fw
   ${d.rui ? 'vec2 gr=p/vec2(0.118,0.102); gr.x+=0.5*mod(floor(gr.y),2.0); vec2 gf=(fract(gr)-0.5)*vec2(1.0,0.866); float gl=length(gf), lead=smoothstep(0.415-fw*3.0,0.445+fw*3.0,gl); uint gh=fHash(9u,uint(int(floor(gr.x))),uint(int(floor(gr.y)))); c=mix(vec3(0.050,0.066,0.052)*(0.7+0.6*fByte(gh,2)),vec3(0.06),lead); n=normalize(vec3((vec2(fByte(gh,0),fByte(gh,1))-0.5)*0.05+gf*0.22*(1.0-lead)*(1.0-smoothstep(0.01,0.05,fw)),1.0)); s.emissive=nibLampGlow(fract(vP.x*0.013+vP.z*0.017+floor(vP.y*0.3)*0.37),0.20)*vec3(2.6,2.4,1.9);' : ''}
   ${d.lily ? 'float ink=lily(vec2(vT.x-0.5,vT.y-0.55)*vec2(1.0,2.0)*1.18,fw*1.5); vec3 red=vec3(0.36,0.050,0.035)*(0.8+0.4*t.h); c=mix(c,red,max(ink,1.0-smoothstep(0.035,0.038+fw,min(min(vT.x,1.0-vT.x),min(vT.y,1.0-vT.y)*2.0)-0.03)));' : ''}
   s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=clamp(${F(d.r[0])}+${F(d.r[1])}*r,0.05,1.0); s.ao=ao*cav${d.relief ? '*mix(1.0,0.55+0.45*t.h,1.0-smoothstep(0.02,0.1,fw))' : ''}; s.sunVis=sun; ${d.spec ? `s.spec=${F(d.spec)};` : ''} ${d.metal ? 's.metal=1.0;' : ''} ${d.trans ? `s.trans=${V3(d.trans)}*${d.transMul ? 's.albedo' : 'vec3(1.0)'};` : ''} ${d.lamp ? `s.emissive=nibLampGlow(fract(floor(vP.x*0.4)*0.137+floor(vP.z*0.4)*0.173+floor(vP.y*0.35)*0.37),0.13)*${V3(d.lamp)}*(0.35+0.9*t.h)*mix(0.55,1.35,m2.r)*mix(0.6,1.2,smoothstep(0.2,0.8,fract(vT.y*0.55+0.3)));` : ''}
+  ${name === 'room' ? `{ float k=floor(vT.x/20.0+0.5); uint h=fHash(uint(int(k)+4000),11u,7u); vec2 o=vec2(vT.x-20.0*k,vT.y); vec3 d=-vec3(dot(V,M[0]),dot(V,M[1]),max(dot(V,N),0.05)); float x0=-1.3-1.5*fByte(h,0), x1=1.3+1.5*fByte(h,1), dp=2.6+1.6*fByte(h,2), top=3.0+0.5*fByte(h,3);
+    float tx=d.x>0.0?(x1-o.x)/max(d.x,1e-4):(x0-o.x)/min(d.x,-1e-4), ty=d.y>0.0?(top-o.y)/max(d.y,1e-4):-o.y/min(d.y,-1e-4), tz=dp/-d.z, te=min(tx,min(ty,tz)); vec3 q=vec3(o,0.0)+d*te; float z=-q.z; vec2 w; vec3 col; float ga=max(fw*(1.0+te),0.01);
+    if(te==ty&&d.y<0.0){ w=q.xz; vec2 b=abs(fract(w/vec2(0.28,0.14)+vec2(0.5*mod(floor(w.y/0.14),2.0),0.0))-0.5); col=vec3(0.20,0.135,0.095)*mix(0.72,1.0,smoothstep(0.5,0.5-0.06,max(b.x,b.y))); }      // brick floor
+    else if(te==ty){ w=q.xz; col=vec3(0.095,0.072,0.050)*mix(0.45,1.25,smoothstep(0.30-ga,0.30+ga,abs(fract(w.x/0.62)-0.5)*1.24)); }      // joists
+    else { w=te==tz?q.xy:q.zy; float a=te==tz?1.0:0.72; col=vec3(0.36,0.315,0.245)*a*mix(1.0,0.62,smoothstep(1.05+ga,1.05-ga,q.y)*step(0.5,fByte(h,3))); vec2 e=abs(w-vec2(te==tz?mix(x0+0.6,x1-0.6,fByte(h,2)):-dp*0.55,0.98))-vec2(0.40,0.98); if(te==tz||fByte(h,1)>0.5) col=mix(col,vec3(0.060,0.045,0.032),1.0-smoothstep(-ga,ga,max(e.x,e.y))); vec2 f=abs(w-vec2(mix(x0,x1,fByte(h,0)),0.32))-vec2(0.55,0.32); if(te==tz) col=mix(col,vec3(0.085,0.055,0.034),1.0-smoothstep(-ga,ga,max(f.x,f.y))); }      // limewashed walls with a door, a chest
+    Tex pt=surf(${id},w*0.8,vec4(ga,0.0,0.0,ga)); col*=pat(${id},pt,0.7); vec3 c0=q-vec3(0.0,1.45,0.0); float r2=dot(c0,c0), lit=1.0/(1.0+1.1*r2)*(0.35+0.65*z/sqrt(r2+0.05))*mix(1.0,1.7,smoothstep(1.0,0.0,q.y)), cn=min(min(q.x-x0,x1-q.x),min(q.y,top-q.y)); lit*=mix(0.55,1.0,smoothstep(0.0,0.5,cn));      // light comes in by this one window
+    s.albedo=max(col*lit*vC.rgb*0.55,vec3(0.0035)); s.N=N; s.rough=1.0; s.spec=0.004; s.sunVis=0.35*smoothstep(1.5,0.0,q.y); s.ao=0.85; s.emissive=nibLampGlow(fByte(h,2)*0.9+0.05,0.07)*vec3(1.0,0.80,0.55)*col*3.0*(0.4+0.6*lit); }` : ''}
+  ${name === 'interior' ? 's.open*=0.14; s.spec=0.008;' : ''}      // a room behind an arch sees the lane, hardly any sky
   ${d.lamp || d.spec ? '' : 's.fill+=streetLight(s.albedo,0.9*clamp(1.0-vC.a,0.0,0.7)*smoothstep(0.10,0.40,vC.a));'}
   outColor=litSurface(s,cameraPosition);
 }`;

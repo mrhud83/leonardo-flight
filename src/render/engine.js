@@ -201,16 +201,25 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   const shown = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; } return false; };
   // Call once behind the loading screen, after everything stands in the scene and the camera is in place: builds all shaders side by side, puts the light near the eye on the card
   // and draws two pictures, so that the first seconds of flight do not stop for it. Returns what it cost.
+  // shaders that were still built after warm(), by the name of their material: [name, clock, kind]. Each one is a possible stop in flight
+  let told = null;
+  function lateOnes() {
+    const all = renderer.info.programs; if (!told || all.length === told.size) return; const fresh = new Set(all.filter((p) => !told.has(p))); told = new Set(all); if (!fresh.size) return; const own = new Map();
+    const look = (m) => { const l = renderer.properties.get(m).programs; if (l) for (const p of l.values()) if (fresh.has(p) && !own.has(p)) own.set(p, m.name || m.type); };
+    scene.traverse((o) => { if (o.isMesh) for (const m of [o.material, o.customDepthMaterial].flat()) if (m) { look(m); if (m.userData.nibDepth) look(m.userData.nibDepth); } }); for (const w of uniforms.materials) { const m = w.deref(); if (m) look(m); }
+    for (const p of fresh) E.stats.late.push([own.get(p) ?? '?', +E.time.toFixed(2), p.name]);
+  }
   E.warm = async (at = null) => {
     const t0 = performance.now(), count = () => renderer.info.programs.length, n0 = count(); if (lightOpens) { await lightOpens; await new Promise((k) => setTimeout(k)); } if (!outW) E.resize(); scene.updateMatrixWorld(); const t1 = performance.now(), back = renderer.getRenderTarget();
     const build = () => { renderer.setRenderTarget(T.hdr); const p = renderer.compileAsync(scene, camera); renderer.setRenderTarget(back); return p; }, own = [], jobs = [build()];
     scene.traverse((o) => { if (o.isMesh && o.castShadow) own.push(o, o.material, o.customDepthMaterial || (Array.isArray(o.material) ? o.material.map((m) => depthMaterialFor(m, uniforms)) : depthMaterialFor(o.material, uniforms))); });
     for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 2]; try { jobs.push(build()); } finally { for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 1]; }
-    await Promise.all(jobs); const t2 = performance.now(), n1 = count(); if (light) await light.wait(at ?? camera.getWorldPosition(new V3()), true); const t3 = performance.now(), time = E.time; E.render(1 / 24); E.render(1 / 24); E.time = clouds.time = time; E.resetHistory(); gl.finish(); lastWall = 0;
+    await Promise.all(jobs); const t2 = performance.now(), n1 = count(); if (light) await light.wait(at ?? camera.getWorldPosition(new V3()), true); const t3 = performance.now(), time = E.time; E.render(1 / 24); E.render(1 / 24); E.time = clouds.time = time; E.resetHistory(); gl.finish(); lastWall = 0; told = new Set(renderer.info.programs); E.stats.late = [];
     return (E.stats.warm = { before: n0, scene: n1 - n0, rest: count() - n1, planMs: Math.round(t1 - t0), buildMs: Math.round(t2 - t1), lightMs: Math.round(t3 - t2), drawMs: Math.round(performance.now() - t3) });
   };
   E.render = (dt = 0) => {
     const wall = performance.now(); if (lastWall && !accum) { E.stats.frameMs += ((wall - lastWall) - E.stats.frameMs) * 0.1; adapt(wall - lastWall); } lastWall = wall;      // statistics and live resolution only
+    lateOnes();
     if (!outW) E.resize(); renderer.info.reset(); if (timer && !still) collect();
     E.time += dt; E.frame++; const s = E.sky, sub = accum ? accum.n : seq++, taa = q.taa && !accum;
     // where the shutter opens: sub-pixel shift, and when filming a point on the lens
