@@ -16,6 +16,8 @@ Memory: under 13 GB for the main setting on the 16 GB card, a lower setting for 
 Nothing striped, painted or hung needs a guess there: `docs/STREET_LIFE.md` and `docs/HISTORY.md` mark what has a source [S] and what is an estimate [E].
 
 ## Who does what, so that nothing is made twice
+`docs/SYNC.md` is the one work list for both sides. Pull and read it before each new step and before each report.
+
 - **This repository makes the content:** city plan, terrain, house fronts, landmarks, street things, carts, stalls, people, animals and all their movements, the machine with its moving parts, physics numbers, light and camera numbers, history.
 - **The Unreal project on the PC makes the version you fly and film:** import, materials set up from our maps and rules, Lumen and Nanite settings, crowd placement and playback, wind on cloth, the C++ flight, cameras, streaming, film output, the app.
 - **Found a fault in the content?** Do not rebuild it there. Note it in the closing report of the session: what, where, a picture. It is fixed here and comes with the next handover. A quick stand-in is fine when it unblocks work, if it is named as one.
