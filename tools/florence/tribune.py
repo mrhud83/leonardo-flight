@@ -222,12 +222,21 @@ def tribune(m,i):
         gallery(m,iz,HW); half_dome(m,iz,(0,c[1]+1.0),YG-.75,10.4,40+i); m.poly('paving_flag',Polygon(iz).buffer(.9,join_style=2),YG-1.35,plane='xz',tint=.7)
 AR=((2.1,5.6),(6.65,10.3),(11.25,14.9),(15.85,19.35))      # four storeys of tall fields
 AB=tuple(q for y in(5.66,10.36,14.96) for q in((y,.26,.05,GM),(y+.28,.12,.14,WM),(y+.40,.14,.22,WM),(y+.58,.28,.05,GM)))+((19.45,.42,.05,GM),(19.95,.16,.22,WM),(20.11,.24,.42,WM),(20.60,.55,.05,GM),(21.35,.62,.05,PM),(22.18,.38,.05,GM),(23.55,.18,.20,WM),(23.73,.34,.05,GM))
-def toothed(x0,x1,y,rng,d=.9):
-    """ragged head of a marble facing that waits for the next course: steps of one or two blocks"""
-    P=[(x0,y)]; x=x0
-    while x<x1: w=rng.uniform(.45,1.3); q=y+rng.integers(-2,3)*.31*d; P+=[(x,q),(min(x+w,x1),q)]; x+=w
-    return P
-def rough(m,pol,z,seed,tint=(.84,.79,.72),mat='stone_rubble',k=1.,ops=()):
+def toothed(x0,x1,y,rng,d=1.,c=.34):
+    """ragged head of a marble facing that waits for the next course. The line wanders up and down by single courses (.3 to .5 m) round the height y (a number, or a function of x); runs are short
+    or long as they come, ends of blocks are out of true, here and there a slab is broken off or its neighbour already set"""
+    f=y if callable(y) else (lambda x: y); P=[(x0,f(x0))]; x=x0; q=f(x0); drift=0.
+    while x<x1-.02:
+        w=min(float(np.exp(rng.normal(-.25,.62))),2.9); w=max(w,.24); h=c*rng.uniform(.88,1.25)*d; drift=.75*drift+rng.normal(0,.20); want=f(x+w/2)+drift-q
+        st=0 if abs(want)<h*.45 and rng.random()<.55 else (np.sign(want) if abs(want)>h*.45 else rng.choice((-1,1))); q+=st*h*(2 if abs(want)>h*3.2 else 1); e=min(x+w,x1); lean=rng.normal(0,.035)
+        if len(P)>1: P.append((max(P[-1][0],x+lean),q))
+        else: P=[(x0,q)]
+        tl=rng.normal(0,.012)
+        if rng.random()<.16 and e-P[-1][0]>.4: b=min(rng.uniform(.10,.24),(e-P[-1][0])*.45); P+= [(e-b*1.3,q+tl),(e-b*.4,q-b*.55),(e,q-b*.8)]      # corner knocked off
+        else: P.append((e,q+tl))
+        x=e
+    P[-1]=(x1,P[-1][1]); return P
+def rough(m,pol,z,seed,tint=(.74,.69,.67),mat='stone_rubble',k=1.,ops=()):
     """a wall never faced: rubble with brick patches, a grid of putlog holes that is none too regular, here and there the stump of a scaffold pole, stones left to tie the facing"""
     rng=np.random.default_rng(seed); x0,y0,x1,y1=pol.bounds
     ops=[dict(o) for o in ops]
@@ -264,7 +273,7 @@ def aisle(m,w,H=HW,ops=(),gaps=(),top=None,seed=0):
     strips. top: height at which the marble stops with a toothed edge; over it the wall stands rough"""
     inl=[]; rng=np.random.default_rng(seed); f=sbox(0,0,w,H); cut=99.
     if top is not None:
-        t=toothed(0,w,top,rng); f=Polygon([(w,0),(0,0)]+t[1:]).buffer(0); cut=min(q[1] for q in t); rough(m,sbox(0,top-1.6,w,H+(1.5 if top<20 else 0)),-.30,seed); m.reveal(WM,np.array(t),-.30,0,closed=False,smooth=False,tint=.6) if m.near else None
+        t=toothed(0,w,top,rng); f=Polygon([(w,0),(0,0)]+t).buffer(0); cut=min(q[1] for q in t); rough(m,sbox(0,top-1.6,w,H+(1.5 if top<20 else 0)),-.30,seed); m.reveal(WM,np.array(t),-.30,0,closed=False,smooth=False,tint=.6) if m.near else None
     if m.lod<1:
         n=max(3,int(round((w-1.9)/1.5))); a,b=1.0,w-1.0; k=int((b-a)/.74); s=(b-a)/k
         for y0,y1 in AR: inl+=hexes(a,b,y0,y1,n,.34,.18)
@@ -276,7 +285,7 @@ def pier(m,x,H=HW,hw=.98,o=.66,top=None,seed=0):
     rng=np.random.default_rng(seed); Y=H if top is None else top
     m.box(WM,x-hw,0,0,x+hw,Y,o,skip='kb'); foot(m,x+hw+.06,x-hw-.06,o*.9); gapped(m,x-hw-.03,x+hw+.03,AB,(),Y,o)
     if top is not None:
-        h1=H+(1.5 if top<20 else 0); m.box('stone_rubble',x-hw+.28,Y-.5,-.3,x+hw-.28,h1,o-.30,skip='kb',tint=(.84,.79,.72))
+        h1=H+(1.5 if top<20 else 0); m.box('stone_rubble',x-hw+.28,Y-.5,-.3,x+hw-.28,h1,o-.30,skip='kb',tint=(.74,.69,.67))
         if m.near:
             y=Y
             while y<h1-.1:      # stones left standing out to bind the marble

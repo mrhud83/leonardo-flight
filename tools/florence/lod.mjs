@@ -105,7 +105,7 @@ if (import.meta.url === 'file://' + process.argv[1]) {
     }
   }
   if (again) {
-    fs.writeFileSync(RAW + 'names.json', JSON.stringify({ places: PAINTED, albedo: names.map((n) => ALBEDO[n] ?? [.3, .3, .3]), marble: MARBLE.map((m) => names.indexOf(m)) })); execFileSync('python3', [path.join(path.dirname(fileURLToPath(import.meta.url)), 'paint.py')], { stdio: 'inherit' });
+    fs.writeFileSync(RAW + 'names.json', JSON.stringify({ places: PAINTED, albedo: names.map((n) => ALBEDO[n] ?? [.3, .3, .3]), marble: MARBLE.map((m) => names.indexOf(m)), rock: ['stone_rubble', 'brick_medieval', 'stone_pietraforte'].map((m) => names.indexOf(m)) })); execFileSync('python3', [path.join(path.dirname(fileURLToPath(import.meta.url)), 'paint.py')], { stdio: 'inherit' });
     for (const name of PAINTED) { const M = { ...painted(name, 'mid', names), err: .15 }, F = { ...painted(name, 'far', names), err: .28 }; writeSet(DIR + `mid/${name}.bin`, { mid: pack(M) }); writeSet(CACHE + name + '.bin', { far: pack(F) }); console.log(name, 'painted, mid', M.n, 'points', M.I.length / 3, 'tris, far', F.I.length / 3); }
   }
   for (const name of Object.keys(man)) {

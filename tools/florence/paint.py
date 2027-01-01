@@ -50,12 +50,22 @@ def pack(R,w,stop=1e9):
         X[k:q]=nx; Y[k:q]=ny; top=max(top,y+b)
         if top>stop: return top
     return top
+def rnd(a,b): n=(a.astype(np.int64)*374761393+b.astype(np.int64)*668265263)&0xffffffff; n=((n^(n>>13))*1274126177)&0xffffffff; return ((n^(n>>16))&0xffff)/65535.
+def soft(u,v,s): i,j=np.floor(u),np.floor(v); a,b=u-i,v-j; a=a*a*(3-2*a); b=b*b*(3-2*b); i+=s*57; return (rnd(i,j)*(1-a)+rnd(i+1,j)*a)*(1-b)+(rnd(i,j+1)*(1-a)+rnd(i+1,j+1)*a)*b
+def courses(T,w,nn,m,mat):
+    """bare masonry seen from afar: beds of stone that wander, every stone its own tone, deep or limed joints, damp runs under the edge and round the putlog holes"""
+    k=np.ones((len(m),3)); 
+    if not m.any(): return k
+    p=(T[m]*w[m][...,None]).sum(1); n=nn[m]; u=np.where(np.abs(n[:,0])>np.abs(n[:,2]),p[:,2],p[:,0]); v=p[:,1]+.06*(soft(u/1.9,p[:,1]/2.3,1)-.5)*2; big=soft(u/4.5,v/3.,2)*.6+soft(u/1.3,v/1.1,3)*.4; run=soft(u/.55,v/6.,4)*.6+soft(u/.21,v/2.6,5)*.4
+    ht=.23; r=np.floor(v/ht); L=.30+.34*rnd(r,r*0+7); c=np.floor(u/L+rnd(r,r*0+3)*9); a=rnd(c,r); b=rnd(c+91,r); fv=v/ht-r; fu=u/L+rnd(r,r*0+3)*9-c
+    joint=np.maximum(np.clip(1-np.minimum(fv,1-fv)*ht/.035,0,1),np.clip(1-np.minimum(fu,1-fu)*L/.03,0,1)); lime=np.clip((big-.45)*4,0,1)[:,None]
+    t=(.62+.72*a)[:,None]*np.where(b[:,None]<.16,(1.10,.98,.84),np.where(b[:,None]<.30,(.90,.98,1.10),(1.,1.,1.))); t=t*(1-joint[:,None])+joint[:,None]*(lime*np.array((1.25,1.27,1.30))+(1-lime)*np.array((.55,.54,.53))); t=t*(.72+.5*big)[:,None]*(1-.42*np.clip((run-.52)*3.2,0,1))[:,None]; k[m]=t; return k
 def main():
-    t0=time.time(); names=json.load(open(C+'names.json')); ALB=np.array(names['albedo']); fam=names['marble']; J=[]; S={}
+    t0=time.time(); names=json.load(open(C+'names.json')); ALB=np.array(names['albedo']); fam=names['marble']; rock=names.get('rock',[]); J=[]; S={}
     for nm in names['places']:
         h,P,A,I=load(C+nm+'.near.raw'); sc=rs.EmbreeScene(); TriangleMesh(sc,P[I].astype(np.float32)); S[nm]=(sc,P,A,I)
         for lv in('mid','far'):
-            h,p,a,i=load(f'{C}{nm}.{lv}.raw'); L=charts(p,a,i,fam); n0=len(L); L=seen(sc,L); [J.append(dict(c,nm=nm,lv=lv)) for c in L]; print(nm,lv,n0,'pieces, large and in sight',len(L),f'{sum(c["area"] for c in L):.0f} m2',flush=True)
+            h,p,a,i=load(f'{C}{nm}.{lv}.raw'); L=charts(p,a,i,fam+rock); n0=len(L); L=seen(sc,L); [J.append(dict(c,nm=nm,lv=lv)) for c in L]; print(nm,lv,n0,'pieces, large and in sight',len(L),f'{sum(c["area"] for c in L):.0f} m2',flush=True)
     area={l:sum(c['area'] for c in J if c['lv']==l) for l in('mid','far')}; tx=.045
     while True:
         for c in J: s=tx if c['lv']=='mid' else max(.20,tx*3.2); c['s']=s; c['W']=int(np.ceil((c['hi'][0]-c['lo'][0])/s))+1+2*PAD; c['H']=int(np.ceil((c['hi'][1]-c['lo'][1])/s))+1+2*PAD
@@ -66,7 +76,7 @@ def main():
     rng=np.random.default_rng(1); SS=2
     def shoot(sc,A,I,P,O,D,far):
         h=sc.run(O.astype(np.float32),D.astype(np.float32),dists=np.full(len(O),far,np.float32),output=1); pr=h['primID']; ok=pr>=0; col=np.zeros((len(O),3)); ao=np.ones(len(O)); q=pr[ok]; F=I[q]; w=np.stack([1-h['u'][ok]-h['v'][ok],h['u'][ok],h['v'][ok]],1); nn=np.cross(P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]]); front=(nn*D[ok]).sum(1)<0
-        col[ok]=ALB[A[F[:,0],9].astype(int)]*(A[F][:,:,3:6]*w[...,None]).sum(1)*2; ao[ok]=(A[F][:,:,6]*w).sum(1); g=ok.copy(); g[ok]=front; return g,col,ao
+        col[ok]=ALB[A[F[:,0],9].astype(int)]*(A[F][:,:,3:6]*w[...,None]).sum(1)*2; ao[ok]=(A[F][:,:,6]*w).sum(1); col[ok]*=courses(P[F][:,:,:],w,nn,np.isin(A[F[:,0],9].astype(int),rock),A[F[:,0],9].astype(int)); g=ok.copy(); g[ok]=front; return g,col,ao
     for nm in names['places']:
         sc,P,A,I=S[nm]; L=[c for c in J if c['nm']==nm]; B=[]; X=[]
         def flush():

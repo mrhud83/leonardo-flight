@@ -7,7 +7,8 @@ from shapely.geometry import Polygon,Point,LineString,box as B_
 from shapely.ops import unary_union as U
 from shapely import affinity as AF
 CD='cured'; MJ='majolica'; TC='terracotta'; CV='cloth_canvas'; FE='iron'; RO='rope'; LE='wood_shutter_brown'
-WELD=(.72,.55,.20); WALNUT=(.34,.24,.17); GREEN=(.24,.33,.20); BLACK=(.13,.12,.12); DYE=[MADDER,WOAD,WELD,WALNUT,GREEN,BLACK,*WOOL,*LINEN]
+MADDER=(.78,.17,.095); WOAD=(.15,.29,.58); CRIMSON=(.56,.045,.11); import goods; goods.MADDER,goods.WOAD=MADDER,WOAD      # new cloth, not faded: this is what the buyers come for
+WELD=(.96,.68,.13); WALNUT=(.34,.22,.14); GREEN=(.19,.45,.17); BLACK=(.13,.12,.12); DYE=[MADDER,WOAD,WELD,WALNUT,GREEN,BLACK,*WOOL,*LINEN,CRIMSON]
 def hash_(s): return int(sum(ord(c)*31**i for i,c in enumerate(s))%9973)
 def flat(a): return lambda q:(np.full(np.shape(q),a[0]),np.full(np.shape(q),a[1]))
 def tab(m,W,rng,y=.80,d=.56,z0=.10,legs=True):
@@ -435,7 +436,7 @@ def wash(v):
 def rug(v):
     """blanket, rug or skins over a sill to air"""
     def f(m):
-        rng=R_(2640+v); w=[.85,.7,.95,.6][v]; d=[1.0,.75,1.35,.8][v]; G=np.maximum(over(flat((.02,.14)),-w/2,w,d,.12,rng,d=.06,gather=.97,steps=200),[-99,-99,.03]); g=thin(G,m.near); s=g[...,1:2]; k=(np.sin(s*[26,40,18,7][v])>.55)*1.; m.grid(CL,g,tint=np.array([MADDER,WOOL[2],WOAD,(.85,.80,.70)][v])*(1-k)+np.array([WELD,LINEN[2],LINEN[1],(.55,.45,.36)][v])*k)
+        rng=R_(2640+v); w=[.85,.7,.95,.6,1.0,.95,1.05,.8][v]; d=[1.0,.75,1.35,.8,.85,1.15,1.25,.95][v]; G=np.maximum(over(flat((.02,.14)),-w/2,w,d,.12,rng,d=.06,gather=.97,steps=200),[-99,-99,.03]); g=thin(G,m.near); s=g[...,1:2]; x_=g[...,0:1]; k=[lambda:(np.sin(s*26)>.55)*1.,lambda:(np.sin(s*40)>.55)*1.,lambda:(np.sin(s*18)>.55)*1.,lambda:(np.sin(s*7)>.55)*1.,lambda:(np.sin(x_*42)>.6)*1.,lambda:np.maximum(np.abs(x_)>w/2-.10,s<s.min()+.12)*1.,lambda:np.clip((np.cos(x_*24)*np.cos(s*24)>.35)*1.+(np.abs(x_)>w/2-.09)*.9,0,1),lambda:(np.sin(s*55)>.8)*1.][v](); m.grid(CL,g,tint=np.array([MADDER,WOOL[2],WOAD,(.85,.80,.70),(1.12,1.07,.95),CRIMSON,MADDER,GREEN][v])*(1-k)+np.array([WELD,LINEN[2],LINEN[1],(.55,.45,.36),(.30,.40,.58),WELD,(.92,.72,.30),LINEN[1]][v])*k)
     return f
 def cage(v):
     """wicker bird cage on a hook beside a window"""
@@ -470,8 +471,9 @@ def leanto(v):
 def canopy(v):
     """patched cloth over the shop front, tied to the wall and to two poles leaning out (rule of 1415: no wider than the stall): roped hem, eyelets with cords, stains and patches"""
     def f(m):
-        rng=R_(2810+v); W=[2.1,2.6,2.3,1.9][v]; d=[1.35,1.25,1.5,1.2][v]; hf=-.48+rng.uniform(-.08,.08); [m.tube(GR,[(s*(W/2-.02),-1.5,.02),(s*(W/2+.03),hf+.05,d+.03)],.022,6 if m.near else 4,tint=(1.2,1.05,.82)) for s in(-1,1)]; m.tube(GR,[(-W/2-.08,hf+.02,d),(W/2+.08,hf+rng.normal(0,.03),d)],.020,5)
-        c=np.array([(1.05,.98,.84),(.92,.80,.60),(1.0,.90,.72),(.80,.72,.60)][v]); awning(m,-W/2,W/2,d,hf,.03,.0,rng,c,sag=.14,flap=[.22,.12,.30,.18][v],worn=True)
+        rng=R_(2810+v); W=[2.1,2.6,2.3,1.9,2.4,2.0,2.5,2.2,2.3][v]; d=[1.35,1.25,1.5,1.2,1.4,1.25,1.45,1.3,1.35][v]; hf=-.48+rng.uniform(-.08,.08); [m.tube(GR,[(s*(W/2-.02),-1.5,.02),(s*(W/2+.03),hf+.05,d+.03)],.022,6 if m.near else 4,tint=(1.2,1.05,.82)) for s in(-1,1)]; m.tube(GR,[(-W/2-.08,hf+.02,d),(W/2+.08,hf+rng.normal(0,.03),d)],.020,5)
+        c=np.array([(1.05,.98,.84),(.92,.80,.60),(1.0,.90,.72),(.80,.72,.60),(1.06,.97,.80),(.70,.22,.13),(1.04,.97,.82),(1.02,.93,.72),(.30,.44,.24)][v]); st=[None]*4+[((.74,.18,.11),.50,.5),None,((.22,.34,.56),.42,.45),((.92,.62,.16),.62,.35),((.95,.88,.68),.55,.3)]
+        awning(m,-W/2,W/2,d,hf,.03,.0,rng,c,sag=.14,flap=[.22,.12,.30,.18,.28,.2,.24,.3,.2][v],worn=True,stripe=st[v])
     return f
 def chain(v):
     """street chain at a corner, hanging open from its ring"""
@@ -490,9 +492,9 @@ TR=['greens','bread','shoes','pots','cheese','cloth','wool','iron','spices','lea
 V={**{f't_{k}':(lambda v,k=k:trade(k,v),3) for k in TR},**{f'h_{k}':(lambda v,k=k:lintel(k,v),2) for k in LN},**{f's_{k}':(lambda v,k=k:sign(k),1) for k in SIGNS},
    'tinflag':(tinflag,3),'barber':(barber,2),'sacks':(sacks,5),'heap':(heap,5),'crates':(crates,5),'bales':(bales,4),'planks':(planks,5),'jars':(jars,5),'tubs':(tubs,4),'handcart':(handcart,4),'bench':(bench,3),'work':(work,4),'tools':(tools,3),'mound':(mound,3),'coop':(coop,3),'bit':(bit,14),'casks':(barrels,5),'logs':(wood,5),
    **{f'l_{k}':(lambda v,k=k:litter(k,v),n) for k,n in (('straw',5),('leaves',4),('chips',3),('dung',4),('rags',2))},
-   'fall':(fall,6),'fallx':(lambda v:fall(v,True),6),'skeins':(skeins,4),'wash':(wash,6),'rug':(rug,4),'cage':(cage,3),'herbs':(herbs,4),'arms':(arms,6),'leanto':(leanto,3),'canopy':(canopy,4),'chain':(chain,1),'offering':(offering,2)}
+   'fall':(fall,6),'fallx':(lambda v:fall(v,True),6),'skeins':(skeins,4),'wash':(wash,6),'rug':(rug,8),'cage':(cage,3),'herbs':(herbs,4),'arms':(arms,6),'leanto':(leanto,3),'canopy':(canopy,9),'chain':(chain,1),'offering':(offering,2)}
 PARTS={(f'{k}.{i}'):f(i) for k,(f,n) in V.items() for i in range(n)}
-HUNG=('h_','s_','winch','tinflag','fall','skeins','wash','rug','cage','herbs','arms','leanto','canopy','offering')
+HUNG=('nails','clothwall','eagle','h_','s_','winch','tinflag','fall','skeins','wash','rug','cage','herbs','arms','leanto','canopy','offering')
 def dim(D):
     """rooms: light comes from the shop opening and from the yard door only"""
     for q,a in D.items(): a=list(a); z=a[0][:,2]; a[5]=np.where(z<-2.37,1.,np.clip(a[5]*1.15,.45,1)*np.interp(z,[-2.34,-1.1],[.50,.72])); D[q]=tuple(a)
@@ -501,10 +503,10 @@ def main():
     D0=OUT+'/street'; os.makedirs(D0,exist_ok=True); A=sys.argv[1:]; todo=[k for k in PARTS if not A or k in A or k.rsplit('.',1)[0] in A]; IX=D0+'/size.json'; J=json.load(open(IX)) if os.path.exists(IX) else {}; tot=0; t0=time.time()
     for k in todo:
         say=[k]
-        for lod in(0,1):
+        for lod in((0,1) if os.environ.get("FAR") else (0,)):
             m=Mesh(lod); m.plain=True; PARTS[k](m); D=merged(m); inside=k.startswith('r_'); bake(D,24,ground=-50. if k.startswith(HUNG) else 0.0); dim(D) if inside else None; fn=f'{D0}/{k}{"" if lod==0 else "_far"}.glb'; n=write_glb(fn,[(k,D)],{}); tot+=os.path.getsize(fn); say.append(n)
             if lod==0: P=np.concatenate([q[0] for q in D.values()]); J[k]=np.round([P.min(0),P.max(0)],2).tolist()
         print(*say,J[k],f'{time.time()-t0:.0f}s',flush=True); json.dump(J,open(IX,'w'))
-    print('MB',tot/1e6)
+    print("MB",tot/1e6)
 
-if __name__=='__main__': import yard; yard.wares.main()
+if __name__=='__main__': import yard,trades,carts; yard.wares.main()

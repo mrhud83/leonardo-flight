@@ -334,21 +334,30 @@ def glaze(m,g,z=0,style=None,seed=None):
         if style=='stained' and W>.7:
             for x in np.linspace(x0,x1,max(2,int(W/.42))+1)[1:-1]: l=g.intersection(LineString([(x,y0-1),(x,y1+1)])); a,b=l.bounds[1],l.bounds[3]; m.tube('iron',[(x,a,z+.038),(x+rng.normal(0,.006),(a+b)/2,z+.042),(x,b,z+.038)],.009,4,tint=(1,.8,.65))
 STATUES='/home/user/data/florence/statues/'; _ST={}
-def carved_figure(m,name,x,y,z,h=2.4,mat='marble_aged',ry=0,tint=1.,plain=None,seed=0):
+def thinner(name,k,n,_C={}):
+    """a small copy of a statue for figures of a metre or less"""
+    if (name,k,n) not in _C:
+        import fast_simplification as fs; from scipy.spatial import cKDTree
+        D=_ST[name]; V=D[f'nV{k}']; F=D[f'nF{k}']; a,b=fs.simplify(V.astype(np.float32),F.astype(np.int32),target_count=int(n),agg=6); b=b[np.unique(np.sort(b,1),axis=0,return_index=True)[1]]; _C[name,k,n]=(a.astype(float),b,D[f'nC{k}'][cKDTree(V).query(a)[1]])
+    return _C[name,k,n]
+def carved_figure(m,name,x,y,z,h=2.4,mat='marble_aged',ry=0,tint=1.,plain=None,seed=0,mir=False,mat2='gold',cut=None,flat=1.):
     """one of the named statues of statues.py, h = height of a standing man of its size. False when it has not been carved yet"""
     f=STATUES+name+'.npz'
     if not m.near or not os.path.exists(f): return False
     if name not in _ST: _ST[name]=dict(np.load(f))
     D=_ST[name]; L='c' if m.cine else 'n'
-    with m.push(T(x,y,z),RY(ry),S(h/1.8)):
-        for k,mt in((0,mat),(1,'gold')):
+    with m.push(T(x,y,z),RY(ry),S(-h/1.8 if mir else h/1.8,h/1.8,h/1.8*flat)):
+        for k,mt in((0,mat),(1,mat2)):
             if f'{L}V{k}' not in D: continue
-            V=D[f'{L}V{k}'].astype(float); F=D[f'{L}F{k}']; n=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); N=np.zeros_like(V)
+            V=D[f'{L}V{k}'].astype(float); F=D[f'{L}F{k}'];
+            if cut and L=='n' and len(F)>cut: V,F,C_=thinner(name,k,cut)
+            else: C_=D[f'{L}C{k}']
+            n=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); N=np.zeros_like(V)
             for i in range(3):
                 for c in range(3): N[:,c]+=np.bincount(F[:,i],n[:,c],len(V))
             if name=='david' and k==1:      # the leaves of the garland are thinner than their own two faces: light them as one skin round the hips
                 q=np.linalg.norm(N,axis=1); N=N/np.maximum(q,1e-12)[:,None]; g_=(V[:,1]>.72)&(V[:,1]<1.12); c_=V[g_].mean(0); r_=(V-c_)*[1,0,1]; r_/=np.maximum(np.linalg.norm(r_,axis=1),1e-6)[:,None]; N=np.where(g_[:,None],r_+N*.35+[0,.25,0],N); fn_=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); in_=g_[F].all(1)&((fn_*r_[F[:,0]]).sum(1)<0); F=np.where(in_[:,None],F[:,::-1],F)
-            m.add(mt+('' if getattr(m,'plain',False) else '__fig'),V,F,N,np.c_[V[:,0]+V[:,2]*.7+seed*.37,V[:,1]],np.clip(D[f'{L}C{k}'],.55,1.05)[:,None]*np.ones(3)*tint)
+            m.add(mt+('' if getattr(m,'plain',False) else '__fig'),V,F,N,np.c_[V[:,0]+V[:,2]*.7+seed*.37,V[:,1]],np.clip(C_,.55,1.05)[:,None]*np.ones(3)*tint)
     return True
 def grille(m,g,z,d,seed=0):
     """small opening of a stone house in 1505: forged bars let into the jambs, behind them a board shutter half drawn or an oiled cloth, the room dark"""
@@ -650,7 +659,7 @@ def vnoise(P,f,seed=0):
         for dy in(0,1):
             for dz in(0,1): r=r+h(i+[dx,dy,dz])*(t[:,0] if dx else 1-t[:,0])*(t[:,1] if dy else 1-t[:,1])*(t[:,2] if dz else 1-t[:,2])
     return r
-def bake(D,rays=40,dist=22.,ground=0.0,extra=None,seed=1):
+def bake(D,rays=40,dist=22.,ground=0.0,extra=None,seed=1,fine=None):
     """vertex AO by ray casting against the whole landmark plus a ground plane"""
     from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
     allP=[];o=0;Fs=[]
@@ -659,22 +668,42 @@ def bake(D,rays=40,dist=22.,ground=0.0,extra=None,seed=1):
         P0=np.vstack(allP); lo=P0.min(0)-60; hi=P0.max(0)+60; allP.append(np.array([[lo[0],ground,lo[2]],[hi[0],ground,lo[2]],[hi[0],ground,hi[2]],[lo[0],ground,hi[2]]])); Fs.append(np.array([[0,2,1],[0,3,2]])+o)
     V=np.vstack(allP).astype(np.float32); FF=np.vstack(Fs).astype(np.int32); sc=rs.EmbreeScene(); TriangleMesh(sc,V,FF)
     rng=np.random.default_rng(seed); g=(np.arange(rays)+.5)/rays; ph=np.arange(rays)*2.399963; r=np.sqrt(g*.98); H=np.c_[r*np.cos(ph),r*np.sin(ph),np.sqrt(1-r*r)]
-    for k,a in D.items():
-        P,N,U,C,F=a; key=np.round(np.c_[P*100,N*20]).astype(np.int64); _,ix,inv=np.unique(key,axis=0,return_index=True,return_inverse=True); inv=inv.ravel()
+    def shade(P,N,F):
+        """open sky seen from every corner; corners with one place and one normal are one"""
+        key=np.round(np.c_[P*100,N*20]).astype(np.int64); _,ix,inv=np.unique(key,axis=0,return_index=True,return_inverse=True); inv=inv.ravel()
         cen=np.zeros_like(P); cnt=np.zeros(len(P)); fc=P[F].mean(1)
         for q in range(3): np.add.at(cen,F[:,q],fc); np.add.at(cnt,F[:,q],1)
-        cen/=np.maximum(cnt,1)[:,None]; o_=(P*.93+cen*.07) if True else P     # pull towards the face centre so corners do not sit inside a neighbour
+        cen/=np.maximum(cnt,1)[:,None]     # pull towards the face centre so corners do not sit inside a neighbour
         dd=cen-P; dl=np.linalg.norm(dd,axis=1); o_=P+dd*np.minimum(.18,.25*dl)[:,None]/np.maximum(dl,1e-6)[:,None]
         p=o_[ix]; n=N[ix].copy(); n[~(np.linalg.norm(n,axis=1)>1e-6)]=(0,1,0); ao=np.zeros(len(p)); up=np.where(np.abs(n[:,1:2])>.9,[[1.,0,0]],[[0,1.,0]]); t=np.cross(up,n); t/=np.linalg.norm(t,axis=1)[:,None]; b=np.cross(n,t)
         for s0 in range(0,len(p),20000):
             sl=slice(s0,s0+20000); h=H; dirs=(t[sl][:,None]*h[None,:,:1]+b[sl][:,None]*h[None,:,1:2]+n[sl][:,None]*h[None,:,2:]).reshape(-1,3); org=np.repeat(p[sl]+n[sl]*.03,rays,0)
             d=sc.run(org.astype(np.float32),dirs.astype(np.float32),query='DISTANCE',dists=np.full(len(org),dist,np.float32)); d=np.asarray(d); occ=np.where(d<dist*.999,1-np.clip(d/dist,0,1)**.6,0); ao[sl]=1-occ.reshape(-1,rays).mean(1)
-        av=ao[inv]
+        W=inv[F]; e=np.concatenate([W[:,[0,1]],W[:,[1,2]],W[:,[2,0]]]); e=np.concatenate([e,e[:,::-1]])
         for _ in range(3):      # a corner hidden inside a moulding sees nothing and would draw a black fan over the open plate: it takes the light of its open neighbours
-            e=np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]); e=np.concatenate([e,e[:,::-1]]); ok=av[e[:,1]]>.16; s_=np.bincount(e[ok,0],av[e[ok,1]],len(P)); c_=np.bincount(e[ok,0],minlength=len(P)); bad=(av<.16)&(c_>0)
+            ok=ao[e[:,1]]>.16; s_=np.bincount(e[ok,0],ao[e[ok,1]],len(ao)); c_=np.bincount(e[ok,0],minlength=len(ao)); bad=(ao<.16)&(c_>0)
             if not bad.any(): break
-            av=av.copy(); av[bad]=s_[bad]/c_[bad]*.88
-        a.append(np.clip(av,0.04,1))
+            ao=ao.copy(); ao[bad]=s_[bad]/c_[bad]*.88
+        return ao[inv]
+    for k,a in D.items():
+        P,N,U,C,F=a; av=shade(P,N,F)
+        if fine and not k.endswith(('__fig','__rec')):      # where the shade runs steeply over a large plate the plate is cut until the step is small: no hard triangles of shade
+            for it in range(7):
+                E=np.stack([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]],1); L=np.linalg.norm(P[E[...,0]]-P[E[...,1]],axis=2); dA=np.abs(av[E[...,0]]-av[E[...,1]]); M=(L>fine[0])&(dA>fine[1])
+                big=(L.max(1)>fine[0]*2)&(av[F].max(1)-av[F].min(1)>fine[1]); M|=big[:,None]&(L>=L.max(1)[:,None]*.999)       # slivers: their long side too
+                if not M.any(): break
+                # the same side of the neighbour is cut too, so that no gap opens
+                q=np.round(P*200).astype(np.int64); _,w=np.unique(q,axis=0,return_inverse=True); w=w.ravel(); a_=w[E[...,0]]; b_=w[E[...,1]]; h=np.minimum(a_,b_)*(len(P)+1)+np.maximum(a_,b_); M=np.isin(h,np.unique(h[M]))
+                n0=len(P); u,uix,uin=np.unique((np.minimum(E[...,0],E[...,1])*(len(P)+1)+np.maximum(E[...,0],E[...,1]))[M],return_index=True,return_inverse=True); i0=E[...,0][M][uix]; i1=E[...,1][M][uix]
+                nn=N[i0]+N[i1]; P=np.vstack([P,(P[i0]+P[i1])/2]); N=np.vstack([N,nn/np.maximum(np.linalg.norm(nn,axis=1),1e-9)[:,None]]); U=np.vstack([U,(U[i0]+U[i1])/2]); C=np.vstack([C,(C[i0]+C[i1])/2])
+                X=np.full(M.shape,-1); X[M]=n0+uin.ravel(); c=M.sum(1); out=[F[c==0]]
+                f=c==3; A,B_,D_=F[f].T; x,y,z=X[f].T; out+=[np.c_[A,x,z],np.c_[x,B_,y],np.c_[z,y,D_],np.c_[x,y,z]]
+                for r in range(3):
+                    f=(c==1)&M[:,r]; T=np.roll(F[f],-r,1); m_=X[f,r]; out+=[np.c_[T[:,0],m_,T[:,2]],np.c_[m_,T[:,1],T[:,2]]]
+                    f=(c==2)&~M[:,r]; T=np.roll(F[f],-r,1); y=X[f,(r+1)%3]; z=X[f,(r+2)%3]; out+=[np.c_[z,y,T[:,2]],np.c_[T[:,0],T[:,1],y],np.c_[T[:,0],y,z]]
+                F=np.vstack(out); av=shade(P,N,F)
+            a[:5]=[P,N,U,C,F]
+        a.append(np.clip(av,.34 if k.startswith('marble_green') else .20 if k.startswith('marble') else .04,1))
     return D
 def weather(D,strength=1.0,base=0.0):
     """age: soot and lichen where rain does not wash (low AO), runs below ledges, damp foot, dull upward faces. Marble in 1505 had stood 70-200 years uncleaned"""
@@ -686,7 +715,8 @@ def weather(D,strength=1.0,base=0.0):
         elif k.startswith(('stone','brick','wall')): grime=grime+up*.1+runs*.14*strength; warm=np.array([1.,.97,.92])
         elif k.startswith(('roof','tile_flat')): grime=grime*.8; v=1+(big-.5)*.34*strength; warm=np.array([1.,.96,.9]); foot=foot*0
         else: grime=grime*.4; warm=np.ones(3); foot=foot*0
-        g=(v*(1-np.clip(grime,0,.8))*(1-foot))[:,None]; mix=np.clip(grime+foot,0,1)[:,None]; a[3]=np.clip(C*g*(1-mix+mix*warm),0,2)
+        g=(v*(1-np.clip(grime,0,.8))*(1-foot)); g=(np.maximum(g,.66) if k.startswith('marble_green') else np.maximum(g,.34) if k.startswith('marble') else g)[:,None];      # dark green stone must stay green in the shade between the piers
+        mix=np.clip(grime+foot,0,1)[:,None]; a[3]=np.clip(C*g*(1-mix+mix*warm),0,2)
     return D
 def wetband(D):
     """bridges: weed below the usual water line, dark damp stone over it, then the pale dry silt line of the spring floods; edges wander"""

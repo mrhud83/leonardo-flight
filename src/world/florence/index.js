@@ -1,6 +1,7 @@
 // Florence landmarks, April 1505. build(ctx) -> { group, replaces, colliders, update, setCine, settled }
 // ctx: { heightAt(x,z), materials (createCityMaterials result) | null, quality:'low|medium|high|ultra|cine', base = './', camera?, waterLevel? }
 import { glassSurface } from './glass.js';
+import { ownSurface } from './own.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/meshopt_decoder.module.js';
@@ -45,7 +46,7 @@ export async function build(ctx) {
         const g = await loader.loadAsync(base + 'data/florence/landmarks/' + it.e.files[lod]);
         g.scene.traverse(o => {
           if (!o.isMesh) return;
-          const [name, part] = o.material.name.split('__'); o.name = part ?? ''; if (part === 'fig') { o.userData.fig = true; const n = o.geometry.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = 9; a[i * 4 + 1] = 9; a[i * 4 + 2] = 0.37; } o.geometry.setAttribute('aStone', new THREE.BufferAttribute(a, 4)); } o.material = part === 'fig' && mats.make ? stoneSurface(mats, name) : name === 'glass_dark' && lod === 'cine' && mats.make ? glassSurface(mats) : mats.get(name) /* a figure is cut from one block: no joints */; o.castShadow = o.receiveShadow = true; o.userData.material = name;
+          const [name, part] = o.material.name.split('__'); o.name = part ?? ''; if (part === 'fig') { o.userData.fig = true; const n = o.geometry.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = 9; a[i * 4 + 1] = 9; a[i * 4 + 2] = 0.37; } o.geometry.setAttribute('aStone', new THREE.BufferAttribute(a, 4)); } o.material = part === 'fig' && mats.make ? stoneSurface(mats, name) : name === 'glass_dark' && lod === 'cine' && mats.make ? glassSurface(mats) : ownSurface(mats, name) ?? mats.get(name) /* a figure is cut from one block: no joints */; o.castShadow = o.receiveShadow = true; o.userData.material = name;
           o.matrixAutoUpdate = false; o.updateMatrix();
         });
         // films: worn edges, leaning walls, sagging roofs (age.js). WARP, SAG in metres for this place, from the registry

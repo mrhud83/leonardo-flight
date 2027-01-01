@@ -12,6 +12,19 @@ def rings(g,*w):
     o=[]
     for d,t in w: q=g.buffer(-d,join_style=2); o.append((GM,q.difference(q.buffer(-t,join_style=2)),0))
     return o
+def nz_(u,s): import cupola; return cupola.nz(u,s,5)
+def porphyry_shaft(m,q):
+    """broken in the flood that carried the older one away, set up again in pieces: the pieces do not quite meet, lime in the breaks, iron hoops over them, rust below. Each of the two broken in other places [E]"""
+    rng=np.random.default_rng(40+q); PO='stone_porphyry'; brk=[3.97] if q<0 else [2.35]; n=40 if m.cine else 24; th=np.linspace(0,2*pi,n+1); cut=[np.full(n+1,.62)]+[b+.10*np.sin(th+rng.uniform(0,6))+.035*np.sin(3*th+rng.uniform(0,6)) for b in brk]+[np.full(n+1,6.35)]; cut=[np.r_[c[:-1],c[0]] for c in cut]
+    R=lambda y: .335-.02*(np.asarray(y)-.62)/5.73-.004*np.cos((np.asarray(y)-.62)/5.73*pi*2)
+    for k in range(2):
+        lo,hi=cut[k]+(.004 if k else 0),cut[k+1]-(.004 if k<1 else 0); dx,dz=rng.normal(0,.006,2) if k else (0,0); v=np.linspace(0,1,9 if m.cine else 5)[:,None]; Y=lo[None]*(1-v)+hi[None]*v; r=R(Y); r=r-np.where((v<.01)|(v>.99),.012*rng.random((1,n+1)),0); G=np.stack([dx+r*np.sin(th)[None],Y,dz+r*np.cos(th)[None]],-1); G[:,-1]=G[:,0]
+        rust=np.ones(Y.shape+(3,))
+        for b in brk: f=np.clip(1-(b-.05-Y)/.75,0,1)*(Y<b-.03)*np.clip(nz_(np.broadcast_to(th*2.1+q*9,Y.shape),Y*.5)*1.9-.55,0,1); rust*=1-f[...,None]*np.array([.1,.28,.42])
+        a=np.cross(G[0,1]-G[0,0],G[1,0]-G[0,0])@np.array([G[0,0,0],0,G[0,0,2]]); m.grid(PO,G,UV=np.stack([np.broadcast_to(th*.33,Y.shape),Y],-1),tint=rust,flip=a<0)
+    for b in brk:
+        m.lathe('wall_plaster_grey',[(float(R(b))-.014,b-.17),(float(R(b))-.014,b+.17)],20,tint=(.95,.9,.8)); y=b-.035+rng.normal(0,.02); r=float(R(b))
+        m.lathe('iron',[(r-.01,y),(r+.016,y+.004),(r+.018,y+.066),(r-.01,y+.07)],24,tint=(1.5,.95,.62)); m.box('iron',-.03,y-.012,r,.03,y+.082,r+.045,tint=(1.3,.85,.6))
 def bronze(m,i,w=2.9,h=5.3):
     """bronze leaves with their reliefs (S Andrea Pisano 1330-36, N Ghiberti 1403-24: 28 quatrefoils; E Ghiberti 1425-52: ten gilt squares between borders with small figures and heads)"""
     east=i==2; col,row=(2,5) if east else (4,7); cw=w/col; rh=h/row; TM=(1.0,.8,.5)
@@ -21,7 +34,7 @@ def bronze(m,i,w=2.9,h=5.3):
             x0,y0=-w/2+a*cw,b*rh; g=sbox(x0+bd,y0+.075,x0+cw-bd,y0+rh-.075)
             if east:
                 m.extrude('gold',g.buffer(.045,join_style=2).difference(g),.0,.09,smooth=False,tint=.8)
-                if m.near: sculpt.carve(m,'gold',g,.015,.15,sculpt.scene('paradise',a*7+b+1),3.0,y0+.11,N=150 if m.cine else 40,tint=1.0)
+                if m.near: sculpt.carve(m,'gold',g,.015,.15,sculpt.scene('ten',(4-b)*2+a),3.0,y0+.085,N=170 if m.cine else 72,tint=1.0,gilt=True)
                 else: m.poly('gold',g,.03,tint=.75)
             else:
                 q=foil(x0+cw/2,y0+rh/2,min(cw,rh)*.42,4,0,6); m.extrude('gold',q.difference(q.buffer(-.03)),0,.06,smooth=False); d=sbox(x0+.05,y0+.05,x0+cw-.05,y0+rh-.05); m.extrude('bronze_verdigris',d.difference(d.buffer(-.045,join_style=2)),0,.035,smooth=False,tint=TM)
@@ -72,7 +85,7 @@ def face(m,i,s):
         for q in(-1,1):
             if i==2:      # the two porphyry shafts from Pisa, free of the wall, broken and hooped (Horner 1884, p. 31)
                 cx=s/2+q*(bw/2+.05); m.box(WM,cx-.42,.0,.42,cx+.42,.62,1.28); m.lathe_=None
-                with m.push(T(cx,0,.86)): m.lathe(PM,[(.335,.62),(.33,1.5),(.325,3.6),(.315,6.35)],28 if m.cine else 16,tint=PORPH); [m.lathe('iron',[(.338,y),(.352,y+.01),(.352,y+.07),(.338,y+.08)],16) for y in(2.15,3.9)]; m.lathe(WM,[(.35,6.35),(.42,6.45),(.35,6.55),(.30,6.6)],16)
+                with m.push(T(cx,0,.86)): porphyry_shaft(m,q); m.lathe(WM,[(.35,6.35),(.42,6.45),(.35,6.55),(.30,6.6)],16)
             column(m,GM if i!=2 else WM,s/2+q*1.95,.62,.35,6.0,.2,capmat=WM)
         m.box(WM,s/2-2.3,6.0,0,s/2+2.3,6.36,.95); group(m,i,s)
     # storey 2: three round arches on striped octagonal piers, in every bay round-headed fields, a small window under a gable, dark lines

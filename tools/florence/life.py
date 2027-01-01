@@ -70,6 +70,7 @@ for i in range(74):
 for x,s in((BL/2-3,1),(BL/2+1,1),(BL/2+3.6,-1),(BL/2-5,-1)): p=a+u*x+nrm*s*7.9; put('p_sit',p[0],p[1],np.arctan2(*(-nrm*s)),1,np.array(DRESS[int(x)%12])*.72,deck(x)+.0)
 p=a+u*30; put('mule',*p,np.arctan2(*u),1,(1,1,1),deck(30)); p=a+u*71+nrm*1.6; put('cart',*p,np.arctan2(*-u),.9,(1,1,1),deck(71))
 # markets
+FIXED=[]
 def stalls(area,n,rot,kinds=('stall','stall_big')):
     t=0;k=0; pl=[]
     while k<n and t<n*80:
@@ -78,8 +79,15 @@ def stalls(area,n,rot,kinds=('stall','stall_big')):
         r=rot+rng.integers(4)*np.pi/2+rng.normal(0,.08); pl.append((x,z)); c=np.array([(.80,.75,.64),(.76,.70,.56),(.70,.60,.42),(.62,.34,.22),(.55,.56,.60)][rng.choice(5,p=[.35,.27,.2,.1,.08])])*1.35; put(kinds[rng.integers(len(kinds))],x,z,r,rng.uniform(.95,1.08),c); k+=1
         put('p_sit' if rng.random()<.5 else 'p_woman',x-1.5*np.sin(r),z-1.5*np.cos(r),r,1,np.clip(np.array(DRESS[rng.integers(12)])*.72,0,2))
     return pl
-me=P['areas']['mercato'].buffer(-1.5).difference(box(-172,135,-148,154)); stalls(me,34,.03); put('beccherie',-160,144.5,.035); put('dovizia',-139,126,.4); put('lions',74,437,.32); put('well',-181,165,.2)
-stalls(box(-110,395,-62,440),5,.1); stalls(box(-118,36,-60,58),5,0); stalls(box(-190,-190,-125,-110),7,.3); stalls(box(-560,-60,-500,-20),4,0)
+me=P['areas']['mercato'].buffer(-1.5).difference(box(-172,135,-148,154)); put('beccherie',-160,144.5,.035); put('dovizia',-139,126,.4); put('lions',74,437,.32); put('well',-181,165,.2)
+# the old market: stalls of one kind side by side in crooked rows, each row its trade (docs/STREET_LIFE.md); what stands on the ground between them comes from street.mjs
+MARKET=[('stall',-178.2,127.2,0),('stall6',-174.6,126.7,0),('stall_big4',-169.9,127.4,0),('stall_big3',-163.0,126.8,0),      # greens, north
+ ('stall1',-180.3,133.4,pi_),('stall_big1',-180.0,138.3,pi_),('stall4',-180.5,143.0,pi_),('stall5',-180.1,149.4,pi_),      # bread, cheese and eggs, salt fish, west
+ ('stall_big',-170.6,159.3,0),('stall3',-166.1,158.9,0),('stall2',-157.6,159.4,0),                                       # pots, cloth, south
+ ('stall_big2',-171.0,167.0,np.pi),('stall6',-166.8,167.5,np.pi),('stall',-152.0,166.7,np.pi),('stall1',-148.3,167.3,np.pi),('stall4',-142.1,148.4,-pi_),('stall_big4',-142.5,153.2,-pi_),('stall3',-142.0,158.3,-pi_)] if (pi_:=np.pi/2) else []
+MARKET=[]
+for k,x,z,r in MARKET: c=np.array([(.80,.75,.64),(.76,.70,.56),(.70,.60,.42),(.62,.34,.22),(.55,.56,.60)][rng.choice(5,p=[.35,.27,.2,.1,.08])])*1.35; FIXED.append((k,x+rng.normal(0,.10),z+rng.normal(0,.12),r+rng.normal(0,.05),rng.uniform(.96,1.06),c))
+# the stalls of all markets stand in dress.json / street.json now (markets.mjs, street.mjs)
 for x,z,r in((-135,160,1.2),(-184,122,.3),(-150,168,2)): put('barrels',x,z,r) if free(x,z,.6) else None
 def at_wall(k,x,z,r):       # a fixed thing whose place was built over goes to the nearest house front
     if free(x,z,1.7): return put(k,x,z,r)
@@ -243,6 +251,7 @@ import linens,goods
 for k,(f_,n) in (linens.VERS|goods.VERS).items():
     rows=L.pop(k,[]); last=-1
     for r in sorted(rows): i=int(rng.choice([j for j in range(n) if j!=last])); last=i; L.setdefault(f'{k}{i or ""}',[]).append(r)
+for k,x,z,r,s,c in FIXED: put(k,x,z,r,s,c)
 # people: placed once and then kept (the character artist works on these rows); only those the new shore would drown or wall in are moved landward
 if os.path.exists(OUT+'life.json') and '--people' not in sys.argv:
     old=json.load(open(OUT+'life.json'))['inst']; L={k:v for k,v in L.items() if not k.startswith('p_')}|{k:v for k,v in old.items() if k.startswith('p_')}

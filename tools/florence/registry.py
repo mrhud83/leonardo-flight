@@ -1,7 +1,7 @@
 """where each landmark stands. at = (east, north) metres from the Duomo city origin, rot = degrees applied to the local model (counter clockwise seen from above)"""
 R={}
-R['duomo']=dict(mod='duomo',at=(76.6,2.4),rot=-2.1,y=47.7,sub=9,csub=1.8,radius=110,near=900,hero=True,replaces=['ba87e752-7c15-41b2-8bdd-8b12888617b9'])
-R['campanile']=dict(mod='campanile',at=(-24.5,-27.85),rot=-1.0,y=47.7,radius=12,near=700,hero=True,replaces=['b8bb5982-2217-411d-be64-2154cf290d3c'])
+R['duomo']=dict(fine=(1.3,.24),mod='duomo',at=(76.6,2.4),rot=-2.1,y=47.7,sub=9,csub=1.8,radius=110,near=900,hero=True,replaces=['ba87e752-7c15-41b2-8bdd-8b12888617b9'])
+R['campanile']=dict(fine=(1.0,.22),mod='campanile',at=(-24.5,-27.85),rot=-1.0,y=47.7,radius=12,near=700,hero=True,replaces=['b8bb5982-2217-411d-be64-2154cf290d3c'])
 R['baptistery']=dict(mod='baptistery',sub=1.8,csub=.7,at=(-76.3,5.3),rot=0.6,y=47.3,radius=20,near=600,hero=True,replaces=['2c19d83c-66fe-426a-bf82-84d7214bc550'])
 R['palazzo_signoria']=dict(mod='signoria',at=(-3.0,-417.0),y=49.9,radius=60,near=700,hero=True,sub=4.5,csub=1.6,replaces=['5ecdb3f3-2704-4f18-9a43-2f64b12c6603'])
 R['loggia_signoria']=dict(mod='signoria',fn='build_loggia',at=(-3.0,-417.0),y=49.9,radius=50,near=450,hero=True,replaces=['112483e9-268b-45aa-b646-2afe3f1a237f'])
@@ -29,7 +29,8 @@ R['costa_san_giorgio']=dict(mod='terrace',abs=True,at=(-240,-1030),y=0,radius=17
 R['bridgehead']=dict(mod='terrace',abs=True,fn='bridgehead',at=(-258,-625),y=0,radius=34,near=420,hero=True,ground=50.5,csub=1.2,replaces=[])
 # the cathedral square (docs/DUOMO_REVIEW.md part K)
 R['piazza_duomo']=dict(mod='square',at=(0,0),y=48.25,radius=75,near=260,sub=5,csub=.9,bk=2.0,replaces=['335ebcf4-3ec8-4c43-944a-418632991ec4','7f3c7bcd-8fa9-4715-bc3d-990cdd69ccf2','64f8187d-0316-4b0e-b7b0-64ee35f9b76b'])
-R['opera_duomo']=dict(mod='square',fn='build_opera',at=(148,0),y=48.85,radius=30,near=230,sub=5,bk=2.0,replaces=[],clear=[[[136,-19],[147.6,-16],[160,12],[146,15.5]]])
+R['row_1388']=dict(mod='square',fn='build_row',at=(0,0),y=47.6,radius=130,near=260,sub=5,csub=.9,bk=2.0,replaces=[f'fa{i:06x}' for i in range(1,23)]+[f'fb{i:06x}' for i in range(1,6)])
+R['opera_duomo']=dict(mod='square',fn='build_opera',at=(148,0),y=48.85,radius=30,near=230,sub=5,bk=2.0,replaces=[f'fc{i:06x}' for i in range(1,5)],clear=[[[136,-19],[147.6,-16],[160,12],[146,15.5]]])
 # added after the Cento vedute (quarter.py)
 R['palazzo_spini']=dict(mod='quarter',fn='spini',at=(-396,-380),y=49.0,radius=34,near=230,sub=6,bk=2.4,replaces=['daf6bd79-b20c-42d2-9c91-73490428d79f'])
 R['santa_trinita']=dict(mod='quarter',fn='trinita',at=(-404,-342),y=48.7,radius=40,near=230,sub=6,bk=2.4,replaces=['53c36c75-9434-43e9-b9d2-60eb7f07986c'])

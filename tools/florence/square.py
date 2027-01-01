@@ -51,6 +51,103 @@ def uniform_row(m,a,b,n,depth,seed,H=14.4):
                 m.box(pl,0,0,-depth,w,H,-.6,skip='kbt' if False else 't',tint=t*.95)
                 for s in((0,) if k==0 else ())+((w,) if k==n-1 else ()): e_=(rise+.22)/(depth/2+1.15)*1.15; m.add(pl,[(s,H-.6,-.0),(s,H-.6,-depth),(s,H+.02,-depth),(s,H+rise+.15,-depth/2),(s,H-.07+e_,-.0)],[[0,1,2],[0,2,3],[0,3,4],[2,1,0],[3,2,0],[4,3,0]],tint=t*.95)
                 if r.random()<.8: chimney(m,w*r.uniform(.2,.8),H+rise-.3,-depth*.35,r)
+def shoproom(m,x,w,h,r,d=2.7,z=-.5):
+    """a shop seen from the street: floor, walls, ceiling beams, shelves with goods, a window to the court that gives the light from behind"""
+    a,b=x-w/2-.35,x+w/2+.35; t=r.uniform(.55,.8); pl=PLA[r.integers(len(PLA))]
+    for P in([(a,0,z),(a,0,z-d),(a,h,z-d),(a,h,z)],[(b,0,z-d),(b,0,z),(b,h,z),(b,h,z-d)],[(a,h,z),(a,h,z-d),(b,h,z-d),(b,h,z)],[(a,.02,z),(b,.02,z),(b,.02,z-d),(a,.02,z-d)]): q=np.array(P); m.add(pl if np.ptp(q[:,1])>1 else ('wood_dark' if q[0,1]>1 else 'paving_flag'),q,[[0,1,2],[0,2,3],[2,1,0],[3,2,0]],tint=t)
+    wx=x+r.choice([-1,1])*w*.28; g=rect(wx,1.5,.72,1.05); wall(m,pl,sbox(a,0,b,h),[dict(g=g,depth=.25,back='cloth_oiled')],tint=t,z=z-d)
+    for q in np.arange(a+.4,b,.7): m.box('wood_dark',q-.07,h-.16,z-d,q+.07,h,z,skip='t',tint=.7)
+    sx=-np.sign(wx-x); k0=x+sx*w*.22; kind=r.integers(4)
+    for y in(.95,1.45,1.95): 
+        m.box('wood_shutter_brown',k0-w*.24,y-.035,z-d,k0+w*.24,y,z-d+.36,tint=.9)
+        q=k0-w*.24+.05
+        while q<k0+w*.24-.12:
+            if r.random()<.18: q+=r.uniform(.1,.3); continue
+            if kind==0: c=[(.55,.13,.10),(.12,.18,.34),(.62,.50,.26),(.20,.28,.16),(.70,.66,.56)][r.integers(5)]; u=r.uniform(.20,.34); n=r.integers(1,4); [m.box('cloth_dyed',q,y+j*.055,z-d+.05,q+u,y+j*.055+.048,z-d+.30,tint=tuple(np.array(c)*r.uniform(.85,1.15))) for j in range(n)]; q+=u+.02
+            elif kind==1: 
+                u=r.uniform(.055,.085); 
+                with m.push(T(q+u,y,z-d+.18)): m.lathe('majolica',[(u*.6,0),(u,.03),(u*.82,.13),(u,.21),(u*.6,.24),(u*.75,.26),(0,.262)],8,tint=[(.86,.85,.80),(.30,.40,.62),(.72,.48,.18)][r.integers(3)])
+                q+=2*u+.02
+            elif kind==2:
+                u=r.uniform(.07,.12)
+                with m.push(T(q+u,y,z-d+.18)): m.lathe('terracotta',[(u*.5,0),(u,.10),(u*.9,.18),(u*.5,.24),(u*.6,.28),(0,.24)],8,tint=r.uniform(.8,1.2))
+                q+=2*u+.04
+            else: u=r.uniform(.10,.2); m.box('wood_shutter_brown',q,y,z-d+.04,q+u,y+r.uniform(.10,.24),z-d+.28,tint=r.uniform(.7,1.5)); q+=u+.03
+    m.box('wood_shutter_brown',x-w*.40,.78,z-1.55,x+w*.08,.84,z-.95,tint=1.1); [m.box('wood_shutter_brown',q-.03,0,z-1.5,q+.03,.78,z-1.0,tint=.8) for q in(x-w*.37,x+w*.05)]
+def row1388(m,a,b,seed,depth=11.,ends=(True,True),arches=None):
+    """one stretch of the houses cut back to one line in 1388-90 (Guasti 1887, docs 379-390; Follini for the place): piers of rough-faced stone 1 1/2 braccia wide, arches whose stones are 3/4 br at the spring and 1 1/4 br at the
+    crown, one sill line at 12 br = 7.0 m, stone up to 15 br = 8.75 m. Above it every owner went on as he could [E]; what fills the arches (shops, doors, walled-up ones) is a guess as well"""
+    a,b=np.array(a,float),np.array(b,float); L=np.hypot(*(b-a)); n=max(1,int(round(L/3.85))); p=L/n; PW=.88; w=p-PW; sp=3.55; cr=sp+w/2; R=np.random.default_rng(seed); house=[]; q=0
+    while q<n: k=int(R.choice([2,2,3,3,4],p=[.25,.2,.25,.2,.1])); k=min(k,n-q); k=k+1 if n-q-k==1 else k; house.append((q,q+k)); q+=k
+    rel=[0]
+    with m.push(wallframe(a,b,0)):
+        def ring(x,seed_):      # deep arch stones, deeper towards the crown, each a little different
+            r=np.random.default_rng(seed_); N=13 if m.near else 7; t=np.linspace(0,pi,N+1); g=.006
+            for j in range(N):
+                t0,t1=t[j]+g,t[j+1]-g; f=lambda u: w/2+.4375+.2915*np.sin(u)**1.5; pr=.10+r.uniform(-.015,.035); P=[(x+w/2*np.cos(t0),sp+w/2*np.sin(t0)),(x+f(t0)*np.cos(t0),sp+f(t0)*np.sin(t0)),(x+f(t1)*np.cos(t1),sp+f(t1)*np.sin(t1)),(x+w/2*np.cos(t1),sp+w/2*np.sin(t1))]
+                o=Polygon(P).intersection(sbox(x-p/2+.01,0,x+p/2-.01,99)); m.extrude(PF,o,-.02,pr*.55,smooth=False,tint=r.uniform(.80,1.10)); i_=o.buffer(-.045,join_style=2)
+                if m.near and i_.area>.01 and i_.geom_type=='Polygon': m.extrude(PF,i_,pr*.5,pr,smooth=False,tint=r.uniform(.84,1.08))
+        for hi,(h0,h1) in enumerate(house):
+            r=np.random.default_rng(seed*31+hi); H=float(r.uniform(12.6,16.6)); x0,x1=h0*p,h1*p; W=x1-x0; pl=PLA[r.integers(len(PLA))]; t=float(r.uniform(.80,1.06)); ops=[]; shops=[]; door_=int(r.integers(h0,h1))
+            for k in range(h0,h1):
+                x=(k+.5)*p; g=round_arch(x,0,w,cr,18); u=r.random()
+                if k==door_: ops.append((g,'door',x))
+                elif u<.66: ops.append((g,'shop',x))
+                elif u<.82: ops.append((g,'walled',x))
+                else: ops.append((g,'boards',x))
+            for g,k,x in ops:
+                if k=='door':      # boarded tympanum with an iron grating, a narrower door under it, a bench of stone
+                    d_=rect(x-.1*w*(1 if hi%2 else -1),0,1.35,2.65); inn=g.buffer(.02); wall(m,pl,inn.intersection(sbox(x-w,-.5,x+w,cr+.1)),[dict(g=d_,depth=.28,back='wood_dark',leaves=True,frame=(TP,.17,.05)),dict(g=rect(x,sp+.25,w*.42,.62),depth=.2,back='interior')],tint=t*.9,z=-.50)
+                    if m.near: [m.tube('iron',[(x+o,sp+.25,-.50),(x+o,sp+.87,-.50)],.012,4) for o in np.linspace(-w*.16,w*.16,5)]; m.box(PF,x+(.55*w if hi%2==0 else -.55*w)-.28,0,-.48,x+(.55*w if hi%2==0 else -.55*w)+.28,.46,-.05,skip='kb')
+                elif k=='walled':
+                    z_=-.12-.2*r.random(); wall(m,(pl,RB,'brick_medieval')[r.integers(3)],g.buffer(.02),[dict(g=rect(x,1.55,.80,1.0),depth=.25,back='interior')],tint=t*r.uniform(.8,1.),z=z_)
+                    if m.near: [m.tube('iron',[(x+o,1.5,z_+.03),(x+o,2.6,z_+.03)],.013,4) for o in(-.24,0,.24)]; [m.tube('iron',[(x-.42,y,z_+.03),(x+.42,y,z_+.03)],.013,4) for y in(1.85,2.25)]
+                elif k=='boards':
+                    m.poly('interior',g,-.5); nb=9
+                    for q in range(nb): m.extrude('wood_dark',g.intersection(sbox(x-w/2+q*w/nb+.01,0,x-w/2+(q+1)*w/nb-.01,2.7+(sp-2.7)*(q%4>0))),-.42+.02*(q%2),-.38+.02*(q%3),smooth=False,tint=r.uniform(.75,1.2))
+                    m.box('wood_dark',x-w/2,2.66,-.46,x+w/2,2.84,-.32)
+                else:
+                    if not m.near: m.poly('interior',g,-.5); continue
+                    shoproom(m,x,w,3.6,r); m.poly('wall_plaster_cream',g.intersection(sbox(x-w,3.3,x+w,9)),-.50,tint=.6); m.box('wood_dark',x-w/2,3.2,-.52,x+w/2,3.36,-.34); ga=r.choice([-1,1]); c0,c1=sorted((x+ga*w/2,x-ga*w*.12)); m.box(PF,c0,0,-.50,c1,.86,.05,skip='kb',tint=.95); m.box(TP,c0-.0,.86,-.56,c1+.04,.97,.16,skip='')
+                    s_=r.uniform(.5,1); 
+                    with m.push(T((c0+c1)/2,3.18,-.30),RX(-1.05 if r.random()<.6 else -1.35)): m.box('wood_shutter_brown',-(c1-c0)/2+.03,-.0,0,(c1-c0)/2-.03,1.05,.05,skip='',tint=r.uniform(.8,1.2)) if s_>.7 else None
+                    if r.random()<.6: m.tube('wood_dark',[(x-w/2+.05,2.95,.02),(x+w/2-.05,2.95,.02)],.035,6)
+                ring(x,seed*101+int(x*10))
+                if k=='shop' and m.near and r.random()<.75:      # awning of boards or cloth on iron arms
+                    G=np.array([[(x-w*.52+w*1.04*u,4.0-.55*v-.05*np.sin(u*pi)*v*2+.012*np.sin(u*40),.12+1.15*v) for u in np.linspace(0,1,13)] for v in np.linspace(1,0,7)]); c=[(.72,.66,.52),(.58,.20,.13),(.55,.50,.36),(.24,.30,.36)][r.integers(4)]; m.grid('cloth_awning',G,tint=c); G2=G.copy(); G2[:,:,1]-=.006; m.grid('cloth_awning',G2,tint=c,flip=True); m.tube('wood_dark',[tuple(G[0,0]),tuple(G[0,-1])],.022,5); [m.tube('iron',[(x+o*w*.5,3.05,.06),(x+o*w*.5,3.42,1.22)],.012,4) for o in(-1,1)]
+            # above: windows over the common sill, their number free from house to house
+            nw=max(2,int(round(W/r.uniform(2.9,3.7)))); up=[]; wx=[x0+(j+.5)*W/nw+r.normal(0,.05) for j in range(nw)]; top=H-3.0; hh=1.95
+            for x in wx:
+                g=round_arch(x,7.18,1.06,hh,12); up.append(dict(g=g,depth=.34,back=r.choice(['cloth_oiled','interior','interior','wood_dark'])))
+            sm=[]
+            if H>13.2:
+                for x in wx:
+                    if r.random()<.85: sm.append(rect(x+r.normal(0,.08),11.3+r.uniform(-.1,.1),.74,1.0)); up.append(dict(g=sm[-1],depth=.3,back='interior'))
+            lo_=sbox(x0,-1.2,x1,8.75); mk=sbox(x0,8.75,x1,H); wall(m,PF,lo_,[dict(g=g,depth=.52,back=None) for g,_,_ in ops]+[dict(g=o['g'].intersection(lo_),depth=.34,back=None) for o in up[:nw]],tint=t*.95); wall(m,pl,mk,[dict(g=o['g'].intersection(mk),depth=o['depth'],back=None) for o in up],tint=t); [m.poly(o['back'],o['g'],-o['depth']) for o in up]
+            if m.near:
+                for j,x in enumerate(wx):
+                    voussoirs(m,TP,round_arch(x,7.18,1.06,hh,12),9,.30,.05,seed=seed+hi*7+j); [m.box(TP,x+s*.59-.07,7.18,0,x+s*.59+.07,8.60,.05,skip='kb',tint=r.uniform(.85,1.05)) for s in(-1,1)]
+                    if r.random()<.7: [m.tube('iron',[(x+s*.76,9.05,0),(x+s*.76,9.05,.34),(x+s*.76,8.96,.40)],.016,5) for s in(-1,1)]; m.tube('wood_dark',[(x-.95,9.07,.33),(x+.95,9.07,.33)],.024,5) if r.random()<.6 else None
+                for g in sm:
+                    m.extrude(TP,g.buffer(.12,join_style=2).difference(g),0,.05,smooth=False,tint=r.uniform(.85,1.05))
+                    if r.random()<.65: shutters(m,g.centroid.x,g.bounds[1],.74,1.0,.0,open_=r.uniform(.3,1.),rng=r,mat='wood_shutter_brown')
+            out=float(r.uniform(.8,1.5)); eave(m,x0,x1,H,out,r); rise=depth*r.uniform(.13,.18); slope(m,[(x0,H-.02,out),(x1,H-.02,out),(x1,H+rise+.2,-depth/2),(x0,H+rise+.2,-depth/2)]); slope(m,[(x1,H-.02,-depth-.4),(x0,H-.02,-depth-.4),(x0,H+rise+.2,-depth/2),(x1,H+rise+.2,-depth/2)])
+            m.box(pl,x0,3.8,-depth,x1,H,-.6,skip='t',tint=t*.9); m.box(pl,x0,0,-depth,x1,3.8,-3.4,skip='bt',tint=t*.9); e_=(rise+.22)/(depth/2+out)*out
+            for s in(x0,x1): m.add(pl,[(s,-1,0),(s,-1,-depth),(s,H+.02,-depth),(s,H+rise+.15,-depth/2),(s,H-.07+e_,0)],[[0,1,2],[0,2,3],[0,3,4],[2,1,0],[3,2,0],[4,3,0]],tint=t*.95)
+            if r.random()<.8: chimney(m,x0+W*r.uniform(.2,.8),H+rise-.3,-depth*.35,r)
+        # the common lines and the piers
+        y0=0
+        m.box(TP,0,6.80,0,L,7.0,.15,skip='k',tint=.95); m.box(TP,0,7.0,0,L,7.12,.24,skip='k')
+        for k in range(n+1):
+            x=k*p; y=0; r=np.random.default_rng(seed*7+k); hw=PW/2
+            if not m.near: m.box(PF,max(0,x-hw),0,0,min(L,x+hw),sp,.10,skip='kb'); continue
+            while y<sp-.05:
+                h=min(r.uniform(.34,.56),sp-y); h=sp-y if sp-y-h<.2 else h; cu=[-hw,hw] if r.random()<.5 else [-hw,r.uniform(-.18,.18),hw]
+                for c0,c1 in zip(cu,cu[1:]):
+                    u0,u1=max(0,x+c0+.007),min(L,x+c1-.007)
+                    if u1-u0<.16: continue
+                    z1=.09+r.uniform(-.02,.045); tt=r.uniform(.80,1.12); m.extrude(PF,sbox(u0,y+.007,u1,y+h-.007),-.02,z1*.5,smooth=False,tint=tt); i_=sbox(u0,y+.007,u1,y+h-.007).buffer(-.05,join_style=2); m.extrude(PF,i_,z1*.45,z1,smooth=False,tint=tt*1.04)
+                y+=h
 def zanobi(m,x,z):
     """the elm that flowered in winter when the bier of the saint touched it: a shaft on steps, an iron tree and a cross"""
     with m.push(T(x,0,z)):
@@ -73,7 +170,7 @@ def bigallo(m,at=(-53.2,30.6)):
     def side(a,b,main,seed):
         L=np.hypot(b[0]-a[0],b[1]-a[1]); r=np.random.default_rng(seed)
         with m.push(wallframe(a,b,0)):
-            g=round_arch(L/2,.55,L-2.3,5.5,26); wall(m,WM,sbox(0,-1,L,7.15),[dict(g=g,depth=.75,back=None)],tint=.95)
+            g=round_arch(L/2,.55,L-2.3,5.5,26); wall(m,WM,sbox(0,-1,L,7.15),[dict(g=g,depth=.75,back=None)],tint=.95); m.poly('wall_plaster_cream',sbox(0,.1,L,6.5).difference(g),-.75,flip=True,tint=.7)
             if m.near:
                 for d,mt,z in((.10,WM,.16),(.34,PM,.07),(.58,WM,.13)): h=round_arch(L/2,.55,L-2.3+2*d,5.5+d,26); q=round_arch(L/2,.55,L-2.3+2*d+.30,5.5+d+.15,26); m.extrude(mt,q.difference(h).intersection(sbox(-9,3.0,99,99)),0,z)
                 R_=(L-2.3)/2; cy=.55+5.5-R_
@@ -131,6 +228,38 @@ def opera(m,a=(138.3,-13.2),b=(145.1,13.9)):
         m.box(PF,0,-1,-D,L,H,-.6,skip='bt'); e_=(r_+.2)/(D/2+1.0)
         for x in(0,L): m.add(PF,[(x,H-.5,0),(x,H-.5,-D),(x,H+.02,-D),(x,H+r_+.14,-D/2),(x,H+e_-.06,0)],[[0,1,2],[0,2,3],[0,3,4],[2,1,0],[3,2,0],[4,3,0]])
         chimney(m,L*.3,H+r_-.3,-D*.4,rng)
-def build(m): zanobi(m,-71.5,-31.0); bigallo(m); uniform_row(m,(20.9,56.3),(-13.9,55.1),5,12.0,1388); uniform_row(m,(61.3,57.1),(26.2,56.3),5,13.0,1390)
+NORTH=[((-50,-53),(-12,-47)),((-12,-47),(43,-46)),((46,-49),(62,-63)),((68,-66),(88,-65)),((88,-65),(99,-57)),((113,-45),(137,-17))]      # the front line of docs 379-390 in world metres (fronts of today)
+def build(m): zanobi(m,-71.5,-31.0); bigallo(m)
+def canons(m):
+    """the wall with gates before the houses of the canons (founded 1343; the wall stood until 1754): rubble, lime worn off in sheets, a tiled top, trees of the court over it [place by the houses behind, height and gates E]"""
+    P=[(-49.6,47.4),(-49.4,44.6),(-17.4,44.9),(-12.6,45.0),(21.3,45.3),(26.8,45.4),(50.6,45.9),(51.2,49.4)]; r=np.random.default_rng(1343); H=3.35
+    for k,(a,b) in enumerate(zip(P,P[1:])):
+        a,b=np.array(b,float),np.array(a,float); L=np.hypot(*(b-a)); gate=k in(2,4)
+        with m.push(wallframe(a,b,0)):
+            h=5.3 if gate else H; ops=[]
+            if gate: ops=[dict(g=round_arch(L/2,0,2.9,4.1,16),depth=.5,back=None)]
+            elif L>20: ops=[dict(g=rect(L*.31,0,1.15,2.25),depth=.45,back='wood_dark',leaves=True,frame=(PF,.20,.06))]
+            # lime in sheets that have fallen away from the stones
+            bl=[blob(r,r.uniform(0,L),r.uniform(.6,h),r.uniform(.8,3.2),r.uniform(.4,1.3)) for _ in range(int(L/2.4)+1)]; lime=unary_union([Polygon(q.exterior) if q.geom_type=='Polygon' else q for q in bl]).intersection(sbox(.02,.25,L-.02,h-.02)) if m.near else Polygon()
+            wall(m,RB,sbox(0,-1,L,h),ops,tint=.95); cut=unary_union([o['g'].buffer(.25) for o in ops]) if ops else Polygon()
+            for q in getattr(lime.difference(cut),'geoms',[lime.difference(cut)]):
+                if q.area>.1 and q.geom_type=='Polygon': m.extrude('wall_plaster_cream',q.simplify(.03),0,.022,smooth=False,tint=r.uniform(.72,.92))
+            if not gate:
+                with m.push(T(L,0,-.5),RY(pi)): wall(m,RB,sbox(0,-1,L,h),[],tint=.9)
+            for x in(0,L): m.add(RB,[(x,-1,0),(x,-1,-.5),(x,h+.1,-.5),(x,h+.1,0)],[[0,1,2],[0,2,3],[2,1,0],[3,2,0]],tint=.9)
+            if gate:
+                G=ops[0]['g']; wall(m,RB,sbox(0,-1,L,h),[dict(g=G,depth=.0,back=None)],z=-.0,tint=.95) if False else None
+                with m.push(T(L,0,-.5),RY(pi)): wall(m,RB,sbox(0,-1,L,h),[dict(g=round_arch(L/2,0,2.9,4.1,16),depth=.02,back=None)],tint=.9)
+                if m.near:
+                    voussoirs(m,PF,G,17,.52,.07,seed=k); sh=Polygon([(L/2-.36,5.05),(L/2+.36,5.05),(L/2+.36,4.72),(L/2,4.28),(L/2-.36,4.72)]); m.extrude(WM,sh,0,.16,smooth=False)
+                    for sg in(-1,1):      # leaves standing open inwards
+                        with m.push(T(L/2+sg*1.45,0,-.5),RY(sg*(-1.15 if k==2 else -.8))):
+                            for q in range(5): u=sorted((-sg*q*.28,-sg*(q+1)*.28+sg*.012)); m.box('wood_dark',u[0],.05,-.06,u[1],3.0+.9*np.sin((q+.5)/5*pi/2)*.9,0,tint=r.uniform(.8,1.2))
+                            for y in(.5,1.7,2.8): u=sorted((0,-sg*1.38)); m.box('wood_dark',u[0],y,0,u[1],y+.14,.05,tint=.85)
+            e=.24; slope(m,[(0,h,e),(L,h,e),(L,h+.26,-.25),(0,h+.26,-.25)]); slope(m,[(L,h,-.5-e),(0,h,-.5-e),(0,h+.26,-.25),(L,h+.26,-.25)]); ridge_tiles(m,(-.05,h+.28,-.25),(L+.05,h+.28,-.25))
+def build_row(m):
+    for k,((a,b),g) in enumerate(zip(NORTH,(47.50,47.66,47.69,47.77,47.81,48.02))):
+        with m.push(T(0,g-47.6,0)): row1388(m,a,b,1388+k)
+    with m.push(T(0,.1,0)): canons(m)
 def build_opera(m):
     with m.push(T(-148,0,0)): opera(m)

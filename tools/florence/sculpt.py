@@ -122,6 +122,28 @@ SCENES={'adam':lambda:[F_(-.45,1.05,L='out',dress='mantle',beard=True),F_(.62,.9
  'school':lambda:[F_(-.55,1.08,L='point',beard=True,rot=.4,**SIT),F_(.35,.7,L='hold',R='hold',flip=True,rot=.4,**SIT),F_(.85,.7,L='hold',flip=True,rot=.4,seed=4,**SIT),put_(arcade,.2,.5,-.25,.85,n=2)],
  'debate':lambda:[F_(-.5,1.1,L='raise',R='hold',dress='mantle',beard=True,rot=.5),F_(.5,1.1,L='point',R='hold',flip=True,rot=.5),rocks(0,.2,.3)],
  'tones':lambda:[F_(-.45,1.05,L='raise',R='work',rot=.4,**S0_,**SIT),B_((.5,.45,.12),(.3,.3,.18)),B_((.5,.9,.1),(.4,.05,.14),.01,.2),C_((.5,2.3,0),(.5,1.75,0),.03,.17),TREE(-1.1)]}
+def crowd(rng,n,x0,x1,y=0.,z=.34,s=.68,**kw):
+    """people close together; further ones are smaller, higher and flatter"""
+    ch=lambda *a: str(rng.choice(a)); o=[]
+    for i in range(n): x=x0+(x1-x0)*(i+.5)/n+rng.uniform(-.07,.07); k=dict(L=ch(*ARM),R=ch('rest','hold','hip','down','pray'),dress=ch('mantle','robe','robe','tunic'),beard=bool(rng.random()<.4),hair=ch('short','long','veil','cap'),flip=bool(rng.random()<.5),seed=int(rng.integers(99))); k.update(kw); o.append(F_(x,s*rng.uniform(.93,1.06),y=y,z=z+.05*(i%2)*min(1,s*1.5),**k))
+    return o
+def tent(x,y,z,s): return put_(lambda P: np.maximum(np.abs(P[:,0])-.55+P[:,1]*.55,np.maximum(-(np.abs(P[:,0])-.20+P[:,1]*.28),np.maximum(-P[:,1],np.abs(P[:,2])-.10)))*.7,x,y,z,s)
+def house(x,y,z,w,h): return B_((x,y+h/2,z),(w/2,h/2,.06))
+def gilt_square(k):
+    """the ten squares of the east door, as they are read from left to right and from the top (Ghiberti 1425-52): only their large arrangement [L]; every figure is mine [E]"""
+    rng=np.random.default_rng(700+k); g=lambda P:(P[:,1]-.02-.10*np.clip(.5-P[:,2],0,1)-.03*np.sin(3*P[:,0]+k))*.8; hill=lambda x,y,rx,ry,z=-.05: O_((x,y,z),(rx,ry,.16)); T_=lambda x,y,s,q=1: put_(tree,x,y,.0,s,h=2.1,seed=k*5+q); C=lambda *a,**q: crowd(rng,*a,**q); A=lambda x,y,s,n,z=.10: put_(arcade,x,y,z,s,n=n)
+    if k==0: return [g,F_(-.95,.80,z=.34,L='out',dress='mantle',beard=True,hair='long'),F_(-.38,.62,z=.36,lean=1.05,L='rest',**SIT,**NU),F_(.28,.66,z=.28,L='pray',hair='long',**NU),F_(.62,.66,z=.34,L='out',dress='mantle',beard=True,flip=True),hill(.0,.35,1.5,.55)]+C(3,-.2,.5,y=.98,z=.10,s=.36,wings=True)+[F_(0,.44,y=1.72,z=.12,L='raise',dress='mantle',beard=True)]+C(4,-1.1,1.1,y=1.75,z=.06,s=.33,wings=True)+[F_(1.22,.66,z=.34,L='raise',**NU),F_(1.02,.62,z=.28,L='face',hair='long',flip=True,**NU),T_(-1.2,.8,.72),T_(.95,.85,.68,2)]
+    if k==1: return [g,hill(-.7,.55,.95,.62),hill(.85,.7,.8,.95),put_(beast,-.15,0,.32,.50),put_(beast,-.28,.10,.20,.50),F_(-.95,.66,z=.34,L='work',R='work',rot=.7,**S0_),F_(.62,.66,z=.36,L='raise',lean=-.25,**S0_),F_(1.10,.60,z=.34,lean=.8,**S0_,**SIT),tent(-.95,1.02,.10,.55),F_(-.52,.42,y=1.02,z=.12,hair='veil'),F_(-.20,.40,y=1.0,z=.10,**SIT),F_(.55,.44,y=1.48,z=.08,pose='kneel',dress='tunic'),F_(1.10,.44,y=1.48,z=.08,pose='kneel',dress='tunic',flip=True),B_((.83,1.62,.06),(.13,.14,.06)),T_(.0,1.1,.55)]
+    if k==2: return [g,lambda P:(np.maximum(np.abs(P[:,0]-.05)*1.02+(P[:,1]-.72)*.92-1.02,np.maximum(.72-P[:,1],np.abs(P[:,2]+.02)-.10))+.010*(np.sin(P[:,1]*42)>.3))*.6,B_((.05,1.10,.10),(.13,.17,.03))]+C(6,-.75,.85,y=.70,z=.20,s=.42)+[put_(beast,-1.05,.55,.16,.34),put_(beast,1.12,.55,.16,.34,True),F_(-1.05,.64,z=.36,lean=.9,beard=True,**SIT,**NU),tent(-1.1,.05,.22,1.05),F_(-.45,.66,z=.34),F_(-.12,.66,z=.32,L='point',flip=True),F_(.45,.66,z=.36,L='raise',beard=True,pose='kneel'),B_((.78,.22,.34),(.16,.22,.12)),F_(1.15,.68,z=.34,L='pray',flip=True)]
+    if k==3: return [g,hill(.85,.85,.78,1.05),hill(-.8,.3,.9,.45),tent(-1.12,.42,.16,1.1)]+C(3,-.78,-.05,z=.34,s=.68,wings=True)+[F_(-1.18,.60,z=.36,pose='kneel',beard=True,L='pray'),T_(-.55,.62,.80),T_(-.08,.70,.78,2),T_(.28,.62,.74,3),F_(.72,.50,y=1.66,z=.10,L='raise',beard=True),F_(1.02,.36,y=1.70,z=.10,pose='kneel',dress='tunic'),F_(.50,.30,y=2.02,z=.06,wings=True),put_(beast,.55,0,.34,.45),F_(1.0,.60,z=.36,**SIT),F_(1.28,.60,z=.32,flip=True,**SIT)]
+    if k==4: return [g,A(-.05,.28,1.12,3,.06),B_((-.05,1.95,.02),(1.05,.10,.10)),A(-1.18,.55,.80,1,.02),A(1.15,.55,.80,1,.02)]+C(4,-1.3,-.55,z=.34,s=.70,dress='robe',hair='long')+[F_(-.05,.70,z=.36,L='out',beard=True,dress='mantle'),F_(.28,.68,z=.32,L='rest',dress='tunic',flip=True),put_(beast,.55,0,.38,.28),F_(1.12,.66,z=.34,beard=True,L='hold',**SIT),F_(.82,.62,z=.34,pose='kneel'),F_(1.34,.66,z=.28,hair='veil',flip=True)]+C(4,-.6,.6,y=.55,z=.10,s=.40)
+    if k==5:
+        ring=lambda P: np.minimum.reduce([cone(P,(.25+.92*np.cos(a),.72,.05+.10*np.sin(a)),(.25+.92*np.cos(a),1.42,.05+.10*np.sin(a)),.045,.040)[0] for a in np.linspace(0,np.pi,8)]+[bx(P,(.25,1.56,.06),(1.02,.13,.13),.03),bx(P,(.25,1.72,.06),(1.08,.03,.16)),bx(P,(.25,.66,.04),(1.05,.05,.14))])
+        return [g,ring]+C(7,-.55,1.05,y=.66,z=.16,s=.42)+C(8,-1.35,1.35,z=.34,s=.68)+[F_(-1.12,.44,y=1.20,z=.08,**SIT),F_(-.85,.44,y=1.10,z=.10,flip=True),B_((-1.05,1.05,.0),(.34,.12,.1)),put_(beast,-.05,0,.44,.34)]
+    if k==6: return [g,hill(.62,.95,.85,1.15),hill(-.2,.5,.6,.6),F_(.72,.50,y=1.72,z=.10,L='raise',pose='kneel',beard=True),F_(.28,.40,y=2.05,z=.08,L='out',beard=True,wings=True),F_(.98,.42,y=1.25,z=.14,lean=.7,**SIT),T_(-1.15,.78,.80),T_(-.75,.85,.78,2),T_(-.35,.95,.66,3)]+C(5,-1.35,-.2,z=.32,s=.68)+C(5,.0,1.35,z=.36,s=.70,L='raise')+C(4,-.9,.1,y=.52,z=.16,s=.42)
+    if k==7: return [g]+[B_((-1.1+i*.55,1.95+.06*np.sin(i*2.1),-.02),(.27,.26,.05)) for i in range(5)]+[B_((-1.1+i*.55,2.25+.06*np.sin(i*2.1),.0),(.10,.20,.07)) for i in range(5)]+[tent(-1.05,1.12,.08,.62),tent(-.35,1.20,.06,.58),tent(.35,1.15,.06,.58),tent(1.05,1.12,.08,.62)]+C(8,-1.2,1.2,y=1.10,z=.16,s=.34)+[B_((.15,.72,.14),(.34,.13,.08)),put_(beast,-.35,.50,.18,.36,kind='horse')]+C(4,.55,1.3,y=.55,z=.18,s=.44)+C(8,-1.35,1.35,z=.36,s=.64,L='raise')
+    if k==8: return [g,hill(-.3,1.0,1.2,.55,-.08)]+[house(-.75+i*.36,1.55,.0,.24,.42+.22*((i*7)%3)) for i in range(5)]+[C_((.05,1.9,.02),(.05,2.35,.02),.10,.03),T_(1.2,.85,.72)]+C(6,-1.0,.8,y=.98,z=.12,s=.36)+C(7,-1.3,1.3,y=.42,z=.22,s=.50,L='raise')+[F_(.05,.56,z=.40,L='raise',dress='tunic',lean=-.2),F_(.55,.80,z=.38,lean=1.25,beard=True,dress='tunic'),F_(-1.15,.62,z=.38,L='point',beard=True),F_(-.7,.62,z=.36,L='raise',dress='tunic'),C_((-.9,.3,.42),(-.45,1.35,.34),.018,.018),C_((-.2,.35,.42),(.3,1.5,.32),.018,.018),C_((.8,.4,.40),(1.1,1.5,.30),.018,.018)]
+    return [g,A(0,.50,1.18,1,.08),A(-.88,.45,.86,2,.03),A(.88,.45,.86,2,.03),B_((0,2.12,.02),(1.42,.05,.10)),lambda P: np.maximum(np.abs(P[:,0])*.55+P[:,1]-2.50,np.maximum(2.16-P[:,1],np.abs(P[:,2])-.08))*.8,B_((0,.28,.12),(.72,.05,.20)),B_((0,.14,.18),(.90,.05,.22)),F_(-.16,.66,y=.33,z=.28,L='hold',beard=True,dress='mantle'),F_(.17,.64,y=.33,z=.28,L='hold',hair='veil',flip=True,dress='mantle')]+C(4,-1.3,-.5,y=.50,z=.14,s=.52)+C(4,.5,1.3,y=.50,z=.14,s=.52)+C(4,-1.4,-.45,z=.38,s=.66)+C(4,.45,1.4,z=.38,s=.66)+[put_(beast,1.0,0,.46,.30,kind='horse')]
 def scene(name,seed=0):
     """subjects of the hexagonal reliefs of the campanile (Andrea Pisano's shop about 1334-48, north side by Luca della Robbia 1437-39) and crowds for bronze doors; field about 2.6 wide, 2.4 high"""
     rng=np.random.default_rng(seed); ch=lambda *a: str(rng.choice(a))
@@ -130,6 +152,7 @@ def scene(name,seed=0):
         n=int(rng.integers(2,5)); o=[B_((0,-.02,.15),(1.3,.05,.3))]
         for i in range(n): x=(i-(n-1)/2)*(.62 if n>2 else .8)+rng.uniform(-.06,.06); o.append(F_(x,rng.uniform(.92,1.05),z=.1*(i%2),L=ch(*ARM),R=ch('rest','hold','hip','down','pray'),dress=ch('robe','mantle','tunic','mantle'),pose=ch('stand','stand','stand','kneel','sit'),beard=rng.random()<.45,hair=ch('short','long','veil','cap'),flip=x>0,rot=rng.uniform(0,.7),seed=int(rng.integers(99))))
         o.append(put_(arcade,0,.55,-.28,.95,n=2) if rng.random()<.45 else TREE(rng.choice([-1,1])*.95,2.0,1,seed) if rng.random()<.6 else rocks(.9,.45,1.5,seed)); return o
+    if name=='ten': return gilt_square(seed)
     if name=='paradise':   # Ghiberti's great squares: a crowd in front, small groups and a building or hills behind
         o=[lambda P:(P[:,1]-.02-.10*np.clip(.5-P[:,2],0,1))*.8]
         for i in range(9): o.append(F_(-1.55+i*.39+rng.uniform(-.09,.09),rng.uniform(.62,.72),z=.32+.06*(i%2),L=ch(*ARM),R=ch('rest','hold','hip','down','pray'),dress=ch('mantle','robe','tunic'),pose=ch('stand','stand','stand','stand','stand','kneel','sit'),beard=rng.random()<.4,hair=ch('short','long','veil','cap'),flip=bool(rng.random()<.5),rot=rng.uniform(-.6,.8),lean=rng.uniform(-.08,.08),seed=int(rng.integers(99))))
@@ -139,7 +162,7 @@ def scene(name,seed=0):
         return o
     return [ground(seed)]+SCENES[name]()
 HEX={'W':['adam','eve','labour','tent','music','smith','noah'],'S':['stars','mason','medic','rider','loom','law','flight'],'E':['boat','hero','plough','chariot','measure'],'N':['carver','painter','school','debate','music','measure','tones']}
-def carve(m,mat,g,z,depth,objs,width,y0,N=None,tint=None,smooth=1):
+def carve(m,mat,g,z,depth,objs,width,y0,N=None,tint=None,smooth=1,gilt=False):
     """bas-relief over polygon g (xy). the scene is `width` units wide with its floor at y0 (in panel metres), pressed to `depth`"""
     x0,b,x1,t=g.bounds; W=x1-x0; Hh=t-b; k=W/width; N=N or(72 if m.cine else 26); nx=N; ny=max(4,int(round(N*Hh/W))); X=np.linspace(x0,x1,nx+1); Y=np.linspace(b,t,ny+1); XX,YY=np.meshgrid(X,Y); cx=(x0+x1)/2
     Q=np.c_[(XX.ravel()-cx)/k,(YY.ravel()-y0)/k]; zs=np.linspace(.62,-.18,15); Zz=np.full(len(Q),-.18); alive=np.arange(len(Q)); pv=None
@@ -155,6 +178,10 @@ def carve(m,mat,g,z,depth,objs,width,y0,N=None,tint=None,smooth=1):
     for _ in range(smooth): Z[1:-1,1:-1]=.6*Z[1:-1,1:-1]+.1*(Z[2:,1:-1]+Z[:-2,1:-1]+Z[1:-1,2:]+Z[1:-1,:-2])
     G=np.stack([XX,YY,z+depth*Z],2); du=np.gradient(G,axis=1); dv=np.gradient(G,axis=0); Nn=np.cross(du,dv).reshape(-1,3); V=G.reshape(-1,3); c=nx+1; i=(np.arange(ny)[:,None]*c+np.arange(nx)).ravel(); F=np.concatenate([np.c_[i,i+1,i+1+c],np.c_[i,i+1+c,i+c]])
     if abs(g.area-W*Hh)>1e-6: ce=V[F].mean(1); F=F[shapely.contains_xy(g.buffer(W/N*.6),ce[:,0],ce[:,1])]; u,inv=np.unique(F,return_inverse=True); F=inv.reshape(-1,3); V=V[u]; Nn=Nn[u]
+    if gilt:      # dirt only where the ground lies deeper than what is round it
+        W_=Z.copy()
+        for _ in range(max(2,N//18)): W_[1:-1,1:-1]=(W_[1:-1,1:-1]+W_[2:,1:-1]+W_[:-2,1:-1]+W_[1:-1,2:]+W_[1:-1,:-2])/5
+        k_=np.clip(.90+(Z-W_)*3.2-.22*np.clip(.16-Z,0,1)/.16,.34,1.1).ravel(); k_=k_ if len(k_)==len(V) else k_[u]; m.add(mat,V,F,Nn,np.c_[V[:,0],V[:,1]],k_[:,None]*np.ones(3)); return
     dark=np.clip(.62+.6*((V[:,2]-z)/depth),.62,1.1)[:,None]*(np.ones(3) if tint is None else np.asarray(tint)); m.add(mat,V,F,Nn,np.c_[V[:,0],V[:,1]],dark)      # soot and dirt stay in the hollows
 def nets(m,mat,f,lo,hi,cell,tint=None):
     """surface nets: smooth closed mesh of a distance function"""

@@ -5,12 +5,12 @@ TILE='tile_flat'         # one plain fired tile, no joints drawn; uv: each tile 
 FIELD='tile_flat_field'  # the same clay with the tiles drawn in: u from the middle line of the face, v up the slope from the foot
 BED='wall_plaster_grey'  # lime and dirt in the open joints
 def nz(u,s,seed): return vnoise(np.c_[np.ravel(u),np.ravel(s),np.zeros(np.size(u))],1.,seed).reshape(np.shape(u))
-CLAY=np.array([.64,.61,.72])      # even red-brown, near the roofs of the town (from sRGB 210,149,108 towards 154,112,91)
+CLAY=np.array([.72,.70,.69])      # the surface itself (src/world/florence/own.js) holds the colour; here only how bright
 def tones(rng,n,cu,cs,seed):
     """tone of every tile: a lottery between kiln colours, pulled together in patches as centuries of mending leave them"""
     patch=nz(cu/2.6,cs/3.4,seed)*.6+nz(cu/.9,cs/1.3,seed+3)*.4; r=rng.random(n); d=np.clip((.62-patch)*.55,-.06,.20)      # d: more dark tiles here
-    K=np.array([[1.0,.93,.88],[.80,.75,.73],[.54,.53,.57],[.36,.38,.44],[1.20,1.10,1.0]])[np.where(r<.028+d*.30,3,np.where(r<.085+d*.7,2,np.where(r<.31+d*1.6,1,np.where(r>.95,4,0))))]      # one even brown, single dark ones scattered in it, as on the photographs
-    return (1+(K-1)*.6)*rng.uniform(.93,1.07,(n,1))*(.90+.20*patch)[:,None]*.76*CLAY
+    K=np.array([[1.0,.93,.88],[.80,.75,.73],[.54,.53,.57],[.36,.38,.44],[1.20,1.10,1.0]])[np.where(r<.004+d*.30,3,np.where(r<.015+d*.9,2,np.where(r<.28+d*1.8,1,np.where(r>.95,4,0))))]      # one even brown; dark ones only where a patch is dark
+    return (1+(K-1)*.5)*rng.uniform(.93,1.07,(n,1))*(.90+.20*patch)[:,None]*.76*CLAY
 def tiles(m,pos,hw,S_,du=.37,dv=.43,seed=0,holes=(),drip=(),edge=.0,lift=.034,shade=None,mat=None,start=0.):
     """pos(u,s) -> points, outward normals on the face; hw(s) half width. holes: (u,s,half size) cut out; drip: (u,s,width,length,strength) rain stains below openings"""
     mat=mat or TILE; rng=np.random.default_rng(seed); nr=int(np.ceil((S_-start)/dv)); U0=[];U1=[];V0=[];CU=[]

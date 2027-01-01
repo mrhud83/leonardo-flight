@@ -6,12 +6,13 @@ import { masonryGLSL } from '../materials/masonry.glsl.js';
 import { NAMED, SWAY_GLSL } from '../materials/stone.js';
 import { NAMES, CLAY } from './surfaces.js';
 import { FAR_ROOF_GLSL } from '../materials/roof.js';
+import { CLAY_GLSL, LEAD_GLSL, COSTLY_GLSL } from './own.js';
 import { MeshoptDecoder } from 'three/addons/meshopt_decoder.module.js';
 
-const W = 6;
+const W = 6, OWN_KIND = { marble_painted: 5, glass_dark: 6, gold: 7, stone_porphyry: 8, ember: 9 };
 function table() {      // rows of 6 texels: layer, colour | block | jitter, tone, weather, normal | rough, spec, kind | second layer, amount | light through
-  const d = new Float32Array(NAMES.length * W * 4); NAMES.forEach((n, i) => { const s = NAMED[n === 'marble_painted' ? 'marble_white' : n], o = i * W * 4, roof = !s; const j = s?.j; let lay = 0, two = [0, 0]; try { if (s) { lay = slot(s.l); if (s.two && s.two[0] !== s.l) two = [slot(s.two[0]), s.two[1]]; } } catch { /* a layer that went away: plain colour */ }
-    d.set([lay, ...(s?.c ?? CLAY), ...(j ? j.slice(0, 4) : [0, 0, 0, 0]), j?.[4] ?? 0, s?.tone ?? 0, s?.w ?? 0, s?.nrm ?? 0.8, ...(s?.r ?? [0.85, 0]), s?.spec ?? 0.04, n === 'marble_painted' ? 5 : roof ? (n.startsWith('tile_flat') ? 4 : 1) : s.metal ? 2 : s.trans ? 3 : 0, two[0], two[1], s?.k ?? 1, i * 37 + 11, ...(s?.trans ?? [0, 0, 0]), s?.transMul ? 1 : 0], o); });
+  const d = new Float32Array(NAMES.length * W * 4); NAMES.forEach((n, i) => { const s = NAMED[n === 'marble_painted' ? 'marble_white' : n], o = i * W * 4, roof = !s && n !== 'stone_porphyry' && n !== 'ember'; const j = s?.j; let lay = 0, two = [0, 0]; try { if (s) { lay = slot(s.l); if (s.two && s.two[0] !== s.l) two = [slot(s.two[0]), s.two[1]]; } } catch { /* a layer that went away: plain colour */ }
+    d.set([lay, ...(s?.c ?? CLAY), ...(j ? j.slice(0, 4) : [0, 0, 0, 0]), j?.[4] ?? 0, s?.tone ?? 0, s?.w ?? 0, s?.nrm ?? 0.8, ...(s?.r ?? [0.85, 0]), s?.spec ?? 0.04, OWN_KIND[n] ?? (roof ? (n.startsWith('tile_flat') ? 4 : 1) : s?.metal ? 2 : s?.trans ? 3 : 0), two[0], two[1], s?.k ?? 1, i * 37 + 11, ...(s?.trans ?? [0, 0, 0]), s?.transMul ? 1 : 0], o); });
   const t = new THREE.DataTexture(d, W, NAMES.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
 const VERT = /* glsl */`
@@ -49,6 +50,9 @@ layout(location=0) out vec4 outColor;
 ${surfGLSL}
 ${FAR_ROOF_GLSL}
 ${masonryGLSL}
+${CLAY_GLSL}
+${LEAD_GLSL}
+${COSTLY_GLSL}
 void main(){
   if(vF>0.004){ float e=mask(vP.xz,2.9).r*0.42+mask(vP.zx,0.83).g*0.33+mask(vP.xz,0.29).b*0.25; if(e<0.18+vF*0.62) discard; }
   vec4 A=texelFetch(tSurf,ivec2(0,vM.x),0), J=texelFetch(tSurf,ivec2(1,vM.x),0), K=texelFetch(tSurf,ivec2(2,vM.x),0), R=texelFetch(tSurf,ivec2(3,vM.x),0), T2=texelFetch(tSurf,ivec2(4,vM.x),0), Tr=texelFetch(tSurf,ivec2(5,vM.x),0);
@@ -56,11 +60,11 @@ void main(){
   vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5); mat3 M=frameOf(N,vP,vT); Surface s=nibSurface(vP,N,cameraPosition);
   vec2 wp=abs(N.y)>0.6?vP.xz:vec2(dot(vP.xz,vec2(M[0].x,M[0].z)),vP.y); vec4 m1=mask(wp,13.0), m2=mask(rot2(wp,0.7),4.7); float ao=vC.a, wear=sat((ao-0.35)*1.5); vec3 c, n=vec3(0.0,0.0,1.0);
   if(kind==1){ uint seed=uint(dot(floor(N*20.0+20.5),vec3(1.0,41.0,1681.0)))&65535u; farRoof(s,vP,N,M,vT,g,vC,seed); outColor=litSurface(s,cameraPosition); return; }      // the town's own far roof, so that both look alike
-  if(kind==4){                               // the great dome: flat tiles 0.37 x 0.43 m, every one its own tone, dark joints; finer than a pixel their mean
-    vec2 id=floor(vT/vec2(0.37,0.43)), f=vT/vec2(0.37,0.43)-id; uint h=fHash(uint(int(id.x)+4000),uint(int(id.y)+4000),uint(int(dot(floor(N.xz*3.0+4.0),vec2(1.0,9.0)))+900)); float a=fByte(h,0), one=1.0-smoothstep(0.20,0.50,fw), e=min(min(f.x,1.0-f.x)*0.37,f.y*0.43);
-    vec3 tn=(a<0.50?vec3(1.03,1.0,0.98):a<0.66?vec3(1.12,1.08,1.03):a<0.90?vec3(0.88,0.85,0.85):vec3(0.68,0.68,0.72))*mix(0.93,1.07,fByte(h,1)); c=vec3(0.470,0.213,0.114)*mix(vec3(0.93,0.90,0.88),tn,one)*mix(0.82,1.16,m1.g*0.5+m2.r*0.5); c*=1.0-0.55*(1.0-smoothstep(0.008,0.008+max(fw,0.006),e))*one;
-    n=normalize(vec3((fByte(h,2)-0.5)*0.08*one,((fByte(h,3)-0.5)*0.08-0.05)*one,1.0)); s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=0.86; s.spec=0.035; s.ao=ao; outColor=litSurface(s,cameraPosition); return; }
+  if(kind==4){ clayDome(s,vP,N,M,vT,g,vC); outColor=litSurface(s,cameraPosition); return; }      // the great dome
+  if(kind==9){ float a=nibVN(wp*31.0+vP.zx*3.0), b=nibVN(wp*9.0+vec2(uFrameJit.w*0.55,-uFrameJit.w*0.35)), hot=smoothstep(0.30,0.85,a*0.6+b*0.55); s.albedo=mix(vec3(0.16,0.145,0.135),vec3(0.02),hot); s.rough=0.95; s.N=N; s.ao=ao; s.emissive=mix(vec3(0.10,0.010,0.0),vec3(1.0,0.30,0.045),hot)*hot*min(vC.r,1.3)*max(0.20*uKeyE.g,0.04); outColor=litSurface(s,cameraPosition); return; }      // live coals: they breathe slowly with the draught
 #ifndef HANGS
+  if(kind>=7){ if(kind==7) gilt(s,vP,N,M,vT,g,vC); else porphyry(s,vP,N,M,vT,g,vC); outColor=litSurface(s,cameraPosition); return; }
+  if(kind==6){ leadGlass(s,vP,N,M,vT,g,vC); outColor=litSurface(s,cameraPosition); return; }
   if(kind==5){ vec4 gw=vec4(dFdx(wp),dFdy(wp)); Tex t=surf(id,wp,gw); c=texture(tPaint,vT*0.01).rgb*vC.rgb; float dark=1.0-sat(dot(c,vec3(1.1))); c*=mix(pat(id,t,1.0),vec3(1.0),dark*0.6)*mix(0.90,1.10,m1.r)*mix(0.95,1.05,m2.g);
     float run=smoothstep(0.50,0.85,mask(wp*vec2(1.0,0.16)+2.0,3.3).r*0.6+m2.r*0.4); c=mix(c,c*vec3(0.60,0.585,0.54),sat(run*0.75+(1.0-wear)*0.6)*K.z*0.5); s.albedo=max(c,vec3(0.003)); s.N=N; s.rough=clamp(R.x+R.y*t.r,0.05,1.0); s.spec=R.z; s.ao=ao; outColor=litSurface(s,cameraPosition); return; }
 #endif

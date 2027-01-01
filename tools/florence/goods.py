@@ -28,10 +28,18 @@ def basket(m,x,y,z,r,h,rng,tint=(1.5,1.2,.75)):
     for i,s in enumerate(t): q=r*(.72+.28*np.sin(s*1.9))*(1+(.035*(-1)**(np.arange(n+1)+i) if m.near else 0)); q=np.broadcast_to(q,(n+1,)).copy(); q[-1]=q[0]; G.append(np.c_[x+q*np.sin(a)*e,np.full(n+1,y+h*s),z+q*np.cos(a)/e])
     G=np.array(G); cc=np.array(tint)*rng.uniform(.8,1.15); m.grid(BR,G,tint=cc,smooth=False); m.grid(BR,(G-[x,0,z])*[.94,1,.94]+[x,.004,z],tint=cc*.6,flip=True) if m.near else None; m.tube(BR,np.c_[x+r*1.0*np.sin(a)*e,np.full(n+1,y+h),z+r*1.0*np.cos(a)/e],.016,5 if m.near else 3,tint=tint); return y+h*.72
 def fill(m,x,y,z,r,rng,what):
-    if not m.near: lump(m,PL,(x,y,z),r*.9,rng,dict(egg=(1.5,1.42,1.25),lemon=(1.25,.95,.16),onion=(1.0,.60,.36),garlic=(1.4,1.35,1.22),bean=(.36,.55,.18),bread=(.95,.58,.28),cabbage=(.42,.58,.30),nut=(.62,.42,.24),fig=(.42,.30,.20)).get(what,(1,.8,.5)),(1,.35,1)); return
-    s,c,q=dict(egg=(.030,(1.5,1.38,1.2),(.8,1,.8)),lemon=(.036,(1.2,.88,.13),(1.25,.95,.95)),onion=(.042,(.98,.56,.33),(1,.85,1)),garlic=(.034,(1.38,1.32,1.2),(1,.8,1)),bean=(.05,(.30,.50,.15),(1.9,.24,.30)),bread=(.13,(.92,.55,.27),(1.05,.55,1)),cabbage=(.12,(.40,.56,.29),(1,.85,1)),nut=(.022,(.6,.41,.23),(1,1,1)),fig=(.026,(.40,.28,.19),(1,.7,1)))[what]
+    if not m.near: lump(m,PL,(x,y,z),r*.9,rng,dict(egg=(1.5,1.42,1.25),lemon=(1.25,.95,.16),onion=(1.0,.60,.36),garlic=(1.4,1.35,1.22),bean=(.36,.55,.18),bread=(.95,.58,.28),cabbage=(.36,.74,.38),nut=(.62,.42,.24),fig=(.42,.30,.20)).get(what,(1,.8,.5)),(1,.35,1)); return
+    s,c,q=dict(egg=(.030,(1.5,1.38,1.2),(.8,1,.8)),lemon=(.036,(1.2,.88,.13),(1.25,.95,.95)),onion=(.042,(.98,.56,.33),(1,.85,1)),garlic=(.034,(1.38,1.32,1.2),(1,.8,1)),bean=(.05,(.30,.50,.15),(1.9,.24,.30)),bread=(.13,(.92,.55,.27),(1.05,.55,1)),cabbage=(.12,(.34,.72,.38),(1,.85,1)),nut=(.022,(.6,.41,.23),(1,1,1)),fig=(.026,(.40,.28,.19),(1,.7,1)))[what]
     N=int(min(70,2.3*(r/s)**2)); g=2.39996
-    for i in range(N): rr=r*np.sqrt((i+.5)/N)*.93; b=i*g+rng.normal(0,.2); yy=y+(r*r-rr*rr)*.75/r*.55+rng.normal(0,s*.2); lump(m,PL,(x+rr*np.cos(b),yy,z+rr*np.sin(b)),s*rng.uniform(.8,1.18),rng,np.array(c)*rng.uniform(.75,1.2)*[1,rng.uniform(.93,1.07),1],(q[0],q[1],q[2]) if rng.random()<.5 else (q[2],q[1],q[0]),.10,6 if s<.05 else 9)
+    for i in range(N if what=='cabbage' else 0): rr=r*np.sqrt((i+.5)/N)*.9; cabbage(m,x+rr*np.cos(i*g),y+.05+(r*r-rr*rr)*.4/r,z+rr*np.sin(i*g),s*rng.uniform(.8,1.1),rng)
+    for i in range(0 if what=='cabbage' else N): rr=r*np.sqrt((i+.5)/N)*.93; b=i*g+rng.normal(0,.2); yy=y+(r*r-rr*rr)*.75/r*.55+rng.normal(0,s*.2); lump(m,PL,(x+rr*np.cos(b),yy,z+rr*np.sin(b)),s*rng.uniform(.8,1.18),rng,np.array(c)*rng.uniform(.75,1.2)*[1,rng.uniform(.93,1.07),1],(q[0],q[1],q[2]) if rng.random()<.5 else (q[2],q[1],q[0]),.10,6 if s<.05 else 9)
+def cabbage(m,x,y,z,r,rng):
+    """tight head with loose outer leaves, blue-green to purple"""
+    c=np.array([(.34,.72,.38),(.28,.60,.40),(.46,.78,.36),(.46,.30,.46)][rng.choice(4,p=[.4,.25,.25,.10])])*rng.uniform(.85,1.12); lump(m,PL,(x,y,z),r*.86,rng,c*1.12,(1,.9,1),.10,7 if m.near else 5)
+    for k in range(6 if m.near else 0):
+        a=k*1.05+rng.uniform(0,.5); u=np.linspace(-1,1,5); G=[]
+        for q,o,h in((.15,.62,-.72),(.6,1.10,-.30),(1.,1.26,.30),(1.1,1.16,.62)): w=.62*r*(1.2-abs(q-.7)); G.append(np.c_[x+np.cos(a)*r*o*(1-.14*u*u)-np.sin(a)*w*u,y+r*h+.05*r*np.sin(u*6+k)*q,z+np.sin(a)*r*o*(1-.14*u*u)+np.cos(a)*w*u])
+        m.grid(PL,np.array(G),tint=c*rng.uniform(.72,1.0)); m.grid(PL,np.array(G)[::-1]-[0,.002,0],tint=c*.7)
 def leafy(m,x,y,z,r,rng,c=(.34,.55,.20)):
     """bunch of greens"""
     for k in range(13 if m.near else 4):
@@ -158,22 +166,26 @@ def wheel(m,x,y,z,R,rng):
         a=np.linspace(0,2*pi,n+1); m.grid('iron',np.array([np.c_[np.full(n+1,w),r*np.sin(a),r*np.cos(a)] for r,w in((R-.006,-.042),(R+.008,-.038),(R+.008,.038),(R-.006,.042))])[::-1],smooth=False)
         for k in range(sp): a=k/sp*2*pi; d=np.array([0,np.sin(a),np.cos(a)]); m.tube(GR,[d*.10,d*(R*.5)+[.004,0,0],d*(R-.09)],[.034,.027,.030],5 if m.near else 3,tint=np.array((1.1,.95,.78))*rng.uniform(.8,1.15))
         with m.push(RZ(pi/2)): m.lathe(GR,[(0,-.20),(.055,-.20),(.075,-.17),(.115,-.05),(.115,.05),(.075,.17),(.055,.20),(0,.20)],12 if m.near else 5,tint=(.95,.8,.65)); [m.lathe('iron',[(r-.004,h-.012),(r+.004,h-.01),(r+.004,h+.01),(r-.004,h+.012)],12) for r,h in((.10,-.10),(.10,.10))] if m.near else None
-def cart(v):
+LOADS={}
+def cart(v,load=None,beasts=True):
     def f(m):
-        rng=R_(940+v); R=rng.uniform(.74,.84); two=v%5!=3; fl=.98
-        for x in((-.55,.55) if two else (0,)): 
+        rng=R_(940+v); R=rng.uniform(.74,.84); two=v%5!=3 or load is not None; fl=.98
+        for x in(((-.55,.55) if two else (0,)) if beasts else ()): 
             with m.push(T(x+rng.normal(0,.03),0,3.05+rng.normal(0,.06)),RY(rng.normal(0,.05))): ox(m,(v*2+(x>0))%4)
         for s in(-1,1): wheel(m,s*.86,R,0,R,rng)
         m.tube(GR,[(-.95,R,0),(.95,R,0)],.055,7 if m.near else 4); W=.60
         for k in range(6): z=-W+.1+k*.2; board(m,GR,(z,fl,-1.65+rng.normal(0,.04)),(z+rng.normal(0,.01),fl+.01,1.30+rng.normal(0,.04)),.19,.035,rng,tint=(1.05,.9,.74))
         for s in(-1,1): m.tube(GR,[(s*W,.90,-1.7),(s*W*.98,.92,1.35)],.045,6 if m.near else 4)
+        fine=hasattr(m,'into'); m.into('pole',(m.M@[0,R,0,1])[:3]) if fine else None
         m.tube(GR,[(0,.90,-.6),(0,.98,1.6),(0,1.22,3.55)],[.06,.055,.042],7 if m.near else 4,tint=(1.0,.85,.7)); yz=3.60
         m.tube(GR,[(-1.02 if two else -.45,1.44,yz),(-.55 if two else -.2,1.54,yz),(0,1.40,yz),(.55 if two else .2,1.54,yz),(1.02 if two else .45,1.44,yz)],[.04,.06,.055,.06,.04],7 if m.near else 4,tint=(1.1,.95,.75)); m.tube('rope',[(0,1.40,yz),(.02,1.25,yz-.05),(0,1.18,yz-.1)],.02,4)
-        hi=[.62,.62,.35,.75,.62][v%5]; X=[-1.55,-.75,.05,.75,1.22]
+        m.back() if fine else None
+        hi=[.62,.62,.35,.75,.62][v%5] if load is None else load[1]; X=[-1.55,-.75,.05,.75,1.22]
         for s in(-1,1):
             for z in X: m.tube(GR,[(s*W,fl-.05,z),(s*(W+.12),fl+hi,z+rng.normal(0,.03))],.022,5 if m.near else 3,tint=(1.1,.95,.78))
             for h in((.3,.62) if hi>.5 else (.33,)): board(m,GR,(s*(W+.02+.12*h/hi*.8),fl+h,-1.62),(s*(W+.02+.12*h/hi*.8),fl+h+rng.normal(0,.015),1.28),.11,.022,rng,up=(1,.15,0),tint=(1.1,.95,.78))
-        k=v%5
+        k=v%5 if load is None else -1
+        if load: load[0](m,fl,rng)
         if k==0: [sack(m,x,fl+.02+(.40 if i>6 else 0),z,rng,rng.uniform(.5,.64),lean=rng.normal(0,.10)) for i,(x,z) in enumerate(((-.28,-1.25),(.28,-1.2),(-.27,-.65),(.30,-.6),(-.3,.0),(.27,.05),(.0,.65),(-.05,-.95),(.1,-.3)))]
         if k==1:      # wine: two rows of casks lying
             for x,z in((-.27,-1.2),(.30,-1.15),(-.28,-.2),(.29,-.15),(0,.75)): 
@@ -204,7 +216,7 @@ def mule(v):
                 with m.push(T(s*.49,.92,-.42),RX(pi/2)): cask(m,.62,.19,rng)
     return f
 # ------------------------------------------------------------------------------ market
-def awning(m,x0,x1,z0,y0,z1,y1,rng,tint,sag=.10,flap=.35,worn=False):
+def awning(m,x0,x1,z0,y0,z1,y1,rng,tint,sag=.10,flap=.35,worn=False,stripe=None):
     """cloth tied at its corners and once or twice between, hung by the solver, its front edge falling free"""
     W=x1-x0; D=np.hypot(z1-z0,y1-y0); d=.085; nu=int(W/d)+1; nv=int((D+flap)/d)+1; U=np.linspace(0,1,nu); S=np.linspace(0,D+flap,nv); G=np.zeros((nv,nu,3)); R=np.zeros((nv,nu,3)); sl=1.045
     for i,s in enumerate(S): t=min(1,s/D); o=max(0,s-D); G[i]=np.c_[x0+U*W,np.full(nu,y1+(y0-y1)*t-o*.97)+.012*np.sin(U*W*5+rng.uniform(0,.4)),np.full(nu,z1+(z0-z1)*t+o*.15)]; R[i]=np.c_[U*W*sl,np.full(nu,s*1.03),0*U]
@@ -212,6 +224,7 @@ def awning(m,x0,x1,z0,y0,z1,y1,rng,tint,sag=.10,flap=.35,worn=False):
     for q in ties: hold[0,q]=hold[j,q]=True
     I=np.arange(nu*nv).reshape(nv,nu); Q=np.stack([I[:-1,:-1],I[1:,:-1],I[1:,1:],I[:-1,1:]],-1).reshape(-1,4); g=rng.normal(0,.6,2); V=Fg.drape(G.reshape(-1,3),Q,Air(),hold.reshape(-1),rest=R.reshape(-1,3),steps=300,iters=14,dt=.008,damp=.972,self=0.,bend=.05,floor=-50.,grav=(g[0],-9.8,g[1])).reshape(nv,nu,3)
     V=thin(V,m.near); n=V.shape; c=np.ones(n)*np.asarray(tint)*(1+.10*np.sin(V[...,:1]*2.1+3)*np.sin(V[...,2:]*1.7)); q=rng.uniform(0,6.28,6); st=np.clip(np.sin(V[...,:1]*3.1+q[0])*np.sin(V[...,2:]*4.3+q[1])+.5*np.sin(V[...,:1]*7.7+q[2]+V[...,2:]*5),0,1.5) if worn else 0; c=c*(1-.20*st*np.array([.7,1.,1.3]) if worn else 1)
+    if stripe is not None: u_=np.linspace(0,W,n[1]); k_=((u_/stripe[1]+.3)%1<stripe[2])[None,:,None]; c=c*np.where(k_,np.asarray(stripe[0])/np.asarray(tint),1)
     if worn: e=np.linspace(0,1,n[0])[:,None,None]; c=c*(1-.22*np.clip((e-.72)/.28,0,1))      # grey from the street along the free edge
     m.grid(CL,V,tint=c,flip=True)
     if worn and m.near:

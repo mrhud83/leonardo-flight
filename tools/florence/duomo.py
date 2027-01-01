@@ -211,7 +211,7 @@ def drum(m,y0,y1):
                 m.box(WM,x-(0 if x==0 else 1.05),y0,0,x+(1.05 if x==0 else 0),yr,.26,skip='kb')
                 if m.near:
                     for k in range(2): q=y0+.7+k*(yr-y0-.9)/2; m.box(GM,x+(.2 if x==0 else -.85),q,.26,x+(.85 if x==0 else -.2),q+(yr-y0-.9)/2-.42,.275,skip='kb')
-            # rough zone, never faced: brown rubble and brick, a row of beam holes over jutting stones, toothed brick piers at the corners, a last course of broken tiles over the marble
+            # rough zone, never faced: brown rubble and brick, a row of beam holes over jutting stones, toothed stone piers at the corners, a last course of broken tiles over the marble
             import cupola; rng=np.random.default_rng(i); RB=cupola.rough_block; yt=y1-.42
             if m.near:
                 xs=[]; x=2.6+rng.uniform(0,.5)
@@ -220,7 +220,7 @@ def drum(m,y0,y1):
                 hol=[dict(g=sbox(x-w/2,y,x+w/2,y+h),depth=rng.uniform(.5,.9),back='interior') for x,y,w,h in H_]; x=2.2
                 while x<s-2: hol+=[dict(g=sbox(x-.1,y,x+rng.uniform(.06,.13),y+rng.uniform(.15,.26)),depth=.5,back='interior') for y in(yr+1.25+rng.uniform(-.15,.15),yr+5.55+rng.uniform(-.1,.1)) if rng.random()<.7]; x+=rng.uniform(1.5,2.9)
                 if i in(1,7): hol.append(dict(g=sbox(s-4.1,yb+.9,s-3.55,yb+2.25),depth=.9,back='interior'))      # small door into the wall
-                with m.push(T(0,0,-.35)): wall(m,'stone_rubble',sbox(0,yr+.12,s,yt),hol,tint=(.80,.76,.70))
+                with m.push(T(0,0,-.35)): wall(m,'stone_rubble',sbox(0,yr+.12,s,yt),hol,tint=(.74,.69,.67))
                 for x,y,w,h in H_:
                     if rng.random()<.9: l=rng.uniform(.30,.62); e=rng.choice((-1,1),p=(.72,.28))*w*.35; RB(m,'stone_pietraforte',x+e-l*.45,y-rng.uniform(.20,.34),-.5,x+e+l*.45,y-rng.uniform(.0,.05),-.35+rng.uniform(.18,.52),rng,.045,tint=rng.uniform(.62,1.05),skip='k')
                 for yq,a_ in((yb-1.15,.15),(yt-.95,.12)):      # courses of longer stones that run out a little
@@ -231,16 +231,16 @@ def drum(m,y0,y1):
                         x+=w
                 for q in range(120 if m.cine else 24):
                     x=rng.uniform(1.9,s-2.6); y=yr+.35+rng.integers(0,int((yt-yr-.9)/.27))*.27; RB(m,('stone_pietraforte','brick_medieval','stone_rubble')[rng.integers(3)],x,y,-.5,x+rng.uniform(.2,.6),y+rng.uniform(.10,.22),-.35+rng.uniform(.015,.11),rng,.015,tint=rng.uniform(.75,1.1),skip='k')
-                for sd in(0,1):      # the piers, toothed for a facing that never came
+                for sd in(0,1):      # the piers, of the same rough brown stone, toothed for a facing that never came
                     y=yr+.12
                     while y<yt-.05:
-                        h=rng.uniform(.20,.34); w=1.42+rng.uniform(-.05,.05)+(.22 if rng.random()<.45 else 0); x0,x1=(-.35,w) if sd==0 else (s-w,s+.35); RB(m,'brick_medieval' if rng.random()<.72 else 'stone_pietraforte',x0,y,-.6,x1,min(y+h+.004,yt+.05),.10+rng.uniform(-.035,.05),rng,.012,tint=rng.uniform(.62,.92)*np.array([1.,1.,.96]),skip='k'); y+=h
+                        h=rng.uniform(.20,.34); w=1.42+rng.uniform(-.05,.05)+(.22 if rng.random()<.45 else 0); x0,x1=(-.35,w) if sd==0 else (s-w,s+.35); RB(m,'stone_rubble' if rng.random()<.35 else 'stone_pietraforte',x0,y,-.6,x1,min(y+h+.004,yt+.05),.10+rng.uniform(-.05,.07),rng,.016,tint=rng.uniform(.60,.90)*np.array([.90,.86,.84]),skip='k'); y+=h
                 x=.2
                 while x<s-.2:        # broken roof tiles and mortar that keep the rain off the head of the marble
                     w=rng.uniform(.18,.42); 
                     if rng.random()<.86: RB(m,('roof_embrice','brick_medieval','stone_pietraforte')[rng.integers(3)],x,yr+.10,-.5,x+w-.01,yr+.28+rng.uniform(-.03,.05),.20+rng.uniform(-.14,.10),rng,.015,tint=rng.uniform(.45,.95),skip='k',drop=.09)
                     x+=w
-            else: m.box('stone_rubble',0,yr+.12,-1.5,s,yt,-.35,skip='kb',tint=(1.02,.93,.82)); m.box('brick_medieval',-.1,yr+.12,-1.5,1.4,yt,.10,skip='kb'); m.box('brick_medieval',s-1.4,yr+.12,-1.5,s+.1,yt,.10,skip='kb')
+            else: m.box('stone_rubble',0,yr+.12,-1.5,s,yt,-.35,skip='kb',tint=(.64,.58,.50)); m.box('stone_rubble',-.1,yr+.12,-1.5,1.4,yt,.10,skip='kb',tint=(.60,.55,.48)); m.box('stone_rubble',s-1.4,yr+.12,-1.5,s+.1,yt,.10,skip='kb',tint=(.60,.55,.48))
 # ------------------------------------------------------------------------------------------------------ tribunes
 def octa(cx,cz,ap,ang,sides): pass
 YC=23.4      # head of the old marble at the west front
@@ -278,7 +278,7 @@ def body(m):
                     ops=[dict(g=rect(x,.3,d[0]+.5,d[1]+.4),back=None,depth=.02) for x,d in loc]; gaps=[(x-d[0]/2-1.75,x+d[0]/2+1.75,-1,d[1]+2.2) for x,d in loc]+[(x-1.9,x+1.9,5.9,16.6) for x in wl]
                     tp=TOP_S+(.3,-.2,.2,-.1)[b] if sgn>0 else TOP_N+(-.3,.4,0,.6)[b]
                     with m.push(T(X[b],0,0)): TR.aisle(m,w,ops=ops,gaps=gaps,top=tp,seed=70+b+10*sgn); TR.pier(m,0,top=tp+.2,seed=170+b+10*sgn)
-                t0=TOP_S if sgn>0 else TOP_N; m.box(WM,XW,0,0,XW+1.5,t0,.62,skip='kb'); m.box('stone_rubble',XW,t0-.1,-.3,XW+1.5,HW+1.4,.32,skip='kb',tint=(.84,.79,.72)); m.box(WM,XE-1.5,0,0,XE,t0,.3,skip='kb'); m.box('stone_rubble',XE-1.5,t0-.1,-.3,XE,HW,.0,skip='kb',tint=(.84,.79,.72))
+                t0=TOP_S if sgn>0 else TOP_N; m.box(WM,XW,0,0,XW+1.5,t0,.62,skip='kb'); m.box('stone_rubble',XW,t0-.1,-.3,XW+1.5,HW+1.4,.32,skip='kb',tint=(.74,.69,.67)); m.box(WM,XE-1.5,0,0,XE,t0,.3,skip='kb'); m.box('stone_rubble',XE-1.5,t0-.1,-.3,XE,HW,.0,skip='kb',tint=(.74,.69,.67))
             gx=XW if sgn>0 else X[2]-.9
             TR.gallery(m,[(gx,AIS),(XE,AIS)],HW,style='star'); m.box(WM,XW if sgn>0 else gx,HW-.03,AIS-.5,XE,HW+.04,AIS+.04,tint=.8)
             for b in range(4):
@@ -288,7 +288,7 @@ def body(m):
                 for q in range(5 if m.near else 0): x=gx-.6-q*1.12; m.box(WM,x-.13,HW+.1,AIS-.3,x+.13,HW+.55,AIS+(.95,.9,.55,.9,.4)[q],tint=.8); m.box(WM,x-.12,HW-.25,AIS-.3,x+.12,HW+.1,AIS+(.5,.45,.3,.45,.2)[q],tint=.75)
                 slope(m,[(XW,YG-1.35,AIS+.75),(gx,YG-1.35,AIS+.75),(gx,YG-1.1,AIS-.1),(XW,YG-1.1,AIS-.1)],'roof_embrice')
                 for q in range(int((gx-XW)/.9) if m.near else 0): m.box('wood_dark',XW+.4+q*.9,YG-1.55,AIS-.4,XW+.52+q*.9,YG-1.40,AIS+.62)
-            m.box('stone_rubble',XW,HW+.45,AIS-.5,XE+3,YG-1.13,AIS-.02,skip='b',tint=(.84,.79,.72)); slope(m,[(XW,YG-1.12,AIS-.05),(XE+3,YG-1.12,AIS-.05),(XE+3,YG+2.1,NAV),(XW,YG+2.1,NAV)],'roof_embrice')
+            m.box('stone_rubble',XW,HW+.45,AIS-.5,XE+3,YG-1.13,AIS-.02,skip='b',tint=(.74,.69,.67)); slope(m,[(XW,YG-1.12,AIS-.05),(XE+3,YG-1.12,AIS-.05),(XE+3,YG+2.1,NAV),(XW,YG+2.1,NAV)],'roof_embrice')
             # clerestory: one round window in a bay between upright panels in two rows, an inlaid frieze, a cornice on small blocks, a marble gutter. no gallery
             y0,y1=YG+1.7,41.4
             with m.push(T(0,0,NAV)):
@@ -451,15 +451,14 @@ def facade(m):
     import tribune as TR, sculpt; H=18.0
     fig=lambda X,Y,Z,h,ry=0,**k: sculpt.carved(m,X,Y,Z,h,WM,ry,cell=(.028 if m.cine else .075),**k) if m.near else statue(m,X,Y,Z,h,WM,int(abs(X*7))%50,seated=k.get('pose')=='sit')
     with m.push(T(XW,0,0),RY(-pi/2)):     # facing west: local x runs north(-) to south(+), z out
-        W=AIS+.6; yN=41.4; YA=TR.YG+.35; big=Polygon([(-W,0),(W,0),(W,YA),(NAV+.4,YA+2.5),(NAV+.4,yN+.75),(0,yN+5.1),(-NAV-.4,yN+.75),(-NAV-.4,YA+2.5),(-W,YA)]); body_=big.intersection(sbox(-99,H-2.6,99,99)); tn=(.98,.90,.80)
+        W=AIS+.6; yN=41.4; YA=TR.YG+.35; big=Polygon([(-W,0),(W,0),(W,YA),(NAV+.4,YA+2.5),(NAV+.4,yN+.75),(0,yN+5.1),(-NAV-.4,yN+.75),(-NAV-.4,YA+2.5),(-W,YA)]); body_=big.intersection(sbox(-99,H-2.6,99,99)); tn=(.76,.70,.67)
         ocu=[dict(g=circle(0,33.5,2.9,40),depth=1.4,frame=('brick_medieval',.45,.06),open_bottom=False)]+[dict(g=circle(s*15.6,25.4,1.9,30),depth=1.2,frame=('brick_medieval',.35,.05),open_bottom=False) for s in(-1,1)]
         TR.rough(m,body_,0,1296,tint=tn,ops=ocu); m.poly('stone_rubble',body_,-1.45,tint=tn,flip=True); m.reveal('stone_rubble',body_.exterior.coords,-1.45,0,tn,outward=True,smooth=False)
         if m.near:
             for c0,c1,h0,h1 in((-W+.1,-W+1.0,H,YA-.2),(W-1.0,W-.1,H,YA-.2)):   # brick quoins ready for the facing
                 for q in np.arange(h0,h1,.55): m.box('brick_medieval',c0,q,0,c1-(.25 if int(q/.55)%2 else 0),q+.27,.06,skip='k')
         # marble, with a stepped and broken upper edge
-        rng=np.random.default_rng(1587); zw=.85; lev=((-W,-16.,H-1.6),(-16.,-9.9,H-.3),(-9.9,-4.3,H+1.5),(-4.3,4.3,H+.5),(4.3,9.9,H+1.2),(9.9,15.6,H+.2),(15.6,W,H-1.1)); t=[]
-        for a,b,y in lev: t+=TR.toothed(a,b,y,rng)[1:]
+        rng=np.random.default_rng(1587); zw=.85; lv=lambda x: float(np.interp(x,(-W,-17.5,-14.5,-11.,-8.5,-5.,-2.,2.,5.,8.5,11.,13.5,16.5,W),(H-1.9,H-1.3,H-.2,H-.5,H+1.0,H+1.5,H+.4,H+.7,H+.5,H+1.3,H+.3,H+.1,H-.7,H-1.5))); t=TR.toothed(-W,W,lv,rng)
         st=Polygon([(W,0),(-W,0)]+t).buffer(0); doors=[(0,4.1,8.6,'main'),(-14.2,2.9,6.2,'sideN'),(14.2,2.9,6.2,'side')]; inl=[]; piers=(-W+.85,-9.95,9.95,W-.85); nich=[]
         rows=((2.15,4.75),(5.95,8.35),(9.55,12.0),(13.2,15.7)); bays=((-20.0,-17.6),(-10.9+1.8-.0,-3.9),(3.9,9.1),(17.6,20.0))
         if m.lod<1:
