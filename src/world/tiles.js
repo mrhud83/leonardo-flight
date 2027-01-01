@@ -19,7 +19,7 @@ void cityFade(vec3 P){ float d=distance(P,cameraPosition), n=NIB_NOISE; if(d<mix
 `;
 const LIT = /outColor=litSurface\(s,cameraPosition\);/;
 // adds sky visibility (and the change of detail) to a shader of the surface artist
-export function withCity(frag, fade) { if (!LIT.test(frag)) throw new Error('tiles.js: litSurface call not found'); return frag.replace('#include <nib_pars>', '#include <nib_pars>\n' + VIS_GLSL + (fade ? FADE_GLSL : '')).replace('void main(){', 'void main(){' + (fade ? ' cityFade(vP);' : '')).replace(LIT, 's.open=cityVis(s.P,s.Ng); outColor=litSurface(s,cameraPosition);'); }
+export function withCity(frag, fade) { if (!LIT.test(frag)) throw new Error('tiles.js: litSurface call not found'); return frag.replace('#include <nib_pars>', '#include <nib_pars>\n' + VIS_GLSL + (fade ? FADE_GLSL : '')).replace('void main(){', 'void main(){' + (fade ? ' cityFade(vP);' : '')).replace(LIT, 's.open*=cityVis(s.P,s.Ng); outColor=litSurface(s,cameraPosition);'); }
 const setFade = (v) => (r, s, c, g, m) => { if (!m.uniforms?.uFade) return; m.uniforms.uFade.value = v; m.uniformsNeedUpdate = true; };
 
 const GROUND_MORPH = /* glsl */`
@@ -131,7 +131,7 @@ export function createClose({ buildings, mats, engine, group, quality }) { const
       for (const [k, e] of live) { const w = keep.get(k); if (!w && !(e.u.meshes && Math.hypot(e.h.cx - p.x, e.h.cz - p.z) - e.h.r < RW * (film ? 1 : 1.15) && (film || !instant))) drop(k, e); else if (!e.u.meshes) drop(k, e); }
       const t0 = instant ? 0 : 1; let made = 0; tick.settled = true;
       for (const w of want) { let e = live.get(w.key); if (!e) live.set(w.key, e = { u: w.u, h: w.h }); const on = w.D < CAST * (e.on ? 1.25 : 1); e.on = on; shade(e.kit, on); if (e.kit || !w.h.f.length || !mats.buildFacades) continue; if (made && t0) { tick.settled = false; break; } made++;
-        e.kit = mats.buildFacades(w.h.f.map((f) => ({ L: f.L, H: f.H, floors: f.floors, seed: f.seed, style: f.style, palette: f.palette, jetty: f.jetty || undefined, eave: RAFT ? null : { over: f.over, slope: f.slope }, matrix: new THREE.Matrix4().set(f.rx, 0, f.nx, f.x, 0, 1, 0, f.y, f.rz, 0, f.nz, f.z, 0, 0, 0, 1) }))); crook(e.kit); group.add(e.kit); fine(e.kit); shade(e.kit, e.on); holes(w.u, w.h, 1); }
+        e.kit = mats.buildFacades(w.h.f.map((f) => ({ L: f.L, H: f.H, floors: f.floors, seed: f.seed, style: f.style, palette: f.palette, jetty: f.jetty || undefined, eave: RAFT || f.over < 0.1 ? null : { over: f.over, slope: f.slope }, matrix: new THREE.Matrix4().set(f.rx, 0, f.nx, f.x, 0, 1, 0, f.y, f.rz, 0, f.nz, f.z, 0, 0, 0, 1) }))); crook(e.kit); group.add(e.kit); fine(e.kit); shade(e.kit, e.on); holes(w.u, w.h, 1); }
     }, dispose() { for (const [k, e] of live) drop(k, e); } };
   return tick;
 }

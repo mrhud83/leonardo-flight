@@ -86,7 +86,10 @@ void main(){
   outColor = vec4(min(E / sky, vec3(4.0)) * (1.0 - smoothstep(1200.0, 2500.0, p.z)), open);
 #endif
 }`;
-export const aoBlurFrag = /* glsl */`uniform sampler2D uTex; uniform vec2 uTexel; void main(){ ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uTex, 0) - 1; vec4 c = texelFetch(uTex, p, 0); float s = 0.0, w = 0.0; for (int j = -1; j <= 2; j++) for (int i = -1; i <= 2; i++) { vec4 t = texelFetch(uTex, clamp(p + ivec2(i, j), ivec2(0), mx), 0); float k = exp(-abs(t.y - c.y) / (0.02 * c.y + 0.05)); s += t.x * k; w += k; } outColor = vec4(s / max(w, 1e-4), c.y, 0.0, 1.0); }`;
+export const aoBlurFrag = /* glsl */`uniform sampler2D uTex; uniform vec2 uTexel; void main(){ ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uTex, 0) - 1; vec4 c = texelFetch(uTex, p, 0); float s = 0.0, w = 0.0;
+  // the depth a flat surface would have next to this point: without it a wall seen at a slant keeps its noise as upright stripes
+  float l = c.y - texelFetch(uTex, max(p - ivec2(1, 0), ivec2(0)), 0).y, r = texelFetch(uTex, min(p + ivec2(1, 0), mx), 0).y - c.y, d = c.y - texelFetch(uTex, max(p - ivec2(0, 1), ivec2(0)), 0).y, u = texelFetch(uTex, min(p + ivec2(0, 1), mx), 0).y - c.y; vec2 g = vec2(abs(l) < abs(r) ? l : r, abs(d) < abs(u) ? d : u);
+  for (int j = -1; j <= 2; j++) for (int i = -1; i <= 2; i++) { vec4 t = texelFetch(uTex, clamp(p + ivec2(i, j), ivec2(0), mx), 0); float k = exp(-abs(t.y - c.y - dot(g, vec2(float(i), float(j)))) / (0.02 * c.y + 0.05)); s += t.x * k; w += k; } outColor = vec4(s / max(w, 1e-4), c.y, 0.0, 1.0); }`;
 
 // This frame's jittered, wide buffer -> the picture, through the lens curve; blended with history that is moved by camera (or machine) motion.
 export const resolveFrag = UTIL + DEPTHFN + LENSFN + /* glsl */`

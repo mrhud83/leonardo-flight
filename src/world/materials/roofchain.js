@@ -11,6 +11,7 @@ import { ROOF_FRAG } from './roof.js';
 
 const N = 16, HW = 1024, F = (x) => { const t = String(+x); return /[.e]/.test(t) ? t : t + '.0'; };
 export const CHAIN_VERT = /* glsl */`
+invariant gl_Position;
 in vec4 aV; in vec3 aM; in uvec2 aI; uniform highp sampler2D tPlanes;
 out vec3 vP; out vec3 vNb; flat out uint vPl; out vec3 vPz;
 #if ROOF_CHAIN==1
@@ -51,6 +52,15 @@ void main(){
 #endif
   vNb=normalize(P3.xyz-P3.y*(P1.xyz*dot(dy,P1.xz)+P2.xyz*dot(dy,P2.xz))); vP=W; gl_Position=projectionMatrix*viewMatrix*vec4(W,1.0); }`;
 
+// Depth first: tiles overlap three and four deep, and the surface shader is dear. This pass only decides which tile owns a pixel (bands, cut edges); then each pixel is shaded once
+export const CHAIN_PRE = /* glsl */`
+#include <nib_pars>
+in vec3 vP; flat in uint vPl; in vec3 vPz; uniform highp sampler2D tPlanes; uniform vec4 uBand; layout(location=0) out vec4 outColor;
+float sat1(float x){ return clamp(x,0.0,1.0); }
+void main(){ float d=distance(cameraPosition,vP), no=NIB_NOISE; if((uBand.y>0.0&&sat1((d-uBand.x)/max(uBand.y-uBand.x,1e-3))<=no)||sat1((d-uBand.z)/max(uBand.w-uBand.z,1e-3))>no) discard;
+  if((vPl&0x100000u)!=0u){ int i=int(vPl&0xfffffu); for(int k=8;k<15;k++){ vec4 e=texelFetch(tPlanes,ivec2((i&63)*16+k,i>>6),0); if(dot(e.xyz,vec3(vPz.xy,1.0))<-0.01) discard; } }
+  outColor=vec4(0.0); }`;
+
 // ---- base meshes: corners only say where on a tile they are
 function mesh(V, M, I) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('aV', new THREE.Float32BufferAttribute(V, 4)); g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 3)); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(V.length / 4 * 3), 3)); g.setIndex(I); return g; }
 const rnd = (a, b) => h01(hash3(a, b, 4711), 1);
@@ -75,11 +85,11 @@ export function createRoofChain({ mats, engine, quality = 'high', group, wrap = 
   const K = KINDS[0], P = K.P, planesU = { value: null }, free = [], units = new Map(); let rowsN = 32, data = new Float32Array(HW * rowsN * 4), tex = null, top = 0, sig = 0, hash = 0;
   const newTex = () => { tex?.dispose(); tex = new THREE.DataTexture(data, HW, rowsN, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true; planesU.value = tex; }; newTex();
   const slot = () => { if (free.length) return free.pop(); if (top >= rowsN * 64) { rowsN *= 2; const d = new Float32Array(HW * rowsN * 4); d.set(data); data = d; newTex(); } return top++; };
-  const band = { value: new THREE.Vector4() }, frag = wrap(ROOF_FRAG), mat = (k) => mats.make({ name: k === 1 ? 'chain-tiles' : 'chain-rows', vertexShader: CHAIN_VERT, fragmentShader: frag, side: THREE.DoubleSide, uniforms: { ...uniforms, tPlanes: planesU, uBand: band }, defines: { ROOF_CHAIN: k, ...(bend ? { TOWN_BEND: 1 } : {}) } }), tiles = mat(1), strips = mat(2);
+  const band = { value: new THREE.Vector4() }, frag = wrap(ROOF_FRAG), mat = (k, pre) => mats.make({ name: (k === 1 ? 'chain-tiles' : 'chain-rows') + (pre ? '-depth' : ''), vertexShader: CHAIN_VERT, fragmentShader: pre ? CHAIN_PRE : frag, side: THREE.DoubleSide, colorWrite: !pre, depthWrite: !!pre, depthFunc: pre ? THREE.LessEqualDepth : THREE.EqualDepth, uniforms: { ...uniforms, tPlanes: planesU, uBand: band }, defines: { ROOF_CHAIN: k, ROOF_PRE: 1, ...(bend ? { TOWN_BEND: 1 } : {}) } }), tiles = mat(1), strips = mat(2), tilesD = mat(1, true), stripsD = mat(2, true);
   const four = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1]], geo = { full: barrel(12, 4, true), middle: barrel(6, 2, false), light: barrel(4, 1, false), trayF: tray(4, 3, true), trayL: tray(1, 1, false), ridgeF: barrel(12, 4, true), ridgeL: barrel(4, 1, false), bed: barrel(12, 6, false), bedL: barrel(4, 1, false), step: rows([-1, -0.45, 0.45, 1, 2], four, false), plain: rows([-1, 0, 1, 2], [[0, 0], [4, 0], [8, 0]], true) };
   const G = group || new THREE.Group(), lists = {}, order = [];
   for (const [name, n] of LIST) { const size = Math.ceil(n * cap), a = new THREE.InstancedBufferAttribute(new Uint32Array(size * 2), 2); a.setUsage(THREE.DynamicDrawUsage); a.gpuType = THREE.IntType; geo[name].setAttribute('aI', a); geo[name].instanceCount = 0; const m = new THREE.Mesh(geo[name], name === 'step' || name === 'plain' ? strips : tiles), L = { name, a, arr: a.array, n: 0, size, m, band: new THREE.Vector4(), tris: geo[name].index.count / 3 };
-    m.name = 'roof-' + name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.noMirror = true; m.visible = false; m.onBeforeRender = (r, s, c, g, mt) => { if (!mt.uniforms?.uBand) return; mt.uniforms.uBand.value = L.band; mt.uniformsNeedUpdate = true; }; G.add(m); lists[name] = L; order.push(L); }
+    m.name = 'roof-' + name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.noMirror = true; m.visible = false; m.onBeforeRender = (r, s, c, g, mt) => { if (!mt.uniforms?.uBand) return; mt.uniforms.uBand.value = L.band; mt.uniformsNeedUpdate = true; }; G.add(m); const z = L.z = new THREE.Mesh(geo[name], m.material === strips ? stripsD : tilesD); z.name = m.name + '-depth'; z.frustumCulled = false; z.matrixAutoUpdate = false; z.userData.noMirror = true; z.visible = false; z.renderOrder = -5; z.onBeforeRender = m.onBeforeRender; G.add(z); lists[name] = L; order.push(L); }
 
   const V3 = (p) => (p.isVector3 ? p.clone() : new THREE.Vector3(p[0], p[1], p[2]));
   function record(i, org, T, B, U, seed, age, tag, lines, clip) { const d = data, q = ((i >> 6) * HW + (i & 63) * 16) * 4, w = (k, a, b, c, e) => { d[q + k * 4] = a; d[q + k * 4 + 1] = b; d[q + k * 4 + 2] = c; d[q + k * 4 + 3] = e; };
@@ -128,6 +138,6 @@ export function createRoofChain({ mats, engine, quality = 'high', group, wrap = 
   function update(camera) { camera.updateMatrixWorld(); eye.setFromMatrixPosition(camera.matrixWorld); view.setFromProjectionMatrix(M4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); engine.renderer.getDrawingBufferSize(size); S.focal = camera.projectionMatrix.elements[0] * (S.width || size.x) / 2;
     let k = 1, ok = choose(k); while (!ok && k > 0.05) { k *= 0.9; ok = choose(k); } S.squeeze = k;
     setBand('full', -1, 0); setBand('middle', 0, 1); setBand('light', 1, 2); setBand('trayF', -1, 0); setBand('trayL', 0, 2); setBand('ridgeF', -1, 1); setBand('bed', -1, 1); setBand('ridgeL', 1, 4); setBand('bedL', 1, 2); setBand('step', 2, 3); setBand('plain', 3, 4); mats.uniforms.uChain.value.set(D[4] * 0.85, D[4], units.size ? 1 : 0, 0); mats.uniforms.uChainEye.value.copy(eye);
-    if (hash !== sig || !sig) { sig = hash; S.triangles = S.tiles = 0; for (const L of order) { L.m.visible = L.n > 0; L.m.geometry.instanceCount = L.n; L.a.clearUpdateRanges(); if (L.n) { L.a.addUpdateRange(0, L.n * 2); L.a.needsUpdate = true; } S.triangles += L.n * L.tris; if (L.name !== 'step' && L.name !== 'plain') S.tiles += L.n; } } return S; }
-  return { group: G, add, remove, has: (k) => units.has(k), update, stats: S, lists, materials: [tiles, strips], get distances() { return [...D]; }, setWidth(w) { S.width = w; }, dispose() { mats.uniforms.uChain.value.z = 0; for (const L of order) { G.remove(L.m); L.m.geometry.dispose(); } tiles.dispose(); strips.dispose(); tex.dispose(); units.clear(); } };
+    if (hash !== sig || !sig) { sig = hash; S.triangles = S.tiles = 0; for (const L of order) { L.m.visible = L.z.visible = L.n > 0; L.m.geometry.instanceCount = L.n; L.a.clearUpdateRanges(); if (L.n) { L.a.addUpdateRange(0, L.n * 2); L.a.needsUpdate = true; } S.triangles += L.n * L.tris; if (L.name !== 'step' && L.name !== 'plain') S.tiles += L.n; } } return S; }
+  return { group: G, add, remove, has: (k) => units.has(k), update, stats: S, lists, materials: [tiles, strips, tilesD, stripsD], get distances() { return [...D]; }, setWidth(w) { S.width = w; }, dispose() { mats.uniforms.uChain.value.z = 0; for (const L of order) { G.remove(L.m, L.z); L.m.geometry.dispose(); } for (const m of [tiles, strips, tilesD, stripsD]) m.dispose(); tex.dispose(); units.clear(); } };
 }

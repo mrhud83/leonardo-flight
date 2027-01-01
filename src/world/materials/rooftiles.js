@@ -50,7 +50,7 @@ void main(){ if(vClip>0.0) discard; vec3 N=dot(vN,vN)>1e-6?normalize(vN):vR; vec
   Tex f=surf(L_LICHEN,p*3.1+float(h&31u),vec4(dFdx(p),dFdy(p))*3.1); col=mix(col,mossBrown(mm.b)*(0.6+0.8*f.h),moss*0.7*smoothstep(0.35,0.75,moss*0.5+f.h*0.7));
   float lm=smoothstep(0.56,0.80,mb.g*0.55+mm.r*0.40+tone.age*0.18-0.06)*(1.0-tone.fresh); col=mix(col,f.c*vec3(1.05,0.84,0.86),lm*0.42*smoothstep(0.35,0.62,f.h)*step(vW,0.5)*(part==3?0.35:1.0));
   Tex grain=surf(L_STONE_FINE,p*2.7+float(h&15u),vec4(dFdx(p),dFdy(p))*2.7); col*=mix(1.0,0.72+0.56*grain.h,0.5*detail); 
-  if(!gl_FrontFacing) N=-N; Surface S=nibSurface(vP,N,cameraPosition); S.N=normalize(N+(vX*(nd.x+grain.n.x*0.35*detail)+vY*(nd.y+grain.n.y*0.35*detail))*0.9); S.albedo=max(col,vec3(0.004)); S.rough=clamp(rr*0.35+0.58,0.5,1.0); S.spec=0.035; S.ao=ao; S.emissive=roofBounce(S.albedo,ao); outColor=litSurface(S,cameraPosition); }`;
+  if(!gl_FrontFacing) N=-N; Surface S=nibSurface(vP,N,cameraPosition); S.N=normalize(N+(vX*(nd.x+grain.n.x*0.35*detail)+vY*(nd.y+grain.n.y*0.35*detail))*0.9); S.albedo=max(col,vec3(0.004)); S.rough=clamp(rr*0.35+0.58,0.5,1.0); S.spec=0.035; S.ao=ao; S.fill=roofBounce(S.albedo,ao); outColor=litSurface(S,cameraPosition); }`;
 
 // planes: [{ pts:[Vector3...], uv:[[u,v]...], seed, kind, age 0..1, edges?:['eave'|'ridge'|'hip'|'rake'|'valley'...] }]. pts may run either way round.
 export function buildRoofTiles({ planes, material, engine }) {

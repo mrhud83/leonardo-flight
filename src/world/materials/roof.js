@@ -127,9 +127,14 @@ float edgeHeight(Lat l, vec2 p, vec4 e, inout Tile t, float z){
 float H(Lat l, vec2 p, vec4 e, vec2 dp, inout Tile t){ float z=lHeight(l,p,t); return min(min(e.x,e.y),e.z)<RW+0.05?edgeHeight(l,p,e,t,z):z; }
 #if ROOF_CHAIN>0
 vec4 planeTexel(int k){ int i=int(vPl&0xfffffu); return texelFetch(tPlanes,ivec2((i&63)*16+k,i>>6),0); }
-void chainIn(){ float d=distance(cameraPosition,vP), no=NIB_NOISE; if((uBand.y>0.0&&sat((d-uBand.x)/max(uBand.y-uBand.x,1e-3))<=no)||sat((d-uBand.z)/max(uBand.w-uBand.z,1e-3))>no) discard;
+void chainIn(){
+#ifndef ROOF_PRE
+  float d=distance(cameraPosition,vP), no=NIB_NOISE; if((uBand.y>0.0&&sat((d-uBand.x)/max(uBand.y-uBand.x,1e-3))<=no)||sat((d-uBand.z)/max(uBand.w-uBand.z,1e-3))>no) discard;
+#endif
   vec4 a=planeTexel(0), b=planeTexel(1), c=planeTexel(2); vN=normalize(vNb); vec3 T0=normalize(b.xyz-vN*dot(b.xyz,vN)); cM=mat3(T0,cross(vN,T0),vN); if(dot(cM[1],c.xyz)<0.0) cM[1]=-cM[1]; vRoof=vec4(mod(a.w,256.0),floor(a.w/256.0),0.0,b.w*255.0); vC=vec4(1.0); for(int i=0;i<4;i++) cE[i]=planeTexel(4+i);
+#ifndef ROOF_PRE
   if((vPl&0x100000u)!=0u) for(int i=8;i<15;i++){ vec4 k=planeTexel(i); if(dot(k.xyz,vec3(vPz.xy,1.0))<-0.01) discard; }
+#endif
 #if ROOF_CHAIN==1
   vT=vPz.xy;
 #else
@@ -225,7 +230,7 @@ void main(){
 #endif
       ){ float vis=1.0, st=0.0; vec2 dl=L.xy/L.z; float need=TOP-z; for(int i=1;i<=ROOF_SHADOW;i++){ float f=(float(i)-0.35)/float(ROOF_SHADOW); f*=f; float up=need*f+0.002; vec2 q=p+dl*need*f; if(length(dl*need*f)>1.4) break; Tile tq=t; float hz=H(l,q,EDGE(q),q-vT,tq); vis=min(vis,1.0-smoothstep(0.0,0.006+0.03*f,hz-(z+up))); if(vis<0.02) break; } float cl=1.0-smoothstep(0.19,0.27,min(min(e.x,e.y),e.z)); sv=mix(sv,mix(vis,max(vis,0.45),cl*smoothstep(0.012,0.04,fw)),rel); ao=mix(ao,max(ao,0.55),cl*smoothstep(0.012,0.04,fw)); }
 #endif
-    { vec2 sg=lSag(l,p); nr.xy-=sg; Nfar=normalize(Nfar-M[0]*sg.x-M[1]*sg.y); } nr.xy+=nd*0.9*(1.0-ag); nr=normalize(nr); s.N=normalize(mix(Nfar,normalize(M*nr),rel)); s.sunVis=sv; s.ao=mix(aoFar,ao,rel); s.albedo=c; s.emissive=roofBounce(c,s.ao); s.rough=clamp(mix(0.86,rr*0.35+0.58,1.0-ag),0.5,1.0); s.spec=0.035;
+    { vec2 sg=lSag(l,p); nr.xy-=sg; Nfar=normalize(Nfar-M[0]*sg.x-M[1]*sg.y); } nr.xy+=nd*0.9*(1.0-ag); nr=normalize(nr); s.N=normalize(mix(Nfar,normalize(M*nr),rel)); s.sunVis=sv; s.ao=mix(aoFar,ao,rel); s.albedo=c; s.fill=roofBounce(c,s.ao); s.rough=clamp(mix(0.86,rr*0.35+0.58,1.0-ag),0.5,1.0); s.spec=0.035;
     if(rel>0.5) s.Ng=N;
   } else {
     int id=kind==3?L_METAL:kind==4?L_PLASTER_C:L_STONE_FINE; vec2 o=vec2(float(seed&255u),float(seed>>8u))*0.31; vec4 m=mask(vT+o,7.0); Tex t=surf2(id,vT+o,g,m.r,1.1,0.83); s.albedo=t.c*(0.75+0.5*m.g); vec3 nf=t.n; 

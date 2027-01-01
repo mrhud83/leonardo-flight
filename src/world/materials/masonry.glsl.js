@@ -56,6 +56,15 @@ Work stoneWork(vec2 p, vec4 g, float fw, float dist, vec3 v, vec3 L, vec4 lay, v
   w.joint=jt; c=mix(c,c*vec3(0.66,0.64,0.62),rim*mix(0.8,0.1,hs)); w.n=normalize(w.n); c=mix(c,vec3(0.285,0.250,0.190),smoothstep(0.25,0.6,w.n.y)*0.30*seen);       // dust lies on every little ledge
   w.c=c*mix(0.88,1.12,k1.r); return w; }
 `;
+// how much goes on in a street, 0.1 quiet lane .. 1 market: along the way from the bridge by Por Santa Maria and Calimala to the Mercato Vecchio, from the cathedral by Orsanmichele to the Signoria,
+// Borgo San Lorenzo, the bridgehead and the workshops of the Oltrarno. The ways are documented, the strength is an estimate. No two corners alike
+export const busyGLSL = /* glsl */`
+float segD(vec2 p, vec2 a, vec2 b){ vec2 e=b-a, q=p-a; return length(q-e*clamp(dot(q,e)/dot(e,e),0.0,1.0)); }
+float busyAt(vec2 p){ float d=min(min(segD(p,vec2(-235.0,640.0),vec2(-205.0,470.0)),segD(p,vec2(-205.0,470.0),vec2(-145.0,355.0))),min(segD(p,vec2(-145.0,355.0),vec2(-161.0,189.0)),min(segD(p,vec2(-62.0,45.0),vec2(-58.0,265.0)),segD(p,vec2(-58.0,265.0),vec2(-8.0,400.0)))));
+  d=min(d,min(segD(p,vec2(-112.0,-30.0),vec2(-140.0,-170.0)),min(length(p-vec2(-600.0,600.0))*0.6,length(p-vec2(470.0,470.0))*0.7))); return clamp((0.38+0.62*exp(-pow(d/95.0,1.5)))*mix(0.55,1.30,vn(p/31.0,190u)*0.65+vn(p/9.0,191u)*0.35),0.08,1.0); }
+// quarters of one trade (docs/STREET_LIFE.md; the places from memory of the map of today, good to about 30 m): x dyers, y charcoal and iron, z the market, w leather
+vec4 tradeAt(vec2 p){ float n=(vn(p/17.0,192u)-0.5)*40.0; return 1.0-smoothstep(vec4(45.0,25.0,55.0,30.0),vec4(95.0,55.0,95.0,60.0),vec4(min(segD(p,vec2(240.0,640.0),vec2(450.0,680.0)),segD(p,vec2(-764.0,640.0),vec2(-770.0,830.0))),min(length(p-vec2(-120.0,255.0)),segD(p,vec2(-270.0,195.0),vec2(-200.0,188.0))),length(p-vec2(-161.0,189.0)),segD(p,vec2(-57.0,120.0),vec2(-55.0,240.0)))+n); }
+`;
 export const weatherGLSL = /* glsl */`
 // rising damp: dark and slightly green at the foot, a pale tide line of salts above it. y = height over the ground
 vec3 damp(vec3 c, float y, float nz, float amount, inout float rough){ float top=0.55+1.5*nz, w=(1.0-smoothstep(top*0.45,top,y))*amount, salt=exp(-pow((y-top*1.05)/0.16,2.0))*amount; 

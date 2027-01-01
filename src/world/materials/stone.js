@@ -152,7 +152,7 @@ ${d.quarry || d.mixed ? quarryGLSL : ''}
 ${d.mixed ? SKIN_GLSL : ''}
 ${d.lily ? LILY_GLSL : ''}
 // light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
-vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.42,0.34,0.24)*albedo*(0.09*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
+vec3 streetLight(vec3 albedo, float shut){ return uKeyE*vec3(0.378,0.352,0.318)*albedo*(0.12*shut*smoothstep(0.02,0.25,uKeyDir.y)/3.14159); }
 void main(){
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP);${d.trans ? ' if(!gl_FrontFacing) N=-N;' : ''} vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5), dist=distance(cameraPosition,vP); vec2 p=vT; mat3 M=frameOf(N,vP,vT);
   Surface s=nibSurface(vP,N,cameraPosition); vec2 wp=abs(N.y)>0.6?vP.xz:vec2(dot(vP.xz,vec2(M[0].x,M[0].z)),vP.y); vec4 m1=mask(wp${d.ground ? '' : '+vI*3.7'},${d.ground ? '19.0' : '13.0'}), m2=mask(rot2(wp,0.7),4.7); float sun=1.0, ao=vC.a;
@@ -172,7 +172,7 @@ ${d.trans || d.ground || d.spec || d.metal ? '' : 'tide(c,r,ao,bn,vP,N,wp,t.h,fw
   ${d.rui ? 'vec2 gr=p/vec2(0.118,0.102); gr.x+=0.5*mod(floor(gr.y),2.0); vec2 gf=(fract(gr)-0.5)*vec2(1.0,0.866); float gl=length(gf), lead=smoothstep(0.415-fw*3.0,0.445+fw*3.0,gl); uint gh=fHash(9u,uint(int(floor(gr.x))),uint(int(floor(gr.y)))); c=mix(vec3(0.050,0.066,0.052)*(0.7+0.6*fByte(gh,2)),vec3(0.06),lead); n=normalize(vec3((vec2(fByte(gh,0),fByte(gh,1))-0.5)*0.05+gf*0.22*(1.0-lead)*(1.0-smoothstep(0.01,0.05,fw)),1.0)); s.emissive=nibLampGlow(fract(vP.x*0.013+vP.z*0.017+floor(vP.y*0.3)*0.37),0.20)*vec3(2.6,2.4,1.9);' : ''}
   ${d.lily ? 'float ink=lily(vec2(vT.x-0.5,vT.y-0.55)*vec2(1.0,2.0)*1.18,fw*1.5); vec3 red=vec3(0.36,0.050,0.035)*(0.8+0.4*t.h); c=mix(c,red,max(ink,1.0-smoothstep(0.035,0.038+fw,min(min(vT.x,1.0-vT.x),min(vT.y,1.0-vT.y)*2.0)-0.03)));' : ''}
   s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=clamp(${F(d.r[0])}+${F(d.r[1])}*r,0.05,1.0); s.ao=ao*cav${d.relief ? '*mix(1.0,0.55+0.45*t.h,1.0-smoothstep(0.02,0.1,fw))' : ''}; s.sunVis=sun; ${d.spec ? `s.spec=${F(d.spec)};` : ''} ${d.metal ? 's.metal=1.0;' : ''} ${d.trans ? `s.trans=${V3(d.trans)}*${d.transMul ? 's.albedo' : 'vec3(1.0)'};` : ''} ${d.lamp ? `s.emissive=nibLampGlow(fract(floor(vP.x*0.4)*0.137+floor(vP.z*0.4)*0.173+floor(vP.y*0.35)*0.37),0.13)*${V3(d.lamp)}*(0.35+0.9*t.h)*mix(0.55,1.35,m2.r)*mix(0.6,1.2,smoothstep(0.2,0.8,fract(vT.y*0.55+0.3)));` : ''}
-  ${d.lamp || d.spec ? '' : 's.emissive+=streetLight(s.albedo,0.9*clamp(1.0-vC.a,0.0,0.7)*smoothstep(0.10,0.40,vC.a));'}
+  ${d.lamp || d.spec ? '' : 's.fill+=streetLight(s.albedo,0.9*clamp(1.0-vC.a,0.0,0.7)*smoothstep(0.10,0.40,vC.a));'}
   outColor=litSurface(s,cameraPosition);
 }`;
 }

@@ -130,10 +130,11 @@ struct Surface {
   vec3 scatter;     // light that spreads under the surface: how far it wraps round the form, per colour (0 = none; skin about 0.35, 0.12, 0.06). Use the helpers below
   vec3 sheen; float sheenRough;   // soft rim of raised fibres: wool, velvet
   float open;       // share of the sky this place sees as a rule of thumb (1); only used where no light has been baked
+  vec3 fill;        // stand-in for light thrown back by sunlit things near by (radiance, albedo included); fades out wherever that light has been baked
   float coat; float coatRough;    // clear layer on top: water, varnish, glaze (0..1)
 };
 Surface nibSurface(vec3 P, vec3 N, vec3 cam){
-  Surface s; s.P = P; s.N = N; s.Ng = N; s.V = normalize(cam - P); s.albedo = vec3(0.5); s.rough = 0.8; s.metal = 0.0; s.spec = 0.04; s.ao = 1.0; s.trans = vec3(0.0); s.emissive = vec3(0.0); s.shadowSoft = 0.0; s.sunVis = 1.0; s.open = 1.0; s.scatter = vec3(0.0); s.sheen = vec3(0.0); s.sheenRough = 0.5; s.coat = 0.0; s.coatRough = 0.1; return s;
+  Surface s; s.P = P; s.N = N; s.Ng = N; s.V = normalize(cam - P); s.albedo = vec3(0.5); s.rough = 0.8; s.metal = 0.0; s.spec = 0.04; s.ao = 1.0; s.trans = vec3(0.0); s.emissive = vec3(0.0); s.shadowSoft = 0.0; s.sunVis = 1.0; s.open = 1.0; s.fill = vec3(0.0); s.scatter = vec3(0.0); s.sheen = vec3(0.0); s.sheenRough = 0.5; s.coat = 0.0; s.coatRough = 0.1; return s;
 }
 // ---- living and clear things. Set albedo, N, P first, then call one of these, then litSurface().
 // skin. curve: how tightly the form bends, 1/m (cheek 15, nose 60, ear or finger 100). thin: 0 solid, 1 an ear or a web of fingers with the sun behind
@@ -303,7 +304,7 @@ vec3 nibShade(Surface s, out float ambientShare){
   if (s.sheen.r + s.sheen.g + s.sheen.b > 0.0) amb += irr / NIB_PI * s.sheen * (pow(1.0 - NdV, 3.0) * 0.9 * ao);
   if (s.coat > 0.0) { vec3 nc = normalize(mix(s.N, s.Ng, 0.6)); float fc = (0.04 + 0.96 * pow(1.0 - max(dot(nc, s.V), 0.0), 5.0)) * s.coat; amb = amb * (1.0 - fc) + nibSkyReflect(reflect(-s.V, nc), s.coatRough) * fc * so; direct *= 1.0 - fc * 0.5; }
   vec3 sum = direct + amb; ambientShare = nibLum(amb) / max(nibLum(sum), 1e-6);
-  return sum + s.emissive;
+  return sum + s.emissive + s.fill * (1.0 - known);
 }
 // THE call for every opaque surface: light, shadow, sky, bounce and air. rgb = radiance at the eye.
 // alpha carries data for the post passes: ambient share (0..1), plus 2 when NIB_MACHINE is defined. Write it to the frame buffer unchanged.
