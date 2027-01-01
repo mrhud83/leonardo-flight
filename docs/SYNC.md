@@ -50,3 +50,7 @@ EV100 and whether clouds were on; the same frame from the Path Tracer; lux on a 
 
 ## Open questions
 - C++ flight needs a compiler on the PC; none is installed. The owner decides on the install when that step comes.
+
+## Seen in the newest frames from the PC
+- **Flight over the cathedral, golden hour (second 5 of the take):** sun, haze, roofs and the lit wings are right. To do: the land beyond the city wall is flat and empty (the package brings hills, trees and vines); the pilot is lost in the dark against the airframe, check his material and the sky light on him; large brown clouds in the linen are gone in the newest `tex/craft`, load it again together with the colour lines at the end of `src/craft/shader.js` once its maker publishes them; the streets are the old wide plan.
+- **Street at midday, people walking:** sun and shade are much better than in the first proof. To do: walls are one muddy brown (the new fronts and house tints in the package answer this); the two men in front are the same man twice; mud covers too much of the slabs, keep it to edges, low spots and wheel lines; heads in sun turn too dark against the clothes.
