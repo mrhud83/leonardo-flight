@@ -111,3 +111,24 @@ A hundred plates of the city before the clearances, with captions. Local copy `/
 Later than 1505, seen in many plates, to leave out: Vasari's corridor and the Uffizi, the present Ponte Santa Trinita, Fortezza da Basso, Torrino del Maglio (1634), Santa Croce's present bell tower (1845), Palazzo Pitti wider than seven windows, San Frediano's church (rebuilt 1680-98), the lowered gates.
 
 Photographs: `/home/user/data/refs/florence/photos/` (Bollack-Killian slides, 1960-1999, CC BY 4.0, never shipped): use for stone, plaster, tiles, eaves, window depth and sunlight only.
+
+## House fronts about 1505: windows, boards, linen, roofs over shops (surface artist)
+Checked for the street fronts. **Seen** = looked at in our local copy; **read** = text found by web search (the pages themselves could not be opened from here, so wording is second hand); **estimate** = our own share or size.
+
+| What | Evidence |
+|---|---|
+| Windows are bare dark openings; no pairs of boards folded out on the wall | Seen in every painted street we hold: Ghirlandaio, Piazza Santa Trinita, 1485 (Cento vedute, plate LX); Signoria at Savonarola's death, 1498 or soon after (LIX); Granacci, Via Larga in 1494 (LXXVII); Chain view, 1470s. Not one outside shutter in them |
+| Heads: round arches on great floors, small square lights under and over them, tall narrow windows in ordinary houses; sizes and heights differ on one front | Seen: Palazzo Spini in LX has five kinds of opening on one wall; the houses beside it and on Via Larga likewise |
+| Small single window let into a large blank wall, small lights in gable ends | Seen: LX (right), LIX (left) |
+| Roofs of boards or tiles on struts along the ground floor, over shops and doors | Seen: three on Palazzo Spini (LX), two long ones on the west side of the Signoria (LIX) |
+| A box of wooden lattice before one window | Seen: Palazzo Spini, first floor, near the corner (LX) |
+| Upper floors standing out on slanting wooden struts, and a covered balcony | Seen: two houses on Via Larga (LXXVII). Cathedral works accounts record jetties (sporti) taken down between 1429 and 1431 (read: Opera di Santa Maria del Fiore archive online, duomo.mpiwg-berlin.mpg.de) |
+| Eaves of every depth, each house with its own height, also over set-back top floors | Seen: LXXVII, LIX |
+| Linen or cotton dipped in wax or oiled, on a wooden frame, in place of glass; two leaves, each with a small flap that opened outwards and was held by a hook or iron rod; some windows had only boards, others boards and linen; tenants brought their own, so they seldom matched | Read: yourwaytoflorence.com, "Brunelleschi biography", pages on doors and windows and on facades. Linen for *finestre impannate* is bought in the cathedral accounts of 1418-1435 (read: same archive) |
+| Iron hooks between the upper windows, half way up, with wooden rods through them for clothes, curtains, bird cages | Read: same pages; seen in Burci's drawings of old fronts (19th century, plates of Borgo Santi Apostoli, also one cloth let down before a window over such a rod) |
+| Fronts mostly of stone below and plaster above; walled-up arches and small square lights in old stone fronts | Seen: the same drawings; 19th century, so good for what had stood for centuries, not for the year |
+| Outside boards (*persiane*) spread with plastered fronts between the 1700s and 1800s | Read: city of Florence, "Cronaca dei caffe storici di Firenze 1865-1900" |
+
+**Not seen here:** the Brancacci chapel and Ghirlandaio's frescoes in Santa Maria Novella; we hold no copy of them. Photo captions of Masolino's square mention poles between the windows (read only).
+
+**What the city does with it (shares are estimates):** of all windows about 23 in 100 open and dark, 17 with one inside board shut, 12 with both, 25 linen, 12 linen torn or swung in, 4 with the flap propped out, 7 with boards outside (one leaf, a flap hinged at the top, or shut). Old houses stray most from rows and axes; one house in two or three has small stair lights half a floor out of step; one opening in twenty is walled up; one house in seven of three floors and more has an open drying floor behind posts under the roof.

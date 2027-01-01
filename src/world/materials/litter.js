@@ -16,7 +16,7 @@ export const busy = (x, z) => 0.38 + 0.62 * Math.exp(-Math.pow(Math.min(...WAYS.
 const VERT = /* glsl */`
 in vec4 iPos; in vec4 iDat; uniform vec3 uEye; uniform float uReach; out vec3 vP; out vec3 vN; out vec3 vQ; flat out float vR;
 float mH(float n){ return fract(sin(n*12.9898)*43758.5453); }
-void main(){ float r=iDat.w, far=distance(iPos.xz,uEye.xz)/uReach, keep=1.0-smoothstep(0.70+0.24*r,0.76+0.24*r,far); vec3 p=position, n=normal; vR=r;
+void main(){ float r=abs(iDat.w), far=distance(iPos.xz,uEye.xz)/uReach, keep=1.0-smoothstep(0.70+0.24*r,0.76+0.24*r,far); vec3 p=position, n=normal; vR=iDat.w;
 #ifdef STALK
   // position.x 0 to 1 along the stalk, y and z on a ring of 1. Bent a little, and two of three broken
   float l=iPos.w, x=p.x, k=(mH(r*31.0)-0.5)*0.5, t0=mix(0.25,0.8,mH(r*47.0)), a=mH(r*59.0)<0.35?0.0:(mH(r*61.0)-0.5)*1.5, b=max(x-t0,0.0), up=(mH(r*71.0)-0.35)*0.5, w=mix(0.0009,0.0021,mH(r*83.0))*keep*(1.0-0.45*x)*(l<0.05?0.8:1.0);
@@ -34,7 +34,7 @@ float tV(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); vec4 a=vec4(0.
 void main(){ vec3 N=normalize(vN); Surface s=nibSurface(vP,N,cameraPosition);
 #ifdef STALK
   float fresh=smoothstep(0.25,0.85,mH(vR*13.0)), t=mix(0.62,1.22,tV(vec3(vQ.x*9.0,vQ.yz*2.5)+vR*90.0))*mix(0.72,1.22,mH(vR*29.0)); t*=mix(1.0,0.60,smoothstep(0.035,0.0,abs(fract(vQ.x*2.0+vR*7.0)-0.5)));      // the knot of the stalk
-  s.albedo=mix(vec3(0.125,0.104,0.073),vec3(0.285,0.236,0.150),fresh)*t; s.rough=0.62; s.spec=0.03; s.trans=s.albedo*0.15; s.ao=0.85;
+  s.albedo=mix(vec3(0.125,0.104,0.073),vec3(0.285,0.236,0.150),vR<0.0?0.10*fresh:fresh)*t; s.rough=0.62; s.spec=0.03; s.trans=s.albedo*0.15; s.ao=0.85;
 #else
   float a=tV(vQ*3.0+vR*70.0), b=tV(vec3(vQ.xy*9.0,vQ.z*26.0)+vR*130.0), c=tV(vec3(vQ.x*30.0,vQ.yz*11.0)+vR*60.0), dry=mH(floor(vR*7.0)*3.3); s.N=normalize(N+(vec3(b,c,a)-0.5)*0.9); vec3 m=mix(vec3(0.066,0.050,0.025),vec3(0.118,0.088,0.050),dry);      // chewed straw shows in it
   s.albedo=mix(m*(0.55+0.9*a),vec3(0.175,0.140,0.080),smoothstep(0.62,0.80,max(b,c))*0.55); s.rough=mix(0.62,0.92,dry); s.spec=0.03; s.ao=mix(0.45,1.0,smoothstep(-0.9,0.3,vQ.y));
@@ -57,7 +57,7 @@ export function createLitter({ engine, uniforms, quality = engine.quality, heigh
   const street = (x, z) => { const c = classAt(x, z); if (c < 1 || c > 4 || !inWalls(x, z)) return null; const w = wallAt(x, z); return w !== null && w > 0.06 ? w : null; };
   function straw(x0, z0, i, j, pos, dat) {
     const n = Math.round(R[1] * CELL * CELL); for (let k = 0; k < n; k++) { const h = (q) => hash(i * 4099 + k, j, q + 300), x = x0 + h(0) * CELL, z = z0 + h(1) * CELL, w = street(x, z); if (w === null) continue; const d = strawAt(x, z, w); if (d < 0.03 || h(2) > d * 0.95) continue; const y = heightAt(x, z); if (!Number.isFinite(y)) continue;
-      const a = h(3) * 6.2832, l = Math.min(0.30, 0.025 + 0.055 * -Math.log(1 - 0.985 * h(4)) * (0.6 + 0.8 * d)); pos.push(x, y + 0.004 * d * h(5), z, l); dat.push(Math.cos(a), Math.sin(a), h(6) < 0.25 ? 0.22 * h(7) : 0.03 * h(7), h(8)); }
+      const a = h(3) * 6.2832, l = Math.min(0.30, 0.03 + 0.075 * -Math.log(1 - 0.985 * h(4)) * (0.6 + 0.8 * d)); pos.push(x, y + 0.004 * d * h(5), z, l); dat.push(Math.cos(a), Math.sin(a), h(6) < 0.25 ? 0.22 * h(7) : 0.03 * h(7), h(9) > 1.5 * Math.exp(-Math.max(w - 0.1, 0) / 0.45) + 0.8 * beastsAt(x, z) ? -0.001 - h(8) : h(8)); }
   }
   function dung(x0, z0, i, j, pos, dat) {
     for (let k = 0; k < 2; k++) { const h = (q) => hash(i * 31 + k, j, q + 500), x = x0 + h(0) * HEAP, z = z0 + h(1) * HEAP, w = street(x, z); if (w === null || w < 0.7) continue; if (h(2) > 0.05 + 0.34 * Math.pow(busy(x, z), 2) * (0.5 + vn(x / 31, z / 31, 190)) + 0.6 * beastsAt(x, z)) continue;

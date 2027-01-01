@@ -8,7 +8,7 @@ const q = new URLSearchParams(location.search), canvas = document.getElementById
 window.__ready = (async () => {
   const engine = createEngine({ canvas, quality: q.get('q') || 'high', still: q.has('shoot') }), { scene, camera } = engine;
   const mats = createCityMaterials({ engine, city: 'florence' }), sets = {}; window.THREE = THREE; window.mats = mats; window.engine = engine;
-  const t = town({ n: +(q.get('n') || 12) }); const roofs = t.roofs.build(mats.roof), walls = t.walls.build(mats.wall || new THREE.MeshStandardMaterial({ color: 0xb8aa90 }));
+  const t = town({ n: +(q.get('n') || 12), gap: +(q.get('gap') || 4.2) }); const roofs = t.roofs.build(mats.roof), walls = t.walls.build(mats.wall || new THREE.MeshStandardMaterial({ color: 0xb8aa90 }));
   if (!mats.wall) engine.patchMaterial(walls.material);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000, 60, 60).rotateX(-Math.PI / 2), mats.ground || new THREE.MeshStandardMaterial({ color: 0x8a7a60 })); if (!mats.ground) engine.patchMaterial(ground.material);
   { const n = 256, d = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i - n / 2, z = j - n / 2, r = Math.hypot(x, z); d[j * n + i] = r < 26 ? (Math.abs(x) < 5 && Math.abs(z) < 5 ? 4 : 2) : [0, 6, 7, 8, 9, 14, 15, 1, 13, 7, 0, 12][(Math.floor((i + 40 * Math.sin(j * 0.03)) / 18) * 7 + Math.floor(j / 13) * 5) % 12]; } if (mats.setGroundClasses) mats.setGroundClasses(d, n, n, [-512, -512, 1024, 1024]); }

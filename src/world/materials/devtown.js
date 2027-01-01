@@ -40,8 +40,8 @@ export function house(roofs, walls, { cx, cz, w, d, H, ang = 0, kind = 'gable', 
 export function town({ n = 14, seed = 7, gap = 4.2 } = {}) {
   const roofs = new Batch(['aRoof', 'aEdge']), walls = new Batch(['aWall', 'aStyle']), planes = [], list = [], wallRows = []; let k = 0;
   for (let j = 0; j < n; j++) { let x = -n * 8; const lane = j % 2 ? gap : 0.0; const z = (j - n / 2) * 13 + (j >> 1) * gap;
-    while (x < n * 8) { const h = hash3(seed, j, k), g = hash3(seed, k, 77), w = 7 + h01(h, 0) * 11, d = 11.5 + h01(h, 1) * 1.4, H = 8 + h01(h, 2) * 9, kind = h01(h, 3) < 0.35 ? 'hip' : 'gable', turn = kind === 'gable' && w > 10.5 && h01(g, 0) < 0.25;
-      if (h01(g, 1) > 0.05) { const o = { cx: x + w / 2, cz: z, w: turn ? d : w, d: turn ? w : d, H, ang: (h01(g, 2) - 0.5) * 0.05 + (turn ? Math.PI / 2 : 0), kind, slope: 0.30 + h01(g, 3) * 0.12, seed: (h ^ g) & 65535, style: h01(h, 0) > 0.72 ? 2 : 1, palette: (h >>> 9) & 15, floors: Math.max(2, Math.round(H / 3.6)), age: 90 + ((g >>> 5) & 127), over: 0.55 + h01(g, 1) * 0.5 }; list.push(o); planes.push(...house(roofs, walls, o, wallRows)); }
+    while (x < n * 8) { const h = hash3(seed, j, k), g = hash3(seed, k, 77), w = 4.5 + h01(h, 0) * 8, d = 11.5 + h01(h, 1) * 1.4, H = 8 + h01(h, 2) * 9, kind = h01(h, 3) < 0.35 ? 'hip' : 'gable', turn = kind === 'gable' && w > 10.5 && h01(g, 0) < 0.25;
+      if (h01(g, 1) > 0.05) { const o = { cx: x + w / 2, cz: z, w: turn ? d : w, d: turn ? w : d, H, ang: (h01(g, 2) - 0.5) * 0.05 + (turn ? Math.PI / 2 : 0), kind, slope: 0.30 + h01(g, 3) * 0.12, seed: (h ^ g) & 65535, style: h01(h, 0) > 0.85 ? 2 : [1, 8, 1, 9][(g >>> 9) & 3], palette: [7, 9, 12, 2, 3, 4, 15, 15, 4, 5, 8, 6, 2, 7, 1, 0][(h >>> 9) & 15] | ((g >>> 11) & 3) << 4 | ((g >>> 14) & 3) << 6, floors: Math.max(2, Math.round(H / 3.5)), age: 90 + ((g >>> 5) & 127), over: 0.55 + h01(g, 1) * 0.5 }; list.push(o); planes.push(...house(roofs, walls, o, wallRows)); }
       x += w + (h01(g, 0) < 0.16 ? gap : 0.04); k++; } }
   return { roofs, walls, planes, list, wallRows };
 }
