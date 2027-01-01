@@ -16,6 +16,9 @@ Last change: 1 January 2027, 05:10 UTC
 
 - **People and crowd plan (this commit):** sleeves follow the arms (13 people solved again), duller dyes with wear and stains, sow mended, second bodies cecco2 and matteo2, 17,569 people and 1,984 animals on the widened streets. First fur for the mule as Alembic (`data/florence/people/unreal/mule_fur*`, about 579,000 hairs): try it on the PC after Tommaso. Known: too few different bodies, same body within 25 m for one in four; fewer people walk (37 %) than wished.
 
+- **Landmarks (8bb9ea8):** cathedral group after the third look; Santo Spirito turned round, council hall moved and roofed, Santa Croce, Santa Maria Novella, San Lorenzo, Bargello, San Salvatore, Innocenti corrected in place, size and outline. Seen only as plain models. Morning: expert's second look (first question: how far the cross arm of Santa Croce stands from its front; map says 93 to 108 m), finer points, missing churches, houses on the hospital's plot at the Innocenti.
+- **Package two is being tested on the repository side; it is announced right here when it may be made.**
+
 ## Next steps on the PC, in this order
 Wishes of the owner, given in either session, are collected here. Take the first open step, and look here again after each one.
 1. **Running now, from the owner's words in the PC session:** "needs to not feel at all like 3d ... like it was really recorded from a gopro or a video above the flying machine"; no visible repeat on walls; "more atmosphere, more distortion"; "color needs to look extra real"; "the distance needs to look completely real". So: lens (bend, fringes, grain, glare, true motion blur), haze and smoke, land and trees out to the hills from the package. The PC makes lens, air and colour; the repository makes walls, land and plants.
