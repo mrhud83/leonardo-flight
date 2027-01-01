@@ -1,0 +1,66 @@
+"""People as they look from a few steps away: reads the finished .bin with their pictures and draws them with Blender's Cycles on the processor. material() is free to be used by the film's own Blender scene.
+python3 near.py out.png name[:dye set[:yaw[:clip[:time]]]] ... [view=body|bust|head] [size=w,h] [samples=48] [folder=...]"""
+import sys, os, json, gzip, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); DATA_ = os.path.normpath(HERE + '/../../data/florence/people') + '/'; FABN = {0: 'wool', 1: 'felt', 2: 'linen', 3: 'coarse', 4: 'leather', 5: 'knit'}; GAIN = 1.6; TILE = .256
+def read(name, clip='talk', t=0., dye=0, folder=None, lod=0):
+    """one person in one moment -> places, normals, triangles, colour (dyed, linear), openness, uv in metres, uv of the picture of folds, kind, more, head"""
+    b = gzip.open((folder or DATA_) + name + '.bin').read(); k = int.from_bytes(b[:4], 'little'); M = json.loads(b[4:4 + k]); G = lambda q: np.frombuffer(b, q[1], q[2], 4 + k + q[0]); L = M['lods'][lod]; n = L['n']; nb = len(M['bones']); c = next((c for c in M['clips'] if c['name'] == clip), M['clips'][-1] if clip != 'walk' else M['clips'][0]); F = c['frames']; f = int(t * F) % F
+    un = lambda a: np.cumsum(a.reshape(-1, F).astype(np.int64), 1).astype(np.int16)[:, f] / 32767.; P = (M['lo'] + G(L['pos']).reshape(3, n) / 65535. * (M['hi'] - M['lo'])).T; N = G(L['nor']).reshape(3, n).T / 127.; co = un(G(c['co'])); m = un(G(c['mat'])).reshape(nb, 12) * np.array([4 if q % 4 == 3 else 1.01 for q in range(12)]); sh, sn = (np.maximum(-1, G(L[q]).reshape(L['K'], 3, n) / 127.) for q in ('shape', 'shapeN'))
+    for i in range(L['K']): P = P + sh[i].T * co[i] * L['sm'][i]; N = N + sn[i].T * co[i] * L['nm'][i]
+    A = m.reshape(nb, 3, 4); w = G(L['weight']).reshape(n, 4) / 255.; B = np.einsum('nk,nkij->nij', w, A[G(L['joint']).reshape(n, 4)]); X = np.einsum('nij,nj->ni', B[:, :, :3], P) + B[:, :, 3]; N = np.einsum('nij,nj->ni', B[:, :, :3], N); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; kd = G(L['kind']).reshape(n, 4); q = G(L['col']).reshape(n, 4) / 255.; col = q[:, :3] ** 2 * M['cm']; d = np.r_[np.ones((1, 3)), np.array(M['dyes'][dye % len(M['dyes'])])] if M.get('dyes') else np.ones((4, 3)); col = col * d[np.minimum(kd[:, 2], len(d) - 1)]
+    head = A[M['bones'].index('head')] @ np.r_[M['neck'], 1.] if 'neck' in M else X.max(0); return dict(name=name, X=X, N=N, T=G(L['index']).reshape(-1, 3).astype(int), col=col, ao=q[:, 3], uv=G(L['uv']).reshape(n, 2) / 32767. * M['uvm'], uv2=G(L['uv2']).reshape(n, 2) / 65535. if 'uv2' in L else None, kd=kd, more=G(L['more']).reshape(n, 4) / 255., M=M, neck=head)
+class Nodes:
+    def __init__(s, m): m.use_nodes = True; s.t = m.node_tree; s.t.nodes.clear(); s.out = s.n('ShaderNodeOutputMaterial')
+    def n(s, k, **a): q = s.t.nodes.new(k); [setattr(q, x, v) for x, v in a.items()]; return q
+    def l(s, a, b): s.t.links.new(a, b); return b
+    def put(s, i, v):
+        if hasattr(v, 'links') or hasattr(v, 'is_linked'): s.l(v, i)
+        else: i.default_value = v
+    def m(s, op, *v, clamp=False): q = s.n('ShaderNodeMath', operation=op, use_clamp=clamp); [s.put(q.inputs[i], x) for i, x in enumerate(v)]; return q.outputs[0]
+    def v(s, op, *v): q = s.n('ShaderNodeVectorMath', operation=op); [s.put(q.inputs[3 if op == 'SCALE' and i == 1 else i], x) for i, x in enumerate(v)]; return q.outputs[1 if op in ('LENGTH', 'DOT_PRODUCT') else 0]
+    def mix(s, a, b, f): q = s.n('ShaderNodeMix', data_type='RGBA'); s.put(q.inputs[0], f); s.put(q.inputs[6], a); s.put(q.inputs[7], b); return q.outputs[2]
+    def at(s, name, out='Color'): return s.n('ShaderNodeAttribute', attribute_name=name).outputs[out]
+    def uv(s, name, k=1., off=(0, 0, 0)): q = s.n('ShaderNodeMapping'); s.l(s.n('ShaderNodeUVMap', uv_map=name).outputs[0], q.inputs[0]); q.inputs['Scale'].default_value = (k, k, k); q.inputs['Location'].default_value = off; return q.outputs[0]
+    def pic(s, path, uv, srgb=False, ext='REPEAT', cubic=False):
+        import bpy; q = s.n('ShaderNodeTexImage', extension=ext, interpolation='Cubic' if cubic else 'Linear'); q.image = bpy.data.images.load(path, check_existing=True); q.image.colorspace_settings.name = 'sRGB' if srgb else 'Non-Color'; s.l(uv, q.inputs[0]); return q
+    def nmap(s, col, uv_name, k=1.): q = s.n('ShaderNodeNormalMap', uv_map=uv_name); q.inputs[0].default_value = k; s.l(col, q.inputs[1]); return q.outputs[0]
+    def noise(s, vec, sc, det=3.): q = s.n('ShaderNodeTexNoise'); s.l(vec, q.inputs['Vector']); q.inputs['Scale'].default_value = sc; q.inputs['Detail'].default_value = det; return q.outputs[0]
+    def ramp(s, x, a, b): q = s.n('ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); s.put(q.inputs[0], x); q.inputs[1].default_value, q.inputs[2].default_value = a, b; return q.outputs[0]
+    def bsdf(s, **v):
+        b = s.n('ShaderNodeBsdfPrincipled')
+        for k, x in v.items(): s.put(b.inputs[k.replace('_', ' ')], x)
+        return b.outputs[0]
+    def through(s, sh, a): t = s.n('ShaderNodeBsdfTransparent'); m = s.n('ShaderNodeMixShader'); s.put(m.inputs[0], a); s.l(t.outputs[0], m.inputs[1]); s.l(sh, m.inputs[2]); return m.outputs[0]
+def material(kind, who, fab=0, folder=None, fabs=None, seed=0., folds=True):
+    """kind: the first number of `kind`. The mesh must have the uv maps 'uv' (metres, as in the .bin) and 'folds', the colours 'c' (dyed, linear, openness in alpha) and 'more' (dirt, light through, seam, hem)"""
+    import bpy; m = bpy.data.materials.new(f'{who}_{kind}_{fab}'); g = Nodes(m); F = folder or DATA_; fabs = fabs or DATA_ + 'unreal/'; c, a = g.at('c'), g.at('c', 'Alpha'); pos = g.n('ShaderNodeTexCoord').outputs['Object']
+    if kind in (0, 1):
+        k = 'h' if kind == 0 else 'f'; u = g.uv('uv'); q = g.pic(F + f'{who}_{k}.webp', u, True, 'EXTEND', True); r = g.pic(F + f'{who}_{k}n.webp', u, False, 'EXTEND', True); col = q.outputs[0]; x = g.n('ShaderNodeSeparateColor'); g.l(r.outputs[0], x.inputs[0]); y = g.n('ShaderNodeCombineColor'); g.l(x.outputs[0], y.inputs[0]); g.l(x.outputs[1], y.inputs[1]); y.inputs[2].default_value = 1.; nm = g.nmap(y.outputs[0], 'uv', 1.25)
+        sh = g.bsdf(Base_Color=col, Roughness=x.outputs[2], Specular_IOR_Level=.42, Normal=nm, Subsurface_Weight=.10, Subsurface_Radius=(1., .30, .14), Subsurface_Scale=.0028, Coat_Weight=.05, Coat_Roughness=.32)
+    elif kind == 2: q = g.noise(pos, 26.); w = g.noise(pos, 420., 2.); b = g.n('ShaderNodeBump'); b.inputs['Strength'].default_value = .5; b.inputs['Distance'].default_value = .0004; g.l(w, b.inputs['Height']); sh = g.bsdf(Base_Color=g.v('MULTIPLY', c, g.mix((.84, .80, .78, 1), (1.16, 1.06, 1.02, 1), q)), Roughness=.52, Specular_IOR_Level=.4, Normal=b.outputs[0], Subsurface_Weight=.10, Subsurface_Radius=(1., .30, .14), Subsurface_Scale=.0028)
+    elif kind == 3:          # the eye: dull white with veins, iris with fibres and a dark rim, and over both the wet cornea, shaded by the lid
+        u = g.uv('uv'); r = g.v('LENGTH', u); s_ = g.n('ShaderNodeSeparateXYZ'); g.l(u, s_.inputs[0]); an = g.m('ARCTAN2', s_.outputs[1], s_.outputs[0]); q = g.n('ShaderNodeCombineXYZ'); g.l(g.m('MULTIPLY', an, 7.), q.inputs[0]); g.l(r, q.inputs[1]); fib = g.noise(q.outputs[0], 3., 4.); iris = g.v('MULTIPLY', c, g.mix((.45, .45, .45, 1), (1.7, 1.6, 1.5, 1), fib)); iris = g.mix(iris, (.008, .007, .006, 1), g.ramp(r, .40, .53)); iris = g.mix((.003, .003, .003, 1), iris, g.ramp(r, .155, .185)); q2 = g.n('ShaderNodeCombineXYZ'); g.l(g.m('MULTIPLY', an, 3.), q2.inputs[0]); g.l(r, q2.inputs[1]); ve = g.ramp(g.noise(q2.outputs[0], 4., 5.), .56, .74)
+        scl = g.mix((.40, .355, .315, 1), (.34, .17, .13, 1), g.m('MULTIPLY', ve, g.ramp(r, .55, 1.3))); scl = g.mix(scl, (.30, .15, .12, 1), g.m('MULTIPLY', g.ramp(r, .95, 1.5), .7)); col = g.mix(iris, scl, g.ramp(r, .50, .56)); col = g.v('MULTIPLY', col, g.mix((1, 1, 1, 1), (.45, .40, .38, 1), g.ramp(s_.outputs[1], .18, .62))); sh = g.bsdf(Base_Color=col, Roughness=.45, Specular_IOR_Level=.3, Coat_Weight=1., Coat_Roughness=.04, Coat_IOR=1.376, Subsurface_Weight=.06, Subsurface_Scale=.002)
+    elif kind in (8, 9):
+        u = g.uv('uv'); f_ = g.n('ShaderNodeVectorMath', operation='MULTIPLY_ADD'); g.l(u, f_.inputs[0]); f_.inputs[1].default_value = (1, -1, 1); f_.inputs[2].default_value = (0, 1, 0); u = f_.outputs[0]; hc = g.pic(fabs + ('hair_cards_color.png' if kind == 8 else 'lash_color.png'), g.cards(u) if False else u, True, 'EXTEND'); q = g.v('SCALE', hc.outputs[0], GAIN); col = g.v('MULTIPLY', c, q) if kind == 8 else c; hn = g.pic(fabs + 'hair_cards_normal.png', u); b = g.n('ShaderNodeBsdfHairPrincipled', parametrization='COLOR') if False else None; sh = g.bsdf(Base_Color=col, Roughness=.48, Specular_IOR_Level=.35, Anisotropic=.6, Normal=g.nmap(hn.outputs[0], 'uv', .8) if kind == 8 else g.n('ShaderNodeNewGeometry').outputs['Normal']); sh = g.through(sh, hc.outputs[1])
+    elif kind == 7: sh = g.bsdf(Base_Color=g.v('MULTIPLY', c, g.mix((.7, .7, .7, 1), (1.3, 1.25, 1.1, 1), g.noise(pos, 300.))), Roughness=.6)
+    elif kind == 6: sh = g.bsdf(Base_Color=c, Roughness=.38, Metallic=1.)
+    else:
+        fn = 'leather' if fab == 4 or kind == 5 else FABN.get(fab, 'wool'); u = g.uv('uv', 1 / TILE, (seed * .173 % 1, seed * .417 % 1, 0)); q = g.pic(fabs + f'fab_{fn}_color.jpg', u, True); n = g.pic(fabs + f'fab_{fn}_normal.png', u); o = g.pic(fabs + f'fab_{fn}_orm.jpg', u); x = g.n('ShaderNodeSeparateColor'); g.l(o.outputs[0], x.inputs[0]); col = g.v('MULTIPLY', c, g.v('SCALE', q.outputs[0], GAIN)); nm = g.nmap(n.outputs[0], 'uv', 1.)
+        if folds: f = g.pic(F + f'{who}_c.webp', g.uv('folds'), False, 'EXTEND', True); y = g.n('ShaderNodeSeparateColor'); g.l(f.outputs[0], y.inputs[0]); z = g.n('ShaderNodeCombineColor'); g.l(y.outputs[0], z.inputs[0]); g.l(y.outputs[1], z.inputs[1]); e = g.m('SUBTRACT', 1., g.m('ADD', g.m('POWER', g.m('SUBTRACT', g.m('MULTIPLY', y.outputs[0], 2.), 1.), 2.), g.m('POWER', g.m('SUBTRACT', g.m('MULTIPLY', y.outputs[1], 2.), 1.), 2.))); g.l(g.m('ADD', g.m('MULTIPLY', g.m('SQRT', g.m('MAXIMUM', e, .01)), .5), .5), z.inputs[2]); n2 = g.nmap(z.outputs[0], 'folds', 1.); nm = g.v('NORMALIZE', g.v('SUBTRACT', g.v('ADD', nm, n2), g.n('ShaderNodeNewGeometry').outputs['Normal'])); col = g.v('SCALE', col, g.m('MULTIPLY', y.outputs[2], 2.))
+        nap = {0: .35, 1: .5, 3: .25, 5: .25}.get(fab, .12) if fn != 'leather' else 0.; sh = g.bsdf(Base_Color=col, Roughness=x.outputs[1], Specular_IOR_Level=.22 if fn != 'leather' else .45, Normal=nm, Sheen_Weight=nap, Sheen_Roughness=.45, Sheen_Tint=g.mix(col, (1, 1, 1, 1), .25))
+    g.l(sh, g.out.inputs[0]); return m
+def add(p, at=(0, 0, 0), yaw=0., folder=None, fabs=None, seed=0.):
+    """puts a read() person into the scene"""
+    import bpy; from stage import UPZ; c, s = np.cos(yaw), np.sin(yaw); R = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]); X = p['X'] @ R.T + at; N = p['N'] @ R.T; T = p['T']; kd = p['kd']; key = kd[T[:, 0], 0].astype(int) * 10 + np.where(kd[T[:, 0], 0] == 4, kd[T[:, 0], 1], 0); ks = np.unique(key); me = bpy.data.meshes.new(p['name']); me.vertices.add(len(X)); me.vertices.foreach_set('co', UPZ(X).astype('f').ravel()); me.loops.add(len(T) * 3); me.loops.foreach_set('vertex_index', T.astype('i').ravel()); me.polygons.add(len(T)); me.polygons.foreach_set('loop_start', np.arange(0, len(T) * 3, 3, dtype='i')); me.polygons.foreach_set('use_smooth', np.ones(len(T), bool)); me.polygons.foreach_set('material_index', np.searchsorted(ks, key).astype('i')); me.update(calc_edges=True)
+    for nm, u in (('uv', p['uv']), ('folds', p['uv2'])):
+        if u is not None: l = me.uv_layers.new(name=nm); l.data.foreach_set('uv', u[T.ravel()].astype('f').ravel())
+    for nm, a in (('c', np.c_[p['col'], p['ao']]), ('more', p['more'])): q = me.attributes.new(nm, 'FLOAT_COLOR', 'POINT'); q.data.foreach_set('color', a.astype('f').ravel())
+    me.normals_split_custom_set_from_vertices(UPZ(N).tolist())
+    for k in ks: me.materials.append(material(int(k) // 10, p['name'], int(k) % 10, folder, fabs, seed, p['uv2'] is not None))
+    o = bpy.data.objects.new(p['name'], me); bpy.context.scene.collection.objects.link(o); return o
+if __name__ == '__main__':
+    import stage as S; a = [x for x in sys.argv[2:] if '=' not in x]; o = dict(x.split('=') for x in sys.argv[2:] if '=' in x); w, h = map(int, o.get('size', '420,860').split(',')); fo = o.get('folder'); tmp = []
+    for i, x in enumerate(a):
+        q = x.split(':'); q += ['0', '20', 'talk', '0'][len(q) - 1:]; f = fo if fo and os.path.exists(fo + q[0] + '.bin') else None; p = read(q[0], q[3], float(q[4]), int(q[1]), f); S.clear(); S.light(sun=(-.55, .8, .62), power=4.2, sky=.75); add(p, folder=f, fabs=o.get('fabs'), seed=i * 1.7); v = o.get('view', 'body'); tall = p['X'][:, 1].max(); c = p['neck'].copy(); at, d, ln = {'body': ([c[0], tall / 2, c[2]], 5.6, 100), 'bust': ([c[0], c[1] - .14, c[2]], 3., 120), 'head': (c + [0, .09, 0], 2.2, 170), 'belly': ([c[0], c[1] - .48, c[2]], 3., 120)}[v]; f_ = f'{sys.argv[1]}.{i}.png'; S.shoot(f_, at, float(q[2]), d, lens=ln * (1 if h <= w else 36 / 36), pitch=3., size=(w, h), samples=int(o.get('samples', 40))); tmp.append(f_)
+    S.paste(tmp, sys.argv[1], len(tmp)); [os.remove(f) for f in tmp]

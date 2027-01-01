@@ -1,6 +1,6 @@
 """Bindings for core.c, and the files every script uses. Raw data (never shipped): /home/user/data/people."""
 import ctypes as C, hashlib, os, subprocess, numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(HERE + '/../..'); DATA = '/home/user/data/people/'; CACHE = DATA + 'cache/'; OUT = ROOT + '/data/florence/people/'
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(HERE + '/../..'); DATA = '/home/user/data/people/'; CACHE = DATA + 'cache/'; OUT = os.environ.get('PEOPLE_OUT', ROOT + '/data/florence/people/')
 os.makedirs(CACHE, exist_ok=True); os.makedirs(OUT, exist_ok=True)
 _src = open(HERE + '/core.c', 'rb').read(); _so = CACHE + 'core_' + hashlib.md5(_src).hexdigest()[:8] + '.so'
 if not os.path.exists(_so): subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', HERE + '/core.c', '-lm', '-o', _so])

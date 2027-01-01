@@ -46,7 +46,7 @@ def on(xy, n=60, jit=0, rng=None):
     z = front()(q); ok = np.isfinite(z); return np.c_[q, z][ok], (t / s[-1])[ok]
 def tone(spec):
     """linear colour of plain skin and of its blood"""
-    f = spec.get('tan', .4); fair = np.array([.56, .355, .255]); tan = np.array([.335, .178, .102]); return fair * (1 - f) + tan * f
+    f = spec.get('tan', .4); fair = np.array([.50, .300, .200]); tan = np.array([.285, .142, .076]); return fair * (1 - f) + tan * f
 def head_maps(spec, seed):
     """spec: age, sex, tan 0..1, ruddy, stubble 0..1, dirt, brow (colour, weight), beard colour, freckles"""
     A = head(); P = A.P; X = np.abs(P[:, 0]); rng = np.random.default_rng(seed); age = spec['age']; old = np.clip((age - 28) / 42, 0, 1.2); male = spec.get('sex', 1); n1, n2, n3 = noise(P, 1.1, 3, seed=seed), noise(P, 4.5, 3, seed=seed + 5), noise(P, 16, 3, seed=seed + 9); wob = P + np.stack([noise(P, 3, 2, seed=seed + k) for k in (11, 12, 13)], 1) * .06
@@ -80,7 +80,7 @@ def head_maps(spec, seed):
     for y in (5.95, 5.72): h -= ring(y, .012) * (.25 + .5 * old) * 1e-3; dk += ring(y, .010) * .10 * (.4 + old)
     # folds of the lid, wings of the nose
     # pores and the fine net of the skin
-    cp = cells(P, 58, seed=seed + 31); pore = np.exp(-(cp[:, 0] / .30) ** 2) * sm(.1, .5, cp[:, 2]); pz = g(Pw, (.2, 6.95, 1.5), (.25, .25, .5)) + g(Pw, (0, 7.65, 1.5), (.4, .25, .4)) * .5 + .25; h -= pore * pz * (.095 + .05 * male) * 1e-3; ne = cells(P * [1, 1.35, 1] + np.stack([n3, n3, n2], 1) * .004, 130, seed=seed + 33); h += (sm(0, .35, ne[:, 1] - ne[:, 0]) - .5) * .016e-3 * (1 + old) * (1 - lip); h += noise(P, 150, 2, seed=seed + 40) * .010e-3 + n3 * .05e-3 * (1 + 2 * old) + noise(P, 7, 2, seed=seed + 41) * .10e-3 * (1 + 1.5 * old)
+    cp = cells(P, 58, seed=seed + 31); pore = np.exp(-(cp[:, 0] / .30) ** 2) * sm(.1, .5, cp[:, 2]); pz = g(Pw, (.2, 6.95, 1.5), (.25, .25, .5)) + g(Pw, (0, 7.65, 1.5), (.4, .25, .4)) * .5 + .25; h -= pore * pz * (.150 + .07 * male) * 1e-3; ne = cells(P * [1, 1.35, 1] + np.stack([n3, n3, n2], 1) * .004, 130, seed=seed + 33); h += (sm(0, .35, ne[:, 1] - ne[:, 0]) - .5) * .030e-3 * (1 + old) * (1 - lip); h += noise(P, 150, 2, seed=seed + 40) * .010e-3 + n3 * .05e-3 * (1 + 2 * old) + noise(P, 7, 2, seed=seed + 41) * .10e-3 * (1 + 1.5 * old)
     dk += pore * pz * .17
     # lips: upright folds, darker upper lip
     lw = noise(P * [1, .12, .3], 26, 2, seed=seed + 50); h += lip * lw * .09e-3; hb += lip * (.44 if male < .5 else .34) * (1 + .12 * lw); mel += lip * ((.16 if male < .5 else .26) + .10 * sm(6.60, 6.66, P[:, 1])); 
@@ -91,14 +91,14 @@ def head_maps(spec, seed):
     # shaved beard: bluish shade, then the stubs themselves
     st = spec.get('stubble', 0) * male; bz = np.maximum((1 - sm(6.78, 6.95, P[:, 1] - (X - .3) * .62)) * sm(5.95, 6.15, P[:, 1] + .25 * (P[:, 2] - 1)) * sm(-.35, .1, P[:, 2] - .25) , 0) * (1 - sm(.6, 1., lip)) * (1 - np.exp(-((X - .0) / .05) ** 2 - ((P[:, 1] - 6.76) / .06) ** 2) * .6) * (1 - .75 * g(Pw, (.36, 6.72, 1.3), (.08, .10, .4))); bz *= np.clip(.85 + .35 * n1 + .25 * n2, 0, 1); hc = np.array(spec.get('hair', (.05, .03, .02)), float)
     if male > .5:
-        c = c * (1 - bz[:, None] * (.18 + .38 * st)) + bz[:, None] * (.18 + .38 * st) * np.array([.17, .135, .125]); s = bz * rng.random(len(P)); cs = cells(P, 62, seed=seed + 61); stub = (1 - sm(.14, .30, cs[:, 0])) * (cs[:, 2] < bz * 1.05); c = c * (1 - stub[:, None] * (.18 + .6 * st)) + stub[:, None] * (.18 + .6 * st) * hc; h += stub * st * .08e-3
+        c = c * (1 - bz[:, None] * (.18 + .38 * st)) + bz[:, None] * (.18 + .38 * st) * np.array([.17, .135, .125]); s = bz * rng.random(len(P)); cs = cells(P * [1, .42, .8], 78, seed=seed + 61); stub = (1 - sm(.10, .24, cs[:, 0])) * (cs[:, 2] < bz * 1.25); c = c * (1 - stub[:, None] * (.18 + .6 * st)) + stub[:, None] * (.18 + .6 * st) * hc; h += stub * st * .08e-3
     # brows, hair by hair
     bw = spec.get('brow', 1.); alpha = np.zeros(len(P))
     for e in (1, -1):
-        for _ in range(int(820 * bw * (1 + .1 * rng.normal()))):
-            t = rng.beta(1.15, 1.35); x = .085 + .50 * t + rng.normal(0, .006); yc = 7.405 + .105 * np.sin(np.pi * min(1, t * .78 + .05)) - .05 * t ** 3 + (.010 if e > 0 else 0) * spec.get('odd', 1); w = .036 * (1 - .72 * t) * (.35 + min(1, t * 7) * .65); y = yc + rng.normal(0, .55) * w; a = np.radians(68 - 62 * min(1, t * 1.7) + rng.normal(0, 13)); l = rng.uniform(.05, .10) * (1 - .3 * t); k = np.linspace(0, 1, 36 * RES); q = np.stack([e * (x + l * k * np.cos(a)), y + l * k * np.sin(a) * (1 - .55 * k)], 1); z = front()(q); q = np.c_[q, z][np.isfinite(z)]
-            if len(q): d, i = A.tree.query(q, k=6 * RES * RES, distance_upper_bound=.012); m = np.isfinite(d); alpha[i[m]] = np.maximum(alpha[i[m]], np.exp(-(d[m] / .0038) ** 2) * .90)
-    c = c * (1 - .28 * gaussian_filter(A.img(alpha), 7 * RES)[A.m][:, None] * [.9, 1, 1]); c = c * (1 - alpha[:, None]) + alpha[:, None] * (hc * .62 + .004); h += alpha * .12e-3
+        for _ in range(int(1050 * bw * (1 + .1 * rng.normal()))):
+            t = rng.beta(1.15, 1.35); x = .085 + .50 * t + rng.normal(0, .006); yc = 7.405 + .105 * np.sin(np.pi * min(1, t * .78 + .05)) - .05 * t ** 3 + (.010 if e > 0 else 0) * spec.get('odd', 1); w = (.026 + .008 * male) * (1 - .72 * t) * (.35 + min(1, t * 7) * .65); y = yc + rng.normal(0, .55) * w; a = np.radians(68 - 62 * min(1, t * 1.7) + rng.normal(0, 13)); l = rng.uniform(.05, .10) * (1 - .3 * t); k = np.linspace(0, 1, 36 * RES); q = np.stack([e * (x + l * k * np.cos(a)), y + l * k * np.sin(a) * (1 - .55 * k)], 1); z = front()(q); q = np.c_[q, z][np.isfinite(z)]
+            if len(q): d, i = A.tree.query(q, k=6 * RES * RES, distance_upper_bound=.012); m = np.isfinite(d); alpha[i[m]] = np.maximum(alpha[i[m]], np.exp(-(d[m] / .0044) ** 2) * .95)
+    c = c * (1 - .28 * gaussian_filter(A.img(alpha), 7 * RES)[A.m][:, None] * [.9, 1, 1]); c = c * (1 - alpha[:, None]) + alpha[:, None] * (hc * .42 + .003); h += alpha * .12e-3
     # lash line and wet rim
     # scalp under the hair takes some of its colour
     fol = cells(P, 46, seed=seed + 77); sc = sm(7.82, 8.06, P[:, 1] + .30 * (X - .3) + .1 * n1 + .05 * n2 + .05 * n3 + .8 * sm(.4, -.3, P[:, 2] - .3)) * (1 - ear) * sm(6.9, 7.3, P[:, 1] + .4 * sm(.2, -.6, P[:, 2])); sc = sc * (1 - (1 - sc) * sm(.10, .34, fol[:, 0]) * .50); c = c * (1 - .86 * sc[:, None]) + .86 * sc[:, None] * (hc * .5 + .004)
@@ -127,4 +127,4 @@ def hand_maps(spec, seed):
     n = A.tonormal(h.astype(np.float32)); return A.img(np.clip(c, .004, .95).astype(np.float32)), np.dstack([A.img(n[:, 0].astype(np.float32)) * .5 + .5, A.img(n[:, 1].astype(np.float32)) * .5 + .5, A.img(np.clip(ro, .2, .95).astype(np.float32))])
 def save(img, path, srgb, q=88): a = np.clip(img, 0, 1); a = a ** (1 / 2.2) if srgb else a; Image.fromarray((a * 255 + .5).astype(np.uint8)).save(path, quality=q, method=6)
 if __name__ == '__main__':
-    import time, sys; T = '/tmp/claude-0/s/681497673704/scratchpad/people/'; t = time.time(); a, b = head_maps(dict(age=48, sex=1, tan=.55, ruddy=.7, stubble=.5, hair=(.05, .03, .02)), 3); print(time.time() - t); save(a, T + 'sk_a.png', True); save(b, T + 'sk_b.png', False); a, b = hand_maps(dict(age=48, sex=1, tan=.55, work=.7), 3); print(time.time() - t); save(a, T + 'ha_a.png', True); save(b, T + 'ha_b.png', False)
+    import time, sys; T = 'work/tmp/people/'; t = time.time(); a, b = head_maps(dict(age=48, sex=1, tan=.55, ruddy=.7, stubble=.5, hair=(.05, .03, .02)), 3); print(time.time() - t); save(a, T + 'sk_a.png', True); save(b, T + 'sk_b.png', False); a, b = hand_maps(dict(age=48, sex=1, tan=.55, work=.7), 3); print(time.time() - t); save(a, T + 'ha_a.png', True); save(b, T + 'ha_b.png', False)

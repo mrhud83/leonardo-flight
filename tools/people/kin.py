@@ -21,6 +21,10 @@ def other_ways(M, c):
     def put(n, f): old[n] = getattr(M, n); setattr(M, n, f(old[n]))
     for n in ('talk', 'listen', 'counter', 'leanon', 'sit'):
         if hasattr(M, n): put(n, lambda g: lambda sk, t, seed=0, **k: g(sk, t, seed=seed + c['seed'], **k))
+    if c['kin'] not in ('cecco2', 'matteo2'):          # his own bearing and step
+        st, le, to, sw, sy = max(-.25, rng.normal(.12, .30)), rng.normal(0, 1.3), rng.normal(0, 3.5), u(.8, 1.15), u(.75, 1.3)
+        put('walk', lambda g: lambda sk, t, *a, **k: g(sk, t, *a, **{**k, 'stoop': k.get('stoop', 0.) + st, 'lean': k.get('lean', 3.) + le, 'toe_out': k.get('toe_out', 7.) + to, 'swing': k.get('swing', 1.) * sw, 'sway': k.get('sway', 1.) * sy}))
+        for n in ('talk', 'listen'): put(n, lambda g: lambda sk, t, *a, **k: g(sk, t, *a, **{**k, 'stoop': k.get('stoop', 0.) + st}))
     put('hair', lambda g: lambda s, col, length=.26, *a, **k: g(s, c['spec']['hair'], length * ln, *a, **{**k, 'puff': k.get('puff', .012) * puff, 'wave': k.get('wave', .012) * cu, 'grey': c['grey'] * .6}))
     put('berretta', lambda g: lambda s, col, tint=2, tilt=14, crown=.075, brim=.045, turn=0., soft=1., **k: g(s, col, tint=tint, tilt=tilt + dt, crown=crown * cr, brim=brim * br, turn=turn + tu, soft=min(1.3, soft * so), **k)); dt, cr, br, tu, so = rng.normal(0, 3.5), u(.8, 1.3), u(.75, 1.15), u(-25, 25), u(.7, 1.3)
     put('tunic', lambda g: lambda f, hem, *a, **k: g(f, hem + (u(-.035, .045) if hem > .25 else 0), *a, **{**k, **({'ease': k['ease'] * ease} if 'ease' in k else {})}))

@@ -1,5 +1,7 @@
 # People of Florence, 14 April 1505
 
+**State, 1 January 2027 (paused, films first):** the folds (`fine.py`), `<name>_c.webp` and the section "Colour of worn wool, and the soil of the day" describe an older, heavier way that will not be used. The newer one (heavy cloth, light budget) is in `tools/people/next`, see `STATE.md` there. The films use the people in `data/florence/people` as they are; do not build from that section.
+
 33 different grown-ups and 15 animals (`data/florence/people/ready.json` is the list). How many stand and walk where is in `crowd.json.gz`. Bodies, clothes and movements are worked out by the scripts in `tools/people/`; `src/world/florence/people.js` places them and `src/world/materials/people.js` lights them.
 
 ## How a person is made
@@ -15,6 +17,56 @@
 Build: `cd tools/people && python3 cast.py [names]`, then `python3 cast.py --list`, then `python3 crowd.py`. `python3 cast.py NAME --quick --look` draws a preview only.
 
 Look at one person: `dev-people.html?who=tommaso&clip=talk&view=body|half|face|hands|feet&yaw=20&time=golden|dawn&lod=0..4&t=1.5`. The crowd alone: `dev-people.html?crowd=x,z,height,turn,tilt`.
+
+## Small folds, seams and weave (1 January)
+- `tools/people/fine.py` with `fine.c`: when a garment's movements are solved, its cloth is divided once (edges of about 6 mm) and once more (about 3 mm). Every thread gets a little more length than it has room for: along the sleeve most at elbow and wrist, round the waist under and over the belt, in the armpit, over the seat and at the hem. So the cloth folds by itself, near the solved cloth and never through the body. This is done once a person; the folds ride on the cloth through all movements, nothing is solved again.
+- The first division is in the mesh of level 0 (now 74,000 triangles of body and clothes and up to 20,000 of hair; before 52,000 and 14,000). The second is in a picture of its own for every person, **`<name>_c.webp`** (2048², `_c_l.webp` 512²): red and green = normal along and across the cloth (128 = flat, green up), blue = brightness times two (128 = unchanged): rubbed ridges, dust in the folds, seams, turned hems with their stitches, creases.
+- It is read with the new block **`uv2`** of each level in the `.bin` (uint16, two a point, / 65535, v upwards as in the head pictures). `"folds": 2048` in the head of the file says that it is there. Who does not know the block can go on reading the file as before.
+- Surface of cloth = the weave from `unreal/fab_*` (uv in metres / 0.256; colour times 1.6) + the normal of `_c` on top, colour times dye times blue times two. `tools/people/near.py` has this as a ready material for Blender, `material(kind, who, fab)`, also for skin (pores and gloss from `_hn`, light under the skin), the wet eye and the hair strips; and it draws checking pictures: `python3 near.py out.png vanni:0:25 view=head`.
+- The weave pictures `unreal/fab_*` come from photographs of real cloth now (`weave.py`, see SOURCES).
+- Woven hose and sleeves have slack at knee, ankle, elbow and wrist. Hair hangs in locks of unequal length with single hairs flying off.
+
+## Colour of worn wool, and the soil of the day (1 January)
+No garment is one dye any more. The colour is built in three layers, `tools/people/colour.py` (`apply()` is the formula), `lived.py`, `weave.py`. **Everything below is in linear light; only the pictures marked sRGB are decoded first.**
+
+Pictures, for each person (layout of `uv2`, 2048², small ones `_l` 512²):
+| Picture | Channels | Colour space |
+|---|---|---|
+| `<name>_v.webp`, the vat and the years | R = age: 0 deep and protected, .5 as in the table of dyes, 1 faded. G = small turn towards yellow-green (above .5) or red (below). B = towards grey-blue (above .5) or warm and strong (below) | data |
+| `<name>_d.webp`, soil | RGB = colour of the soil or of a patch from another cloth, A = how much of the cloth it covers | RGB sRGB, A data |
+| `<name>_c.webp`, folds | RG = normal, B = brightness x 2 | data |
+| `unreal/fab_*_color.jpg`, threads | now in colour: warp, weft and fibres of a blend, mean 1; value = decoded x 1.6; tile .256 m on `uv` | sRGB |
+
+Formula (c = dye x colour of the point, as before; `lum(x) = .3 r + .5 g + .2 b`):
+```
+L    = lum(c);  sat = 1 - min(c)/max(c)
+old  = (.52 c + .48 L (1.10, 1, .82)) * 1.45         // faded: yellowish, or grey-pink on red
+deep = c (.6 + .4 c / max(c)) * (.80, .70, .68)      // never saw the sun: redder, darker
+a    = 2 v.r - 1
+D    = a > 0 ? mix(c, old, a) : mix(c, deep, -a)
+g    = (0, (.06 + .50 sat) (v.g - .5), .75 (v.b - .5));  D = D * exp(g - mean(g))
+t    = threads * 1.6;  k = clamp(1.15 - 1.05 sat, .35, 1)   // an undyed blend shows its fibres, a cloth dyed in the piece less
+thr  = mix(lum(t), t, k)
+col  = D * thr * (folds.b * 2);   col = mix(col, soil.rgb * thr, soil.a)
+```
+Roughness and weave normal stay as they were; sheen .35 (wool), .5 (felt), .12 (linen), tinted 3/4 with the cloth. In Unreal: one material function with these four pictures; mask pictures without sRGB, no compression that joins the channels of `_v` (BC7 is right).
+
+What `_v` holds: every piece cut from another bolt (sleeve, gore, front, back: another tone each), streaks along the loom 4 to 12 cm wide, bars of single yarns across, clouds of the vat; faded on shoulders, upper chest, outer sleeve, rubbed ridges, elbow and knee; deep in folds, under belt and arm, along seams. What `_d` holds: mud and damp at the hem with single splashes, dust to the knee, grease at cuffs, belly, neck, sweat under the arms and on the back with a faint salt rim, and what the trade leaves (flour, soot, blood, lime, woad, ink, wood dust, earth), and mends from another cloth. Table of habits per person: `LOOK` in `lived.py`.
+
+**Known:** the dyestuffs and their order of fading (weld before madder before woad; iron blacks turn rusty), undyed wool in natural shades for working clothes, cloth cut from narrow widths, mending and second-hand clothes as the rule. **Guessed:** every strength, the place of each stain, which trade shows which, the values of the colours (judged by eye, no measured dye samples were open to us).
+
+## Levels, for the memory of the graphics card
+| Level | Triangles | Points about | Joints | Cloth shapes | File |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 75,000 to 105,000 | 45,000 to 64,000 | 22 | 14 | `<name>.bin` |
+| 1 | 18,000 | 13,000 | 22 | 12 (5 in `_l.bin`) | both |
+| 2 | 4,500 | 4,000 | 22 | 8 (4) | both |
+| 3 | 1,000 | 1,050 | 22 | 4 (3) | both |
+| 4 | 225 | 270 | 22 | 2 (2) | both |
+| far1 | 1,000 | 1,050 | 14 and the root | none | `far/<name>_far.glb` |
+| far2 | 225 | 270 | 14 and the root | none | `far/<name>_far.glb` |
+
+`far/` is made by `tools/people/far.py`: one glb a person, 0.3 to 0.4 MB with all movements, no picture at all. Colour is in the points (linear, not dyed), TEXCOORD_0.x says which of the three dyes colours the point, `far/far.json` has the dye sets. Every level has the same clips, speeds and frames, so a person can change level in the middle of a step.
 
 ## People who notice the machine
 `createPeople(ctx)` gives back an object `people`:

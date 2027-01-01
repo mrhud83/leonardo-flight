@@ -84,7 +84,7 @@ def undersleeve(s, col, tint=0, fab='wool'):
     """close sleeve of the doublet, seen inside a wide one"""
     Q = SK.faces()[0]; w = WB[:, [BI['farmL'], BI['farmR'], BI['uarmL'], BI['uarmR']]].sum(1); F = np.full(13380, -.1)
     for d in 'LR': A, B_ = s.sk.H['farm' + d], s.sk.T['farm' + d]; u = (B_ - A) / np.linalg.norm(B_ - A); v = (s.VB - A) @ u; side = np.sign(s.VB[:, 0]) == (1 if d == 'L' else -1); F = np.where(side & (w > .5), np.minimum(np.linalg.norm(B_ - A) - .012 - v, v + .10), F)
-    n = noise(s.VB * [1, 1, 1], 38, 2, seed=s.seed); return s.region(F[Q].max(1) > 0, .0045 + .0016 * n, 'doublet', MAT['cloth'], smooth=5, F=F, fab=FAB[fab], tint=tint, col=col)
+    n = noise(s.VB * [1, 1, 1], 38, 2, seed=s.seed); return s.region(F[Q].max(1) > 0, .0068 + .0016 * n, 'doublet', MAT['cloth'], smooth=5, F=F, fab=FAB[fab], tint=tint, col=col)
 def gown(s, hem, belt=None, gap=.0085, fab='wool', tint=1, col=1., purse=True, strap=True, **k):
     f = s.fit; g = tunic(f, hem, **{**dict(ease=1.45, flare=.14, neck=(.056, .050, .008), sleeve=dict(len=.985, top=.20, elbow=.160, cuff=.082), h=.0125, bendy=.8, name='gown', seed=s.seed), **k}); b = band(g, belt) if belt else None; s.wear(g, belt=b, fab=fab, tint=tint, col=col, gap=gap); s.gown_, s.band_ = g, b; return g
 def after(s, r, purse=None, strap=(.055, .030, .016), cord=False):
@@ -235,7 +235,10 @@ def keep_idx(p_, k):
     for a in ('uv', 'col', 'dirt', 'seam', 'hem', 'W', 'bind', 'N'): setattr(p_, a, getattr(p_, a)[k])
     p_.n = int(k.sum())
 def purse_at(s, r, g, y, deg, col, size=(.105, .12, .05), bone='pelvis', **k):
-    X = r['X'][0][:g.n]; m = np.abs(g.uvp[:, 1] - (y - .09)) < .02; P = X[m]; c = P.mean(0); a = np.radians(deg); d = np.array([np.sin(a), 0, np.cos(a)]); q = P[np.argmax((P - c) @ d)]; return lump(s, r, q + d * size[2] * .30 + [0, 0.005, 0], bone, size, col, seed=s.seed, **k)
+    X = r['X'][0][:g.n]; m = np.abs(g.uvp[:, 1] - (y - .09)) < .02; P = X[m]; c = P.mean(0); a = np.radians(deg); d = np.array([np.sin(a), 0, np.cos(a)]); q = P[np.argmax((P - c) @ d)]; o = q + d * size[2] * .30 + [0, 0.005, 0]; e = np.abs(g.uvp[:, 1] - y) < .012; top = X[e][np.argmax((X[e] - c) @ d)][1] + .004 if e.any() else o[1]; lo = o[1] + size[1] * .40; gap = top - lo
+    if gap > .012:
+        for w in (-.020, .020): lump(s, r, [o[0] + w * d[2], (top + lo) / 2, o[2] - w * d[0]] + d * .004, bone, (.010, gap + .012, .006), np.asarray(col) * .8, name='strap', seed=s.seed + 1)          # two thongs to the belt
+    return lump(s, r, o, bone, size, col, seed=s.seed, **k)
 
 def make(name, quick=False):
     if name not in CAST and name[-1] == '2' and name[:-1] in CAST:
@@ -279,4 +282,4 @@ if __name__ == '__main__':
         json.dump(d, open(OUT + 'cast.json', 'w')); ready(); print(d); a = []; CAST.clear()
     for n in a or CAST:
         s, r = make(n, q)[:2] if '--look' in sys.argv else full(n, q)
-        if '--look' in sys.argv: sheet(s, r, '/tmp/claude-0/s/681497673704/scratchpad/people/look_' + n + '.png')
+        if '--look' in sys.argv: sheet(s, r, 'work/tmp/people/look_' + n + '.png')

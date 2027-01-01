@@ -1,10 +1,11 @@
 """Where everybody stands and walks. Starts from the places of the first life plan (tools/florence/life.py), keeps people out of walls, stalls and river, and writes data/florence/people/crowd.json.
 stand: [x, z, turn, who, movement, seed 0..999, size, height over the pool or null, free way for a run or null, number of the partner, side of the partner, side of a wall to step to]; walk: [who, seed, size, start 0..1, [x, z, dx, dz, ...], side of the wall at each point l r 0] closed loops in centimetres, each point as the way from the one before, walked at the person's own speed."""
-import pickle, json, sys, numpy as np, shapely
+import os, pickle, json, sys, numpy as np, shapely
 from shapely.geometry import Point, Polygon, box, LineString
 ROOT = '/home/user/leonardo-flight/data/florence/'; P = pickle.load(open('/home/user/data/geo/work/florence_plan.pkl', 'rb')); MAN = json.load(open(ROOT + 'landmarks/index.json')); LIFE = json.load(open(ROOT + 'landmarks/life.json'))['inst']; rng = np.random.default_rng(15050414)
 rep = {r for e in MAN.values() for r in e['replaces']}; solid = [p['g'] for p in P['plots'] if p.get('id') not in rep]
-mine = [Polygon([(-40, -20), (105, -30), (165, 0), (100, 45), (-40, 22)]), box(-33, 20, -16, 36), Point(-76.3, -5.3).buffer(17), Polygon([(-24, 392), (-30, 445), (60, 470), (66, 405)]), box(-58, 418, -32, 452), Polygon([(500, 465), (512, 520), (620, 590), (660, 520), (560, 460)]), Polygon([(-556, -123), (-516, -123), (-505, -230), (-566, -230)]), Polygon([(703, 1503), (722, 1485), (770, 1535), (745, 1560)]), box(725, 1280, 772, 1325)]
+_w = os.environ.get('WALLS', '/home/user/data/people/walls.pkl'); assert os.path.exists(_w) and os.path.getmtime(_w) > os.path.getmtime(ROOT + 'landmarks/index.json'), 'run tools/people/walls.py first: the landmarks are newer'
+LAND = {k: g for k, (g, _) in pickle.load(open(_w, 'rb')).items()}; LAND['palazzo_signoria'] = LAND['palazzo_signoria'].buffer(1.5); mine = [q for g in LAND.values() for q in getattr(g, 'geoms', [g]) if not q.is_empty] + [p['g'] for p in P['plots'] if p.get('id') in rep]          # the finished landmarks as they are built (walls.py), and the ground of the houses they stand for
 SIZE = dict(stall=1.7, stall_big=2.6, cart=1.9, barrels=.8, wood=1.6, well=1.6, dovizia=1.6, scaffold=3.2, crane=3, rack=1.2, vat=1.2, tenter=0, hang=0, shrine=.3)
 things = [Point(r[0], r[1]).buffer(SIZE[k]) for k, v in LIFE.items() if SIZE.get(k) for r in v]
 # what the landmark builder has put into the streets (data/florence/landmarks/street.json): things to keep clear of, and places kept free for somebody with something to do
@@ -16,7 +17,7 @@ def clear(X, Z):
     """distance to the nearest wall or thing, 0 inside; many points at once"""
     p = shapely.points(X, Z); d = S.query_nearest(p, return_distance=True, all_matches=False); o = np.full(len(p), 99.); o[d[0][0]] = d[1]; o[river.contains(p) & ~ondeck(np.asarray(X, float), np.asarray(Z, float))] = 0; return o
 # the roads over the four bridges: ends (x, z), half the free width between parapets or shops, height over the pool a + b sin(pi u) + c u (the same numbers as tools/florence/bridges.py)
-DECKS = dict(carraia=[-668, 259, -731, 375.5, 3.15, 7.4, 2.7, -1.0], trinita=[-435, 407, -479, 496.5, 3.25, 7.8, 2.1, 0.], vecchio=[-210, 519.5, -250.5, 613, 4.2, 8.35, 1.75, .9], grazie=[243, 702, 198, 834, 3.1, 7.6, 1.5, .8])
+DECKS = dict(carraia=[-668, 259, -731, 375.5, 3.15, 7.4, 2.7, -1.0], trinita=[-435, 407, -479, 496.5, 3.25, 7.8, 2.1, 0.], vecchio=[-210, 519.5, -250.5, 613, 4.2, 8.35, .60, .9], grazie=[243, 702, 198, 834, 3.1, 7.6, 1.5, .8])
 def ondeck(X, Z, m=0.):
     o = np.zeros(np.shape(X), bool)
     for x0, z0, x1, z1, hw, *_ in DECKS.values(): L_ = np.hypot(x1 - x0, z1 - z0); ux, uz = (x1 - x0) / L_, (z1 - z0) / L_; a, b = X - x0, Z - z0; u = a * ux + b * uz; o |= (u > -6) & (u < L_ + 6) & (np.abs(a * uz - b * ux) < hw - m)
@@ -74,13 +75,13 @@ def fullness(X, Z): z = zone(X, Z); m = np.array(METRE + [.11, .24])[np.where(z 
 SQUARES = [((20, 5), 105, 150), ((-45, 395), 62, 125)]          # the middle of a square, how far it reaches, how many people: cathedral with the Baptistery, Signoria
 def locals_(x, z): k = int(zone([x], [z])[0]); return ZONES[6][1] if k == 100 else ZONES[k][1] if k >= 0 else None
 ROAD = .55; INROAD = set()          # share of the knots and of the walkers that are out in the road
-GROW = .80          # what the first life plan brings is counted in
+GROW = .62          # what the first life plan brings is counted in
 def fill(cap=11000):
     """more people for the streets: so many to a metre of street, more where one sees far along it and near the market. Rows as in the life plan, and which of them stand alone"""
     C, b = paved(); st_ = 2.; x, z = np.meshgrid(np.arange(GX + 1, GX + GN[1] / 2 - 1, st_), np.arange(GZ + 1, GZ + GN[0] / 2 - 1, st_)); x, z = x.ravel() + rng.uniform(-.8, .8, x.size), z.ravel() + rng.uniform(-.8, .8, z.size); c = C[np.clip((z - b[1]).astype(int), 0, C.shape[0] - 1), np.clip((x - b[0]).astype(int), 0, C.shape[1] - 1)]
     earth = np.zeros(len(x), bool); i_, _ = _T.query_nearest(shapely.points(x, z), max_distance=4.5, all_matches=False); earth[i_] = True          # named streets without paving count too, but only the way itself, not the yards beside it
     m = (np.isin(c, (2, 3, 4)) | (c == 1) & earth) & (dot(DT, x, z) > .5) & shapely.contains_xy(P['ring'], x, z); x, z = x[m], z[m]; m = ~wet(x, z); court = shapely.STRtree(P['courts']); inn = court.query(shapely.points(x, z), predicate='within')[0]; m[inn] = False; x, z = x[m], z[m]
-    t = rays(x, z, 90.); w = (t[:8] + t[8:]).min(0).clip(2.5, 40); see = t.max(0); near = np.exp(-(np.hypot(x + 150, z - 145) / 800) ** 2); far_ = np.clip((see - 40) / 45, 0, 1); full = fullness(x, z); rho = full * (.8 + .3 * far_) * (.45 + .55 * near) * np.where((w < 3.3) & (full < 2), .7, 1.); lam = np.where(full > 2, .062, np.where(w < STREET, rho / w, .006 * np.minimum(1, full * 2))) * st_ ** 2
+    t = rays(x, z, 90.); w = (t[:8] + t[8:]).min(0).clip(2.5, 40); see = t.max(0); near = np.exp(-(np.hypot(x + 150, z - 145) / 800) ** 2); far_ = np.clip((see - 40) / 45, 0, 1); full = fullness(x, z); rho = full * (.8 + .3 * far_) * (.45 + .55 * near) * np.where((w < 3.3) & (full < 2), .7, 1.); lam = np.where(full > 2, .026, np.where(w < STREET, rho / w, .006 * np.minimum(1, full * 2))) * st_ ** 2
     for (cx, cz), R_, n_ in SQUARES: i_ = (np.hypot(x - cx, z - cz) < R_) & (w >= 14) & (full < 2); lam[i_] = n_ / max(1, i_.sum())
     lam = np.maximum(0, lam * GROW); want = lam.sum(); lam *= min(1, cap / want); print(f'street ground {len(x) * st_ ** 2 / 1e4:.1f} ha, people wanted {want:.0f}, given {lam.sum():.0f}')
     kinds, pk = zip(*dict(p_tunic=22, p_tunic2=20, p_gown=14, p_woman=22, p_basket=8, p_friar=5, p_porter=6, p_worker=5).items()); pk = np.array(pk) / sum(pk); rows, alone = [], set(); mean = .15 * 3.4 + .85          # drawn tile by tile, so that chance leaves no long street bare
@@ -102,7 +103,7 @@ def aside(x, z, room=.32):
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from dyes import ROWS as DYES
 import dyes as _d; _t = json.load(open(ROOT + 'dyes.json'))['cloth']; _x = [k for k, v in _d.D.items() if np.abs(np.array(_t.get(k, (9, 9, 9))[:3]) - v).max() > 1e-4]; assert not _x, ('data/florence/dyes.json is older than dyes.py: run tools/art/dyes.py', _x)
 DEST = sys.argv[1] if len(sys.argv) > 1 else ROOT + 'people/crowd.json.gz'          # a file name as argument: a trial run that leaves the town alone
-HAVE = json.load(open(ROOT + 'people/cast.json')); ALL = {k: v['clips'] for k, v in HAVE.items()}; CL = {k: v['clips'] for k, v in HAVE.items() if not v.get('beast')}; SP = {k: v['speed'] for k, v in HAVE.items()}
+HAVE = json.load(open(os.environ.get('CAST_LIST', ROOT + 'people/cast.json'))); ALL = {k: v['clips'] for k, v in HAVE.items()}; CL = {k: v['clips'] for k, v in HAVE.items() if not v.get('beast')}; SP = {k: v['speed'] for k, v in HAVE.items()}
 BLUE = ('matteo', 'matteo2')          # the dyer with woad on his arms: only where wool is dyed, elsewhere he looks like a fault in the picture
 def kin(l): l = [w for w in l if w not in BLUE]; return l + [w + '2' for w in l if w + '2' in CL]          # the second bodies go wherever the first ones go
 RICH = 'bono lorenzo piero lucrezia caterina tommaso sandra'.split(); WORK = 'matteo cecco ciuto vanni gio nannina mea monna ginevra tommaso'.split(); MIX = 'tommaso vanni piero gio lorenzo bartolo cecco ginevra sandra monna mea caterina lucrezia nannina tessa bono matteo'.split()
@@ -131,7 +132,7 @@ def chosen():
     """street.json offers a place for a pair of hands at every counter, table and window of the city. How many of them are filled goes by how full the street is; players of one table come or stay away together; beasts under a yoke or a load always"""
     P_ = STR['places']
     if len(P_) < 5000: return P_
-    f = np.minimum(1., .30 + .70 * fullness(np.array([q[1] for q in P_]), np.array([q[2] for q in P_]))); f = np.where(zone(np.array([q[1] for q in P_]), np.array([q[2] for q in P_])) == 8, f * 1.5, f); base = dict(window=.11, buyer=.20, seller=.45, work=.18, sit=.17, player=.28, lean=.15, hen=.30, dog=.5, talk=.7, walk=.9, cloth=.7); h = lambda q, c: float(np.random.default_rng(int(q[1] // c) * 7919 + int(q[2] // c) + 10 ** 8).random()); return [q for q, f_ in zip(P_, f) if q[0] not in base or (round(q[1], 2), round(q[2], 2)) in UNDERWAY or (h(q, 3.) if q[0] in ('player', 'hen', 'talk') else rng.random()) < base[q[0]] * f_]
+    f = np.minimum(1., .30 + .70 * fullness(np.array([q[1] for q in P_]), np.array([q[2] for q in P_]))); f = np.where(zone(np.array([q[1] for q in P_]), np.array([q[2] for q in P_])) == 8, f * .95, np.where(zone(np.array([q[1] for q in P_]), np.array([q[2] for q in P_])) == 100, f * .62, f)); base = dict(window=.11, buyer=.20, seller=.45, work=.18, sit=.17, player=.28, lean=.15, hen=.30, dog=.5, talk=.7, walk=.9, cloth=.7); h = lambda q, c: float(np.random.default_rng(int(q[1] // c) * 7919 + int(q[2] // c) + 10 ** 8).random()); return [q for q, f_ in zip(P_, f) if q[0] not in base or (round(q[1], 2), round(q[2], 2)) in UNDERWAY or (h(q, 3.) if q[0] in ('player', 'hen', 'talk') else rng.random()) < base[q[0]] * f_]
 def add(x, z, a, w, clip, y=None): stand.append([round(float(x), 2), round(float(z), 2), round(float(a) % 6.2832, 3), str(w), clip, int(rng.integers(1000)), round(float(rng.normal(1, .018)), 3), y]); note(x, z, w); SG[(int(x // 8), int(z // 8))].append(stand[-1])
 rows = [(k, r) for k, v in LIFE.items() if k.startswith('p_') for r in v]; _f = fullness(np.array([q[0] for _, q in rows]), np.array([q[1] for _, q in rows])); _h = lambda q: float(np.random.default_rng(int(q[0] // 5) * 7919 + int(q[1] // 5) + 10 ** 8).random()); n_ = len(rows); rows = [(k, q) for (k, q), f_ in zip(rows, _f) if k == 'p_sit' or len(q) > 7 or _h(q) < min(1., .15 + f_ * .5)]; print('of the first life plan kept:', len(rows), 'of', n_); more, alone = fill(); alone = {i + len(rows) for i in alone}; rows += more; X = np.array([r[:2] for _, r in rows]); used = np.zeros(len(rows), bool); from scipy.spatial import cKDTree; T = cKDTree(X)
 stalls = np.array([r[:3] for k in ('stall', 'stall_big') for r in LIFE.get(k, [])]); TS = cKDTree(stalls[:, :2]); singles = []
@@ -150,7 +151,7 @@ for role, x, z, a, h in STR['places']:
     elif role in ('seller', 'buyer', 'work', 'lean') and here and rng.random() < .6: ok = [w for w in here if w in CL and how[0] in CL[w]] or ok
     if role == 'buyer' and ok and rng.random() < .5: ok = [w for w in who if 'listen' in CL[w] or 'talk' in CL[w]]; how = how[1:] if rng.random() < .5 else how[:0:-1]
     if not ok: did['nobody yet: ' + role] += 1; continue
-    if role == 'seller': d_, v_ = towall(x, z); x, z = np.array([x, z]) + v_ * (d_ + .72); a = np.arctan2(-v_[0], -v_[1]) + rng.normal(0, .12)          # the shop's own counter is .58 m deep: he stands behind it, in the opening
+    if role == 'seller' and towall(x, z)[0] < 1.6: d_, v_ = towall(x, z); x, z = np.array([x, z]) + v_ * (d_ + .72); a = np.arctan2(-v_[0], -v_[1]) + rng.normal(0, .12)          # the shop's own counter is .58 m deep: he stands behind it, in the opening
     pick.deep = True; w = pick(ok, x, z, gap=12.)
     if role not in ('butcher', 'smith', 'dyer', 'barber', 'birds', 'beggar') and any(s_[3] == w and np.hypot(s_[0] - x, s_[1] - z) < 9 for s_ in by(x, z, 9)):          # a twin near by: somebody else does it, in the next best way
         for h_ in how + (('counter', 'rest', 'talk') if role == 'work' else ('rest',) if role not in ('sit', 'player', 'chess') else ()):
@@ -222,10 +223,20 @@ for t_ in [t for t in STR['things'] if t[0] in ('cart', 'wain', 'handcart', 'loa
     a = t_[3]; c_, s2 = np.cos(a), np.sin(a); got_ = 0
     for lx, lz, la in ((t_[4] + .55, rng.uniform(-.5, .5) * t_[5], -np.pi / 2), (-t_[4] - .55, rng.uniform(-.5, .5) * t_[5], np.pi / 2), (rng.uniform(-.3, .3), t_[5] + .6, np.pi), (rng.uniform(-.3, .3), -t_[5] - .6, 0.)):
         if got_ < (1 if bare and rng.random() < .6 else 2) and (rng.random() < .7 or bare and not got_) and task(t_[1] + lx * c_ + lz * s2, t_[2] - lx * s2 + lz * c_, a + la, kin('cecco nannina ciuto vanni gio nanni'.split()), ('bend', 'rest', 'talk') if rng.random() < .65 else ('talk', 'rest')): got_ += 1; tasks['at a load or cart'] += 1
+for t_ in [t for t in STR['things'] if t[0] in ('cart', 'wain', 'handcart')] + [['cart', r_[0], r_[1], r_[2], 1.0, 1.9, 2] for k, v in LIFE.items() if k.startswith('cart') for r_ in v]:          # no cart is left alone: its beast, or its man as near as there is room
+    if near_places(t_[1], t_[2], 4.2) or any(s_[3] in CL and np.hypot(s_[0] - t_[1], s_[1] - t_[2]) < 3. for s_ in by(t_[1], t_[2])): continue
+    a = t_[3]; c_, s2 = np.cos(a), np.sin(a); ok_ = False
+    for m_ in (.50, .38, .30):
+        for lx, lz in [(e * (t_[4] + m_), f * t_[5]) for f in (.6, -.6, 0., .95, -.95) for e in (1, -1)] + [(f, e * (t_[5] + m_ + .1)) for e in (1, -1) for f in (0., .5, -.5)]:
+            x, z = t_[1] + lx * c_ + lz * s2, t_[2] - lx * s2 + lz * c_
+            if free(x, z, m_ - .12)[0] and mind(x, z) > .5: pick.deep = True; w = pick(kin('cecco nannina ciuto vanni gio nanni'.split()), x, z, gap=9.); add(x, z, np.arctan2(t_[1] - x, t_[2] - z) + rng.normal(0, .5), w, st(w, ('bend', 'rest', 'talk'))); WORKS.add((stand[-1][0], stand[-1][1])); ok_ = True; break
+        if ok_: break
+    tasks['last cart given a man' if ok_ else 'cart without man or beast'] += 1
+    if not ok_: print('   no room by the cart at', t_[1], t_[2])
 for i in rng.permutation(len(stalls)):          # at the stalls: who bargains with both hands, who feels the goods
     x, z, a = stalls[i]
     for t in np.arange(7) * .9 + rng.uniform(0, 6.28):
-        if rng.random() < .35: continue
+        if rng.random() < .58: continue
         R_ = rng.uniform(2.06, 2.4) + .9 * (min((np.hypot(r_[0] - x, r_[1] - z) for k, v in LIFE.items() if k.startswith('stall_big') for r_ in v), default=9) < .1); tasks['round a stall'] += task(x + np.sin(t) * R_, z + np.cos(t) * R_, t + np.pi + rng.normal(0, .2), MIX + ['nannina', 'nello', 'agnola'], [('talk',), ('bend', 'talk'), ('listen', 'rest'), ('talk', 'listen')][int(rng.integers(4))], .55)
 def market():
     """the open middle of the old market on a market day: knots of talkers, porters set down their load, mules and asses of the country people tied among the rows, each with somebody by it"""
@@ -239,7 +250,7 @@ def market():
         w = str(rng.choice(HERD_M)); add(x, z, a, w, 'stand'); WORKS.add((stand[-1][0], stand[-1][1])); GHOST0.extend(zip(u, v)); c_.append((x, z)); n_b += 1; e = rng.choice([-1, 1]); task(x + np.sin(a) * 1.0 + np.cos(a) * .7 * e, z + np.cos(a) * 1.0 - np.sin(a) * .7 * e, a - 1.9 * e, kin(['cecco', 'nannina', 'agnola', 'gio', 'mea']), ('rest', 'talk', 'listen'), .5)
     g_ = 0
     for x, z in Q[::-1]:
-        if g_ >= 52: break
+        if g_ >= 24: break
         if mind(x, z) < 1.5 or any(np.hypot(x - i, z - j) < 3.0 for i, j in c_): continue
         n = int(rng.choice([2, 2, 3, 3, 4, 5])); R_ = .40 + .11 * n; a0 = rng.uniform(0, 6.28); k = 0
         for j in range(n): a = a0 + 5.2 * (j + rng.uniform(-.2, .2)) / n; k += task(x + np.sin(a) * R_ * rng.uniform(.9, 1.15), z + np.cos(a) * R_ * rng.uniform(.9, 1.15), a + np.pi + rng.normal(0, .15), kin(['agnola', 'lapa', 'beppe', 'nello', 'mea', 'nannina', 'gio', 'monna', 'cecco']) if rng.random() < .55 else MIX, ('talk', 'listen') if j == 0 else [('listen', 'talk'), ('talk', 'listen'), ('rest', 'listen')][int(rng.integers(3))], .42)
@@ -339,7 +350,7 @@ def lanes():
             g = np.ones(len(ln), bool)
             for q in (ln + n2 * o, ln - n2 * o): g &= (clear(q[:, 0], q[:, 1]) > .30) & ~wet(q[:, 0], q[:, 1]) & (TSX.query(q)[0] > .58)
             ok.append(g & (ok[-1] if ok else True))
-        cnt = np.maximum(1, sum(g.astype(int) for g in ok)); full = fullness(ln[:, 0], ln[:, 1]); near = np.exp(-(np.hypot(ln[:, 0] + 150, ln[:, 1] - 145) / 800) ** 2); big = [np.hypot(ln[:, 0] - a, ln[:, 1] - b) < R for (a, b), R, _ in SQUARES]; dens = np.where(full > 2, 1.0, np.maximum(full * .29 * np.where(full > .5, 1., .5 + .5 * near), .36 * (big[0] | big[1]))) / cnt
+        cnt = np.maximum(1, sum(g.astype(int) for g in ok)); full = fullness(ln[:, 0], ln[:, 1]); near = np.exp(-(np.hypot(ln[:, 0] + 150, ln[:, 1] - 145) / 800) ** 2); big = [np.hypot(ln[:, 0] - a, ln[:, 1] - b) < R for (a, b), R, _ in SQUARES]; zn_ = zone(ln[:, 0], ln[:, 1]); dens = np.where(full > 2, 1.9, np.maximum(full * np.where(zn_ == 8, .60, .37) * np.where(full > .5, 1., .5 + .5 * near), .36 * (big[0] | big[1]))) / cnt
         for o, g in zip((.40, 1.08, 1.76, 2.44), ok):
             e = np.flatnonzero(np.diff(np.r_[False, g, False])); 
             for a, b in e.reshape(-1, 2):
@@ -445,7 +456,15 @@ for i in range(len(stand)):
         px, pz = s[0] + np.sin(a) * d, s[1] + np.cos(a) * d
         if (clear(px, pz) > .55).all() and not wet(px, pz).any() and TS2.query(np.c_[px, pz][1:], k=1)[0].min() > .75: best = a; break
     if best is not None: s += [round(float(best) % 6.2832, 3)]; runs += 1
-X = np.array([s[:2] for s in stand]); tight = np.zeros(len(stand), bool); mates = {s[9] for s in stand if len(s) > 9} | {i for i, s in enumerate(stand) if len(s) > 9}
+BODY = [(t, slab(t[1], t[2], t[3], t[4], t[5], -.06)) for t in STR['things'] if t[0].startswith(('stall', 't_', 'cart', 'wain', 'handcart', 'casks', 'bales', 'timber', 'logs', 'tubs', 'coop', 'sacks', 'fruit', 'heap', 'packs', 'oldcart'))] + [(None, Point(r[0], r[1]).buffer(SIZE[k] * .55)) for k in ('stall', 'stall_big') for r in LIFE.get(k, [])]; _B = shapely.STRtree([b for _, b in BODY]); X = np.array([s[:2] for s in stand]); n_ = 0          # nobody in a stall, a cart or a pile: a step to where there is room
+for i, _ in _B.query(shapely.points(X), predicate='within').T:
+    s = stand[i]
+    if s[7] is not None or s[4] in ('sit', 'play', 'chess') or s[3] not in CL: continue
+    T6 = cKDTree(np.delete(X, i, 0)); q = next((q for R_ in (.5, .8, 1.1, 1.5, 2., 2.6) for a_ in np.arange(0, 6.28, .5) for q in [np.array(s[:2]) + R_ * np.array([np.sin(a_), np.cos(a_)])] if free(*q, .30)[0] and T6.query(q)[0] > .52), None); n_ += 1
+    if q is None: X[i] = (9e8 + i * 99, 9e8); continue
+    b_ = (s[0], s[1]) in WORKS; s[2] = round(float(np.arctan2(s[0] - q[0], s[1] - q[1])) % 6.2832, 3); s[0], s[1] = round(float(q[0]), 2), round(float(q[1]), 2); X[i] = q; WORKS.add((s[0], s[1])) if b_ else None
+print('stood in a stall or a cart, moved:', n_, 'no room, taken away:', int((X[:, 0] > 9e7).sum()))
+GONE = X[:, 0] > 9e7; X = np.array([s[:2] for s in stand]); tight = GONE.copy(); mates = {s[9] for s in stand if len(s) > 9} | {i for i, s in enumerate(stand) if len(s) > 9}
 for a, b in sorted(cKDTree(X).query_pairs(.50)):          # nobody stands in somebody else
     if not tight[a] and not tight[b]: tight[a if b in mates or busy(stand[b]) else b] = True
 keep = ~tight & ( (wall(X[:, 0], X[:, 1]) > .22) | np.array([s[7] is not None or busy(s) for s in stand])); gone = int((~keep).sum()); nw = np.cumsum(keep) - 1
@@ -570,3 +589,9 @@ def larga(x, z, n=120):
     """people and beasts on so many metres of Via Larga from this point north"""
     g = [LineString(l) for k, v in json.load(open(_n)).items() if k == 'Via Camillo Cavour' for l in v]; P_ = np.array([s[:2] for s in stand] + [w[4][int(w[3] * len(w[4])) % len(w[4])] for w in walk]); m = shapely.dwithin(shapely.points(P_), shapely.union_all(g), 9.) & (np.hypot(P_[:, 0] - x, P_[:, 1] - z) < n / 2); ns = len(stand); return int(m[:ns].sum()), int(m[ns:].sum())
 print('Via Larga, 120 m before the Medici palace: standing, walking', larga(-27, -240))
+
+def crossing():
+    """walkers whose way touches a wall"""
+    L_ = [LineString(np.r_[w[4], w[4][:1]]) for w in walk]; i, j = W.query(L_, predicate='intersects'); return sorted({(walk[k][0], tuple(np.round(walk[k][4][0], 1))) for k in i})
+def count(name, cx, cz, R): a = lambda p: np.hypot(p[0] - cx, p[1] - cz) < R; print(f'  {name}: standing {sum(a(s) for s in stand)}, walking {sum(a(w[4][int(w[3] * len(w[4])) % len(w[4])]) for w in walk)}')
+c_ = crossing(); print('ways through a wall:', len(c_), c_[:6]); [count(*q) for q in (('cathedral square', 20, 5, 105), ('between Baptistery and front', -45, 0, 28), ('Signoria', -45, 395, 62), ('Via Larga north', 60, -350, 60), ('old market', -159, 144, 42))]

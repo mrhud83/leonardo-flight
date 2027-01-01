@@ -7,7 +7,7 @@ def posed(s, run, frames=None):
     for w in s.garments: at[id(w['g'])] = k; k += w['g'].n
     R = run['M']; GN = run.setdefault('gn', {})
     def solved(g, f):
-        a = at[id(g)]; X = run['X'][f][a:a + g.n]; key = (id(g), int(f))
+        b = getattr(g, 'base', g); a = at[id(b)]; X = run['X'][f][a:a + b.n]; key = (id(g), int(f)); X = X if g is b else g.up(X)
         if key not in GN: GN[key] = normals(X, g.TP)
         return X, GN[key]
     for p_ in s.parts:
@@ -21,7 +21,7 @@ def posed(s, run, frames=None):
     return out
 def attach(s, run):
     """weights of the simulated clothes, from the body in the first frame"""
-    k = 0; B0 = skin(s.VB, WB, run['M'][0])
+    k = 0; B0 = skin(s.VB, WB, run['M'][0]); s.run0 = run
     for w in s.garments:
         g = w['g']; X = run['X'][0][k:k + g.n]; k += g.n
         if not w['draw']: continue
@@ -31,10 +31,10 @@ def attach(s, run):
         s.VB = VB; D = sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A; y = X[:, 1] < s.sk.H['thighL'][1]
         for _ in range(10): W = .5 * W + .5 * (D @ W)
         for _ in range(40): W[y] = (.4 * W + .6 * (D @ W))[y]
-        s.finish(g, w['name'], w['fab'], w['tint'], w['col'], W, X, 'cloth', w['trans'], sim=True)
+        s.finish(g, w['name'], w['fab'], w['tint'], w['col'], W, X, 'cloth', w['trans'], sim=True); g0, g = g, getattr(g, 'fine', g); W = W if g is g0 else (W[g.ci] * g.cb[:, :, None]).sum(1)
         for o in getattr(s, 'over', []):
-            if o['g'] is not g: continue
-            F_ = o['inside'](g.uv, g.pid); TT, (r1, r2, mx) = cutindex(g.T, F_); mix_ = lambda a: a[r1] * (1 - mx) + a[r2] * mx; fv = mix_(F_[:, None])[:, 0]; p_ = Part(o['name'], np.array(TT), mix_(g.uv) + 3.7, MAT['cloth'], fab=FAB[o['fab']], tint=o['tint'], col=o['col'], W=mix_(W[g.pt]), trans=o['trans']); p_.hem = np.clip(fv / .03, .25, 1); p_.g = g; p_.inn = np.full(len(r1), -o['off']); q1, q2 = g.pt[r1], g.pt[r2]
+            if o['g'] is not g0: continue
+            F_ = o['inside'](g.uv, g.pid); TT, (r1, r2, mx) = cutindex(g.T, F_); mix_ = lambda a: a[r1] * (1 - mx) + a[r2] * mx; fv = mix_(F_[:, None])[:, 0]; p_ = Part(o['name'], np.array(TT), mix_(g.uv) + 3.7, MAT['cloth'], fab=FAB[o['fab']], tint=o['tint'], col=o['col'], W=mix_(W[g.pt]), trans=o['trans']); p_.hem = np.clip(fv / .03, .25, 1); p_.g = g; p_.pidv = g.pid[r1]; p_.inn = np.full(len(r1), -o['off']); q1, q2 = g.pt[r1], g.pt[r2]
             def sim(s_, run_, f, solved, q1=q1, q2=q2, mx=mx, g=g): X_, n_ = solved(g, f); N_ = n_[q1] * (1 - mx) + n_[q2] * mx; return X_[q1] * (1 - mx) + X_[q2] * mx, N_ / (np.linalg.norm(N_, axis=1, keepdims=True) + 1e-9)
             p_.sim = sim; s.parts.append(p_); under = [x for x in s.parts if x.g is g and x is not p_ and getattr(x, 'ref', None) is not None][0]; nT = under.T; low = (nT < len(g.uv)).all(1); hid = np.zeros(len(nT), bool); hid[low] = (F_[nT[low]] > .014).all(1); under.T = nT[~hid]      # nothing under it can come through
 def unseam(s):
@@ -57,19 +57,25 @@ def cull(s, runs):
             for p_, (P, N) in zip(s.parts, po):
                 if id(p_) not in cov: continue
                 up = [(q, a) for q, (a, _) in zip(s.parts, po) if (q.g is not None or q.name[:4] == 'shoe' or (q.name in ('cap', 'wimple', 'shift', 'doublet', 'hat') and p_.name in ('head', 'skin')) or (q.name == 'hose' and p_.name == 'skin')) and q is not p_] if True else 0
-                k = np.cumsum([0] + [q.n for q, _ in up]); Tr = Tree(np.concatenate([a[i] for _, a in up]), np.concatenate([q.T + o for (q, _), o in zip(up, k)])); far = .05 if p_.name != 'hose' else .02; far = .035 if p_.name == 'head' else far; deep = .030 if p_.name in ('skin', 'hose', 'shirt') else .012; cov[id(p_)] += Tr.ray(P[i] - N[i] * deep, N[i], far + deep)          # looked at from a little inside, so that what pokes through still counts as covered
+                k = np.cumsum([0] + [q.n for q, _ in up]); Tr = Tree(np.concatenate([a[i] for _, a in up]), np.concatenate([q.T + o for (q, _), o in zip(up, k)])); far = .05 if p_.name != 'hose' else .02; far = .035 if p_.name == 'head' else far; deep = .030 if p_.name in ('skin', 'hose', 'shirt') else .012; hit = Tr.ray(P[i] - N[i] * deep, N[i], far + deep)
+                if p_.name in ('skin', 'hose'): loose = np.asarray(p_.W)[:, [BI[b] for b in ('pelvis', 'spine1', 'spine2', 'spine3')]].sum(1) > .6; hit = np.where(loose, np.maximum(hit, Tr.ray(P[i] - N[i] * deep, N[i], .16 + deep)), hit)          # a wide gown stands off the hips
+                cov[id(p_)] += hit          # looked at from a little inside, so that what pokes through still counts as covered
     for p_ in low:
-        cov[id(p_)] = cov[id(p_)] >= tot * dict(skin=.80, hose=.88, shirt=.70, shift=.90).get(p_.name, .999); m = ~cov[id(p_)]; A = adjacency(p_.n, p_.T)
-        for _ in range(4 if p_.name == 'shirt' else 1 if p_.name == 'shift' else 2): m = m | (A @ m > 0)
+        part_ = np.clip(cov[id(p_)] / tot, 0, 1); lim = np.full(p_.n, dict(skin=.80, hose=.88, shirt=.60, shift=.85).get(p_.name, .999))
+        if p_.name == 'skin': lim[np.asarray(p_.W)[:, [BI[b] for b in ('pelvis', 'spine1', 'spine2', 'thighL', 'thighR')]].sum(1) > .6] = .25          # always dressed there: an open moment is cloth that sank in
+        cov[id(p_)] = cov[id(p_)] >= tot * lim; m = ~cov[id(p_)]; A = adjacency(p_.n, p_.T)
+        for _ in range(4 if p_.name == 'shirt' else 6 if p_.name == 'shift' else 2): m = m | (A @ m > 0)
         if p_.name in ('head', 'hand') and m.mean() > .97: continue
         keep = m[p_.T].any(1)
-        if p_.g is not None: p_.T = p_.T[keep]; p_.dead = not len(p_.T); continue
+        if p_.g is not None:
+            if p_.name == 'shirt' and hasattr(p_.g, 'off') and getattr(p_, 'ref', None) is not None: o = np.zeros(p_.g.n); np.maximum.at(o, np.asarray(p_.ref), part_); p_.g.off[:, 0] -= .0055 * np.clip(o * 1.3 - .3, 0, 1)          # where a sleeve or a gown lies over it, it is pressed flat
+            p_.T = p_.T[keep]; p_.dead = not len(p_.T); continue
         u, inv = np.unique(p_.T[keep], return_inverse=True)
         if not len(u): p_.dead = True; continue
         edge = cov[id(p_)] [u]; p_.T = inv.reshape(-1, 3)
         for a in ('uv', 'col', 'dirt', 'seam', 'hem', 'W', 'bind', 'N', 'src', 'trans_v'):
             if getattr(p_, a, None) is not None: setattr(p_, a, getattr(p_, a)[u])
-        p_.bind = p_.bind - p_.N * (.004 * edge)[:, None]; p_.n = len(u)
+        p_.bind = p_.bind - p_.N * (.004 * edge if p_.name != 'shift' else .0034 * part_[u])[:, None]; p_.n = len(u)
     s.parts = [p_ for p_ in s.parts if not getattr(p_, 'dead', False)]
 def shade(s, run, rays=64):
     """how open each point is. The ground does not count as a cover: its light is already in the engine's sky map (counted twice it made clothes black)"""
@@ -79,7 +85,7 @@ def shade(s, run, rays=64):
     return ao / len(fr)
 SMILE = .1          # the targets are in decimetres
 def quant(a, bits): m = np.abs(a).max() + 1e-12; q = 2 ** (bits - 1) - 1; return np.round(a / m * q).astype({8: np.int8, 16: np.int16}[bits]), float(m)
-def build(s, runs, name, lods=((52000, .0012, 14000, 14), (14000, .006, 4000, 12), (3600, .05, 900, 8), (800, .1, 200, 4), (190, .3, 36, 2)), light=(0, 5, 4, 3, 2), extra=None):
+def build(s, runs, name, lods=((74000, .0009, 20000, 14), (14000, .006, 4000, 12), (3600, .05, 900, 8), (800, .1, 200, 4), (190, .3, 36, 2)), light=(0, 5, 4, 3, 2), extra=None):
     """runs: [(clip name, run)]. All movements of a person share one middle shape and one set of corrections, so that any movement can flow into any other"""
     assert not getattr(s, 'refused', None), (name, 'a sleeve is off its arm', s.refused)
     K = max(l[3] for l in lods); k = np.cumsum([0] + [p_.n for p_ in s.parts]); n = int(k[-1]); T = np.concatenate([p_.T + o for p_, o in zip(s.parts, k)]); cat = lambda f: np.concatenate([f(p_) for p_ in s.parts]); W = cat(lambda p_: p_.W) @ FOLD; ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w /= w.sum(1, keepdims=True); wq = np.round(w * 255); wq[:, 0] += 255 - wq.sum(1); w = wq / 255; hairT = np.isin(cat(lambda p_: np.full(p_.n, p_.mat)), (MAT['hair'], MAT['lash']))
@@ -111,7 +117,7 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (14000, .006, 4000, 12
     under = cat(lambda p_: np.full(p_.n, dict(skin=18, hose=18, shirt=12, shift=10, doublet=8, caphair=16).get(p_.name, 0)))          # millimetres by which a layer gives way to the one over it (materials/people.js)
     # lighter meshes: made from the first pose
     f = CACHE + name
-    H_ = s.sk.H['head'] ; wh = np.asarray(W)[:, RUN.index('head')].clip(0, 1) * np.isin(mat, [MAT['head'], MAT['skin'], MAT['eye'], MAT['lash'], 10, 11]); wn = np.isin(mat, [MAT['hand']]) + 1.6 * cat(lambda p_: np.full(p_.n, p_.name in ('cuff', 'frill'))); XL = clips[0]['X0'].astype(np.float64).copy(); hp_ = XL[mat == MAT['head']]; c_h = hp_.mean(0) if len(hp_) else H_; XL = c_h + (XL - c_h) * (1 + 1.9 * wh + .5 * wn + .9 * (mat < 9.5) * (not (extra or {}).get('beast')) * (1 - wh) * (1 - wn) * np.clip((clips[0]['X0'][:, 1] - s.sk.H['neck'][1] + .22) / .10, 0, 1) * np.clip(1.6 - np.abs(clips[0]['X0'][:, 0]) / .11, 0, 1))[:, None]          # a face is looked at more closely than a skirt: the simplifier sees it larger
+    H_ = s.sk.H['head'] ; wh = np.asarray(W)[:, RUN.index('head')].clip(0, 1) * np.isin(mat, [MAT['head'], MAT['skin'], MAT['eye'], MAT['lash'], 10, 11]); wn = np.isin(mat, [MAT['hand']]) + 1.6 * cat(lambda p_: np.full(p_.n, p_.name in ('cuff', 'frill'))); XL = clips[0]['X0'].astype(np.float64).copy(); hp_ = XL[mat == MAT['head']]; c_h = hp_.mean(0) if len(hp_) else H_; XL = c_h + (XL - c_h) * (1 + 1.9 * wh + 1.3 * (np.asarray(W)[:, RUN.index('head')] > .9) * np.isin(mat, [MAT['cloth'], MAT['straw']]) + .5 * wn + .9 * (mat < 9.5) * (not (extra or {}).get('beast')) * (1 - wh) * (1 - wn) * np.clip((clips[0]['X0'][:, 1] - s.sk.H['neck'][1] + .22) / .10, 0, 1) * np.clip(1.6 - np.abs(clips[0]['X0'][:, 0]) / .11, 0, 1))[:, None]          # a face is looked at more closely than a skirt: the simplifier sees it larger
     def lod(TT, tg, suf):
         h = json.dumps(dict(n=n, m=len(TT) * 3, targets=[[min(a, len(TT)), b] for a, b in tg])).encode() + b'\n'
         with open(f + suf + '.in', 'wb') as o: o.write(h); o.write(XL.astype(np.float32).tobytes()); o.write(np.c_[clips[0]['N0'], uv * .3].astype(np.float32).tobytes()); o.write(TT.astype(np.uint32).tobytes())
@@ -129,15 +135,18 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (14000, .006, 4000, 12
     cl_ = mat == MAT['cloth']; print(f'  sky light on cloth {ao[cl_].mean():.2f}, on the far meshes {aos[3][cl_].mean():.2f}', flush=True)
     fold_ = cat(lambda p_: (np.asarray(getattr(p_, 'inn', None)) > 0) if getattr(p_, 'inn', None) is not None else np.zeros(p_.n, bool)); To = T[:ntO]; plain = ~fold_[To].any(1)          # the edge folded in is 2 mm deep: only the full mesh can keep it, in a lighter one it breaks through the cloth
     LO = lod(To, [(lods[0][0], lods[0][1])], '_o') + lod(To[plain], [(l[0], l[1]) for l in lods[1:]], '_p'); LH = lod(T[ntO:], [(l[2], l[1] * 2) for l in lods], '_h') if ntO < len(T) else [(np.zeros(0, np.uint32),) * 2] * len(lods); blob = []; at = [0]
+    uv2, pic = None, None
+    if any(hasattr(getattr(p_, 'g', None), 'base') for p_ in s.parts):
+        from fine import atlas; uv2, pic, px = atlas(s, s.parts, k, clips[0]['X0'], clips[0]['N0'], LO[0][0][LO[0][1]].reshape(-1, 3).astype(int)); print(f'  picture of the folds: {1000 / px:.2f} mm a pixel', flush=True); import skin as SK_; SK_.save(pic, OUT + name + '_c.part.webp', False, 92); os.replace(OUT + name + '_c.part.webp', OUT + name + '_c.webp'); q_ = pic.reshape(512, 4, 512, 4, 3).mean((1, 3)); SK_.save(q_, OUT + name + '_c_l.webp', False, 86)
     def put(a): a = np.ascontiguousarray(a); b = a.tobytes(); pad = -len(b) % 4; blob.append(b + b'\0' * pad); r = [at[0], a.dtype.name, int(a.size)]; at[0] += len(b) + pad; return r
     uvq, uvm = quant(uv, 16); cm = float(C_.max()); lo = mean[:, :3].min(); hi = mean[:, :3].max(); note = []; delta = lambda a: np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), a.dtype)).T.copy()          # each number as its change from frame to frame: small, so it packs well
     for suf, l0 in (('', 0), ('_l', 1)):
-        head = dict(v=2, worn=1, name=name, K=K, bones=RUN, clips=[], lods=[], **(extra or {})); blob.clear(); at[0] = 0
+        head = dict(v=2, worn=1, name=name, K=K, bones=RUN, clips=[], lods=[], **({'folds': 2048} if pic is not None else {}), **(extra or {})); blob.clear(); at[0] = 0
         for li, ((a, i), (ha, hi_)) in enumerate(zip(LO, LH)):
             if li < l0: continue
             Kl = light[li] if suf else lods[li][3]; v = np.r_[a, ha].astype(int); I_ = np.r_[i, hi_ + len(a)]; P = np.round((mean[v, :3] - lo) / (hi - lo) * 65535).astype(np.uint16); Nn = np.round(mean[v, 3:] * 127).astype(np.int8); sp_, sn = [], []
             for q in range(Kl): a_, m_ = quant(c_[q][v, :3], 8); b_, n_ = quant(c_[q][v, 3:], 8); sp_.append((a_, m_)); sn.append((b_, n_))
-            head['lods'].append(dict(level=li, K=Kl, n=len(v), index=put(I_.astype(np.uint16 if len(v) < 65536 else np.uint32)), uv=put(uvq[v]), col=put(np.c_[np.round(np.sqrt(np.clip(C_[v] / cm, 0, 1)) * 255), np.round(aos.get(li, ao)[v] * 255)].astype(np.uint8)), kind=put(np.stack([mat[v], fab[v], tin[v], under[v]], 1).astype(np.uint8)), more=put(np.round(np.clip(D_[v], 0, 1) * 255).astype(np.uint8)), joint=put(ix[v].astype(np.uint8)), weight=put(wq[v].astype(np.uint8)), pos=put(P.T.copy()), nor=put(Nn.T.copy()), shape=put(np.stack([a.T for a, _ in sp_], 0)), shapeN=put(np.stack([a.T for a, _ in sn], 0)), sm=[round(m, 7) for _, m in sp_], nm=[round(m, 7) for _, m in sn]))
+            head['lods'].append(dict(level=li, K=Kl, n=len(v), index=put(I_.astype(np.uint16 if len(v) < 65536 else np.uint32)), uv=put(uvq[v]), **({'uv2': put(np.round(np.clip(uv2[v], 0, 1) * 65535).astype(np.uint16))} if pic is not None else {}), col=put(np.c_[np.round(np.sqrt(np.clip(C_[v] / cm, 0, 1)) * 255), np.round(aos.get(li, ao)[v] * 255)].astype(np.uint8)), kind=put(np.stack([mat[v], fab[v], tin[v], under[v]], 1).astype(np.uint8)), more=put(np.round(np.clip(D_[v], 0, 1) * 255).astype(np.uint8)), joint=put(ix[v].astype(np.uint8)), weight=put(wq[v].astype(np.uint8)), pos=put(P.T.copy()), nor=put(Nn.T.copy()), shape=put(np.stack([a.T for a, _ in sp_], 0)), shapeN=put(np.stack([a.T for a, _ in sn], 0)), sm=[round(m, 7) for _, m in sp_], nm=[round(m, 7) for _, m in sn]))
         for c in clips:
             r = c['run']; once = bool(r.get('once')); m_ = c['M'].reshape(c['frames'], -1); q = np.arange(c['frames']); q = q if not suf else q[::2] if once and c['frames'] % 2 else np.arange(0, c['frames'], 2) if c['frames'] % 2 == 0 else q; sc_ = np.tile([32767 / 1.01] * 3 + [32767 / 4.], len(RUN) * 3)
             head['clips'].append(dict(name=c['name'], dur=round(r['dur'], 4), speed=r['speed'], frames=len(q), once=once, way=[r['way'][j] for j in q] if r.get('way') else None, co=put(delta(np.round(co[c['at'] + q] * 32767).astype(np.int16))), mat=put(delta(np.round(np.clip(m_[q] * sc_, -32767, 32767)).astype(np.int16)))))
