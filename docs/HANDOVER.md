@@ -4,7 +4,7 @@
 
 Node 20 or newer, nothing else; Windows, macOS and Linux. Metres counted from the cathedral, x east, z south. Inside the area everything has full detail; round it, as far as `--ring`, houses are plain closed boxes with roofs. Run it again after every pull: it clears its own old package first and refuses a folder that holds anything else. Names stay the same from one package to the next as long as area and plan stay the same; compare `commit` in `package.json`.
 
-| use | area | measured on a fast laptop |
+| use | area | measured |
 |---|---|---|
 | proof street, x 82 z -361 | `32 -416 132 -316` | 73 s on a busy 4 core machine, 1.8 GB, 39 million triangles, 1687 glb: landmarks 484 MB, land 357, street parts 340, people 293, plain houses round about 118, tiles 80, plants 71, houses 34, joinery 27 |
 | block round the cathedral | `-250 -650 450 250` | not run in this version; the first one passed 12 GB, 5.6 of it houses with loose joinery. Start with blocks of 200 x 200 |
@@ -14,7 +14,7 @@ Node 20 or newer, nothing else; Windows, macOS and Linux. Metres counted from th
 **Will change soon** (the format stays, files are added): the flying machine; people as glb; finished landmark models one after the other. What is being rebuilt at the moment: `docs/SYNC.md`.
 
 ## Axes
-Every file: metres, x east, y up, z south, right-handed, triangles anticlockwise seen from outside, A turn is about +y: 0 looks along +z, pi/2 along +x. River level y = 41.8. Only the importer converts:
+Every file: metres, x east, y up, z south, right-handed, triangles anticlockwise seen from outside. A turn is about +y: 0 looks along +z, pi/2 along +x. River level y = 41.8. Only the importer converts:
 - place (x, y, z) becomes (100 x, 100 z, 100 y)
 - quaternion (qx, qy, qz, qw) becomes (-qx, -qz, -qy, qw); scale (sx, sy, sz) becomes (sx, sz, sy)
 - Unreal's own glTF import should do exactly this to meshes (check once: the Arno must lie at larger Unreal Y than the cathedral, and house walls must be seen from outside).
@@ -57,7 +57,7 @@ Little-endian 32 bit floats, 16 a thing: `part, x, y, z, qx, qy, qz, qw, scale x
 | `plants/near.rows`, `plants/far.rows` | trees, vines, hedges, bushes inside the ring, and beyond to the hills (about a million: take it for the horizon only) | random number 0..1, a small change of hue | 0 |
 
 - **Tiles.** The parts cover one cell: u = 0.5 + .. across, v from the head down. Shift it: u = (column + u) / 8 (1 - u if turned over), v = (row + v) / 6. COLOR_0 a of a tile: 0 outside, 0.5 broken edge, 1 inside. `tile_mortar` has no cell. Cut tiles already carry the final uv and, in their corners, the colour that whole tiles have in the list.
-- **Joinery.** The parts are made in rounded sizes and a few variants; the scale brings each to its true size (at most about 3 % for its shape) and the place leans with its wall. Names come from size and variant, so the same part keeps its name in every package. Colour multiplies every surface of the part: it is the dye of washing and goods.
+- **Joinery.** The parts are made in rounded sizes and a few variants; the scale brings each to its true size (round things up to 15 to 20 % as a whole, windows and doors a few per cent) and the place leans with its wall. Names come from size and variant, so the same part keeps its name in every package. Colour multiplies every surface of the part: it is the dye of washing and goods.
 - **Street.** Node names inside a part: `body`, `wheel_<n>` (origin on the axle, axle along x), `pole` (origin on the axle), `cloth_<n>` (TEXCOORD_1.x = 1 where the cloth is held, 0 where it hangs free; .y = a random number). Dye colours multiply only the surfaces `cloth_awning` and `cloth_dyed`. The list also gives `puddles` and `steam` with their columns. It is made by `tools/florence/street.mjs`; before commit 95bed09 there was an older, poorer set, which the command then takes by itself.
 - **Plants.** Surfaces `leaf` (picture `data/plants/twigs_c.webp`, cut by its alpha) and `bark`.
 
