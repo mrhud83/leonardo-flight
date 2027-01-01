@@ -18,7 +18,8 @@ void person(out vec3 P, out vec3 N, out vec3 L){
   if (hd > 0.0 && (iLook.x != 0.0 || iLook.y != 0.0)) {                      // the head turned towards something: about the root of the neck
     int x = MAXK + NECK * 3; vec4 j = vec4(uNeck, 1.0); vec3 c = vec3(dot(row(x, fa, fb, f, bw), j), dot(row(x + 1, fa, fb, f, bw), j), dot(row(x + 2, fa, fb, f, bw), j));
     float a = iLook.x * hd, b = iLook.y * hd, ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b); vec3 d = P - c; d.yz = mat2(cb, -sb, sb, cb) * d.yz; N.yz = mat2(cb, -sb, sb, cb) * N.yz; d.xz = mat2(ca, -sa, sa, ca) * d.xz; N.xz = mat2(ca, -sa, sa, ca) * N.xz; P = c + d; }
-  L = aKind.x * 255.0 > 9.5 ? uBox.x + position * uBox.y : P; P.x *= iAnim.z;          // the coat of an animal keeps to its skin, so it is drawn by the place at rest N.x *= iAnim.z; float ca = cos(iPos.w), sa = sin(iPos.w); mat2 R = mat2(ca, -sa, sa, ca); P.xz = R * P.xz; N.xz = R * N.xz; P = P * iAnim.y + iPos.xyz; N = normalize(N);
+  // the coat of an animal keeps to its skin, so it is drawn by the place at rest
+  L = aKind.x * 255.0 > 9.5 ? uBox.x + position * uBox.y : P; P.x *= iAnim.z; N.x *= iAnim.z; float ca = cos(iPos.w), sa = sin(iPos.w); mat2 R = mat2(ca, -sa, sa, ca); P.xz = R * P.xz; N.xz = R * N.xz; P = P * iAnim.y + iPos.xyz; N = normalize(N);
 }`;
 const HEAD = (d) => `uniform vec3 uNeck;\n#define MAXK 14\n#define HEAD ${d.head}\n#define NECK ${d.neck}\n#define CHEST ${d.chest}\n#define NECK2 ${d.neck2}\n#define EARS ${d.ears}\n`;
 export const PEOPLE_VERT = (d) => /* glsl */`${HEAD(d)}${MOVE}
