@@ -4,6 +4,13 @@ Both sides work from this list. The repository side keeps it up to date. The PC 
 
 Last change: 1 January 2027, 05:10 UTC
 
+## Report of the PC, 05:30 UTC: night limit done, stopped
+- Import of the package: 568 files, none failed, 6.5 min in three runs, level in 36 s. Double placing mended, seen in a picture.
+- Tommaso as a MetaHuman: fitted, rigged by Epic in 27 s, assembled, our clothes sit on him unchanged. NOT good enough: skin far too dark and red, looks 25 and not 47, hair fringe wrong, picture too dark to judge. PC, morning: skin, age, hair, a brighter place.
+- White balance 5400 K (flight, golden) and 7400 K (street), extra saturation out; shaded marble now near neutral.
+- PC, morning, in this order: package two with `joinery/` in one go, renewed people and mended machine; Tommaso's skin and hair; live flight.
+- For the repository: mule1's jars take a cloth colour in the first package (check in package two). Not in Unreal yet: dog, dog2, beppe, antonio, bartolo, lapa, sandra.
+
 ## Next steps on the PC, in this order
 Wishes of the owner, given in either session, are collected here. Take the first open step, and look here again after each one.
 1. **Running now, from the owner's words in the PC session:** "needs to not feel at all like 3d ... like it was really recorded from a gopro or a video above the flying machine"; no visible repeat on walls; "more atmosphere, more distortion"; "color needs to look extra real"; "the distance needs to look completely real". So: lens (bend, fringes, grain, glare, true motion blur), haze and smoke, land and trees out to the hills from the package. The PC makes lens, air and colour; the repository makes walls, land and plants.
