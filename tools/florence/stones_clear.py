@@ -8,9 +8,9 @@ LM=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../data/florence/
 ON=('glass','wood_dark','wood_door','interior'); BEHIND=('glass',)      # on the face: any of these; up to half a metre behind the face: glass only, for dark sheets behind a wall are often larger than the hole
 SD=np.dtype([('f','<u2'),('st','u1'),('mt','u1'),('o','<u4'),('n','<u4'),('z','<f4'),('p','<f4'),('sd','<u4'),('c','u1',4),('x','<u4')])
 def load(f):
-    b=gzip.decompress(open(f,'rb').read()); h,nf,ns,no=struct.unpack('<IIII',b[4:20]); a=20+h; F=np.frombuffer(b,'<f4',nf*12,a).reshape(nf,3,4); a+=nf*48; S=np.frombuffer(b,SD,ns,a); a+=ns*SD.itemsize; return b[20:20+h],F,S,np.frombuffer(b,'<f4',no*2,a).reshape(-1,2)
+    b=gzip.decompress(open(f,'rb').read()); h,nf,ns,no=struct.unpack('<IIII',b[4:20]); a=20+h; F=np.frombuffer(b,'<f4',nf*12,a).reshape(nf,3,4); a+=nf*48; S=np.frombuffer(b,SD,ns,a); a+=ns*SD.itemsize; return b[20:20+h],F,S,np.frombuffer(b,'<f4',no*2,a).reshape(-1,2),b[a+no*8:]
 def clear(name,dry=False):
-    f=LM+f'cine/{name}.stones'; hd,F,S,P=load(f); t=tempfile.mktemp(); subprocess.run(['node',HERE+'/glb_dump.mjs',LM+f'cine/{name}.glb',t],check=True); J=json.load(open(t+'.json')); B=open(t+'.bin','rb').read(); os.remove(t+'.json'); os.remove(t+'.bin'); T=[]; G=[]
+    f=LM+f'cine/{name}.stones'; hd,F,S,P,tail=load(f); t=tempfile.mktemp(); subprocess.run(['node',HERE+'/glb_dump.mjs',LM+f'cine/{name}.glb',t],check=True); J=json.load(open(t+'.json')); B=open(t+'.bin','rb').read(); os.remove(t+'.json'); os.remove(t+'.bin'); T=[]; G=[]
     for q in J:
         if not q['m'].startswith(ON): continue
         v=np.frombuffer(B,'<f4',q['p'][1],q['p'][0]).reshape(-1,3); i=np.frombuffer(B,'<u4',q['i'][1],q['i'][0]).reshape(-1,3); T.append(v[i].astype(float)); G.append(np.full(len(i),q['m'].startswith(BEHIND)))
@@ -41,7 +41,7 @@ def clear(name,dry=False):
         for s in range(len(S)):
             if s in out and out[s] is None: continue
             p=P[S['o'][s]:S['o'][s]+S['n'][s]] if s not in out else np.array(shapely.geometry.polygon.orient(out[s].simplify(.002)).exterior.coords)[:-1].astype('<f4'); x=S[s:s+1].copy(); x['o']=o; x['n']=len(p); o+=len(p); R.append(x); pts.append(np.asarray(p,'<f4'))
-        R=np.concatenate(R); open(f,'wb').write(gzip.compress(b'STN1'+struct.pack('<IIII',len(hd),len(F),len(R),o)+hd+F.astype('<f4').tobytes()+R.tobytes()+b''.join(x.tobytes() for x in pts),9)); return gone,cut,len(R),where
+        R=np.concatenate(R); open(f,'wb').write(gzip.compress(b'STN1'+struct.pack('<IIII',len(hd),len(F),len(R),o)+hd+F.astype('<f4').tobytes()+R.tobytes()+b''.join(x.tobytes() for x in pts)+tail,9)); return gone,cut,len(R),where
     return gone,cut,len(S)-gone,where
 if __name__=='__main__':
     dry='--dry' in sys.argv; A=[a for a in sys.argv[1:] if a[0]!='-'] or sorted(x[:-7] for x in os.listdir(LM+'cine') if x.endswith('.stones')); man=json.load(open(LM+'index.json')); new={}

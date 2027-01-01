@@ -195,7 +195,7 @@ def height(p, core, ring, mid):
 
 
 def main(city):
-    D = pickle.load(open(f'{WORK}/{city}_plan.pkl', 'rb')); P = D['plots']; ground = Terrain(city); core, ring = D['core'], D['ring']; mid = D['MV'].centroid if 'MV' in D else Point(0, 0)
+    D = pickle.load(open(f'{WORK}/{city}_plan.pkl', 'rb')); P = D['plots']; ground = Terrain(city); core, ring = D['core'], D.get('ring_layout', D['ring']); mid = D['MV'].centroid if 'MV' in D else Point(0, 0)
     inside = [i for i, p in enumerate(P) if p['kind'] != 'arch' and p['src'] != 'gate' and ring.buffer(5).contains(p['g'].centroid)]; g0 = [P[i]['g'] for i in inside]
     for i, q in zip(inside, simplify_cover(g0, .35)): P[i]['g'] = q
     for p in P:

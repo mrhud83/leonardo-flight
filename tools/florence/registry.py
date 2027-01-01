@@ -40,6 +40,9 @@ R['tiratoio_arno']=dict(mod='quarter',fn='tiratoio_arno',at=(86,-624),y=49.0,rad
 R['porticciuola_arno']=dict(mod='quarter',fn='gate_arno',abs=True,at=(140,-683),rot=-11.3,y=49.55,csub=.8,radius=26,near=200,sub=5,replaces=[])
 R['porticciuola_renai']=dict(mod='quarter',fn='gate_renai',abs=True,at=(360,-814.9),rot=182,y=49.65,csub=.8,radius=26,near=200,sub=5,replaces=[])
 R['porticciuola_prato']=dict(mod='quarter',fn='gate_prato',at=(-1186,33),y=41.4,radius=26,near=200,sub=5,replaces=[])
-R['porta_san_niccolo']=dict(mod='gates',fn='porta_san_niccolo',at=(713.02,-957.54),rot=92.19,y=50.25,csub=.9,radius=44,near=260,sub=6,bk=2.0,replaces=['19ecb145-38c4-4b8d-836e-8011a4240eb1'],clear=[[[709,962],[716,957],[722,951],[737,951],[737,979],[709,979]]])      # the guessed outer court goes: none is recorded here and it stood askew across the road
+# the gates of the third circuit: numbers in gate_table.py
+import gate_table as _G
+for _n,_g in _G.G.items(): R[_n]=dict(mod='gates',fn='b_'+_n,at=(_g['at'][0],-_g['at'][1]),rot=_g['rot'],abs=True,csub=.55,sub=1.5,fine=(1.0,.2),radius=46,near=260,bk=2.2,sparse=.09,patina=True,wear=.8,replaces=_g.get('replaces',[]),clear=_g.get('clear',[]))
+R['porta_san_niccolo'].update(replaces=['19ecb145-38c4-4b8d-836e-8011a4240eb1'],clear=[[[709,962],[716,957],[722,951],[737,951],[737,979],[709,979]]])
 # how far films let a place lean and sag (metres): cut stone and marble little, common houses more
 for k,v in dict(duomo=(.018,.035),campanile=(.012,.02),baptistery=(.012,.02),palazzo_signoria=(.03,.05),loggia_signoria=(.018,.03),santa_croce=(.03,.07),santa_maria_novella=(.03,.07),san_miniato=(.03,.08),bargello=(.04,.07),badia=(.03,.06),orsanmichele=(.02,.03),palazzo_strozzi=(.012,.02),palazzo_medici=(.018,.04),palazzo_pitti=(.02,.04),innocenti=(.02,.05),palazzo_spini=(.03,.05),san_lorenzo=(.03,.08),santo_spirito=(.03,.07),ponte_santa_trinita=(.03,.05),ponte_carraia=(.03,.05),ponte_grazie=(.04,.08),torri_apostoli=(.07,.13),signoria_quarter=(.06,.13)).items(): R[k]['age']=v

@@ -25,11 +25,12 @@ def masonry(m,mat,outline,ops,ch,bl,proud,seed,tint,joint,z,style,mend):
     for g in patch: k=rng.random(); m.poly('brick_medieval' if k<.45 else 'wall_plaster_grey' if k<.8 else 'stone_rubble',g,z+max(.012,proud[0]*.6),base*rng.uniform(.75,1.05))
     # courses
     Y=[y0]; 
-    while Y[-1]<y1-.12:
+    if m.courses is not None: q=m.courses[(m.courses>y0+.08)&(m.courses<y1-.08)]; Y=[y0,*q,y1]
+    while Y[-1]<y1-.12 and m.courses is None:
         h=rng.uniform(*ch)*(1+.25*n1(Y[-1],seed+3,.45)); h=h*.62 if rng.random()<.10 else h
         if y1-Y[-1]-h<ch[0]*.6: h=y1-Y[-1]
         Y.append(min(Y[-1]+h,y1))
-    amp=lambda i: 0 if i in(0,len(Y)-1) else min(.016,.05*(Y[i]-Y[i-1])); line=lambda i,x: Y[i]+amp(i)*(n1(x,seed+i*3,.55)+.5*n1(x,seed+i*3+1,1.9)); tall=[]
+    amp=lambda i: 0 if i in(0,len(Y)-1) else min(.016,.05*(Y[i]-Y[i-1])); line=lambda i,x: Y[i]+amp(i)*(.4 if m.courses is not None else 1)*(n1(x,seed+i*3,.55)+.5*n1(x,seed+i*3+1,1.9)); tall=[]
     for i in range(len(Y)-1):
         h=Y[i+1]-Y[i]; x=x0-(rng.uniform(0,bl[1]*.6)); cuts=[]
         while x<x1:
@@ -133,6 +134,7 @@ def blocks(m,mat,outline,ops=(),ch=(.38,.58),bl=(.6,1.5),proud=(.03,.09),bevel=.
     U=unary_union([o.buffer(.01) for o in ops]) if ops else None; pu=shapely.prepared.prep(U) if ops else None; po=shapely.prepared.prep(outline); B=[]
     while y<y1-.1:
         h=min(rng.uniform(*ch)*k,y1-y); x=x0-rng.uniform(0,bl[1]*.5)
+        if m.courses is not None: q=m.courses[m.courses>y+.05]; h=min((q[0] if len(q) else y1)-y,y1-y)
         while x<x1:
             L=rng.uniform(*bl)*k; a=max(x,x0)+joint/2; b=min(x+L,x1)-joint/2; x+=L
             if b-a<.12: continue
@@ -140,11 +142,13 @@ def blocks(m,mat,outline,ops=(),ch=(.38,.58),bl=(.6,1.5),proud=(.03,.09),bevel=.
             if pu or not full:
                 g=sbox(*q)
                 if (pu and pu.intersects(g)) or (not full and not po.contains(g)):
+                    if getattr(m,'sparse',1.)<1 and rng.random()>m.sparse: continue
                     g=g.intersection(outline); g=g.difference(U) if U is not None else g; d=rng.uniform(*proud); 
                     for s in (g.geoms if hasattr(g,'geoms') else [g]):
                         if s.geom_type=='Polygon' and s.area>.03: m.extrude(mat,s,z,z+d*.7,tint=(np.ones(3) if tint is None else tint)*rng.uniform(.86,1.1),smooth=False)
                     continue
-            B.append((*q,rng.uniform(*proud),rng.uniform(.84,1.12)))
+            e_=(*q,rng.uniform(*proud),rng.uniform(.84,1.12))
+            if getattr(m,'sparse',1.)>=1 or rng.random()<m.sparse: B.append(e_)
         y+=h
     if not B: return
     B=np.array(B); n=len(B); a,c,b,d,p,t=B.T; bv=np.minimum(bevel,.3*np.minimum(b-a,d-c)); Z=np.full(n,float(z)); f=z+p

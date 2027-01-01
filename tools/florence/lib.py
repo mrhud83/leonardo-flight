@@ -19,7 +19,10 @@ def wallframe(a,b,y=0):
     a=np.asarray(a,float); b=np.asarray(b,float); d=(b-a)/np.linalg.norm(b-a)
     m=np.eye(4); m[:3,0]=(d[0],0,d[1]); m[:3,1]=(0,1,0); m[:3,2]=np.cross(m[:3,0],m[:3,1]); m[:3,3]=(a[0],y,a[1]); return m
 class Mesh:
-    def __init__(s,lod=0): s.lod=lod; s.near=lod<=0; s.cine=lod<0; s.d={}; s.M=np.eye(4); s.stack=[]; s.tint=np.ones(3); s.recs=[]; s.planes=[]; s.hip=False; s.fall=1.0; s.glass=True; s.pane=None
+    def __init__(s,lod=0): s.lod=lod; s.near=lod<=0; s.cine=lod<0; s.d={}; s.M=np.eye(4); s.stack=[]; s.tint=np.ones(3); s.recs=[]; s.planes=[]; s.hip=False; s.fall=1.0; s.glass=True; s.pane=None; s.drips=[]; s.wear=0.; s.sparse=1.; s.foot=None; s.place=None; s.runs=[]; s.wears=None; s.courses=None
+    def drip(s,x0,x1,y,L=2.4,k=.8,z=0.):
+        """rain runs down the wall from this edge of the plane z (patina.py). k<0: a band of black crust from here L metres down"""
+        if s.near: f=lambda x:(s.M@[x,y,z,1])[:3]; s.drips.append((f(x0),f(x1),s.M[:3,2].copy(),L,k))
     def push(s,*ms):
         s.stack.append(s.M.copy())
         for m in ms: s.M=s.M@m
@@ -428,6 +431,7 @@ def wall(m,mat,outline,openings=(),depth=0.5,inlays=(),tint=None,back='glass_dar
     for o in ops:
         g=o['g']; d=o.get('depth',depth); m.reveal(o.get('reveal') or reveal or mat,g.exterior.coords,z-d,z,o.get('tint',tint))
         bk=o.get('back',back)
+        if m.wear: q=g.bounds; (q[1]>1.0 or o.get('hole')) and m.drip(q[0]+.02,q[2]-.02,q[1],*((1.5,.62) if o.get('hole') else (3.4,.85)),z)      # what runs out over a sill
         if bk and m.cine and m.glass and (o.get('glaze') or bk=='glass_window' or bk=='glass_dark' and g.area>1.2 and len(g.exterior.coords)>7): glaze(m,g,z-d*.72 if not o.get('gz') else z+o['gz'],'rondel' if bk=='glass_window' else o.get('glaze') if isinstance(o.get('glaze'),str) else None); m.poly('glass_dark',g,z-d-.02,tint=.3)
         elif bk and m.cine and m.glass and bk=='glass_dark' and g.area<1.7 and d>.12: grille(m,g,z,d,seed=int(abs(g.centroid.x*31+g.centroid.y*7))%9973)
         elif bk: m.poly(bk,g,z-d)
@@ -761,15 +765,15 @@ def snag(m,x,z,w,seed):
             j=int(rng.integers(2,12)); bough(rng.uniform(.5,1.6),rr[j]*.45,P[j][1]+.2,rng.uniform(0,2*pi),rng.uniform(-.2,.9),P[j][0],P[j][2],7,8,'wood_grey',rng.uniform(.6,1.1))
     for i in range(twig):
         s=rng.choice((-1,1)); t=abs(rng.normal(0,.45)); bough(rng.uniform(.5,2.2),rng.uniform(.008,.03),rng.uniform(0,y+.25)*np.exp(-t),rng.normal(0,.8)+(0 if t<.3 else s*.9),rng.normal(0,.22),x+s*t*w*.8,z+t*w*.9-rng.uniform(.05,.4),6,5,'wood_grey' if rng.random()<.6 else 'rope',rng.uniform(.45,1.0))
-def write_stones(path,recs,D):
+def write_stones(path,recs,D,wear=None,runs=()):
     """film stones as records. header: 'STN1', n frames, n stones, n outline points; frames 12 f32 (rows of the 3x4 matrix); stones: 8 x f32-size = frame u16, style u8, material u8 | first point u32 | count u32 | z f32 | p f32 | seed u32 | rgb ao u8x4 | spare; points f32 x y"""
     import arch; mats=[]; fr=[]; key={}; S_=[]; pts=[]; o=0; P,N,U,C,F,ao=D
     for i,(mat,M,ring,z,p,st,sd) in enumerate(recs):
         if mat not in mats: mats.append(mat)
         k=M[:3].astype('<f4').tobytes(); 
         if k not in key: key[k]=len(fr); fr.append(k)
-        c=C[i*4:i*4+4].mean(0); a=max(.34 if st in('marble','bead') else .22,float(np.sort(ao[i*4:i*4+4])[-2:].mean())); S_.append(struct.pack('<HBBIIffI4BI',key[k],arch.STYLE[st],mats.index(mat),o,len(ring),z,p,sd,*[int(np.clip(v/2*255,0,255)) for v in c],int(np.clip(a*255,0,255)),0)); pts.append(np.asarray(ring,'<f4').tobytes()); o+=len(ring)
-    h=json.dumps(mats).encode(); h+=b' '*((4-len(h)%4)%4); import gzip; b=b'STN1'+struct.pack('<IIII',len(h),len(fr),len(recs),o)+h+b''.join(fr)+b''.join(S_)+b''.join(pts); open(path,'wb').write(gzip.compress(b,9)); return len(recs)
+        c=C[i*4:i*4+4].mean(0); a=max(.34 if st in('marble','bead') else .22,float(np.sort(ao[i*4:i*4+4])[-2:].mean())); S_.append(struct.pack('<HBBIIffI4BI',key[k],arch.STYLE[st],mats.index(mat),o,len(ring),z,p,sd,*[int(np.clip(v/2*255,0,255)) for v in c],int(np.clip(a*255,0,255)),0 if wear is None else int(wear[i]*255))); pts.append(np.asarray(ring,'<f4').tobytes()); o+=len(ring)
+    h=json.dumps(mats).encode(); h+=b' '*((4-len(h)%4)%4); import gzip; b=b'STN1'+struct.pack('<IIII',len(h),len(fr),len(recs),o)+h+b''.join(fr)+b''.join(S_)+b''.join(pts)+(b'RUNS'+struct.pack('<I',len(runs))+b''.join(np.r_[a,b_,n_,L,k].astype('<f4').tobytes() for a,b_,n_,L,k in runs) if len(runs) else b''); open(path,'wb').write(gzip.compress(b,9)); return len(recs)
 TIGHT=dict(p=16,n=10,uv=4096,c=1)      # live models are rounded harder (make.py); film models keep everything
 def write_glb(path,groups,extras):
     """groups: list of (name, D). float GLB, then gltfpack quantises and meshopt-compresses it"""

@@ -1,7 +1,7 @@
 """Town plan of Florence about April 1505, derived from today's footprints (Overture / OpenStreetMap) by documented removals and labelled fill.
 Output: /home/user/data/geo/work/florence_plan.pkl   list of plots + ground areas. Evidence and status of each rule: docs/GEO.md.
 Coordinates are city metres, x east, z SOUTH."""
-import sys, os, re, pickle, zlib, math
+import sys, os, re, pickle, zlib, math, json
 import numpy as np, shapely
 from shapely.geometry import Polygon, LineString, Point, MultiPolygon, box
 from shapely.ops import unary_union, split
@@ -76,14 +76,15 @@ def clean(p, t=.35):
 
 
 NO_COURT = ('San Niccolo', 'San Giorgio')          # none guessed here: San Niccolo is built after the measured plate, at San Giorgio none is shown (docs/LANDMARK_REVIEW.md, section 24)
-NEW_WALL = [(-1292, -535), (-1431, -436), (-1419, -427), (-1329, -287), (-1218, -234), (-1147, -172), (-1086, -115), (-1112, -60)]          # north-west corner and river wall as the landmark builder draws them; the ring of this plan still has the older corner
+from ditch import circuit, ROOT          # the wall as it stands now: src/world/florence/walls.js. RING above is the older line the blocks were laid out with; it stays, or every house would move
 
 
 def forecourts(plots, ring):
     """outer guardhouses before the gates: a square court with battlements and an arch on the axis (Chain view, 1470-82). Sizes estimated. Ordinary plots on the gates, before them and on the wall at the north-west corner give way"""
-    line = ring.exterior; wall = LineString(NEW_WALL).buffer(10); plots = [q for q in plots if q['src'] != 'gate' and not (q['kind'] in ('house', 'farm', 'villa', 'barn', 'shed', 'dovecote') and (q['g'].intersects(wall) or q['name'] == 'Torre della Serpe'))]
+    ways = json.load(open(f'{ROOT}/data/florence/landmarks/ditch.json'))['causeways']; wall = circuit()[1].buffer(1.5); plots = [q for q in plots if q['src'] != 'gate' and not (q['kind'] in ('house', 'farm', 'villa', 'barn', 'shed', 'dovecote') and (q['g'].intersects(wall) or q['name'] == 'Torre della Serpe'))]
     for nm, g in GATES.items():
-        g = np.array(g, float); s = line.project(Point(*g)); a, b = (np.array(line.interpolate((s + o) % line.length).coords[0]) for o in (-9, 9)); u = (b - a) / np.hypot(*(b - a)); n = np.array((-u[1], u[0])); n = -n if ring.contains(Point(*(g + n * 6))) else n
+        g = np.array(g, float)
+        w = min(ways, key=lambda w: np.hypot(w[0] - g[0], w[1] - g[1])); t = math.radians(w[2]); g = np.array(w[:2]); n = np.array((math.sin(t), math.cos(t))); u = np.array((n[1], -n[0]))          # place and turn as the gate itself stands
         small = nm == 'San Miniato'; hw, d0, d1, th, H = (6.2, 5.2, 14.5, 1.3, 6.4) if small else (8.8, 5.6, 21., 1.7, 8.8); gate = 2.3 if small else 2.7; P_ = lambda x, y: g + u * x + n * y; R4 = lambda s0, s1, e0, e1: Polygon([P_(s0, e0), P_(s1, e0), P_(s1, e1), P_(s0, e1)]); at = tuple(P_(0, (d0 + d1) / 2))
         zone = R4(-hw - 1, hw + 1, 3, d1 + 9).union(R4(-8.5, 8.5, -7, 4) if nm in ('Faenza', 'Pinti') else Polygon()); plots = [q for q in plots if q['src'] == 'gate' or not q['g'].intersects(zone)]
         if nm in NO_COURT: continue
@@ -256,7 +257,7 @@ def main():
                 plots.append(dict(g=Polygon([a - n * hw, a - n * hw + u * dp, a + n * hw + u * dp, a + n * hw]), kind='arch', src='mercato', id='', name=None, dir=tuple(u), lift=float(rnd.uniform(2.6, 3.4)), H0=float(rnd.uniform(4.6, 7.6)))); seen.append(a); arches += 1
             d += rnd.uniform(9, 22)
     print('lane arches', arches)
-    plots = forecourts(plots, ring)
+    b4 = plots; plots = forecourts(plots, ring); ids = set(map(id, plots)); gone_ = [q['g'] for q in b4 if id(q) not in ids and q['src'] != 'gate']
     # houses that stand with their feet in the Arno: Borgo San Jacopo, Via de' Bardi, a few on the north side (drawings in Ricci, Cento vedute; single lots invented)
     from shore import Shore, BRIDGES
     RV = pickle.load(open(f'{WORK}/florence_river.pkl', 'rb')); SH = Shore(RV['river'], RV['line']); have = unary_union([q['g'] for q in plots]).buffer(.04); n0 = len(plots); keepoff = unary_union([Point(*b).buffer(r + 5) for b, r in BRIDGES] + [box(30, 590, 136, 660), box(118, 650, 155, 702), box(345, 788, 383, 842)])
@@ -284,7 +285,7 @@ def main():
     plots, courts, fills, changed, zone = old_streets.apply(plots, courts, before, ring, grid, mains, Point(-155, 150), lots, inner=MV.buffer(-4)); areas['old_fill'] = fills; areas['old_zone'] = zone
     for t in changed: print('old street  %-46s %s  from %.1f to %.1f m  ground %.0f m2' % t)
     import flightways; plots_1505 = plots; plots, ways = flightways.apply(plots)          # the owner's wish, not history
-    pickle.dump(dict(plots=plots, plots_1505=plots_1505, flightways=ways, ring=ring, gates=GATES, core=core, areas=areas, courts=courts, lined=lined, river=river, MV=MV, lanes=lanes, UF=UF), open(os.environ.get('PLAN_OUT', f'{WORK}/florence_plan.pkl'), 'wb'))
+    pickle.dump(dict(plots=plots, plots_1505=plots_1505, flightways=ways, ring=circuit()[0], ring_layout=ring, gone=gone_, gates=GATES, core=core, areas=areas, courts=courts, lined=lined, river=river, MV=MV, lanes=lanes, UF=UF), open(os.environ.get('PLAN_OUT', f'{WORK}/florence_plan.pkl'), 'wb'))
     for k, v in sorted(log.items()): print(k, v)
     print('plots', len(plots), 'removed inside the ring', len(gone), 'dropped overlaps', len(drop))
 
@@ -293,4 +294,11 @@ def hz(p):
     c = p.centroid; return (zlib.crc32(b'%d,%d' % (round(c.x * 2), round(c.y * 2))) & 0xffff) / 65536
 
 
-if __name__ == '__main__': main()
+def rewall():
+    """python3 plan_florence.py wall: gates, outer courts and the line of the wall again on the plan that exists, without a new layout of the blocks"""
+    f = f'{WORK}/florence_plan.pkl'; D = pickle.load(open(f, 'rb')); ring = D.setdefault('ring_layout', D['ring']); b4 = D['plots']; D['plots'] = forecourts(b4, ring); ids = set(map(id, D['plots'])); gone = [q for q in b4 if id(q) not in ids and q['src'] != 'gate']; D['gone'] = D.get('gone', []) + [q['g'] for q in gone]; D['ring'] = circuit()[0]; D['gates'] = GATES
+    for q in gone: print('gives way:', q['id'][:8], q['kind'], q['src'], q['name'], [round(v) for v in q['g'].bounds], 'm2', round(q['g'].area))
+    pickle.dump(D, open(os.environ.get('PLAN_OUT', f), 'wb'))
+
+
+if __name__ == '__main__': rewall() if 'wall' in sys.argv else main()

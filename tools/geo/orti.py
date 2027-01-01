@@ -24,7 +24,7 @@ def split(b, rng):
 
 def gardens(D, streets, lots, classes):
     """-> list of dict(g, use, a). use: orto, orchard, vine, olive, meadow"""
-    GRASS, EARTH, GREEN, VINE, OLIVE, GARDEN = classes; rng = np.random.default_rng(1505); ring = D['ring']; H = unary_union([p['g'] for p in D['plots'] if ring.intersects(p['g'])]).buffer(.6)
+    GRASS, EARTH, GREEN, VINE, OLIVE, GARDEN = classes; rng = np.random.default_rng(1505); ring = D.get('ring_layout', D['ring']); H = unary_union([p['g'] for p in D['plots'] if ring.intersects(p['g'])]).buffer(.6)
     A = ring.buffer(-14).difference(H).difference(D['core'].buffer(1)).difference(D['river'].buffer(26)).difference(unary_union([g.buffer(3.7) for g in D['lined'].values()] + streets)); out = []
     for b in polys(A.buffer(-1.5, join_style=2).buffer(1.5, join_style=2)):
         if b.area < 90: continue
@@ -32,6 +32,7 @@ def gardens(D, streets, lots, classes):
             if q.area < 70: continue
             o = shapely.get_coordinates(shapely.oriented_envelope(q)); e = o[1] - o[0]; f = o[2] - o[1]; a = math.atan2(*(e if np.hypot(*e) > np.hypot(*f) else f)[::-1]); r = rng.random(); use = 'orto' if r < .40 or q.area < 220 else 'orchard' if r < .66 else 'vine' if r < .84 else 'olive' if r < .91 else 'meadow'
             out.append(dict(g=q, use=use, a=a + (math.pi / 2 if rng.random() < .3 else 0), k=int(rng.integers(1 << 30)), cls={'orto': GARDEN, 'orchard': GRASS, 'vine': VINE if rng.random() < .5 else EARTH, 'olive': GRASS, 'meadow': GRASS}[use]))
+    if 'ditch' in D: no = D['ditch'].wall.buffer(10); out = [q for q in out if D['ditch'].town.contains(q['g'].centroid) and not q['g'].intersects(no)]          # none where the wall stands now, none outside it
     return out
 
 

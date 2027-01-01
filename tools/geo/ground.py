@@ -43,7 +43,7 @@ def district(x, z, D=420.):
     return bi, bj
 
 
-GATE_ROADS = (((459, -1177), (.12, -1)), ((1197, 264), (1, .12)), ((-1274, 288), (-1, .18)), ((-1135, 1373), (-.62, .8)), ((-1292, -535), (-.9, -.42)), ((713, 957), (1, .16)), ((-504, -877), (-.45, -1)), ((935, -505), (.8, -.6)), ((452, 1038), (.2, 1)), ((-84, 1131), (-.1, 1)))
+GATE_ROADS = (((459, -1177), (.12, -1)), ((1197, 264), (1, .12)), ((-1274, 288), (-1, .18)), ((-1135, 1373), (-.62, .8)), ((-1292, -535), (-.9, -.42)), ((713, 957), (1, .16)), ((-570, -848), (-.45, -1)), ((904, -532), (.8, -.6)), ((452, 1038), (.2, 1)), ((-84, 1131), (-.1, 1)))
 ROWV = 11.          # m between the lines on which vines may hang; strips of corn lie between them
 
 
@@ -99,11 +99,13 @@ def skyvis(H, cell, naz, steps):
 
 def main(city):
     from terrain import noise as terr_noise, River, WEIR_SN, WEIR_SR, POOL_UP, POOL_MID, POOL_LOW
-    T = Terrain(city); D = pickle.load(open(f'{WORK}/{city}_plan.pkl', 'rb')); R = River(city); river, ring, core = D['river'], D['ring'], D['core']; P = D['plots']
+    T = Terrain(city); D = pickle.load(open(f'{WORK}/{city}_plan.pkl', 'rb')); R = River(city); river, ring, core = D['river'], D['ring'], D['core']; P = D['plots']; DT = None
+    if city == 'florence': from ditch import Ditch; DT = D['ditch'] = Ditch(P, river)
+    ring0 = D.get('ring_layout', ring)          # the older line of the wall, for what was laid out with it: gardens and lanes inside keep their places
     st, tr, tt = (f'{ROOT}/data/{city}/{k}' for k in ('streets', 'terrain', 'trees')); [os.makedirs(k, exist_ok=True) for k in (st, tt)]
     LC = load(city, 'land_cover'); LU = load(city, 'land_use'); SG = load(city, 'segment'); forest_g = [r['g'] for r in LC if r.get('subtype') == 'forest']; meta = {}
     roads = [r['g'] for r in SG if r['name'] and ROADS.search(r['name']) and r['g'].length > 5]; hillroads = [r['g'] for r in SG if r.get('class') in ('residential', 'unclassified', 'tertiary', 'track', 'secondary') and r['g'].length > 20]
-    hr = []; rb = ring.buffer(30)
+    hr = []; rb = ring0.buffer(30)
     for g in hillroads:
         c = shapely.get_coordinates(g); y = T(c[:, 0], c[:, 1])
         if np.nanmin(y) > 88 and not g.intersects(rb) and h01c(c[0]) < .8: hr.append(g)
@@ -121,13 +123,19 @@ def main(city):
         q = lambda g, w: g.buffer(max(w, cell * .52), cap_style='flat')
         for g in hr + roads: cv.poly(q(g, 2.3), EARTH)
         for (gx, gz_), (dx, dz) in GATE_ROADS:                                                             # the road out of each gate, a little crooked
+            if DT: s = min(DT.ways, key=lambda w: np.hypot(w[0] - gx, w[1] - gz_)); t_ = math.radians(s[2]); gx, gz_ = gx + 36 * math.sin(t_), gz_ + 36 * math.cos(t_)          # first straight over the causeway
             s = np.linspace(0, 420, 40); n_ = np.hypot(dx, dz); off = np.clip(s / 260 - .6, 0, 1) * 6 * np.sin(s / 61.) + .7 * np.sin(s / 23. + gx); L_ = LineString(np.column_stack([gx + dx / n_ * s - dz / n_ * off, gz_ + dz / n_ * s + dx / n_ * off])); cv.poly(q(L_, 3.4), EARTH)
         cv.poly(shapely.buffer(Point(3890, -3230), 1), ROCK)
         if town:
             # inside the walls: kitchen gardens, orchards and vines of the convents behind the houses
             a = np.array(cv.im); m = Canvas(x0, z0, size, cell); m.poly(ring, 1); inside = m.arr() > 0; g1, e1, _ = fields(X * 1.35 + 7000, Z * 1.35 - 9000, np.full_like(h, 50), np.zeros_like(h), gz * 0, np.zeros(h.shape, bool), False); r = hsh(np.floor(X / 64), np.floor(Z / 57), 77)
             garden = np.select([g1 == GREEN, g1 == PLOUGH, g1 == VINE, g1 == GARDEN], [GARDEN, GARDEN, VINE, GRASS], GRASS); ek = hsh(np.floor(X / 41), np.floor(Z / 37), 78); garden = np.where((e1 < 1.6 + 1.2 * terr_noise(X, Z, 19, 34)), np.where(ek < .55, GRASS, LITTER), garden); garden = np.where((e1 < .9) & (ek > .8), EARTH, garden); garden = np.where((sl > .10) & (garden == GARDEN), OLIVE, garden); a = np.where(inside, garden, a).astype(np.uint8); cv.im = Image.fromarray(a); cv.d = ImageDraw.Draw(cv.im)
-        cv.poly(ring.exterior.buffer(9), EARTH); cv.poly(ring.buffer(26).difference(ring.buffer(9)), GRASS)                                                # wall lane, ditch
+        if DT and cell < 10:
+            if town:                                                                                                  # the corner by the Arno that lies outside the wall since it was moved: rough ground with gravel and refuse
+                w = Canvas(x0, z0, size, cell); w.poly(ring0.difference(ring), 1); w = w.arr() > 0; n_ = terr_noise(X[w], Z[w], 26, 41) + .5 * terr_noise(X[w], Z[w], 7, 42); a = np.array(cv.im); a[w] = np.select([n_ < -.45, n_ < -.1, n_ < .5], [GRAVEL, EARTH, GRASS], LITTER); cv.im = Image.fromarray(a)
+            cv.im = Image.fromarray(DT.paint(np.array(cv.im), X, Z, dict(GRASS=GRASS, EARTH=EARTH, FLAG=FLAG, BRICK=BRICK, LITTER=LITTER, BANK=BANK, STUBBLE=STUBBLE), cell)); cv.d = ImageDraw.Draw(cv.im)
+            for x, z, t, hw in DT.ways: u = np.array((math.sin(math.radians(t)), math.cos(math.radians(t)))); cv.poly(q(LineString([np.array((x, z)) - 12 * u, np.array((x, z)) + (38 if hw > 3 else 90) * u]), 2.9 if hw > 3 else 1.7), EARTH)          # roads over the causeways; from the small gates only a track
+        else: cv.poly(ring.exterior.buffer(9), EARTH); cv.poly(ring.buffer(26).difference(ring.buffer(9)), GRASS)          # wall lane, ditch
         if town:
             for q_ in D['orti']: cv.poly(q_['g'], EARTH); cv.poly(q_['g'].buffer(-.5), q_['cls'])
             cv.poly(core, EARTH)
@@ -190,7 +198,7 @@ QUARRY = [(q[0], q[1], q[2] * 1.25) for q in QUARRIES]
 
 def mugnone(city):
     """bed along the north and west walls, from the San Gallo gate to the Arno (documented course after the third circuit; exact line estimated 45 m outside the wall)"""
-    pts = [(560, -1700), (500, -1420), (430, -1245), (300, -1205), (60, -1160), (-210, -1090), (-385, -1012), (-525, -925), (-710, -845), (-915, -750), (-1140, -660), (-1330, -585), (-1455, -440), (-1530, -300), (-1580, -190)]
+    pts = [(560, -1700), (500, -1420), (430, -1245), (300, -1205), (60, -1160), (-210, -1090), (-385, -1012), (-525, -925), (-710, -845), (-915, -750), (-1140, -660), (-1330, -595), (-1480, -462), (-1540, -300), (-1580, -190)]
     L = LineString(pts); return [LineString([L.interpolate(t) for t in np.arange(0, L.length, 40)])]
 
 
@@ -253,7 +261,7 @@ def trees(city, T, A, P, D, river, out, hr, tr):
                     if row == ROWV: M_ = np.round((v + v0 - .5 * row) / row); v = (bound(M_, bi, bj) + bound(M_ + 1, bi, bj)) / 2 - v0
                     x = cxx + u * math.cos(a) - v * math.sin(a); z = cz + u * math.sin(a) + v * math.cos(a); wx, wz = warp(x, z); wx, wz = warp(x - wx, z - wz); wx, wz = warp(x - wx, z - wz); x = x - wx; z = z - wz; di, dj = district(x, z); ok = (di == bi) & (dj == bj); x, z = x[ok], z[ok]; V_ = np.round(v[ok] / row); ok = np.abs(ang(x, z) - a) < 1e-3; px.append(np.column_stack([x[ok], z[ok], np.full(ok.sum(), a), hsh(bi, bj, V_[ok], 41)]))
         return np.vstack(px)
-    B = shapely.STRtree([p['g'] for p in P]); ringw = D['ring'].exterior.buffer(9); shapely.prepare(ringw)
+    B = shapely.STRtree([p['g'] for p in P]); ringw = unary_union([D['ditch'].wall.buffer(9.3), D['ditch'].cut]) if 'ditch' in D else D['ring'].exterior.buffer(9); shapely.prepare(ringw)
     # terraces, lanes, hedges, avenues
     from fields import slopes
     ter = slopes(T, A, D, river, hr, put, cls, hsh, district, hill_noise, (GRASS, EARTH, GREEN, PLOUGH, VINE, OLIVE, STUBBLE, GARDEN, LITTER), (OL, CY, SH, VM, OK, HO, FG, FB), rng, P, tr); stepped = lambda x, z: ter[np.clip(((z + 8192) / 4).astype(int), 0, 4095), np.clip(((x + 8192) / 4).astype(int), 0, 4095)]
@@ -294,7 +302,9 @@ def trees(city, T, A, P, D, river, out, hr, tr):
         if not y0_ < 74 or D['ring'].buffer(30).contains(Point(x0_, z0_)): continue
         dr = float(ang(np.array([x0_]), np.array([z0_]))[0]) + (math.pi / 2 if rng.random() < .5 else 0); t = np.cumsum(rng.uniform(5, 11, int(rng.integers(12, 40)))); w_ = 5 * np.sin(t / 60 + a0); sp = rng.choice([PO, WI, OK]); ok = rng.random(len(t)) < .82; put((x0_ + math.cos(dr) * t - math.sin(dr) * w_)[ok], (z0_ + math.sin(dr) * t + math.cos(dr) * w_)[ok], sp, rng.uniform(.6, 1.15, ok.sum()))
     X, Z, K, S, Rr, U = (np.concatenate(v) for v in (X, Z, K, S, Rr, U)); W = shapely.points(X, Z); near = np.hypot(X, Z) < 8200; bad = np.zeros(len(X), bool); ii, _ = B.query(shapely.buffer(W[near], 2.2, quad_segs=2), predicate='intersects'); bad[np.nonzero(near)[0][ii]] = True; bad |= shapely.intersects(ringw, W) | shapely.contains(river.buffer(1.5), W)
-    cc = cls(X, Z); bad |= np.isin(cc, [EARTH, FLAG, BRICK, ROCK]) & (K != CY); X, Z, K, S, Rr, U = (v[~bad] for v in (X, Z, K, S, Rr, U)); y = T(X, Z) + U; ok = ~np.isnan(y); X, Z, K, S, Rr, y = (v[ok] for v in (X, Z, K, S, Rr, y))
+    cc = cls(X, Z); bad |= np.isin(cc, [EARTH, FLAG, BRICK, ROCK]) & (K != CY); X, Z, K, S, Rr, U = (v[~bad] for v in (X, Z, K, S, Rr, U))
+    if 'ditch' in D: nx, nz, ns = D['ditch'].nettles(rng); X, Z, K, S, Rr, U = (np.concatenate(v) for v in ((X, nx), (Z, nz), (K, np.full(len(nx), SH)), (S, ns), (Rr, rng.random(len(nx))), (U, np.zeros(len(nx))))); print('weeds on the banks of the ditch', len(nx))
+    y = T(X, Z) + U; ok = ~np.isnan(y); X, Z, K, S, Rr, y = (v[ok] for v in (X, Z, K, S, Rr, y))
     pack(out, 'trees', K != CL, X, Z, K, S, Rr, y); pack(out, 'clumps', K == CL, X, Z, K, S, Rr, y)
 
 

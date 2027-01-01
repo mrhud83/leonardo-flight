@@ -4,6 +4,7 @@ Writes data/<city>/terrain/lines.bin: walls and vine rows as lines (x, z in 1/4 
 import math, struct, gzip, json
 import numpy as np, numba as nb, shapely
 from scipy.ndimage import gaussian_filter, map_coordinates
+from shapely.ops import unary_union
 
 DH = np.array([1.35, 1.65, 2.0, 2.5])          # m of height from terrace to terrace, one value for each district
 
@@ -53,9 +54,16 @@ def side(c):
 
 
 class Lines:
-    def __init__(s): s.b = []; s.n = [0, 0, 0]; s.m = [0., 0., 0.]
+    def __init__(s, no=None): s.b = []; s.n = [0, 0, 0]; s.m = [0., 0., 0.]; s.no = no; no is None or shapely.prepare(no)          # no: ground where no line may run
     def add(s, kind, c, h, seed, extra=0):
         """kind 0 terrace wall (uphill on the left hand), 1 wall that stands free, 2 vine rows (extra = number of rows uphill, h = distance to the next)"""
+        if len(c) < 2: return
+        if s.no is not None and (bad := shapely.intersects_xy(s.no, c[:, 0], c[:, 1])).any():
+            for k in np.split(np.arange(len(c)), np.flatnonzero(np.diff(bad.astype(int))) + 1):
+                if not bad[k[0]]: s.put_(kind, c[k], np.broadcast_to(h, len(c))[k], seed, extra)
+        else: s.put_(kind, c, h, seed, extra)
+
+    def put_(s, kind, c, h, seed, extra):
         if len(c) < 2: return
         q = np.round(c * 4).astype('<i2'); s.b.append(struct.pack('<BBH', kind | extra << 2, seed & 255, len(c)) + q[:, 0].tobytes() + q[:, 1].tobytes() + np.clip(np.asarray(h) * 100, 0, 255).astype(np.uint8).tobytes()); s.n[kind] += 1; s.m[kind] += float(np.hypot(*np.diff(c, axis=0).T).sum())
 
@@ -64,10 +72,10 @@ def slopes(T, A, D, river, hr, put, cls, hsh, district, noise, classes, SPEC, rn
     """walls, rows and brush of the hills. Returns the raster of terraced cells (4 m, class_mid)"""
     GRASS, EARTH, GREEN, PLOUGH, VINE, OLIVE, STUBBLE, GARDEN, LITTER = classes; OL, CY, SH, VM, OK, HO, FG, FB = SPEC; a, h, sl, ang, (X, Z), edge = A['class_mid']; w = np.s_[620:3480, 620:3560]; a, X, Z = a[w], X[w], Z[w]; x0, z0 = X[0, 0], Z[0, 0]
     hs = gaussian_filter(h, 3.5)[w]; gz, gx = np.gradient(hs, 4.); s = np.hypot(gx, gz); bi, bj = district(X, Z); f, k = terrace(hs, bi, bj, hsh)
-    ring = D['ring']; far = np.hypot(X, Z) > 1050; flat = np.isin(a, (OLIVE, VINE, GARDEN, GREEN, PLOUGH, STUBBLE, GRASS)); dist = hsh(bi, bj, 93); want = np.where(np.isin(a, (STUBBLE, GRASS)), .34, .70); patch = .5 + .5 * noise(X, Z, 130, 94) * 1.3
+    ring = D.get('ring_layout', D['ring']); far = np.hypot(X, Z) > 1050; flat = np.isin(a, (OLIVE, VINE, GARDEN, GREEN, PLOUGH, STUBBLE, GRASS)); dist = hsh(bi, bj, 93); want = np.where(np.isin(a, (STUBBLE, GRASS)), .34, .70); patch = .5 + .5 * noise(X, Z, 130, 94) * 1.3
     ter = flat & far & (s > .085) & (s < .5) & (hs > 58) & (hs < 420) & (dist * .45 + patch * .55 < want) & ((np.hypot(X, Z) < 3900 + 400 * noise(X, Z, 700, 131)) | (np.hypot(X - 3890, Z + 3230) < 1700 + 300 * noise(X, Z, 500, 132)))
     hull = ring.buffer(24); shapely.prepare(hull); inside = lambda x, z: shapely.contains_xy(hull, x.ravel(), z.ravel()).reshape(x.shape)
-    L = Lines(); npt = 0; tot = 0.; at = lambda R, c: map_coordinates(R, [(c[:, 1] - z0) / 4, (c[:, 0] - x0) / 4], order=1, mode='nearest'); near_ = lambda R, c: R[np.clip(((c[:, 1] - z0) / 4 + .5).astype(int), 0, R.shape[0] - 1), np.clip(((c[:, 0] - x0) / 4 + .5).astype(int), 0, R.shape[1] - 1)]
+    L = Lines(unary_union([D['ditch'].wall.buffer(9.3), D['ditch'].cut, D['ditch'].axes.buffer(4)]) if 'ditch' in D else None); npt = 0; tot = 0.; at = lambda R, c: map_coordinates(R, [(c[:, 1] - z0) / 4, (c[:, 0] - x0) / 4], order=1, mode='nearest'); near_ = lambda R, c: R[np.clip(((c[:, 1] - z0) / 4 + .5).astype(int), 0, R.shape[0] - 1), np.clip(((c[:, 0] - x0) / 4 + .5).astype(int), 0, R.shape[1] - 1)]
     olive = []; brush = []
     for q in range(4):
         P_, cut = chains(f.astype(np.float64), ter & (k == q)); P_ = np.array(P_)

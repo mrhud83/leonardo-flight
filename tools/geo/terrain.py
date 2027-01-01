@@ -175,7 +175,7 @@ def build(city):
     for n in order[:-1]:
         gx, gz, h, s = out[n]; X, Z = np.meshgrid(gx, gz); e = np.minimum(np.minimum(X - gx[0], gx[-1] - X), np.minimum(Z - gz[0], gz[-1] - Z)); band = 60 if s < 2 else 160 if s < 10 else 800
         m = e < band; t = sstep(0, 1, e[m] / band); h[m] = h[m] * t + look(X[m], Z[m], order[:order.index(n) + 1]) * (1 - t)
-    heads(city, out)
+    heads(city, out); np.savez_compressed(f'{WORK}/{city}_terrain_before_ditch.npz', **{f'{n}_{k}': v for n in out for k, v in zip(('x', 'z', 'h', 's'), out[n])})
     np.savez_compressed(f'{WORK}/{city}_terrain.npz', **{f'{n}_{k}': v for n in out for k, v in zip(('x', 'z', 'h', 's'), out[n])}); return out, R, ctl
 
 
@@ -210,5 +210,13 @@ if __name__ == '__main__':
     if sys.argv[2:] == ['heads']:                                                            # only the bridge heads, on the terrain that exists
         T = np.load(f'{WORK}/{city}_terrain.npz'); out = {n: (T[n + '_x'], T[n + '_z'], T[n + '_h'].copy(), float(T[n + '_s'])) for n in [k[:-2] for k in T.files if k.endswith('_h')]}
         heads(city, out); np.savez_compressed(f'{WORK}/{city}_terrain.npz', **{f'{n}_{k}': v for n in out for k, v in zip(('x', 'z', 'h', 's'), out[n])}); write(city, out); sys.exit()
+    if sys.argv[2:3] == ['ditch']:                                                           # the ditch before the walls, always from the ground before it was dug. Needs the plan. With four numbers x0 z0 x1 z1: a trial, written to the scratch file named after them only
+        import pickle, ditch
+        D = pickle.load(open(f'{WORK}/{city}_plan.pkl', 'rb')); f = f'{WORK}/{city}_terrain_before_ditch.npz'; T = np.load(f if os.path.exists(f) else f'{WORK}/{city}_terrain.npz'); out = {n: (T[n + '_x'], T[n + '_z'], T[n + '_h'].copy(), float(T[n + '_s'])) for n in [k[:-2] for k in T.files if k.endswith('_h')]}
+        pack = lambda o: {f'{n}_{k}': v for n in o for k, v in zip(('x', 'z', 'h', 's'), o[n])}
+        if not os.path.exists(f): np.savez_compressed(f, **pack(out))
+        trial = [float(v) for v in sys.argv[3:7]]; ditch.Ditch(D['plots'], D['river']).carve(out, box(*trial) if trial else None); np.savez_compressed(sys.argv[7] if trial else f'{WORK}/{city}_terrain.npz', **pack(out))
+        if not trial: write(city, out)
+        sys.exit()
     out, R, ctl = build(city); write(city, out)
     import pickle; pickle.dump(dict(river=R.poly, line=R.line, up=R.up, lo=R.lo), open(f'{WORK}/{city}_river.pkl', 'wb'))

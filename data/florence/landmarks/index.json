@@ -1924,7 +1924,7 @@
 ]
 ]
 ],
-"radius": 44,
+"radius": 46,
 "near": 260,
 "hero": false,
 "samples": [],
@@ -1934,28 +1934,716 @@
 "cine": "cine/porta_san_niccolo.glb"
 },
 "tris": {
-"near": 582131,
-"far": 13270,
-"cine": 693516
+"near": 167105,
+"far": 15735,
+"cine": 930241
 },
 "bytes": {
-"near": 6033480,
-"far": 168876,
-"cine": 4433936
+"near": 1649736,
+"far": 199536,
+"cine": 6275164
 },
 "box": [
 [
--37.6,
--4.5,
--58.2
+-29.1,
+-3.3,
+-32.9
 ],
 [
-22.8,
-46.6,
-27.3
+39.4,
+46.7,
+20.7
 ]
 ],
-"stones": 81282,
+"stones": 68477,
+"planes": 0,
+"abs": true
+},
+"porta_san_frediano": {
+"origin": [
+-1274.06,
+44.56,
+287.94
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_san_frediano.glb",
+"far": "porta_san_frediano_far.glb",
+"cine": "cine/porta_san_frediano.glb"
+},
+"tris": {
+"near": 132013,
+"far": 8874,
+"cine": 464945
+},
+"bytes": {
+"near": 1306980,
+"far": 121304,
+"cine": 3388484
+},
+"abs": true,
+"box": [
+[
+-42.1,
+-3.1,
+-18.9
+],
+[
+22.7,
+34.7,
+19.8
+]
+],
+"stones": 53552,
+"planes": 4
+},
+"porta_romana": {
+"origin": [
+-1135.19,
+52.61,
+1373.34
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_romana.glb",
+"far": "porta_romana_far.glb",
+"cine": "cine/porta_romana.glb"
+},
+"tris": {
+"near": 128820,
+"far": 10517,
+"cine": 478391
+},
+"bytes": {
+"near": 1352488,
+"far": 136944,
+"cine": 3580940
+},
+"abs": true,
+"box": [
+[
+-19.6,
+-3.0,
+-19.6
+],
+[
+20.2,
+39.3,
+38.1
+]
+],
+"stones": 52200,
+"planes": 4
+},
+"porta_prato": {
+"origin": [
+-1292.36,
+43.94,
+-535.36
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_prato.glb",
+"far": "porta_prato_far.glb",
+"cine": "cine/porta_prato.glb"
+},
+"tris": {
+"near": 117628,
+"far": 9590,
+"cine": 448391
+},
+"bytes": {
+"near": 1225860,
+"far": 124492,
+"cine": 3364092
+},
+"abs": true,
+"box": [
+[
+-24.6,
+-3.3,
+-36.4
+],
+[
+19.3,
+36.6,
+19.1
+]
+],
+"stones": 51934,
+"planes": 0
+},
+"porta_faenza": {
+"origin": [
+-570,
+46.84,
+-848
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_faenza.glb",
+"far": "porta_faenza_far.glb",
+"cine": "cine/porta_faenza.glb"
+},
+"tris": {
+"near": 102326,
+"far": 8768,
+"cine": 388122
+},
+"bytes": {
+"near": 1066704,
+"far": 114636,
+"cine": 2918812
+},
+"abs": true,
+"box": [
+[
+-19.7,
+-3.2,
+-37.3
+],
+[
+18.9,
+36.6,
+19.2
+]
+],
+"stones": 46712,
+"planes": 0
+},
+"porta_san_gallo": {
+"origin": [
+459.01,
+53.96,
+-1177.1
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_san_gallo.glb",
+"far": "porta_san_gallo_far.glb",
+"cine": "cine/porta_san_gallo.glb"
+},
+"tris": {
+"near": 115591,
+"far": 9479,
+"cine": 572013
+},
+"bytes": {
+"near": 1164756,
+"far": 128332,
+"cine": 4079492
+},
+"abs": true,
+"box": [
+[
+-20.2,
+-3.1,
+-34.7
+],
+[
+24.9,
+36.6,
+17.8
+]
+],
+"stones": 44800,
+"planes": 0
+},
+"porta_pinti": {
+"origin": [
+904,
+53.06,
+-532.1
+],
+"replaces": [],
+"clear": [
+[
+[
+885.8,
+-527
+],
+[
+900,
+-527
+],
+[
+900,
+-509
+],
+[
+890.5,
+-509
+],
+[
+886.5,
+-518
+]
+]
+],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_pinti.glb",
+"far": "porta_pinti_far.glb",
+"cine": "cine/porta_pinti.glb"
+},
+"tris": {
+"near": 114606,
+"far": 8671,
+"cine": 581984
+},
+"bytes": {
+"near": 1180792,
+"far": 117072,
+"cine": 4146324
+},
+"abs": true,
+"box": [
+[
+-15.3,
+-3.1,
+-31.5
+],
+[
+29.2,
+36.6,
+17.1
+]
+],
+"stones": 46133,
+"planes": 0
+},
+"porta_croce": {
+"origin": [
+1196.72,
+49.6,
+263.58
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_croce.glb",
+"far": "porta_croce_far.glb",
+"cine": "cine/porta_croce.glb"
+},
+"tris": {
+"near": 102907,
+"far": 8829,
+"cine": 390482
+},
+"bytes": {
+"near": 1065872,
+"far": 116908,
+"cine": 2972640
+},
+"abs": true,
+"box": [
+[
+-19.5,
+-3.2,
+-20.1
+],
+[
+38.7,
+36.6,
+18.2
+]
+],
+"stones": 44671,
+"planes": 0
+},
+"porta_guelfa": {
+"origin": [
+1111,
+50.0,
+465.6
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_guelfa.glb",
+"far": "porta_guelfa_far.glb",
+"cine": "cine/porta_guelfa.glb"
+},
+"tris": {
+"near": 99257,
+"far": 8230,
+"cine": 316185
+},
+"bytes": {
+"near": 1025740,
+"far": 105548,
+"cine": 2377924
+},
+"abs": true,
+"box": [
+[
+-9.1,
+-3.0,
+-19.1
+],
+[
+8.5,
+36.7,
+18.9
+]
+],
+"stones": 40805,
+"planes": 0
+},
+"porta_giustizia": {
+"origin": [
+1017.3,
+50.06,
+702.0
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_giustizia.glb",
+"far": "porta_giustizia_far.glb",
+"cine": "cine/porta_giustizia.glb"
+},
+"tris": {
+"near": 110520,
+"far": 9259,
+"cine": 420242
+},
+"bytes": {
+"near": 1164668,
+"far": 122420,
+"cine": 3179104
+},
+"abs": true,
+"box": [
+[
+-19.5,
+-3.2,
+-19.4
+],
+[
+38.4,
+39.9,
+19.0
+]
+],
+"stones": 48095,
+"planes": 0
+},
+"porta_polverosa": {
+"origin": [
+-722,
+47.24,
+-779.8
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_polverosa.glb",
+"far": "porta_polverosa_far.glb",
+"cine": "cine/porta_polverosa.glb"
+},
+"tris": {
+"near": 94266,
+"far": 8174,
+"cine": 304825
+},
+"bytes": {
+"near": 986000,
+"far": 103700,
+"cine": 2280708
+},
+"abs": true,
+"box": [
+[
+-18.7,
+-3.0,
+-9.5
+],
+[
+18.7,
+36.7,
+10.0
+]
+],
+"stones": 40365,
+"planes": 0
+},
+"porta_san_miniato": {
+"origin": [
+452.4,
+49.98,
+1038.3
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_san_miniato.glb",
+"far": "porta_san_miniato_far.glb",
+"cine": "cine/porta_san_miniato.glb"
+},
+"tris": {
+"near": 39406,
+"far": 4461,
+"cine": 181915
+},
+"bytes": {
+"near": 434296,
+"far": 65232,
+"cine": 1499920
+},
+"abs": true,
+"box": [
+[
+-19.1,
+-3.0,
+-15.7
+],
+[
+18.9,
+12.3,
+28.4
+]
+],
+"stones": 20725,
+"planes": 0
+},
+"porta_san_giorgio": {
+"origin": [
+-83.95,
+108.55,
+1130.76
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_san_giorgio.glb",
+"far": "porta_san_giorgio_far.glb",
+"cine": "cine/porta_san_giorgio.glb"
+},
+"tris": {
+"near": 45988,
+"far": 6488,
+"cine": 375389
+},
+"bytes": {
+"near": 521836,
+"far": 89744,
+"cine": 2678848
+},
+"abs": true,
+"box": [
+[
+-19.4,
+-4.3,
+-17.1
+],
+[
+19.8,
+12.6,
+28.8
+]
+],
+"stones": 18918,
+"planes": 4
+},
+"porta_servi": {
+"origin": [
+723,
+52.62,
+-804.2
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_servi.glb",
+"far": "porta_servi_far.glb",
+"cine": "cine/porta_servi.glb"
+},
+"tris": {
+"near": 38328,
+"far": 4785,
+"cine": 160657
+},
+"bytes": {
+"near": 434128,
+"far": 62620,
+"cine": 1318816
+},
+"abs": true,
+"box": [
+[
+-11.9,
+-3.0,
+-17.7
+],
+[
+15.9,
+21.6,
+17.8
+]
+],
+"stones": 18840,
+"planes": 0
+},
+"porta_camaldoli": {
+"origin": [
+-1255,
+47.03,
+672
+],
+"replaces": [],
+"clear": [],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_camaldoli.glb",
+"far": "porta_camaldoli_far.glb",
+"cine": "cine/porta_camaldoli.glb"
+},
+"tris": {
+"near": 30112,
+"far": 3767,
+"cine": 121066
+},
+"bytes": {
+"near": 340312,
+"far": 49968,
+"cine": 1023964
+},
+"abs": true,
+"box": [
+[
+-15.4,
+-3.0,
+-16.4
+],
+[
+14.3,
+11.6,
+16.0
+]
+],
+"stones": 13840,
+"planes": 0
+},
+"torre_massaio": {
+"origin": [
+1147.6,
+49.74,
+-82
+],
+"replaces": [],
+"clear": [
+[
+[
+1136.5,
+-104
+],
+[
+1152,
+-104
+],
+[
+1152,
+-80
+],
+[
+1136.5,
+-80
+]
+]
+],
+"radius": 46,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "torre_massaio.glb",
+"far": "torre_massaio_far.glb",
+"cine": "cine/torre_massaio.glb"
+},
+"tris": {
+"near": 49727,
+"far": 5422,
+"cine": 200188
+},
+"bytes": {
+"near": 562928,
+"far": 76140,
+"cine": 1634584
+},
+"abs": true,
+"box": [
+[
+-7.5,
+-3.0,
+-19.8
+],
+[
+6.2,
+36.7,
+19.7
+]
+],
+"stones": 29517,
 "planes": 0
 }
 }

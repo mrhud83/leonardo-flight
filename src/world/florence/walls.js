@@ -2,63 +2,48 @@
 import * as THREE from 'three';
 import { createKit } from './kit.js';
 
-export const RING = [[1005,755],[1040,640],[1105,480],[1180,296],[1197,264],[1205,130],[1140,-110],[1062,-320],[975,-470],[895,-540],[760,-745],[610,-985],[459,-1177],[300,-1150],[60,-1105],[-200,-1035],[-360,-960],[-504,-877],[-690,-795],[-890,-700],[-1110,-610],[-1292,-535],[-1400,-415],[-1470,-290],[-1490,-196],[-1232,104],[-1223,146],[-1243,211],[-1274,288],[-1313,437],[-1350,565],[-1289,632],[-1221,712],[-1161,1353],[-1135,1373],[-1030,1390],[-658,1349],[-473,1313],[-355,1263],[-250,1200],[-84,1131],[62,1091],[106,1123],[182,1120],[354,1083],[452,1038],[526,1008],[543,1023],[659,997],[712,957],[735,900],[757,846]];
-// the wall along the north bank from the Torre della Serpe to the Porticciuola by the Vagaloggia mills (Chain view, 1471-82)
-const BANK = [[-1490,-196],[-1455,-172],[-1395,-145],[-1335,-117],[-1275,-78],[-1235,-52],[-1194,-37]];
-// the great towers where the circuit meets the river: Serpe, Santa Rosa, Zecca, San Niccolo: x, z, turn, height
-const CORNER = [[-1490,-196,-0.45,1],[-1232,104,0.2,1],[1005,755,0.3,0.86],[757,846,-0.4,0.8]];
-export const GATES = { prato: [-1292, -535], faenza: [-504, -877], 'san gallo': [459, -1177], pinti: [935, -505], croce: [1197, 264], 'san niccolo': [713, 957], 'san miniato': [452, 1038], 'san giorgio': [-84, 1131], romana: [-1135, 1373], 'san frediano': [-1274, 288] };
-const LOW = { 'san miniato': 0.62, 'san giorgio': 0.55, pinti: 0.72 }, REPLACES = ['7b940aca', '52f40c5e', 'c1766746', '5be91630', '1a6a2a18', '19ecb145', 'b24422c5', '3a4578c4'];
+export const RING = [[1000,748],[1040,640],[1105,480],[1180,296],[1197,264],[1205,130],[1140,-110],[1062,-320],[975,-470],[895,-540],[760,-745],[610,-985],[459,-1177],[300,-1150],[60,-1105],[-200,-1035],[-360,-960],[-504,-877],[-690,-795],[-890,-700],[-1110,-610],[-1292,-535],[-1431,-436],[-1222,135],[-1223,146],[-1243,211],[-1274,288],[-1313,437],[-1350,565],[-1289,632],[-1221,712],[-1161,1353],[-1135,1373],[-1030,1390],[-658,1349],[-473,1313],[-355,1263],[-250,1200],[-84,1131],[62,1091],[106,1123],[182,1120],[354,1083],[452,1038],[526,1008],[543,1023],[659,997],[712,957],[735,900],[757,846]];
+// the wall along the north bank from the Torre della Serpe, on the line of today's Via Montebello, to the Porticciuola by the mills (docs/LANDMARK_REVIEW.md section 24; the last point is an estimate)
+const BANK = [[-1431,-436],[-1419,-427],[-1329,-287],[-1218,-234],[-1147,-172],[-1086,-115],[-1112,-60]];
+// the great towers where the circuit meets the river: Serpe, Santa Rosa, Zecca, San Niccolo: x, z, turn, height, breadth (outlines on the map; the height is an estimate)
+const CORNER = [[-1431,-434.5,0.66,1,.80],[-1221.6,135.4,-0.37,1,.84],[997.7,747.2,-0.11,.86,.78],[757,846,-0.4,0.8,.78]];
+export const GATES = { prato: [-1292, -535], faenza: [-570, -848], 'san gallo': [459, -1177], pinti: [904, -532], croce: [1197, 264], 'san niccolo': [713, 957], 'san miniato': [452, 1038], 'san giorgio': [-84, 1131], romana: [-1135, 1373], 'san frediano': [-1274, 288] };
+// every gate is a landmark of its own (tools/florence/gate_table.py, gates.py) and brings so many metres of the ring before and behind it; the towers between two places are counted after Villani (section 24)
+const OWN = [[1017, 702, 20, 20], [1111, 466, 20, 20], [1197, 264, 20, 20], [1147.6, -82, 20, 20], [904, -532, 20, 20], [723, -804, 20, 20], [459, -1177, 20, 20], [-570, -848, 20, 20], [-722, -780, 20, 20], [-1292, -535, 20, 20], [-1274, 288, 20, 20], [-1255, 672, 20, 20], [-1135, 1373, 20, 20], [-84, 1131, 20, 20], [452, 1038, 20, 20], [712, 957, 34, 34]], COUNT = [0, 1, 1, 3, 5, 1, 4, 9, 1, 5, 1];
+const REPLACES = ['7b940aca', '52f40c5e', 'c1766746', '5be91630', '1a6a2a18', '19ecb145', 'b24422c5', '3a4578c4'];
 const vary = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };      // no two stretches alike: spacing, breadth and height differ, some towers have lost their top
-const PANEL = 12, TOWER = 117;                                  // 117 m = 200 braccia
+const PANEL = 12, TOWER = 117, BED = 1.2;                       // 117 m = 200 braccia; BED: the common beds of four courses on which every piece of the circuit stands (gate_table.py)
 
 export async function createWalls(ctx) {
   const { heightAt, mats, quality } = ctx, group = new THREE.Group(); group.name = 'florence-walls'; const H = heightAt ?? (() => 50), kit = createKit({ ...ctx, group });
-  const curtain = [], towers = [], gates = [], colliders = [], ditch = [], up = new THREE.Vector3(0, 1, 0), at = (x, z) => { const y = H(x, z); return Number.isFinite(y) ? y : 48; };
+  const curtain = [], towers = [], gates = [], colliders = [], up = new THREE.Vector3(0, 1, 0), at = (x, z) => { const y = H(x, z); return Number.isFinite(y) ? y : 48; };
   const mtx = (x, y, z, ry, sx = 1, sy = 1, shear = 0) => { const c = Math.cos(ry), s = Math.sin(ry); return new THREE.Matrix4().set(c * sx, 0, s, x, shear * sx, sy, 0, y, -s * sx, 0, c, z, 0, 0, 0, 1); };
   // the two places where the river goes through are left open: between San Niccolo's bank and the Zecca, and at Santa Rosa
-  const open = (i) => i === RING.length - 1 || i === 24, GP = Object.entries(GATES);
-  let run = 40;
-  // gates that stand as landmarks of their own bring a piece of wall on each side with them, so many metres of the ring before and behind (tools/florence/gates.py)
-  const OWN = { 'san niccolo': { p: [712, 957], wall: [45, 62] } }, cut = (a, b) => { for (const { p, wall } of Object.values(OWN)) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = (k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; if (a[0] === p[0] && a[1] === p[1]) return wall[1] >= L ? null : [m(wall[1] / L), b]; if (b[0] === p[0] && b[1] === p[1]) return wall[0] >= L ? null : [a, m(1 - wall[0] / L)]; } return [a, b]; };
-  const SEG = [...RING.map((a, i) => [a, RING[(i + 1) % RING.length], i]).filter((s) => !open(s[2])), ...BANK.slice(1).map((b, i) => [BANK[i], b, 100 + i])];
-  for (const [a0, b0, i] of SEG) {
-    const kept = cut(a0, b0); if (!kept) continue; const [a, b] = kept;
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
-    // the ring runs with the town on its left when seen from above with north up: outside is (-dz, dx) turned to face away from the middle
-    let nx = -dz, nz = dx; const cx = (a[0] + b[0]) / 2 + 80, cz = (a[1] + b[1]) / 2 - 60; if (i >= 100 ? nz < 0 : nx * cx + nz * cz < 0) { nx = -nx; nz = -nz; } const ry = Math.atan2(nx, nz), n = Math.max(1, Math.round(L / PANEL)), w = L / n;
-    const rx = Math.cos(ry), sgn = rx * dx - Math.sin(ry) * dz > 0 ? 1 : -1;      // does the part's own x run along a -> b
+  const open = (i) => i === RING.length - 1 || i === 22, len = RING.map((a, i) => { const b = RING[(i + 1) % RING.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]); }), from = []; len.reduce((s, l, i) => (from[i] = s, s + l), 0);
+  const arc = (x, z) => { let best = [1e9, 0]; RING.forEach((a, i) => { if (open(i)) return; const b = RING[(i + 1) % RING.length], t = Math.min(1, Math.max(0, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / len[i] ** 2)), d = Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[1] + (b[1] - a[1]) * t - z); if (d < best[0]) best = [d, from[i] + t * len[i]]; }); return best[1]; };
+  const own = OWN.map(([x, z, p, q]) => { const s = arc(x, z); return [s - p, s + q, s]; }).sort((a, b) => a[0] - b[0]), south = (x, z) => z > 130 && x < 860;
+  const side = (i, a, b) => { let nx = -(b[1] - a[1]), nz = b[0] - a[0]; const l = Math.hypot(nx, nz), cx = (a[0] + b[0]) / 2 + 80, cz = (a[1] + b[1]) / 2 - 60; nx /= l; nz /= l; return (i >= 100 ? nz < 0 : nx * cx + nz * cz < 0) ? [-nx, -nz] : [nx, nz]; };
+  const put = (a, b, i, no) => {      // twelve-metre pieces from a to b, each on the common beds, so that the top goes down in steps and the courses run on
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .3) return; const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, [nx, nz] = side(i, a, b), ry = Math.atan2(nx, nz), n = Math.max(1, Math.round(L / PANEL)), w = L / n;
     for (let j = 0; j < n; j++) {
-      const s = (j + 0.5) * w, x = a[0] + dx * s, z = a[1] + dz * s; if (GP.some(([, g]) => Math.hypot(g[0] - x, g[1] - z) < 9)) continue;
-      const y0 = at(x - dx * w / 2, z - dz * w / 2), y1 = at(x + dx * w / 2, z + dz * w / 2), sh = (y1 - y0) / w * sgn;
-      curtain.push({ m: mtx(x, (y0 + y1) / 2, z, ry, w / PANEL * 1.012, 1, sh) }); colliders.push({ a: [x - dx * w / 2, z - dz * w / 2], b: [x + dx * w / 2, z + dz * w / 2], r: 1.1, y0: Math.min(y0, y1) - 3, y1: Math.max(y0, y1) + 11.7 });
-      if (i < 100 && (a[1] + b[1]) / 2 < 200) ditch.push([x + nx * 15, z + nz * 15, nx, nz, i]);
-      run += w; if (run > TOWER * (0.84 + 0.34 * vary(towers.length)) && !GP.some(([, g]) => Math.hypot(g[0] - x, g[1] - z) < 48) && !CORNER.some((g) => Math.hypot(g[0] - x, g[1] - z) < 45)) { run = 0; { const v = vary(towers.length + 40), sx = 0.92 + 0.2 * vary(towers.length + 80); towers.push({ m: mtx(x, at(x, z), z, ry, sx, v < 0.18 ? 0.72 : 0.9 + 0.16 * v) }); } colliders.push({ a: [x, z], b: [x, z], r: 4.4, y0: at(x, z) - 3, y1: at(x, z) + 25 }); }
+      const s = (j + .5) * w, x = a[0] + dx * s, z = a[1] + dz * s, y0 = at(x - dx * w / 2, z - dz * w / 2), y1 = at(x + dx * w / 2, z + dz * w / 2), y = Math.round(at(x, z) / BED) * BED, k = 1 + Math.floor(vary(curtain.length + 7) * 2.999), S = south(x, z);
+      curtain.push({ k: (S ? 'curtain_s' : 'curtain') + k, m: mtx(x, y, z, ry, w / PANEL) }); colliders.push({ a: [x - dx * w / 2, z - dz * w / 2], b: [x + dx * w / 2, z + dz * w / 2], r: 1.1, y0: Math.min(y0, y1) - 3, y1: y + 11.7 });
     }
-  }
-  for (const [name, g] of GP) {
-    let best = null; for (let i = 0; i < RING.length; i++) { const a = RING[i], b = RING[(i + 1) % RING.length]; if (open(i)) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.min(1, Math.max(0, ((g[0] - a[0]) * (b[0] - a[0]) + (g[1] - a[1]) * (b[1] - a[1])) / (L * L))), d = Math.hypot(a[0] + (b[0] - a[0]) * t - g[0], a[1] + (b[1] - a[1]) * t - g[1]); if (!best || d < best.d) best = { d, i }; }
-    // at a corner of the ring the gate faces along the mean of its two sides
-    const out = [0, 0]; for (const i of [best.i, (best.i + RING.length - 1) % RING.length, (best.i + 1) % RING.length]) { const a = RING[i], b = RING[(i + 1) % RING.length]; if (Math.min(Math.hypot(a[0] - g[0], a[1] - g[1]), Math.hypot(b[0] - g[0], b[1] - g[1])) > 12 && i !== best.i) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); let nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L; if (nx * ((a[0] + b[0]) / 2 + 80) + nz * ((a[1] + b[1]) / 2 - 60) < 0) { nx = -nx; nz = -nz; } out[0] += nx; out[1] += nz; }
-    if (OWN[name]) { colliders.push({ a: g, b: g, r: 7, y0: at(...g) - 3, y1: at(...g) + 46.5 }); continue; }
-    const ry = Math.atan2(out[0], out[1]); gates.push({ m: mtx(g[0], at(g[0], g[1]), g[1], ry, 1, LOW[name] ?? 1) }); colliders.push({ a: g, b: g, r: 7, y0: at(...g) - 3, y1: at(...g) + 37 * (LOW[name] ?? 1) });
-  }
-  const corners = CORNER.map(([x, z, r, k]) => { const y = at(x, z); colliders.push({ a: [x, z], b: [x, z], r: 7, y0: y - 6, y1: y + 38 * k }); return { m: mtx(x, y, z, r, k < 1 ? 0.9 : 1, k) }; });
-  kit.add('wcorner', corners, { tiers: [['', 110], ['_mid', 800], ['_far', Infinity]] }); kit.add('curtain', curtain, { tiers: [['', 70], ['_mid', 420], ['_far', Infinity]] }); kit.add('wtower', towers, { tiers: [['', 80], ['_mid', 520], ['_far', Infinity]] }); kit.add('wgate', gates, { tiers: [['', 110], ['_mid', 800], ['_far', Infinity]] });
-  // the ditch on the north side, fed from the Mugnone and the Arno: banks of earth with still water between
-  const strip = (pick, mat) => {
-    const p = [], n = [], u = [], c = [], ix = []; let prev = null, len = 0;
-    for (const d of ditch) { const [x, z, nx, nz] = d, row = pick(at(x, z)), k = p.length / 3, joined = prev && Math.hypot(prev[0] - x, prev[1] - z) < 26; if (joined) len += Math.hypot(prev[0] - x, prev[1] - z);
-      for (const [o, y] of row) { p.push(x + nx * o, y, z + nz * o); n.push(0, 1, 0); u.push(len, o); c.push(0.5, 0.5, 0.5, 1); }
-      if (joined) for (let q = 0; q < row.length - 1; q++) { const a = k - row.length + q; ix.push(a, a + 1, k + q, k + q, a + 1, k + q + 1); } prev = d; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); g.setIndex(ix);
-    { const e = (t) => [p[ix[t] * 3], p[ix[t] * 3 + 1], p[ix[t] * 3 + 2]]; const A = new THREE.Vector3(...e(0)), B = new THREE.Vector3(...e(1)), C = new THREE.Vector3(...e(2)); if (B.sub(A).cross(C.sub(A)).y < 0) for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } g.setIndex(ix); }
-    g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); return m;
   };
-  if (ditch.length) {
-    strip((h) => [[-9.5, h - .2], [-6.8, h + 1.2], [-5.6, h + 1.15], [-4.2, h + .2]], mats.get('grass')); strip((h) => [[4.2, h + .2], [5.6, h + 1.25], [7.4, h + 1.3], [11, h - .2]], mats.get('grass'));
-    const w = ctx.engine?.litShader ? ctx.engine.litShader({ name: 'ditch', vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 vW; void main(){ vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);\n#include <logdepthbuf_vertex>\n}', fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\n#include <nib_pars>\nvarying vec3 vW; void main(){\n#include <logdepthbuf_fragment>\nvec2 p = vW.xz; float w = nibVN(p * 0.35) * 0.6 + nibVN(p * 1.3) * 0.4; vec3 N = normalize(vec3((nibVN(p * 0.8 + 3.0) - 0.5) * 0.02, 1.0, (nibVN(p * 0.8 + 9.0) - 0.5) * 0.02)); gl_FragColor = litWater(vW, N, 0.07 + 0.25 * smoothstep(0.55, 0.75, w), mix(vec3(0.030, 0.034, 0.016), vec3(0.055, 0.075, 0.022), smoothstep(0.5, 0.72, w)), cameraPosition, vec3(0.0), 0.0); }' }) : mats.get('limestone_wet'); if (w) strip((h) => [[-5, h + .55], [5, h + .55]], w);
+  // at a bend two straight pieces would leave a slit on the outside: each is longer by half the thickness times the tangent of half the angle
+  const more = (p, q, r) => { const a = Math.atan2(q[1] - p[1], q[0] - p[0]), b = Math.atan2(r[1] - q[1], r[0] - q[0]); let d = Math.abs(a - b) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return d > 1.9 ? 0 : 1.02 * Math.tan(d / 2); }, near = (i) => RING[(i + RING.length) % RING.length];
+  RING.forEach((a, i) => { if (open(i)) return; const b = RING[(i + 1) % RING.length], e0 = open((i + RING.length - 1) % RING.length) ? 0 : more(near(i - 1), a, b), e1 = open((i + 1) % RING.length) ? 0 : more(a, b, near(i + 2)), s0 = from[i], s1 = s0 + len[i], P = (s) => [a[0] + (b[0] - a[0]) * (s - s0) / len[i], a[1] + (b[1] - a[1]) * (s - s0) / len[i]]; let s = s0; const S0 = (v) => P(v === s0 ? s0 - e0 : v); for (const [p, q] of own) { if (q <= s || p >= s1) continue; if (p > s) put(S0(s), P(Math.min(p, s1)), i); s = Math.max(s, q); } if (s < s1) put(S0(s), P(s1 + e1), i); });
+  BANK.slice(1).forEach((b, i) => { const a = BANK[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], e = i ? more(BANK[i - 1], a, b) : 0, g = i < BANK.length - 2 ? more(a, b, BANK[i + 2]) : 0; put([a[0] - u[0] * e, a[1] - u[1] * e], [b[0] + u[0] * g, b[1] + u[1] * g], 100 + i); });
+  { // towers: on the north the numbers that Villani gives for each stretch, on the south one every 200 braccia
+    const ends = [0, ...own.map((o) => o[2]).filter((s) => s < from[22]), from[22]], spot = (s) => { let i = from.length - 1; while (from[i] > s) i--; const a = RING[i], b = RING[(i + 1) % RING.length], t = (s - from[i]) / len[i]; return { i, a, b, x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t }; };
+    const tower = (s, low) => { const { i, a, b, x, z } = spot(s), [nx, nz] = side(i, a, b), v = vary(towers.length + 40), sx = .94 + .16 * vary(towers.length + 80), y = Math.round(at(x, z) / BED) * BED; towers.push({ m: mtx(x, y, z, Math.atan2(nx, nz), sx, low && v < .3 ? .74 : .96 + .08 * v) }); colliders.push({ a: [x, z], b: [x, z], r: 4.4, y0: at(x, z) - 3, y1: at(x, z) + 25 }); };
+    ends.slice(1).forEach((e, i) => { const n = COUNT[i] ?? 0, a = ends[i]; for (let k = 1; k <= n; k++) tower(a + (e - a) * (k + (vary(i * 9 + k) - .5) * .12) / (n + 1), false); });
+    const S = [from[23], ...own.map((o) => o[2]).filter((s) => s > from[23]), from[RING.length - 1]]; S.slice(1).forEach((e, i) => { const a = S[i], n = Math.max(0, Math.round((e - a) / TOWER) - 1); for (let k = 1; k <= n; k++) tower(a + (e - a) * (k + (vary(i * 13 + k) - .5) * .14) / (n + 1), true); });
   }
+  const tops = [[1017, 702, 40], [1111, 466, 36], [1197, 264, 36], [1147.6, -82, 36], [904, -532, 36], [723, -804, 21], [459, -1177, 36], [-570, -848, 36], [-722, -780, 36], [-1292, -535, 36], [-1274, 288, 32], [-1135, 1373, 38], [-84, 1131, 11], [712, 957, 46.5]]; for (const [x, z, h] of tops) colliders.push({ a: [x, z], b: [x, z], r: 7, y0: at(x, z) - 3, y1: at(x, z) + h });
+  const corners = CORNER.map(([x, z, r, k, w]) => { const y = at(x, z); colliders.push({ a: [x, z], b: [x, z], r: 7, y0: y - 6, y1: y + 38 * k }); return { m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, r), new THREE.Vector3(w, k, w)) }; });
+  kit.add('wcorner', corners, { tiers: [['', 110], ['_mid', 800], ['_far', Infinity]] }); for (const k of ['curtain1', 'curtain2', 'curtain3', 'curtain_s1', 'curtain_s2', 'curtain_s3']) { const L = curtain.filter((c) => c.k === k); if (L.length) kit.add(k, L, { tiers: [['', 70], ['_mid', 420], ['_far', Infinity]] }); } kit.add('wtower', towers, { tiers: [['', 80], ['_mid', 520], ['_far', Infinity]] });
+  // the ditch itself is cut into the heights of the ground (tools/florence/ditch.py writes its outline); nothing is laid over the meadow here
   const ids = Object.values(ctx.buildingIds ?? {}); void ids; void REPLACES;
   return { group, colliders, replaces: [], replacesPrefix: REPLACES, update(dt, camera) { kit.update(camera); }, settled: kit.settled, counts: { curtain: curtain.length, towers: towers.length, gates: gates.length } };
 }

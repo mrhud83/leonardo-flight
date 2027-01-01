@@ -45,7 +45,7 @@ Bare ground, no buildings, from about 300 m above the Duomo: `docs/img/terrain_s
 LiDAR was not used. The national survey lists 20 tiles over the old centre without a flight date, so surveyed coverage there is 0 %. 255 flown tiles (January and February 2009) lie around it, the nearest about 1.8 km from the centre's edge.
 
 ## Houses
-22,650 buildings, 15,034 of them houses inside the walls, wings and back houses counted singly (tax and census figures of the 1400s and 1500s suggest roughly 9,000 to 10,000 houses; that figure is from memory, not checked). The ground they cover comes from today's footprints (Overture / OpenStreetMap):
+22,648 buildings, 15,034 of them houses inside the walls, wings and back houses counted singly (tax and census figures of the 1400s and 1500s suggest roughly 9,000 to 10,000 houses; that figure is from memory, not checked). The ground they cover comes from today's footprints (Overture / OpenStreetMap):
 | Area | How | Standing |
 |---|---|---|
 | Blocks inside the walls | the ground covered today, without anything mapped as modern; then laid out again as closed blocks by `massing.py` | street lines documented; **plot lines, depths, courts and wings are estimates** |
@@ -103,13 +103,17 @@ LiDAR was not used. The national survey lists 20 tiles over the old centre witho
 `shore.py` lists stretches of both banks as open ground, low wall, river wall or houses; `banks.py` builds walls, stairs, slipways, drains, buttresses, jetties and the stone feet of the houses. On open stretches the water line is where the sloping ground meets the water. Old drawings show this mixture; **the exact stretches and every single piece are estimates.**
 
 ## Slopes and fields
+`ditch.py` cuts the ditch into the shore, river and core grids (`python3 tools/geo/terrain.py florence ditch`, always from the ground before it was dug, kept as `florence_terrain_before_ditch.npz`). Worn edges, slipped banks, a bottom silted up unevenly; fine grids take the shape of the coarse ones at their border. The ground within 9 m of the wall, under outer courts and causeways is not touched, and the ditch ends 14 m before the river. East and north-east of the town only the 5 m grid reaches, so the earth bridges at those gates are about 20 m wide instead of 7. `ground.py` paints lane, banks, bottom and the roads over the causeways. After a change of the wall line: `plan_florence.py wall` (gates, outer courts and line on the plan that exists, no new layout), then `terrain.py florence ditch`, `buildings.py`, `ground.py`, `streetdir.py`, `lamps.mjs`.
+
 `fields.py`: dry-stone terrace walls along the contour lines, walled lanes, vine rows, olives on terraces, hedges and brush, cypress avenues at villas and convents. Walls and rows are stored as lines with a seed (`terrain/lines.bin`), not as single stones or plants. The terrain grid is not stepped: `src/world/fields.js` draws a levelled strip above each wall. That these slopes were terraced and planted is documented; **every single wall and row is invented.**
 
 ## What follows which picture
 | Feature | Picture (C. Ricci, *Cento vedute di Firenze antica*, 1906) |
 |---|---|
 | Open land with trees inside the walls, rows of houses along the roads, stony bank below the Prato, private towers | plate X, the "Chain view" (1470-82) |
-| Outer guardhouses before eight gates | plates X, XI and XIV; sizes estimated. None at San Niccolo (landmark after the measured plate) and San Giorgio (none shown). Faenza and Pinti stand at their corrected places; the ring line of the plan and the ground still has the older north-west corner |
+| Outer guardhouses before eight gates | plates X, XI and XIV; sizes estimated. None at San Niccolo (landmark after the measured plate) and San Giorgio (none shown). Faenza and Pinti stand at their corrected places |
+| City wall: line and dry ditch | `ditch.py` reads both from the landmark builder's files (`src/world/florence/walls.js`, `data/florence/landmarks/ditch.json`). Ditch 20.4 m wide in the north, 17.5 m in the south (Villani); **depth (up to 3.0 m), slopes, wear, weeds, rubbish and wet places are estimates**. The blocks were laid out with an older line of the wall (`RING` in `plan_florence.py`, `ring_layout` in the plan), which stays so that no house moves |
+| Trodden lane on both sides of the wall, 9.3 m (16 braccia) | width as given in `docs/LANDMARK_REVIEW.md`, section 24 |
 | River houses, bridges and banks | plates XXX to XLIII |
 | Market square with column, stall roofs, rooms over the lanes | plates LXX to LXXVI (drawings of 1841 to 1870) |
 

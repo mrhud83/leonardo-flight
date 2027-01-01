@@ -3,23 +3,34 @@ Every part stands on y = 0. For walls +z looks out of the city. cloth_awning in 
 from lib import *
 from arch import *
 from bridges import *
+import patina
 from duomo import WM,GM,PM,statue
 SKIN=(1.05,.86,.72); CL='cloth_awning'
 # ------------------------------------------------------------------------------ walls
 CUR=12.0
 WARM=np.array([1.09,.95,.90])      # the browner stone of the third circuit, as on the San Niccolo gate (gates.py)
-def curtain(m):
-    """third circuit, 1284-1333. Height and thickness after Villani (20 braccia with the battlements, 3.5 thick; 1 braccio = 0.583 m)"""
-    m.tint=WARM; L=CUR; H=10.0; t=2.04; rng=np.random.default_rng(3)
-    holes=[dict(g=rect(x,y,.16,.18),depth=.35,back=GD) for y in(2.6,5.0,7.4) for x in np.arange(1.2,L,2.4)] if m.near else []
-    slit=[dict(g=rect(6.0,4.2,.22,1.3),depth=.7,back=GD)]
+def curtain(m,v=0,south=False):
+    """third circuit, 1284-1333. Height and thickness after Villani: 20 braccia with the battlements; 3.5 thick on the north, 3 on the south with arches inside that widen the walk (1 braccio = 0.583 m).
+    Twelve metres, laid on the common beds of the circuit (gate_table, gates.py): every other course stands out at the right end and back at the left, so that two pieces bond without a joint line; three variants"""
+    import gates as GA; m.tint=WARM; m.sparse=1.; m.wear=.8; L=CUR; t=1.75 if south else 2.04; rng=np.random.default_rng(31+v*7+50*south); w=9.1; H=w+1.0; B=np.sort(np.concatenate([np.arange(-5,12)*GA.CS+q for q in np.r_[0,np.cumsum(GA.COURSES[:-1])]])); tooth=lambda g,lo:unary_union([g.difference(GA.teeth(0,lo,H,B,0).buffer(.001)),GA.teeth(L,lo,H,B,0)]).buffer(.0005).buffer(-.0005)
     with m.push(T(-L/2,0,t/2)):
-        wall(m,PF,sbox(0,-4,L,H),holes+slit); blocks(m,PF,sbox(0,-.5,L,H),[h['g'].buffer(.03) for h in holes+slit],ch=(.20,.36),bl=(.28,.9),proud=(.008,.05),seed=5)
-        m.box(PF,0,-4,0,L,.7,.32,skip='kb'); 
-        m.box(PF,0,H-.05,0,L,H+.12,.14,skip='k')
-    m.quad(PF,(L/2,-4,-t/2),(-L/2,-4,-t/2),(-L/2,H-.9,-t/2),(L/2,H-.9,-t/2)); m.quad('paving_flag',(-L/2,H-.9,t/2-.6),(L/2,H-.9,t/2-.6),(L/2,H-.9,-t/2),(-L/2,H-.9,-t/2)); m.quad(PF,(L/2,H-.9,t/2-.6),(-L/2,H-.9,t/2-.6),(-L/2,H+.1,t/2-.6),(L/2,H+.1,t/2-.6))
-    if m.near: [m.box(PF,x-.35,H-1.5,-t/2-.5,x+.35,H-.9,-t/2,skip='b') for x in(-4,0,4)]
-    merlons(m,PF,(-L/2,t/2),(L/2,t/2),H+.1,w=1.35,gap=1.05,h=1.55,t=.6)
+        o=[]; 
+        if m.near: putlogs(rng,L,2.2,8.6,o,pitch=2.5,row=1.85,size=.15,keep=.6,edge=.7)
+        if v==1: o.append(dict(g=rect(6.1,4.2,.20,1.2),depth=.7,back=GD))
+        m.courses=B; wall(m,PF,tooth(sbox(0,-4,L,H),-4),o); blocks(m,PF,tooth(sbox(0,-.6,L,H),-.6),[q['g'].buffer(.03) for q in o],ch=(.20,.36),bl=(.28,.9),proud=(.008,.05),seed=5+v*11+south,fine=True,bevel=.018); m.courses=None
+        for _ in range(9): u=rng.uniform(.4,L-1.2); m.drip(u,u+rng.uniform(.25,.8),H-rng.random()**2*5,rng.uniform(2,6),rng.uniform(.45,.95))
+        m.drip(0,L,H,2.6,-.6)
+        m.poly(PF,sbox(0,w,L,H),-.6,flip=True); m.quad(PF,(0,H,0),(L,H,0),(L,H,-.6),(0,H,-.6)); m.quad('paving_flag',(0,w,-.6),(L,w,-.6),(L,w,-t),(0,w,-t))
+        for i in range(5): GA.merlon(m,(i+.5)*2.4-.675,H,w+2.55+rng.normal(0,.04),1.35,.6,int(rng.integers(9999)),rng,.16)
+        if m.near: [GA.leafage(m,rng.uniform(.5,L-.5),rng.uniform(1,9),.03,rng.uniform(.15,.42),('caper','grass','ivy')[int(rng.integers(3))],rng) for _ in range(4)]
+    with m.push(wallframe((L/2,-t/2),(-L/2,-t/2),0)):
+        m.poly(PF,sbox(0,-4,L,w),0); m.sparse=.35
+        if south: GA.inner_arches(m,0,L,w,lambda u:0.,seed=90+v)
+        else:
+            blocks(m,PF,sbox(0,-.5,L,w),[],ch=(.2,.36),bl=(.3,.9),proud=(.008,.045),seed=60+v,fine=True)
+            if m.near: [m.box(PF,x-.16,w-.5,0,x+.16,w-.02,.45,skip='k') for x in np.arange(.5,L,1.0)]
+            m.box('paving_flag',0,w-.02,-.05,L,w+.10,.52,skip='k')
+    m.sparse=1.
 def wtower(m,H=23.3,W=8.2,D=6.4):
     """wall tower: 40 braccia high, 14 wide, standing out of the curtain, open towards the town with timber floors"""
     m.tint=WARM; z0,z1=-2.2,D-2.2; P=[(-W/2,z1),(W/2,z1),(W/2,z0),(-W/2,z0)]
@@ -284,7 +295,17 @@ def bird(m,w=.62,L=.32,c=(.5,.55,.62)):
     """body and two flat wings; the runtime beats the wings with the vertex x distance"""
     m.tube('wood_dark',[(0,0,-L*.6),(0,0,-L*.1),(0,.01,L*.3),(0,.015,L*.5)],[L*.05,L*.17,L*.14,L*.03],6,tint=np.array(c)*4)
     for s in(-1,1): m.add('wood_dark',[(0,.01,-.05),(0,.01,.06),(s*w*.25,.02,.1),(s*w*.5,.01,-.03),(s*w*.25,.02,-.03)],[[0,1,2],[0,2,4],[4,2,3]] if s<0 else [[2,1,0],[4,2,0],[3,2,4]],tint=np.array(c)*4); m.add('wood_dark',[(0,.009,-.05),(0,.009,.06),(s*w*.25,.019,.1),(s*w*.5,.009,-.03),(s*w*.25,.019,-.03)],[[0,1,2],[0,2,4],[4,2,3]] if s>0 else [[2,1,0],[4,2,0],[3,2,4]],tint=np.array(c)*3)
-KIT=dict(curtain=(curtain,1),wtower=(wtower,1),wgate=(wgate,1),wcorner=(wcorner,1),stall=(lambda m:stall(m,1),0),stall_big=(lambda m:stall(m,2,True),0),barrels=(barrels,0),wood=(wood,0),cart=(cart,0),mule=(mule,0),tenter=(tenter,0),hang=(hang,0),tiratoio=(tiratoio,1),washline=(washline,0),boat=(boat,0),boat_sand=(lambda m:boat(m,True),0),scaffold=(scaffold,0),crane=(crane,0),shrine=(shrine,0),dovizia=(dovizia,0),well=(well,0),beccherie=(beccherie,0),
+def ring_tone(m,D,v):
+    """weather of a wall piece that meets copies of itself: noise runs round a ring of 12 m, and towards the ends every variant takes the same tone"""
+    R_=CUR/2/pi; out=[]
+    for sd in(0,v):
+        E={k:[a[0].copy(),a[1],a[2],a[3].copy(),a[4],a[5]] for k,a in D.items()}
+        for k,a in E.items(): th=a[0][:,0]*2*pi/CUR; a[0]=np.c_[R_*np.cos(th)+sd*31.7,a[0][:,1],R_*np.sin(th)+a[0][:,2]*.2]
+        weather(E,1.0); Q={k:a[0] for k,a in E.items()}
+        for k,a in E.items(): a[0]=D[k][0]
+        patina.patina(m,E,noise=Q,shift=sd*53.3); out.append(E)
+    for k in D: e=np.clip((np.abs(D[k][0][:,0])-3.6)/2.2,0,1)[:,None]; e=e*e*(3-2*e); D[k][3]=out[1][k][3]*(1-e)+out[0][k][3]*e
+KIT=dict(**{f'curtain{v+1}':((lambda m,v=v:curtain(m,v)),1) for v in range(3)},**{f'curtain_s{v+1}':((lambda m,v=v:curtain(m,v,True)),1) for v in range(3)},wtower=(wtower,1),wcorner=(wcorner,1),stall=(lambda m:stall(m,1),0),stall_big=(lambda m:stall(m,2,True),0),barrels=(barrels,0),wood=(wood,0),cart=(cart,0),mule=(mule,0),tenter=(tenter,0),hang=(hang,0),tiratoio=(tiratoio,1),washline=(washline,0),boat=(boat,0),boat_sand=(lambda m:boat(m,True),0),scaffold=(scaffold,0),crane=(crane,0),shrine=(shrine,0),dovizia=(dovizia,0),well=(well,0),beccherie=(beccherie,0),
     dryline=(dryline,0),rack=(rack,0),vat=(vat,0),boat_up=(boat_up,0),reed=(reed,0),steps=(steps,1),raft=(raft,0),
     pigeon=(bird,0),swift=(lambda m:bird(m,.42,.17,(.12,.11,.11)),0),**{k:((lambda m,v=v:person(m,*v)),0) for k,v in PEOPLE.items()})
 import linens,goods,mercato; KIT.update(linens.KIT); KIT.update(goods.KIT); KIT.update(mercato.KIT)
@@ -295,8 +316,9 @@ if __name__=='__main__':
         for l,lod in(('near',0),('far',1)):
             m=Mesh(lod); m.plain=True; f(m); D=merged(m); 
             if stone and lod==0:
-                for q in D: D[q]=subdivide(D[q],3.0)
+                for q in D: D[q]=subdivide(D[q],1.3 if k.startswith('curtain') else 3.0)
             bake(D,24,ground=0.0 if not k.startswith(('hang','washline','pigeon','swift')) else -50.); 
-            if stone: weather(D,1.0)
+            if k.startswith('curtain'): ring_tone(m,D,int(k[-1]) if k[-1].isdigit() else 1)
+            elif stone: weather(D,1.0); k in('wtower','wcorner') and patina.patina(m,D)
             fn=f'{D0}/{k}{"" if lod==0 else "_far"}.glb'; n=write_glb(fn,[(k,D)],{}); b=os.path.getsize(fn); tot+=b; J[k][l]=dict(tris=n,bytes=b); print(k,l,n,b)
     json.dump(J,open(IX,'w')); print('MB',tot/1e6)
