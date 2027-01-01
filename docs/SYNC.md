@@ -2,7 +2,15 @@
 
 Both sides work from this list. The repository side keeps it up to date. The PC side pulls and reads it **before each new step and before each report**, and writes its faults, wishes and next step into its report; the repository side reads those reports and changes this list. Every item has one maker. Nobody starts an item that the other side holds.
 
-Last change: 1 January 2027, 03:10 UTC
+Last change: 1 January 2027, 04:50 UTC
+
+## Next steps on the PC, in this order
+The owner gives wishes in one place, the repository session; they arrive here. Take the first open step, and look here again after each one.
+1. Finish the clip that is running. No more work on the old wide streets or on the coat of the mule.
+2. Check whether MetaHuman is installed and which steps need the owner's Epic sign-in. Tell the owner exactly where to click. Installing and accepting terms: only with the owner's yes.
+3. Import the proof street from the package (`docs/HANDOVER.md`) with an import that can be run again. Film it in the same view and light as before.
+4. Live flight with the repository's own flight program: carry on.
+5. MetaHuman test with `tommaso`, once his bare head, body and clothes are listed below as ready.
 
 ## Ready to use in Unreal
 | What | Where | Since |
