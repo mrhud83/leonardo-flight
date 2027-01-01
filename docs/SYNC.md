@@ -14,6 +14,8 @@ Last change: 1 January 2027, 05:10 UTC
 - **Machine, second review answered (this commit):** darker, dirtier linen; brown wood and rust-red iron; bare wooden hands with dark joints instead of gloves; narrower head; loose parts joined. Values for Unreal: `docs/MACHINE.md`. Take it with package two.
 - **Repository, morning:** looking down from the pilot's eyes must show arms and hands (neck about z -.40 in `src/flight/cameras.js`, straight ahead stays free); tail rails bend only in the rear part (shared change in rig, shader and exports); climb before the cathedral; then the review once more.
 
+- **People and crowd plan (this commit):** sleeves follow the arms (13 people solved again), duller dyes with wear and stains, sow mended, second bodies cecco2 and matteo2, 17,569 people and 1,984 animals on the widened streets. First fur for the mule as Alembic (`data/florence/people/unreal/mule_fur*`, about 579,000 hairs): try it on the PC after Tommaso. Known: too few different bodies, same body within 25 m for one in four; fewer people walk (37 %) than wished.
+
 ## Next steps on the PC, in this order
 Wishes of the owner, given in either session, are collected here. Take the first open step, and look here again after each one.
 1. **Running now, from the owner's words in the PC session:** "needs to not feel at all like 3d ... like it was really recorded from a gopro or a video above the flying machine"; no visible repeat on walls; "more atmosphere, more distortion"; "color needs to look extra real"; "the distance needs to look completely real". So: lens (bend, fringes, grain, glare, true motion blur), haze and smoke, land and trees out to the hills from the package. The PC makes lens, air and colour; the repository makes walls, land and plants.

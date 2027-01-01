@@ -8,7 +8,7 @@ mine = [Polygon([(-40, -20), (105, -30), (165, 0), (100, 45), (-40, 22)]), box(-
 SIZE = dict(stall=1.7, stall_big=2.6, cart=1.9, barrels=.8, wood=1.6, well=1.6, dovizia=1.6, scaffold=3.2, crane=3, rack=1.2, vat=1.2, tenter=0, hang=0, shrine=.3)
 things = [Point(r[0], r[1]).buffer(SIZE[k]) for k, v in LIFE.items() if SIZE.get(k) for r in v]
 # what the landmark builder has put into the streets (data/florence/landmarks/street.json): things to keep clear of, and places kept free for somebody with something to do
-import os; _f = ROOT + 'landmarks/street.json'; STR = json.load(open(_f)) if os.path.exists(_f) else dict(things=[], places=[])
+import os; _f = ROOT + 'landmarks/street.json'; STR = json.load(open(_f)) if os.path.exists(_f) else dict(things=[], places=[]); UNDERWAY = {(round(p[1], 2), round(p[2], 2)) for p in STR['places'] if len(p) > 5 and p[5]}; STR['places'] = [p[:5] for p in STR['places']]          # a sixth number: belongs to an ox cart under way
 def slab(x, z, a, w, d, m=0.): u, v = np.array([np.cos(a), -np.sin(a)]) * (w + m), np.array([np.sin(a), np.cos(a)]) * (d + m); c = np.array([x, z]); return Polygon([c + u + v, c - u + v, c - u - v, c + u - v])
 things += [slab(*t[1:6]) for t in STR['things']]
 S = shapely.STRtree(solid + mine + things); W = shapely.STRtree(solid + mine); river = P['river']; shapely.prepare(river)
@@ -100,23 +100,27 @@ def aside(x, z, room=.32):
     """a street, but not at its wall: the way to the nearest wall, or nothing"""
     d, v = towall(x, z); return (d, v) if d > room and breadth(x, z)[0] < STREET else (d, None)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from dyes import ROWS as DYES
+import dyes as _d; _t = json.load(open(ROOT + 'dyes.json'))['cloth']; _x = [k for k, v in _d.D.items() if np.abs(np.array(_t.get(k, (9, 9, 9))[:3]) - v).max() > 1e-4]; assert not _x, ('data/florence/dyes.json is older than dyes.py: run tools/art/dyes.py', _x)
 DEST = sys.argv[1] if len(sys.argv) > 1 else ROOT + 'people/crowd.json.gz'          # a file name as argument: a trial run that leaves the town alone
 HAVE = json.load(open(ROOT + 'people/cast.json')); ALL = {k: v['clips'] for k, v in HAVE.items()}; CL = {k: v['clips'] for k, v in HAVE.items() if not v.get('beast')}; SP = {k: v['speed'] for k, v in HAVE.items()}
+BLUE = ('matteo', 'matteo2')          # the dyer with woad on his arms: only where wool is dyed, elsewhere he looks like a fault in the picture
+def kin(l): l = [w for w in l if w not in BLUE]; return l + [w + '2' for w in l if w + '2' in CL]          # the second bodies go wherever the first ones go
 RICH = 'bono lorenzo piero lucrezia caterina tommaso sandra'.split(); WORK = 'matteo cecco ciuto vanni gio nannina mea monna ginevra tommaso'.split(); MIX = 'tommaso vanni piero gio lorenzo bartolo cecco ginevra sandra monna mea caterina lucrezia nannina tessa bono matteo'.split()
 KIND = dict(p_tunic='tommaso vanni nanni piero cecco nello gio matteo'.split(), p_tunic2='vanni tommaso piero nanni nello gio cecco'.split(), p_gown='bono lorenzo bartolo tommaso piero'.split(), p_woman='ginevra sandra monna caterina lucrezia mea nannina tessa'.split(), p_basket='lapa mea nannina ginevra'.split(), p_friar='domenico antonio'.split(), p_porter=['beppe', 'matteo', 'nello'], p_worker='matteo cecco nanni ciuto'.split(), p_sit=['duccio', 'nora'])
-TOOLS = set('berto maso bindo neri meo tano'.split()); KIND['p_basket'].append('agnola'); KIND['p_porter'].append('agnola')
+RICH, WORK, MIX = kin(RICH), kin(WORK), kin(MIX); KIND = {k: kin(v) for k, v in KIND.items()}; VATS = np.array([q[1:3] for q in STR['places'] if q[0] == 'dyer'] or [[9e9, 9e9]]); dyehouse = lambda x, z: bool(np.hypot(*(VATS - (x, z)).T).min() < 28) or int(zone([x], [z])[0]) == 0
+TOOLS = set('berto maso bindo neri meo tano'.split()); KIND['p_basket'] += kin(['agnola']); KIND['p_porter'] += kin(['agnola'])
 for k in KIND: KIND[k] = [w for w in KIND[k] if w in CL] or [w for w in CL if 'walk' in CL[w]]
 placed = []; from collections import defaultdict; cell = defaultdict(list)
 def pick(opts, x, z, need=None, gap=16.):
     """somebody whose twin is far away"""
-    o = [w for w in opts if need is None or need in CL[w]] or [w for w in CL if need is None or need in CL[w]]; best = None
+    o = [w for w in opts if need is None or need in CL[w]] or [w for w in CL if need is None or need in CL[w]]; best = None; o = o if dyehouse(x, z) else [w for w in o if w not in BLUE] or [w for w in CL if w not in BLUE and (need is None or need in CL[w])]
     for w in rng.permutation(o):
         d = min([np.hypot(x - a, z - b) for i in (-1, 0, 1) for j in (-1, 0, 1) for a, b, c in cell[(int(x // 30) + i, int(z // 30) + j)] if c == w], default=99.); 
         if d > gap: best = w; break
         if best is None or d > best[1]: best = (w, d) if not isinstance(best, str) else best
     w = best if isinstance(best, str) else best[0]
     if not isinstance(best, str) and best[1] < gap * .5:
-        o2 = [w for w in CL if w not in opts and w not in TOOLS and (need is None or need in CL[w]) and w not in ('beppe', 'lapa', 'nanni', 'nello', 'domenico', 'antonio', 'duccio', 'nora')]
+        o2 = [w for w in CL if w not in opts and w not in BLUE and w not in TOOLS and (need is None or need in CL[w]) and w not in ('beppe', 'lapa', 'nanni', 'nello', 'domenico', 'antonio', 'duccio', 'nora')]
         return pick(o2, x, z, need, gap) if o2 and len(opts) != len(o2) and gap > 5 and not getattr(pick, 'deep', False) and setattr(pick, 'deep', True) is None else w
     return w
 def note(x, z, w): cell[(int(x // 30), int(z // 30))].append((x, z, w))
@@ -127,7 +131,7 @@ def chosen():
     """street.json offers a place for a pair of hands at every counter, table and window of the city. How many of them are filled goes by how full the street is; players of one table come or stay away together; beasts under a yoke or a load always"""
     P_ = STR['places']
     if len(P_) < 5000: return P_
-    f = np.minimum(1., .30 + .70 * fullness(np.array([q[1] for q in P_]), np.array([q[2] for q in P_]))); base = dict(window=.11, buyer=.27, seller=.55, work=.26, sit=.24, player=.34, lean=.20, hen=.30, dog=.5, talk=.7, walk=.9, cloth=.7); h = lambda q, c: float(np.random.default_rng(int(q[1] // c) * 7919 + int(q[2] // c) + 10 ** 8).random()); return [q for q, f_ in zip(P_, f) if q[0] not in base or (h(q, 3.) if q[0] in ('player', 'hen', 'talk') else rng.random()) < base[q[0]] * f_]
+    f = np.minimum(1., .30 + .70 * fullness(np.array([q[1] for q in P_]), np.array([q[2] for q in P_]))); f = np.where(zone(np.array([q[1] for q in P_]), np.array([q[2] for q in P_])) == 8, f * 1.5, f); base = dict(window=.11, buyer=.20, seller=.45, work=.18, sit=.17, player=.28, lean=.15, hen=.30, dog=.5, talk=.7, walk=.9, cloth=.7); h = lambda q, c: float(np.random.default_rng(int(q[1] // c) * 7919 + int(q[2] // c) + 10 ** 8).random()); return [q for q, f_ in zip(P_, f) if q[0] not in base or (round(q[1], 2), round(q[2], 2)) in UNDERWAY or (h(q, 3.) if q[0] in ('player', 'hen', 'talk') else rng.random()) < base[q[0]] * f_]
 def add(x, z, a, w, clip, y=None): stand.append([round(float(x), 2), round(float(z), 2), round(float(a) % 6.2832, 3), str(w), clip, int(rng.integers(1000)), round(float(rng.normal(1, .018)), 3), y]); note(x, z, w); SG[(int(x // 8), int(z // 8))].append(stand[-1])
 rows = [(k, r) for k, v in LIFE.items() if k.startswith('p_') for r in v]; _f = fullness(np.array([q[0] for _, q in rows]), np.array([q[1] for _, q in rows])); _h = lambda q: float(np.random.default_rng(int(q[0] // 5) * 7919 + int(q[1] // 5) + 10 ** 8).random()); n_ = len(rows); rows = [(k, q) for (k, q), f_ in zip(rows, _f) if k == 'p_sit' or len(q) > 7 or _h(q) < min(1., .15 + f_ * .5)]; print('of the first life plan kept:', len(rows), 'of', n_); more, alone = fill(); alone = {i + len(rows) for i in alone}; rows += more; X = np.array([r[:2] for _, r in rows]); used = np.zeros(len(rows), bool); from scipy.spatial import cKDTree; T = cKDTree(X)
 stalls = np.array([r[:3] for k in ('stall', 'stall_big') for r in LIFE.get(k, [])]); TS = cKDTree(stalls[:, :2]); singles = []
@@ -135,11 +139,11 @@ st = lambda w, seq: next((c for c in seq if c in CL[w]), [c for c in CL[w] if c 
 # those with something to do come first; nobody else is put in their places
 ROLE = dict(work=('ciuto cecco vanni matteo'.split(), ('bend', 'rest', 'talk', 'listen')), seller=('gio nannina mea lorenzo monna vanni tommaso tessa cecco bartolo ginevra ciuto'.split(), ('counter', 'talk', 'listen')), buyer=(MIX, ('counter', 'listen', 'talk')), sit=('gio tessa bartolo matteo'.split(), ('sit',)), lean=('tommaso piero gio vanni cecco'.split(), ('lean', 'listen')), sweep=(['nello'], ('sweep', 'listen')), barber=(['gio'], ('shave',)), birds=(['tano'], ('birds', 'listen')), player=(['duccio', 'bartolo', 'gio'], ('play',)), chess=(['duccio', 'bartolo'], ('chess', 'play')), butcher=(['berto'], ('chop', 'listen')), dyer=(['bindo'], ('stir', 'listen')), smith=(['maso'], ('hammer', 'listen')), cloth=(['neri'], ('measure', 'listen')), beggar=(['meo'], ('beg', 'listen')), water=(['agnola'], ('talk', 'listen')), window=('ginevra sandra lucrezia caterina mea nannina bartolo tessa'.split(), ('counter', 'listen', 'look')))
 did = defaultdict(int); WORKS = set(); n_ = len(STR['places']); FULL = n_ > 5000; STR['places'] = chosen(); print('places of street.json filled:', len(STR['places']), 'of', n_, flush=True)
-ROLE.update(talk=(MIX, ('talk', 'listen', 'rest')), pedlar=('nannina gio vanni cecco'.split(), ('talk', 'counter'))); rows += [(str(rng.choice(['p_tunic', 'p_tunic2', 'p_woman', 'p_basket', 'p_porter', 'p_worker', 'p_gown'], p=[.2, .18, .26, .12, .08, .08, .08])), [p_[1], p_[2], p_[3]]) for p_ in STR['places'] if p_[0] == 'walk']; X = np.array([r[:2] for _, r in rows]); used = np.zeros(len(rows), bool); T = cKDTree(X); STR['places'] = [p_ for p_ in STR['places'] if p_[0] != 'walk']
+ROLE = {k: (v[0] if k == 'dyer' else kin(v[0]), v[1]) for k, v in ROLE.items()}; ZONES = [(a, (b + [w + '2' for w in b if w + '2' in CL]) if i == 0 else kin(b), c) for i, (a, b, c) in enumerate(ZONES)]; ROLE.update(talk=(MIX, ('talk', 'listen', 'rest')), pedlar=(kin('nannina gio vanni cecco'.split()), ('talk', 'counter'))); rows += [(str(rng.choice(['p_tunic', 'p_tunic2', 'p_woman', 'p_basket', 'p_porter', 'p_worker', 'p_gown'], p=[.2, .18, .26, .12, .08, .08, .08])), [p_[1], p_[2], p_[3]]) for p_ in STR['places'] if p_[0] == 'walk']; X = np.array([r[:2] for _, r in rows]); used = np.zeros(len(rows), bool); T = cKDTree(X); STR['places'] = [p_ for p_ in STR['places'] if p_[0] != 'walk']
 for role, x, z, a, h in STR['places']:
     if role not in ROLE: did['not for people: ' + role] += 1; continue
-    who, how = ROLE[role]; near_ = {s_[3] for s_ in by(x, z, 16) if np.hypot(s_[0] - x, s_[1] - z) < 16}
-    if role in ('dyer', 'smith', 'butcher', 'cloth') and who[0] in near_: who, how = dict(dyer=['matteo', 'nanni', 'cecco'], smith=['ciuto', 'vanni'], butcher=['gio', 'matteo'], cloth=['lorenzo', 'tommaso', 'vanni'])[role], ('bend', 'rest', 'talk', 'listen')          # never two alike side by side: the second one is somebody else of that trade
+    who, how = ROLE[role]; who, how = (kin('ciuto cecco vanni nanni gio'.split()), ('rest', 'listen', 'talk')) if (round(x, 2), round(z, 2)) in UNDERWAY else (who, how); near_ = {s_[3] for s_ in by(x, z, 16) if np.hypot(s_[0] - x, s_[1] - z) < 16}
+    if role in ('dyer', 'smith', 'butcher', 'cloth') and who[0] in near_: who, how = dict(dyer=['matteo', 'matteo2', 'nanni', 'cecco'], smith=['ciuto', 'vanni'], butcher=['gio', 'cecco'], cloth=['lorenzo', 'tommaso', 'vanni'])[role], ('bend', 'rest', 'talk', 'listen')          # never two alike side by side: the second one is somebody else of that trade
     who = [w for w in who if w in CL]; ok = [w for w in who if how[0] in CL[w]] or ([] if role in ('sit', 'barber', 'player', 'chess') else [w for w in who if any(c in CL[w] for c in how)])
     here = locals_(x, z)          # behind and before the counters stand those who belong to the street
     if role == 'seller' and 'neri' in CL and here is ZONES[1][1] and rng.random() < .45: ok, how = ['neri'], ('measure', 'listen')
@@ -150,7 +154,7 @@ for role, x, z, a, h in STR['places']:
     pick.deep = True; w = pick(ok, x, z, gap=12.)
     if role not in ('butcher', 'smith', 'dyer', 'barber', 'birds', 'beggar') and any(s_[3] == w and np.hypot(s_[0] - x, s_[1] - z) < 9 for s_ in by(x, z, 9)):          # a twin near by: somebody else does it, in the next best way
         for h_ in how + (('counter', 'rest', 'talk') if role == 'work' else ('rest',) if role not in ('sit', 'player', 'chess') else ()):
-            o_ = [v for v in CL if v not in TOOLS and h_ in CL[v] and not any(s_[3] == v and np.hypot(s_[0] - x, s_[1] - z) < 9 for s_ in by(x, z, 9))]
+            o_ = [v for v in CL if v not in TOOLS and h_ in CL[v] and (v not in BLUE or dyehouse(x, z)) and not any(s_[3] == v and np.hypot(s_[0] - x, s_[1] - z) < 9 for s_ in by(x, z, 9))]
             if o_: w = str(rng.choice(o_)); how = (h_,); break
     add(x, z, a, w, st(w, how), round(h - 41.8, 2) if role == 'window' else None); WORKS.add((stand[-1][0], stand[-1][1])); did[role] += 1
     if role == 'barber' and 'duccio' in CL: add(x + .50 * np.sin(a) + .02 * np.cos(a), z + .50 * np.cos(a) - .02 * np.sin(a), a + 1.45, 'duccio', 'sit', None); WORKS.add((stand[-1][0], stand[-1][1]))          # his customer, on a stool of his own
@@ -198,7 +202,9 @@ def room_(x, z, r=.62): return free(x, z, .32)[0] and mind(x, z) > r
 def task(x, z, a, opts, how, r=.62):
     if not room_(x, z, r): return False
     pick.deep = True; w = pick([w for w in opts if w in CL], x, z, gap=9.); add(x, z, a, w, st(w, how)); WORKS.add((stand[-1][0], stand[-1][1])); return True
-tasks = defaultdict(int); PL_ = [p for p in STR['places'] if p[0] in ('player', 'chess')]; seen_ = set()
+tasks = defaultdict(int); carts_ = defaultdict(int); _pg = defaultdict(list); [_pg[(int(q[1] // 8), int(q[2] // 8))].append(q) for q in STR['places'] if q[0] in ('ox', 'mule', 'horse', 'rider')]
+def near_places(x, z, r_): return [q for i in (-1, 0, 1) for j in (-1, 0, 1) for q in _pg[(int(x // 8) + i, int(z // 8) + j)] if np.hypot(q[1] - x, q[2] - z) < r_]
+PL_ = [p for p in STR['places'] if p[0] in ('player', 'chess')]; seen_ = set()
 for i, p in enumerate(PL_):          # a ring of lookers-on round every game
     m = np.array([p[1] + .28 * np.sin(p[3]), p[2] + .28 * np.cos(p[3])])
     if any(np.hypot(*(m - q)) < 1. for q in seen_): continue
@@ -210,16 +216,36 @@ for s_ in [s_ for s_ in stand if s_[7] is not None and s_[3] in CL]:          # 
     if rng.random() > .45: continue
     e = rng.choice([-1, 1]) * rng.uniform(.3, 1.3); d_ = rng.uniform(1.9, 2.8)
     if task(s_[0] + np.sin(s_[2]) * d_ + np.cos(s_[2]) * e, s_[1] + np.cos(s_[2]) * d_ - np.sin(s_[2]) * e, s_[2] + np.pi, MIX, ('look', 'listen', 'talk')): s_[4] = st(s_[3], ('talk', 'counter')); tasks['called from a window'] += 1
-for t_ in [t for t in STR['things'] if t[0] in ('cart', 'load', 'bales', 'casks', 'rollcask', 'timber')] + [['cart', r_[0], r_[1], r_[2], 1.0, 1.9, 2] for k, v in LIFE.items() if k.startswith('cart') for r_ in v]:          # loading and unloading
-    if FULL and rng.random() > .32 * min(1., float(fullness(np.array([t_[1]]), np.array([t_[2]]))[0])): continue
+for t_ in [t for t in STR['things'] if t[0] in ('cart', 'wain', 'handcart', 'load', 'bales', 'casks', 'rollcask', 'timber')] + [['cart', r_[0], r_[1], r_[2], 1.0, 1.9, 2] for k, v in LIFE.items() if k.startswith('cart') for r_ in v]:          # loading and unloading
+    bare = t_[0] in ('cart', 'wain', 'handcart') and not any(q[0] in ('ox', 'mule', 'horse', 'rider') for q in near_places(t_[1], t_[2], 4.2)); carts_[('with a beast', 'without')[bare]] += t_[0] in ('cart', 'wain', 'handcart')
+    if not bare and FULL and rng.random() > .32 * min(1., float(fullness(np.array([t_[1]]), np.array([t_[2]]))[0])): continue
     a = t_[3]; c_, s2 = np.cos(a), np.sin(a); got_ = 0
     for lx, lz, la in ((t_[4] + .55, rng.uniform(-.5, .5) * t_[5], -np.pi / 2), (-t_[4] - .55, rng.uniform(-.5, .5) * t_[5], np.pi / 2), (rng.uniform(-.3, .3), t_[5] + .6, np.pi), (rng.uniform(-.3, .3), -t_[5] - .6, 0.)):
-        if got_ < 2 and rng.random() < .7 and task(t_[1] + lx * c_ + lz * s2, t_[2] - lx * s2 + lz * c_, a + la, 'cecco matteo nannina ciuto vanni gio'.split(), ('bend', 'rest', 'talk') if rng.random() < .65 else ('talk', 'rest')): got_ += 1; tasks['at a load or cart'] += 1
+        if got_ < (1 if bare and rng.random() < .6 else 2) and (rng.random() < .7 or bare and not got_) and task(t_[1] + lx * c_ + lz * s2, t_[2] - lx * s2 + lz * c_, a + la, kin('cecco nannina ciuto vanni gio nanni'.split()), ('bend', 'rest', 'talk') if rng.random() < .65 else ('talk', 'rest')): got_ += 1; tasks['at a load or cart'] += 1
 for i in rng.permutation(len(stalls)):          # at the stalls: who bargains with both hands, who feels the goods
     x, z, a = stalls[i]
     for t in np.arange(7) * .9 + rng.uniform(0, 6.28):
         if rng.random() < .35: continue
         R_ = rng.uniform(2.06, 2.4) + .9 * (min((np.hypot(r_[0] - x, r_[1] - z) for k, v in LIFE.items() if k.startswith('stall_big') for r_ in v), default=9) < .1); tasks['round a stall'] += task(x + np.sin(t) * R_, z + np.cos(t) * R_, t + np.pi + rng.normal(0, .2), MIX + ['nannina', 'nello', 'agnola'], [('talk',), ('bend', 'talk'), ('listen', 'rest'), ('talk', 'listen')][int(rng.integers(4))], .55)
+def market():
+    """the open middle of the old market on a market day: knots of talkers, porters set down their load, mules and asses of the country people tied among the rows, each with somebody by it"""
+    x0, z0, x1, z1 = MERC.bounds; Q = np.stack([rng.uniform(x0, x1, 9000), rng.uniform(z0, z1, 9000)], 1); Q = Q[shapely.contains_xy(MERC, Q[:, 0], Q[:, 1])]; Q = Q[clear(Q[:, 0], Q[:, 1]) > .95]; c_ = []; n_b = 0
+    for x, z in Q:          # first the animals: they need the most room
+        if n_b >= 14: break
+        a = rng.uniform(0, 6.28); t_ = np.array([-1.2, -.6, 0, .6, 1.4]); u, v = x + np.sin(a) * t_, z + np.cos(a) * t_
+        if (clear(u, v) < .55).any() or min(mind(i, j) for i, j in zip(u, v)) < .95 or any(np.hypot(x - i, z - j) < 7 for i, j in c_): continue
+        k = 'mule' if HERD_M else None
+        if not k: break
+        w = str(rng.choice(HERD_M)); add(x, z, a, w, 'stand'); WORKS.add((stand[-1][0], stand[-1][1])); GHOST0.extend(zip(u, v)); c_.append((x, z)); n_b += 1; e = rng.choice([-1, 1]); task(x + np.sin(a) * 1.0 + np.cos(a) * .7 * e, z + np.cos(a) * 1.0 - np.sin(a) * .7 * e, a - 1.9 * e, kin(['cecco', 'nannina', 'agnola', 'gio', 'mea']), ('rest', 'talk', 'listen'), .5)
+    g_ = 0
+    for x, z in Q[::-1]:
+        if g_ >= 52: break
+        if mind(x, z) < 1.5 or any(np.hypot(x - i, z - j) < 3.0 for i, j in c_): continue
+        n = int(rng.choice([2, 2, 3, 3, 4, 5])); R_ = .40 + .11 * n; a0 = rng.uniform(0, 6.28); k = 0
+        for j in range(n): a = a0 + 5.2 * (j + rng.uniform(-.2, .2)) / n; k += task(x + np.sin(a) * R_ * rng.uniform(.9, 1.15), z + np.cos(a) * R_ * rng.uniform(.9, 1.15), a + np.pi + rng.normal(0, .15), kin(['agnola', 'lapa', 'beppe', 'nello', 'mea', 'nannina', 'gio', 'monna', 'cecco']) if rng.random() < .55 else MIX, ('talk', 'listen') if j == 0 else [('listen', 'talk'), ('talk', 'listen'), ('rest', 'listen')][int(rng.integers(3))], .42)
+        if k: c_.append((x, z)); g_ += 1
+    print('old market: animals tied', n_b, 'knots', g_)
+GHOST0 = []; HERD_M = [w for w in ('mule', 'mule2', 'mule3', 'donkey', 'donkey2') if w in ALL]; market(); GHOST.extend(GHOST0); print('carts:', dict(carts_))
 print('at work and play:', dict(tasks))
 AN = np.array([s_[:2] for s_ in stand if s_[3] not in CL] + GHOST or [[9e9, 9e9]]); used |= cKDTree(AN).query(X)[0] < .8
 PL = cKDTree(np.array([p[1:3] for p in STR['places']] + [s_[:2] for s_ in stand] or [[9e9, 9e9]])); used |= PL.query(X)[0] < .75; busy = lambda s: (s[0], s[1]) in WORKS
@@ -279,7 +305,7 @@ if HERD['mule']:
         if bw < 4.2: continue
         g = route(x, z, .85, .50, rng.uniform(40, 90))
         if g is None: continue
-        p, L = g; w = str(rng.choice(HERD['mule'])); pick.deep = False; m = pick([m for m in ('gio', 'matteo', 'vanni', 'cecco', 'nanni') if m in CL], x, z, 'walk'); a = float(rng.random()); v = round(float(rng.uniform(1.02, 1.18)), 3)
+        p, L = g; w = str(rng.choice(HERD['mule'])); pick.deep = False; m = pick([m for m in kin(['gio', 'vanni', 'cecco', 'nanni']) if m in CL], x, z, 'walk'); a = float(rng.random()); v = round(float(rng.uniform(1.02, 1.18)), 3)
         walk.append([w, int(rng.integers(1000)), round(float(rng.normal(1, .02)), 3), round(a, 4), p, L, v]); walk.append([str(m), int(rng.integers(1000)), round(float(rng.normal(1, .015)), 3), round((a + 1.95 / L) % 1, 4), p, L, v]); note(*p[0], m); taken.add(i); zoo['mule led'] += 1; zoo['on the Carraia bridge'] += on_ca(i); zoo['mule led in the test street'] += inside_street((x, z))
 if HERD['dog']:
     for i in near_first(220):
@@ -300,7 +326,7 @@ def spot(k, w, old=None):
 def lanes():
     global AVOID; AVOID = TSX; order = [rows[i][1][:2] for i in rng.permutation(singles)]; n_ = 0
     for x, z in order:
-        if lane_near(x, z, 2.2) or dot(DT, [x], [z])[0] < .9: continue
+        if lane_near(x, z, 2.7) or dot(DT, [x], [z])[0] < .9: continue
         ln = None; w_ = float(breadth(x, z)[0]); t_ = rays(np.array([x]), np.array([z]), 60.)[:, 0]; a0 = float(np.argmax(t_)) * np.pi / 8; want = w_ * rng.uniform(.36, .5) if w_ < STREET else rng.uniform(2, 7)
         for keep in (1.5, 1.0, .72):
             a_, b_ = corridor(x, z, a0, rng.uniform(60, 130), want, keep), corridor(x, z, a0 + np.pi, rng.uniform(60, 130), want, keep); l = np.r_[b_[::-1], a_[1:]]
@@ -313,7 +339,7 @@ def lanes():
             g = np.ones(len(ln), bool)
             for q in (ln + n2 * o, ln - n2 * o): g &= (clear(q[:, 0], q[:, 1]) > .30) & ~wet(q[:, 0], q[:, 1]) & (TSX.query(q)[0] > .58)
             ok.append(g & (ok[-1] if ok else True))
-        cnt = np.maximum(1, sum(g.astype(int) for g in ok)); full = fullness(ln[:, 0], ln[:, 1]); near = np.exp(-(np.hypot(ln[:, 0] + 150, ln[:, 1] - 145) / 800) ** 2); big = [np.hypot(ln[:, 0] - a, ln[:, 1] - b) < R for (a, b), R, _ in SQUARES]; dens = np.where(full > 2, 1.0, np.maximum(full * .46 * np.where(full > .5, 1., .5 + .5 * near), .5 * (big[0] | big[1]))) / cnt
+        cnt = np.maximum(1, sum(g.astype(int) for g in ok)); full = fullness(ln[:, 0], ln[:, 1]); near = np.exp(-(np.hypot(ln[:, 0] + 150, ln[:, 1] - 145) / 800) ** 2); big = [np.hypot(ln[:, 0] - a, ln[:, 1] - b) < R for (a, b), R, _ in SQUARES]; dens = np.where(full > 2, 1.0, np.maximum(full * .29 * np.where(full > .5, 1., .5 + .5 * near), .36 * (big[0] | big[1]))) / cnt
         for o, g in zip((.40, 1.08, 1.76, 2.44), ok):
             e = np.flatnonzero(np.diff(np.r_[False, g, False])); 
             for a, b in e.reshape(-1, 2):
@@ -327,11 +353,12 @@ def lanes():
                 N = float(dens[a:b].sum() * 1.5); N = int(min(N + rng.random(), L / 2.0))
                 if not N: continue
                 v = float(rng.choice([.78, .98, 1.1, 1.2, 1.32], p=[.10, .2, .27, .27, .16]) * rng.uniform(.96, 1.04)); k = len(MEMBERS); MEMBERS.append(dict(L=L, at={})); p = p if rng.random() < .5 else p[::-1]; d2 = np.roll(p, -1, 0) - np.roll(p, 1, 0); n3 = np.stack([d2[:, 1], -d2[:, 0]], 1) / (np.linalg.norm(d2, axis=1, keepdims=True) + 1e-9); crew = [w for w in CL if 'walk' in CL[w] and abs(SP[w] - v) < .30]
+                full_ = shapely.contains_xy(MERC, p[:, 0], p[:, 1]); BUY = [w for w in kin('lapa mea nannina agnola beppe nello monna'.split()) if w in crew] or crew
                 for _ in range(N):
                     s0 = spot(k, None)
                     if s0 is None: break
-                    q = p[int(s0 * len(p)) % len(p)]; here = [w for w in (locals_(*q) or []) if w in crew]; pick.deep = True; w = pick(here if here and rng.random() < .6 else crew, *q, 'walk', gap=14.)
-                    if w in ('beppe', 'lapa', 'agnola') and rng.random() < .4: w = pick(crew, *q, 'walk', gap=14.)
+                    q = p[int(s0 * len(p)) % len(p)]; here = [w for w in (locals_(*q) or []) if w in crew]; pick.deep = True; w = pick((BUY if full_[int(s0 * len(p)) % len(p)] and rng.random() < .55 else here if here and rng.random() < .6 else crew), *q, 'walk', gap=14.)
+                    if w.rstrip('2') in ('beppe', 'lapa', 'agnola') and rng.random() < .4 and not full_[0]: w = pick(crew, *q, 'walk', gap=14.)
                     q_ = p + n3 * rng.uniform(-.11, .11); L2 = float(np.linalg.norm(np.roll(q_, -1, 0) - q_, axis=1).sum()); LANE[len(walk)] = k; MEMBERS[k]['at'][len(walk)] = s0; walk.append([str(w), int(rng.integers(1000)), round(float(rng.normal(1, .018)), 3), round(s0, 4), q_, L2, round(v * L2 / L, 3)]); note(*q, w); n_ += 1
                 if len(MEMBERS) % 200 == 0: print('   ', len(MEMBERS), 'ways', n_, 'walkers', round(time.time() - _t), 's', flush=True)
                 LANEPTS.append(p); [_lg[(int(a_ // 3), int(b_ // 3))].append((a_, b_)) for a_, b_ in p]
@@ -374,19 +401,30 @@ def at(w, t): q, L = w[4], w[5]; s = (w[3] * L + t * pace(w)) % L / L * len(q); 
 tt = np.arange(0, 150, .5)
 def tracks(w): q, L = w[4], w[5]; s = ((w[3] * L + tt * pace(w)) % L) / L * len(q); i = s.astype(int) % len(q); f = (s - s.astype(int))[:, None]; return q[i] * (1 - f) + q[(i + 1) % len(q)] * f
 Tk = np.stack([tracks(w) for w in walk]) if walk else np.zeros((0, len(tt), 2)); dropped = set()
-for rnd_ in range(22):
-    bad = set()
+def clashes():
+    """for each pair that meets closer than half a metre within 150 s: the one that has to give way"""
+    bad = {}; beast_ = np.array([w[0] not in CL for w in walk]); lead_ = np.array([i in LEAD for i in range(len(walk))]); ph = np.array([pace(w) / w[5] for w in walk]); live_ = np.array([i not in dropped for i in range(len(walk))])
     for j in range(len(tt)):
-        for a, b in cKDTree(Tk[:, j]).query_pairs(.52):
-            if a not in dropped and b not in dropped and a not in bad and b not in bad and not (walk[a][0] not in CL and walk[b][0] not in CL) and not abs(pace(walk[a]) / walk[a][5] - pace(walk[b]) / walk[b][5]) < 1e-4: bad.add(a if walk[b][0] not in CL or b in LEAD else b)
-    if not bad: break
-    for b in bad:
-        if rnd_ == 21: dropped.add(b)
-        else:
-            s0 = spot(LANE[b], None, b) if b in LANE else float(rng.random())
-            if s0 is None: s0 = walk[b][3]
-            walk[b][3] = round(s0, 4); Tk[b] = tracks(walk[b])
-            if b in LANE: MEMBERS[LANE[b]]['at'][b] = s0
+        pr = cKDTree(Tk[:, j]).query_pairs(.52, output_type='ndarray'); a, b = pr.T; m = live_[a] & live_[b] & ~(beast_[a] & beast_[b]) & ~(np.abs(ph[a] - ph[b]) < 1e-4); a, b = a[m], b[m]; s_ = beast_[b] | lead_[b]
+        for k, o in zip(np.where(s_, a, b), np.where(s_, b, a)): bad.setdefault(int(k), set()).add(int(o))
+    return bad
+for rnd_ in range(20):          # who walks into somebody tries eight other places on his way and takes the one where he meets the fewest
+    bad = clashes(); cover = set()
+    for k in sorted(bad, key=lambda k: -len(bad[k])):
+        if bad[k] - cover: cover.add(k)
+    if not cover: break
+    L_ = [k for k in cover if rnd_ < 6 or rng.random() < .6]; C_ = [[s0 if s0 is not None else walk[b][3] for s0 in ((spot(LANE[b], None, b) if b in LANE else float(rng.random())) for _ in range(8))] for b in L_]; Q_ = np.zeros((len(L_), 8, len(tt), 2), np.float32)
+    for n_, b in enumerate(L_):
+        q, L = walk[b][4], walk[b][5]; s = ((np.array(C_[n_])[:, None] * L + tt[None] * pace(walk[b])) % L) / L * len(q); i = s.astype(int) % len(q); f = (s - s.astype(int))[..., None]; Q_[n_] = q[i] * (1 - f) + q[(i + 1) % len(q)] * f
+    H_ = np.zeros(Q_.shape[:2]); own = Tk[L_]
+    for j in range(0, len(tt), 2): x_ = Q_[:, :, j]; H_ += cKDTree(Tk[:, j]).query_ball_point(x_.reshape(-1, 2), .56, return_length=True).reshape(H_.shape) - (np.linalg.norm(x_ - own[:, None, j], axis=-1) < .56)
+    for n_, b in enumerate(L_):
+        walk[b][3] = round(float(C_[n_][int(np.argmin(H_[n_]))]), 4); Tk[b] = tracks(walk[b])
+        if b in LANE: MEMBERS[LANE[b]]['at'][b] = walk[b][3]
+bad = clashes(); 
+for k in sorted(bad, key=lambda k: -len(bad[k])):
+    if bad[k] - dropped: dropped.add(k)
+print('walkers that found no time of their own:', len(dropped), 'of', len(walk), flush=True)
 LEADER = {n_ for n_, i in enumerate(i for i in range(len(walk)) if i not in dropped) if i in LEAD or walk[i][0] not in CL}; walk = [w for i, w in enumerate(walk) if i not in dropped]
 # pairs side by side: a man and a woman, or two friends; the first may steady the second (tools/people/anim.py, 'hold')
 PAIRS = [('tommaso', 'ginevra'), ('tommaso', 'caterina'), ('vanni', 'nanni'), ('vanni', 'piero'), ('lucrezia', 'caterina'), ('vanni', 'mea'), ('tommaso', 'sandra')]; XS = np.array([s[:2] for s in stand]); TS2 = cKDTree(XS); made = 0; lone = [i for i in rng.permutation(len(stand)) if stand[i][7] is None and stand[i][4] != 'sit' and not busy(stand[i]) and len(TS2.query_ball_point(XS[i], 1.9)) == 1]
@@ -472,6 +510,7 @@ def more_dyes():
     """further sets for each person: cloths and hose of the sets he has, mixed anew"""
     o = {}; q = np.random.default_rng(7)
     for k, v in DYES.items():
+        if k not in CL: continue
         v = [list(map(tuple, r_)) for r_ in v]; c = [[r_[j] for r_ in v] for j in range(3)]; rows_ = list(v)
         for _ in range(400):
             if len(rows_) >= 14: break
@@ -486,14 +525,14 @@ def settle():
         if j: pr, d = pr[~still], d[~still]; still = still[~still]
         ia.append(pr[:, 0]); ib.append(pr[:, 1]); ww.append((1 + 24 * np.exp(-d / 5)) * np.where(still, len(steps), 1) / len(steps))
     from scipy.sparse import coo_matrix; a, b, c = np.concatenate(ia), np.concatenate(ib), np.concatenate(ww); M = coo_matrix((np.r_[c, c], (np.r_[a, b], np.r_[b, a])), (n, n)).tocsr(); names = [w for w in CL]; num = {w: i for i, w in enumerate(names)}; who = np.array([num.get(s[3] if i < ns else s[0], -1) for i, s in enumerate(ALLP)])
-    fixed = {i for i, s in enumerate(stand) if len(s) > 9 or len(s) > 8 and s[8] is not None} | {s[9] for s in stand if len(s) > 9 and s[9] is not None}; opt = []; hands = set('matteo cecco nanni ciuto nannina vanni mea agnola beppe lapa nello gio tessa monna'.split()); man = set('agnola caterina ginevra lapa lucrezia mea monna nannina nora sandra tessa'.split())
+    fixed = {i for i, s in enumerate(stand) if len(s) > 9 or len(s) > 8 and s[8] is not None} | {s[9] for s in stand if len(s) > 9 and s[9] is not None}; opt = []; two = lambda q: {v for w in q.split() for v in (w, w + '2')}; hands = two('matteo cecco nanni ciuto nannina vanni mea agnola beppe lapa nello gio tessa monna'); man = two('agnola caterina ginevra lapa lucrezia mea monna nannina nora sandra tessa'); pos = lambda i: ALLP[i][:2] if i < ns else Tw[i - ns, 0]
     led = {i for i in LEADER}
     for i, s in enumerate(ALLP):
         w = s[3] if i < ns else s[0]
         if who[i] < 0: opt.append(None); continue
         if i < ns: o = [v for v in names if s[4] in CL[v]] if i not in fixed and w not in TOOLS else [w]
         else: v_ = pace(s); o = [v for v in names if 'walk' in CL[v] and abs(SP[v] - v_) < .32 and v not in ('meo',)] if len(s) > 6 and (i - ns) not in led else [w]
-        o = o or [w]; opt.append((np.array([num[v] for v in o]), np.array([.35 * ((v in hands) != (w in hands)) + .2 * ((v in man) != (w in man)) + .9 * (v in ('beppe', 'lapa', 'agnola', 'domenico', 'antonio') and v != w) for v in o])))
+        o = [v for v in o if v not in BLUE or dyehouse(*pos(i))] or [w]; opt.append((np.array([num[v] for v in o]), np.array([.35 * ((v in hands) != (w in hands)) + .2 * ((v in man) != (w in man)) + .9 * (v.rstrip('2') in ('beppe', 'lapa', 'agnola', 'domenico', 'antonio') and v.rstrip('2') != w.rstrip('2')) for v in o])))
     live = np.where(who >= 0)[0]
     for sweep in range(5):
         ch = 0
@@ -527,3 +566,7 @@ print(made, 'pairs,', runs, 'may run,', len(stand), 'stand,', len(walk), 'walk, 
 def street(x, z, heading, n=80, w=9):
     a = np.radians(heading); f = np.array([np.sin(a), -np.cos(a)]); g = np.array([-f[1], f[0]]); ins = lambda p: ((q := np.asarray(p) - [x, z]) @ f > 0) & (q @ f < n) & (np.abs(q @ g) < w); return int(ins([s[:2] for s in stand]).sum()), round(float(sum(ins(w_[4]).mean() for w_ in walk)), 1)
 print('first 80 m at 82,-361 heading 213: standing, walking', street(82, -361, 213))
+def larga(x, z, n=120):
+    """people and beasts on so many metres of Via Larga from this point north"""
+    g = [LineString(l) for k, v in json.load(open(_n)).items() if k == 'Via Camillo Cavour' for l in v]; P_ = np.array([s[:2] for s in stand] + [w[4][int(w[3] * len(w[4])) % len(w[4])] for w in walk]); m = shapely.dwithin(shapely.points(P_), shapely.union_all(g), 9.) & (np.hypot(P_[:, 0] - x, P_[:, 1] - z) < n / 2); ns = len(stand); return int(m[:ns].sum()), int(m[ns:].sum())
+print('Via Larga, 120 m before the Medici palace: standing, walking', larga(-27, -240))

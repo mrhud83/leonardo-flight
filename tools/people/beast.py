@@ -46,6 +46,12 @@ class Clay:
 def largest(V, T, N): 
     n = len(V); g = sp.coo_matrix((np.ones(len(T) * 3), (T.ravel(), T[:, [1, 2, 0]].ravel())), (n, n)); _, l = sp.csgraph.connected_components(g, False); k = np.bincount(l).argmax(); m = l == k; i = np.cumsum(m) - 1; return V[m], i[T[m[T[:, 0]]]], N[m]
 
+def horse_bones(X, Y, w=.90):
+    """the skeleton of horse and mule; X, Y: how far fore and hind feet stand from the middle"""
+    J = dict(pelvis=((0, 1.27, -.47), (0, 1.29, -.18)), spine1=((0, 1.29, -.18), (0, 1.28, .10)), spine3=((0, 1.28, .10), (0, 1.22, .50)), neck=((0, 1.22, .50), (0, 1.46, .78)), neck2=((0, 1.46, .78), (0, 1.72, .98)), head=((0, 1.72, .98), (0, 1.27, 1.32)), tail1=((0, 1.35, -.72), (0, 1.20, -.80)), tail2=((0, 1.20, -.80), (0, .90, -.82)), tail3=((0, .90, -.82), (0, .55, -.82)))
+    for d, e in (('L', 1), ('R', -1)):
+        for n, a, b in (('scap', (.10, 1.40, .36), (.15 * w, 1.03, .63)), ('hum', (.15 * w, 1.03, .63), (X, .885, .405)), ('rad', (X, .885, .405), (X, .470, .452)), ('can', (X, .470, .452), (X, .170, .450)), ('pas', (X, .170, .450), (X, .075, .505)), ('hoof', (X, .075, .505), (X, .0, .58)), ('fem', (.12 * w, 1.13, -.53), (.145 * w, .900, -.385)), ('tib', (.145 * w, .900, -.385), (Y, .575, -.665)), ('mtt', (Y, .575, -.665), (Y, .178, -.652)), ('hpas', (Y, .178, -.652), (Y, .078, -.598)), ('hhoof', (Y, .078, -.598), (Y, .0, -.525))): J[n + d] = (np.array(a) * [e, 1, 1], np.array(b) * [e, 1, 1])
+    return J
 def horse(mule=False, h=.0065):
     """riding horse of about 14.2 hands; or a mule: narrower, longer ears, straight back, small hooves"""
     c = Clay((0, -.02, -1.0), (.36, 2.0, 1.55), h); w = .90 if mule else 1.; T = c.tube; E = c.ell
@@ -75,10 +81,7 @@ def horse(mule=False, h=.0065):
     c.F = np.maximum(c.F, (-(np.arange(c.n[1]) * h + c.lo[1]))[None, :, None].astype(np.float32))          # flat soles
     T([(0, 1.395, -.640, .040, .034), (0, 1.365, -.725, .036, .034), (0, 1.285, -.785, .029, .029), (0, 1.17, -.800, .024, .024), (0, 1.06, -.800, .017, .017), (0, .98, -.798, .010, .010)], .035)          # dock
     if not mule: E((0, .865, -.22), (.05, .03, .09), .05)
-    V, F, N = largest(*c.mesh()); J = dict(pelvis=((0, 1.27, -.47), (0, 1.29, -.18)), spine1=((0, 1.29, -.18), (0, 1.28, .10)), spine3=((0, 1.28, .10), (0, 1.22, .50)), neck=((0, 1.22, .50), (0, 1.46, .78)), neck2=((0, 1.46, .78), (0, 1.72, .98)), head=((0, 1.72, .98), (0, 1.27, 1.32)), tail1=((0, 1.35, -.72), (0, 1.20, -.80)), tail2=((0, 1.20, -.80), (0, .90, -.82)), tail3=((0, .90, -.82), (0, .55, -.82)))
-    for d, e in (('L', 1), ('R', -1)):
-        for n, a, b in (('scap', (.10, 1.40, .36), (.15 * w, 1.03, .63)), ('hum', (.15 * w, 1.03, .63), (X, .885, .405)), ('rad', (X, .885, .405), (X, .470, .452)), ('can', (X, .470, .452), (X, .170, .450)), ('pas', (X, .170, .450), (X, .075, .505)), ('hoof', (X, .075, .505), (X, .0, .58)), ('fem', (.12 * w, 1.13, -.53), (.145 * w, .900, -.385)), ('tib', (.145 * w, .900, -.385), (Y, .575, -.665)), ('mtt', (Y, .575, -.665), (Y, .178, -.652)), ('hpas', (Y, .178, -.652), (Y, .078, -.598)), ('hhoof', (Y, .078, -.598), (Y, .0, -.525))): J[n + d] = (np.array(a) * [e, 1, 1], np.array(b) * [e, 1, 1])
-    return V, F, N, J
+    V, F, N = largest(*c.mesh()); return V, F, N, horse_bones(X, Y, w)
 def ear(base, tip, w, out=(1, 0, 0), open_=(.3, 0, 1), n=14, m=9, curl=1.0):
     """a leaf rolled into a cup: base, tip, widest half width; open_: where the opening looks"""
     b, t = np.asarray(base, float), np.asarray(tip, float); A = nz(t - b); L = np.linalg.norm(t - b); O = nz(np.asarray(open_, float) - A * (np.asarray(open_, float) @ A)); S = np.cross(A, O); u = np.linspace(0, 1, n); wd = w * np.clip(np.sin(np.pi * (u * .82 + .18) ** .80) ** .75, .03, 1); X = []

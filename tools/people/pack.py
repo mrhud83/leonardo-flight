@@ -81,12 +81,13 @@ SMILE = .1          # the targets are in decimetres
 def quant(a, bits): m = np.abs(a).max() + 1e-12; q = 2 ** (bits - 1) - 1; return np.round(a / m * q).astype({8: np.int8, 16: np.int16}[bits]), float(m)
 def build(s, runs, name, lods=((52000, .0012, 14000, 14), (14000, .006, 4000, 12), (3600, .05, 900, 8), (800, .1, 200, 4), (190, .3, 36, 2)), light=(0, 5, 4, 3, 2), extra=None):
     """runs: [(clip name, run)]. All movements of a person share one middle shape and one set of corrections, so that any movement can flow into any other"""
+    assert not getattr(s, 'refused', None), (name, 'a sleeve is off its arm', s.refused)
     K = max(l[3] for l in lods); k = np.cumsum([0] + [p_.n for p_ in s.parts]); n = int(k[-1]); T = np.concatenate([p_.T + o for p_, o in zip(s.parts, k)]); cat = lambda f: np.concatenate([f(p_) for p_ in s.parts]); W = cat(lambda p_: p_.W) @ FOLD; ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w /= w.sum(1, keepdims=True); wq = np.round(w * 255); wq[:, 0] += 255 - wq.sum(1); w = wq / 255; hairT = np.isin(cat(lambda p_: np.full(p_.n, p_.mat)), (MAT['hair'], MAT['lash']))
     order = np.argsort(hairT[T[:, 0]], kind='stable'); T = T[order]; ntO = int((~hairT[T[:, 0]]).sum()); F_ = sum(r['frames'] for _, r in runs); D = np.empty((F_, n, 6), np.float32); at_ = 0; clips = []
     for cn, r in runs:
         r.pop('gn', None); Mr = r['M'][:, [BI[b] for b in RUN]]; X0 = None
         for f in range(r['frames']):
-            q = posed(s, r, [f]); X = np.concatenate([a[0] for a, _ in q]); N = np.concatenate([b[0] for _, b in q]); r['gn'].clear(); B = np.einsum('nk,nkij->nij', w, Mr[f][ix]); iA = np.linalg.inv(B[:, :, :3] + np.eye(3) * 1e-6); D[at_ + f, :, :3] = np.einsum('nij,nj->ni', iA, X - B[:, :, 3]); q = np.einsum('nij,nj->ni', iA, N); D[at_ + f, :, 3:] = q / np.linalg.norm(q, axis=1, keepdims=True)
+            q = posed(s, r, [f]); X = np.concatenate([a[0] for a, _ in q]); N = np.concatenate([b[0] for _, b in q]); r['gn'].clear(); B = np.einsum('nk,nkij->nij', w, Mr[f][ix]); iA = np.linalg.inv(B[:, :, :3] + np.eye(3) * 1e-6); D[at_ + f, :, :3] = np.einsum('nij,nj->ni', iA, X - B[:, :, 3]); q = np.einsum('nij,nj->ni', iA, N); assert np.isfinite(X).all() and np.isfinite(B).all(), (name, cn, f, 'not a number'); D[at_ + f, :, 3:] = q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-9)
             if X0 is None: X0, N0 = X, N
         clips.append(dict(name=cn, run=r, frames=r['frames'], at=at_, X0=X0, N0=N0, M=Mr)); at_ += r['frames']
     fw = np.concatenate([np.full(c['frames'], (.45 if c['name'] in ('run', 'stumble') else .75 if c['run'].get('once') else 1.7 if c['name'] == 'walk' else 1.) / np.sqrt(c['frames'] / 60)) for c in clips]).astype(np.float32); mean = (D * (fw ** 2)[:, None, None]).sum(0) / (fw ** 2).sum(); D -= mean; D[:, :, 3:] *= .03; D = D.reshape(F_, -1); D *= fw[:, None]; G = np.zeros((F_, F_))
@@ -118,6 +119,7 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (14000, .006, 4000, 12
         for q in hd: a = np.frombuffer(b, np.uint32, q['u'], o); o += 4 * q['u']; i = np.frombuffer(b, np.uint32, q['m'], o); o += 4 * q['m']; r.append((a, i))
         os.remove(f + suf + '.in'); os.remove(f + suf + '.out'); return r
     # a light mesh has one point where the full one has fifty: it takes the light of what one sees there, not that of the bottom of a fold
+    if not (extra or {}).get('beast'): from worn import factor; C_ = C_ * factor(name, mean[:, :3], mean[:, 3:], W, RUN, mat, fab, tin, D_[:, 3], uv)          # years of sun, sweat and earth
     from scipy.spatial import cKDTree; X0_ = clips[0]['X0']; key_ = mat * 1000 + tin * 10; aos = {}
     for li, r_ in ((2, .022), (3, .04), (4, .08)):
         a_ = ao.copy()
@@ -130,7 +132,7 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (14000, .006, 4000, 12
     def put(a): a = np.ascontiguousarray(a); b = a.tobytes(); pad = -len(b) % 4; blob.append(b + b'\0' * pad); r = [at[0], a.dtype.name, int(a.size)]; at[0] += len(b) + pad; return r
     uvq, uvm = quant(uv, 16); cm = float(C_.max()); lo = mean[:, :3].min(); hi = mean[:, :3].max(); note = []; delta = lambda a: np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), a.dtype)).T.copy()          # each number as its change from frame to frame: small, so it packs well
     for suf, l0 in (('', 0), ('_l', 1)):
-        head = dict(v=2, name=name, K=K, bones=RUN, clips=[], lods=[], **(extra or {})); blob.clear(); at[0] = 0
+        head = dict(v=2, worn=1, name=name, K=K, bones=RUN, clips=[], lods=[], **(extra or {})); blob.clear(); at[0] = 0
         for li, ((a, i), (ha, hi_)) in enumerate(zip(LO, LH)):
             if li < l0: continue
             Kl = light[li] if suf else lods[li][3]; v = np.r_[a, ha].astype(int); I_ = np.r_[i, hi_ + len(a)]; P = np.round((mean[v, :3] - lo) / (hi - lo) * 65535).astype(np.uint16); Nn = np.round(mean[v, 3:] * 127).astype(np.int8); sp_, sn = [], []
@@ -139,5 +141,5 @@ def build(s, runs, name, lods=((52000, .0012, 14000, 14), (14000, .006, 4000, 12
         for c in clips:
             r = c['run']; once = bool(r.get('once')); m_ = c['M'].reshape(c['frames'], -1); q = np.arange(c['frames']); q = q if not suf else q[::2] if once and c['frames'] % 2 else np.arange(0, c['frames'], 2) if c['frames'] % 2 == 0 else q; sc_ = np.tile([32767 / 1.01] * 3 + [32767 / 4.], len(RUN) * 3)
             head['clips'].append(dict(name=c['name'], dur=round(r['dur'], 4), speed=r['speed'], frames=len(q), once=once, way=[r['way'][j] for j in q] if r.get('way') else None, co=put(delta(np.round(co[c['at'] + q] * 32767).astype(np.int16))), mat=put(delta(np.round(np.clip(m_[q] * sc_, -32767, 32767)).astype(np.int16)))))
-        head.update(tall=float(s.sk.tall), dyes=s.spec.get('dyes'), sex=s.spec['body']['sex'], neck=[float(x) for x in s.sk.H['neck']], age=s.spec['skin']['age'], uvm=uvm, cm=cm, lo=float(lo), hi=float(hi)); j = json.dumps(head, separators=(',', ':')).encode(); j += b' ' * (-(len(j) + 4) % 4); raw = len(j).to_bytes(4, 'little') + j + b''.join(blob); z = gzip.compress(raw, 9, mtime=0); open(OUT + name + suf + '.tmp', 'wb').write(z); os.replace(OUT + name + suf + '.tmp', OUT + name + suf + '.bin'); note.append(f'{len(raw) / 1e6:.1f} -> {len(z) / 1e6:.2f} MB')
+        head.update(tall=float(s.sk.tall), dyes=s.spec.get('dyes'), sex=s.spec['body']['sex'], neck=[float(x) for x in s.sk.H['neck']], age=s.spec['skin']['age'], uvm=uvm, cm=cm, lo=float(lo), hi=float(hi)); j = json.dumps(head, separators=(',', ':'), allow_nan=False).encode(); j += b' ' * (-(len(j) + 4) % 4); raw = len(j).to_bytes(4, 'little') + j + b''.join(blob); z = gzip.compress(raw, 9, mtime=0); open(OUT + name + suf + '.tmp', 'wb').write(z); os.replace(OUT + name + suf + '.tmp', OUT + name + suf + '.bin'); note.append(f'{len(raw) / 1e6:.1f} -> {len(z) / 1e6:.2f} MB')
     print(f'{name}: triangles', [len(a[1]) // 3 + len(b[1]) // 3 for a, b in zip(LO, LH)], 'points', [len(a[0]) + len(b[0]) for a, b in zip(LO, LH)], *note, flush=True)

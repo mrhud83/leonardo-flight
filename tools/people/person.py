@@ -166,10 +166,44 @@ class Person:
         for f in range(len(X)):
             for _ in range(it): Y = X[f]; Y = Y + (D @ Y - Y) * .6 * w; X[f] = Y + (Y - D @ Y) * .52 * w
         return X
-    def run(s, clip, frames, dur, speed=0., loops=1, warm=60, collide=None, log=True, fps=60, once=False, way=None, axis=2):
+    def sleeve(s, g):
+        """the points of sleeves: for each arm bone (bone, points, place along it, distance from its line at rest, skinning of these points)"""
+        o = []; w = s.wnear(g.X)
+        for d in 'LR':
+            for b in ('uarm', 'farm'):
+                i = BI[b + d]; a, e = s.sk.H[b + d], s.sk.T[b + d]; u = e - a; t = ((g.X - a) @ u) / (u @ u); r0 = np.linalg.norm(g.X - a - np.clip(t, 0, 1)[:, None] * u, axis=1); q = np.where((t > (.3 if b == 'uarm' else .04)) & (t < .98) & (r0 < .13) & (w[:, i] > (.6 if b == 'uarm' else .5)))[0]
+                if len(q) >= 25: o.append((b + d, q, t[q], r0[q], w[q]))
+        return o
+    def tether(s, g):
+        """-> f(M, x, v): a sleeve that has left its arm is drawn back to it. It hangs free up to a distance; farther out, or on the wrong side of the arm, it goes back towards the place it has when the body carries it"""
+        sl = s.sleeve(g)
+        def f(M, x, v):
+            for b, q, t, r0, w in sl:
+                B_ = M[BI[b]]; a, u = s.sk.H[b], s.sk.T[b] - s.sk.H[b]; P = (x[q] - B_[:, 3]) @ B_[:, :3]; L_ = u @ u; ax = lambda P: P - a - np.clip(((P - a) @ u) / L_, 0, 1)[:, None] * u; n, n0 = ax(P), ax(g.X[q]); r = np.linalg.norm(n, axis=1); far = np.clip((r - r0 - .008 - .15 * r0) / .03, 0, 1); c = (n * n0).sum(1) / (r * r0 + 1e-6); k = np.maximum(.5 * far, .9 * np.clip((.1 - c) / .5, 0, 1) * (r > .015)).astype(np.float32); m = k > 0
+                if m.any(): G_ = skin(g.X[q[m]], w[m], M); x[q[m]] += (G_ - x[q[m]]) * k[m, None]; v[q[m]] *= (1 - k[m, None])
+        return f
+    def offlimb(s, g, M, X, step=2):
+        """has the cloth left an arm? For each arm bone: (how much farther from the bone half of the sleeve lies than at rest; how far the bone stands outside the ring of the sleeve, the worst of four parts: below 0 it is inside; frame), the worst over the frames"""
+        o = {}
+        for b, q, t, r0, w in s.sleeve(g):
+            i = BI[b]; a, u = s.sk.H[b], s.sk.T[b] - s.sk.H[b]; L_ = u @ u; ax = lambda P: P - a - np.clip(((P - a) @ u) / L_, 0, 1)[:, None] * u; h = np.minimum((t * 4).astype(int), 3); h_ = [np.where(h == j)[0] for j in range(4)]; h_ = [j for j in h_ if len(j) > 12]; n0 = ax(g.X[q]); m = (-1., -1., 0)
+            for f in range(0, len(X), step):
+                n = ax((X[f][q] - M[f][i][:, 3]) @ M[f][i][:, :3]); e = float(np.median(np.linalg.norm(n, axis=1) - r0)); c = max([float(np.linalg.norm(n[j].mean(0) - n0[j].mean(0)) - r0[j].mean()) for j in h_] or [-1.]); m = max(m, (e, c, f), key=lambda z: max(z[0], z[1] + .03))
+            o[b] = m
+        return o
+    OFF = .05          # more than this is refused
+    def run(s, clip, *a, **k):
+        """solves a movement; if a sleeve has come off its arm, solves it once more with the sleeves tethered, and refuses what is still wrong"""
+        bad = lambda r: {b: z for b, z in s.offlimb(r['g'], r['M'], r['X']).items() if max(z[0], z[1] + .03) > s.OFF}
+        r = s.run_(clip, *a, **k); b = bad(r)
+        if b: print('  off the arm:', ', '.join(f'{q} {z[0] * 100:.0f} / {z[1] * 100:.0f} cm in frame {z[2]}' for q, z in b.items()), '- once more with the sleeves tethered', flush=True); r = s.run_(clip, *a, held=True, **k); b = bad(r)
+        if b: r = s.run_(clip, *a, held=2, **k); b = bad(r)
+        if b: print('  REFUSED:', s.name, b, flush=True); s.refused = getattr(s, 'refused', []) + [b]
+        return r
+    def run_(s, clip, frames, dur, speed=0., loops=1, warm=60, collide=None, log=True, fps=60, once=False, way=None, axis=2, held=False):
         """clip(t) -> pose. Moves everything through the loop once settled; returns matrices and solver points per frame"""
         t0 = time.time(); g = merge([w['g'] for w in s.garments]) if len(s.garments) > 1 else s.garments[0]['g']; s.tie(g); ex = collide; T = TB if ex is None else np.concatenate([TB, ex[1] + 13380]); M0 = s.sk.solve(clip(0.)); 
-        import hashlib, pickle; hk = hashlib.md5(b'4'); [hk.update(np.asarray(a).tobytes()) for a in (g.X, g.e, g.el, g.uvp if hasattr(g, 'uvp') else g.el, s.VB, dur, speed, frames, warm, loops, fps)]; [hk.update(np.round(s.sk.solve(clip(k / 7.)), 5).tobytes()) for k in range(7)]; hk.update((b'once2' if way else b'once') if once else b''); [hk.update(np.asarray([w['belt'].sum() if w['belt'] is not None else 0, w['gap'], *w['g'].bc[:3], *w['g'].thick[:2], w['pin'].sum() if w['pin'] is not None else 0, w['pin_gap'], w['rough'], 0 if w['close'] is None else w['close'].sum()]).tobytes()) for w in s.garments]; hk.update(open(HERE + '/core.c', 'rb').read()); cf = CACHE + 'run_' + hk.hexdigest()[:12] + '.npz'
+        import hashlib, pickle; hk = hashlib.md5(b'4'); [hk.update(np.asarray(a).tobytes()) for a in (g.X, g.e, g.el, g.uvp if hasattr(g, 'uvp') else g.el, s.VB, dur, speed, frames, warm, loops, fps)]; [hk.update(np.round(s.sk.solve(clip(k / 7.)), 5).tobytes()) for k in range(7)]; hk.update((b'once2' if way else b'once') if once else b''); [hk.update(np.asarray([w['belt'].sum() if w['belt'] is not None else 0, w['gap'], *w['g'].bc[:3], *w['g'].thick[:2], w['pin'].sum() if w['pin'] is not None else 0, w['pin_gap'], w['rough'], 0 if w['close'] is None else w['close'].sum()]).tobytes()) for w in s.garments]; hk.update(open(HERE + '/core.c', 'rb').read()); hk.update(b'' if not held else b'held4' if held is True else b'held5'); cf = CACHE + 'run_' + hk.hexdigest()[:12] + '.npz'
         if os.path.exists(cf): z = np.load(cf); print('  kept from before', flush=True); return dict(M=z['M'], X=s.calm(g, z['X']), g=g, dur=dur, speed=speed, frames=frames)
         def pts(M):
             P = skin(s.VB, WB, M); return P if ex is None else np.concatenate([P, skin(ex[0], ex[2], M)])
@@ -185,6 +219,15 @@ class Person:
             pb, pw, pi = np.concatenate(pb), np.concatenate(pw), np.concatenate(pi); st0 = sim.step; x0 = sim.x[pi].copy(); cnt = [0]
             def step(bp=None, M=None, **k): cnt[0] += 1; q = pb if M is None else skin(pb, pw, M); u = min(1, cnt[0] / 15); sim.x[pi] = q if u >= 1 else x0 * (1 - u) + q * u; sim.v[pi] = 0; st0(bp, **k)
         else: step = lambda bp=None, M=None, **k: Sim.step(sim, bp, **k)
+        if held:
+            hold, st1 = s.tether(g), step; sl, last = s.sleeve(g), [None]
+            def step(bp=None, M=None, **k):
+                if held == 2 and M is not None:          # for blows of the arm: the sleeve is first carried along with the bone, then hangs and swings
+                    if last[0] is not None:
+                        for b, q, _, _, _ in sl: A, B_ = last[0][BI[b]], M[BI[b]]; sim.x[q] = ((sim.x[q] - A[:, 3]) @ A[:, :3]) @ B_[:, :3].T + B_[:, 3]
+                    last[0] = M
+                st1(bp, M, **k)
+                if M is not None: hold(M, sim.x, sim.v)
         for k in range(20): step(grav=0, damp=.8)
         for k in range(45): step(damp=.93, belt=B(1 - k / 45))
         for k in range(warm): Mk = easein(s.sk, M0, float(sm(0, 1, (k + 1) / warm))); step(pts(Mk), Mk, belt=B(0))

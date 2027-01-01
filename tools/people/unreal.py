@@ -65,8 +65,12 @@ def gather(parts, s, ao, seed, fine=True):
         for o in b: n = f(o, 1); o['X'], o['N'], o['W'] = f(o, 0), n / np.linalg.norm(n, axis=1, keepdims=True), np.maximum(f(o, 2), 0); [o.__setitem__(q, o['mid'] @ o[q]) for q in ('uv', 'col', 'd')]; o['ao'] = o['mid'] @ o['ao']; o['T'] = o['T2']; n = len(o['X']); o['mat'] = np.full(n, o['p'].mat); o['tint'] = np.zeros(n, int)
     for o in out: o['seed'] = seed
     return out
-def prims(blocks, dyes):
-    """blocks with the same stuff and dye become one primitive"""
+def prims(blocks, dyes, who=''):
+    """blocks with the same stuff and dye become one primitive; cloth gets its years of wear (worn.py) into the colour of the points"""
+    from worn import factor; cl = [o for o in blocks if np.isin(o['mat'], (4, 5)).any()]
+    if cl and who:
+        c_ = lambda f: np.concatenate([f(o) for o in cl]); n_ = [len(o['X']) for o in cl]; k = factor(who, c_(lambda o: o['X']), c_(lambda o: o['N']), c_(lambda o: o['W']), JN, c_(lambda o: o['mat']), np.repeat([o['fab'] for o in cl], n_), c_(lambda o: o['tint']), c_(lambda o: o['d'][:, 1]), None)
+        for o, a in zip(cl, np.split(k, np.cumsum(n_)[:-1])): o['col'] = np.broadcast_to(np.asarray(o['col'], float), (len(o['X']), 3)) * a
     g = {}
     for o in blocks:
         for mt in np.unique(o['mat']):
@@ -205,7 +209,7 @@ def person(name, out, kmax=40, apart=False):
     for cn, r, a in cl: i = slice(a, a + r['frames']); er = np.linalg.norm((D[i] - co[i] @ c_.reshape(K, -1)).reshape(-1, n, 6)[:, :, :3], axis=2); rep[cn] = (round(float(er.mean()) * 1e3, 2), round(float(np.quantile(er[:, ::7], .99)) * 1e3, 1))
     del D; c_[:, :, 3:] /= .03; nn = mean[:, 3:]; nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; sims = [f'sim_{i:02d}' for i in range(K)]; a = 0
     for o in sim: m = o['p'].n; o['X'], o['N'] = mean[a:a + m, :3].astype(float), nn[a:a + m].astype(float); o['D'] = {q: (c_[i, a:a + m, :3], c_[i, a:a + m, 3:]) for i, q in enumerate(sims)}; a += m
-    fs = faceshapes(s, hb); dy = s.spec['dyes'] if not isinstance(s.spec['dyes'][0], str) else None; from dyes import ROWS; dy = ROWS.get(name, dy); AX = axes(H); P1, P2 = prims(bb, dy), prims(hb, dy); tex = dict(head=f'{name}_h0', hand=f'{name}_hand', eye=f'{name}_h0_eye'); HH = np.stack([H[b] for b in JN]); info = []; frng = rng.bit_generator.state
+    fs = faceshapes(s, hb); dy = s.spec['dyes'] if not isinstance(s.spec['dyes'][0], str) else None; from dyes import ROWS; dy = ROWS.get(name, dy); AX = axes(H); P1, P2 = prims(bb, dy, name), prims(hb, dy, name); tex = dict(head=f'{name}_h0', hand=f'{name}_hand', eye=f'{name}_h0_eye'); HH = np.stack([H[b] for b in JN]); info = []; frng = rng.bit_generator.state
     sizes = {}; G = Glb(); n0 = skeleton_(G, H); nb = [mesh(G, 'body', P1, sims, tex)]; nh = mesh(G, 'head', P2, fs, tex); clips_(G, name, n0, nb, nh, cl, co, AX, HH, H, fs, rep, rng, info); size = G.write(f'{out}/{name}.glb')
     if apart:          # the clothes alone, a mesh for each piece, and the bare body, for somebody else's head and skin
         rng.bit_generator.state = frng; G = Glb(); n0 = skeleton_(G, H); nb = []; seen = {}

@@ -59,6 +59,13 @@ Folder `data/florence/people/unreal/`. One man, `tommaso` (35 files, 137 MB, the
 - **Vertex data**: `COLOR_0` RGB = unevenness, fading, folds of the dye; alpha = how much sky the point sees (use as occlusion). UV1 = (dust, closeness to the hem). UV2 = (seam, light through the cloth). UV0 on cloth is metres / 0.256, so the weave has its true size.
 - **Skin** needs a subsurface profile in Unreal, hair (`hair_cards`) a masked two-sided hair shader, eyes a clear coat. glTF cannot say that.
 
+## For Unreal: the mule in real hair
+`unreal/mule_fur_*`, made by `tools/people/mule.py` (shape) and `fur.py` (hair, colours, files). A pack mule of 1.35 m; all measures are our own judgement of anatomy, not yet held against photographs.
+- **`mule_fur_body.glb`**: skin with eyes, lids, ears and hooves, 188,000 triangles, 4 bones to a point, two loops: `walk` (1.0 s, 1.20 m/s, one stride 1.20 m) and `stand` (11.5 s). Colour in `COLOR_0`, linear, no pictures. Bones are not turned along the limbs.
+- **Hair**, three Alembic files of curves, attributes `groom_id`, `groom_guide`, `groom_root_uv`, `groom_color` and `width`: `mule_fur_coat.abc` (560,400 strands of 4 points: coat 4 to 25 mm, hair at the fetlocks and in the ears), `mule_fur_mane.abc` (7,498 of 9: mane, whiskers, lashes), `mule_fur_tail.abc` (11,000 of 22).
+- **Import**: body first, then the three grooms with the same turn and the same scale (metres to centimetres, 100), then a groom binding of each to the body. The files lie on each other at rest. Use `groom_color` (linear) as the base colour; roughness about .42. Left and right side have their own places in `groom_root_uv`; the inner and the outer face of a leg share theirs.
+- **Faults known**: small light specks at the inner corner of the eye, no pupil in the eye, mud and dust on the hooves too even, muscles do not yet slide under the skin in the walk, no harness marks. Only drawn in Blender (Cycles), not tried in Unreal.
+
 ## Tommaso as a MetaHuman: what to take from here
 All in `data/florence/people/unreal/`, all on one skeleton, one rest pose, origin between the heels.
 
@@ -111,5 +118,11 @@ We had no picture of a Ghirlandaio fresco to lay beside our people. The first li
 
 **Not made**: wooden pattens, the giornea on men, the hood of the citizen (cappuccio), visible patches.
 
+## Dyes and wear
+Colours stand in `tools/people/dyes.py` (the same values under `cloth` in `data/florence/dyes.json`): plant dyes, kermes for the rich, undyed wool, all after years of sun and washing. Yellow gowns: one set of one woman. What sun, sweat, grease, earth and mending do is put on by `tools/people/worn.py` into the colours of the points: cloth unevenly dyed, bleached on the shoulders, dark at hem, cuffs, seat, armpits, knees and neck, stains and sewn-on pieces; the more a person works with the hands, the more. That is judgement, not a source. `.bin` files with `worn: 1` have it.
+`tools/people/sleeves.py` checks that every sleeve stays on its arm; `person.run` solves a movement again when one does not, and `pack.py` refuses a person whose sleeve is more than 5 cm off, and any number that is not a number.
+
 ## Rules of the crowd
 Standing people keep 0.32 m from walls and stalls, walkers 0.27 m or more on the whole loop, and nobody is in the river. Groups of two to five face each other in an uneven ring; one speaks, the others mostly listen. Walkers go up a street 1 to 2 m from one wall and come back on the other side of their line. "Shaded side" is not worked out: they keep near a wall, not near the shaded one.
+
+Plan of the last run (`crowd.json.gz`, 17,569 people, 1,984 animals): 37 in 100 people walk; of 8,683 planned walkers 2,133 were left out because they would have walked through somebody. On 120 m of Via Larga before the Medici palace 100 people and animals, 64 a little farther north; on 60 x 60 m of the old market 525. Somebody with the same body is nearer than 25 m for 4,115 of 17,219 people, with the same body and the same clothes for 206. Matteo and his brother, with blue hands, stand only near the dyers. Oxen of carts under way have a driver. The plan was made before 47 places were taken out of `street.json`.
