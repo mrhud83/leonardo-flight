@@ -46,12 +46,22 @@ def tiles(m,pos,hw,S_,du=.37,dv=.43,seed=0,holes=(),drip=(),edge=.0,lift=.034,sh
     def skirt(A,Nn,Cc,Uv,Hh):       # A (n,k,3) along the rim
         k=A.shape[1]; B=A-Nn*(np.minimum(Hh+.004,.034))[...,None]; PP=np.concatenate([A,B],1); CC=np.concatenate([Cc*.80,Cc*.42],1); UU=np.concatenate([Uv,Uv],1); e=np.arange(k-1); f=np.vstack([np.c_[e,e+1,e+k+1],np.c_[e,e+k+1,e+k]]); return PP,CC,UU,f
     for A,Nn,Cc,Uv,Hh,out in((P[:,0],N[:,0],C[:,0],uv[:,0],h[:,0],P[:,0,0]-P[:,-1,0]),(P[:,:,0],N[:,:,0],C[:,:,0],uv[:,:,0],h[:,:,0],P[:,0,0]-P[:,0,-1]),(P[:,:,-1],N[:,:,-1],C[:,:,-1],uv[:,:,-1],h[:,:,-1],P[:,0,-1]-P[:,0,0])):
-        PP,CC,UU,f=skirt(A,Nn,Cc,Uv,Hh); k=PP.shape[1]; w=np.cross(PP[0,f[0,1]]-PP[0,f[0,0]],PP[0,f[0,2]]-PP[0,f[0,0]])@out[0]; f=f if w>=0 else f[:,::-1]
+        PP,CC,UU,f=skirt(A,Nn,Cc,Uv,Hh); k=PP.shape[1]; w=(np.cross(PP[:,f[:,1]]-PP[:,f[:,0]],PP[:,f[:,2]]-PP[:,f[:,0]]).sum(1)*out).sum(); f=f if w>=0 else f[:,::-1]
         F=(f[None]+np.arange(n)[:,None,None]*k).reshape(-1,3); m.add(mat,PP.reshape(-1,3),F,UV=UU.reshape(-1,2),tint=CC.reshape(-1,3))
-def bed(m,pos,hw,S_,seed=0,start=0.,step=1.2,tint=None,cols=None):
-    """what shows in the joints: old lime, soot and dust"""
-    g=np.linspace(start-.1,S_,max(3,int((S_-start)/step))); k=cols or(9 if m.near else 3); W=np.array([hw(max(x,start)) for x in g]); u=np.linspace(-1,1,k)[None]*W[:,None]; s=np.repeat(g[:,None],k,1); P,N=pos(u.ravel(),s.ravel()); G=(P-N*.004).reshape(len(g),k,3)
-    a=np.cross(G[0,1]-G[0,0],G[1,0]-G[0,0])@N[0]; m.grid(BED if m.cine else FIELD,G,UV=np.stack([u,s],-1),tint=(.20+.22*nz(u/1.3,s/2.,seed+20))[...,None]*np.array([1.,.96,.88]) if m.cine else CLAY*((.90+.20*nz(u/2.6,s/3.4,seed))[...,None]) if tint is None else tint(u,s)*CLAY,flip=a<0)
+def bed(m,pos,hw,S_,seed=0,start=0.,step=1.2,tint=None,cols=None,holes=()):
+    """what shows in the joints: old lime, soot and dust. holes (u, s, radius): the bed stops at their edge, and behind the small ones without a stone frame it is dark"""
+    g=np.linspace(start-.1,S_,max(3,int((S_-start)/step))); k=cols or(9 if m.near else 3); W=np.array([hw(max(x,start)) for x in g]); uu=np.linspace(-1,1,k); u=uu[None]*W[:,None]; s=np.repeat(g[:,None],k,1); tf=lambda u,s:(.08+.11*nz(u/1.3,s/2.,seed+20))[...,None]*np.array([1.,.96,.88]) if m.cine else CLAY*((.90+.20*nz(u/2.6,s/3.4,seed))[...,None]) if tint is None else tint(u,s)*CLAY
+    mt=BED if m.cine else FIELD; P,N=pos(u.ravel(),s.ravel()); G=(P-N*.004); a=np.cross(G[1]-G[0],G[k]-G[0])@N[0]; q=np.arange(len(g)*k).reshape(len(g),k); Q=np.stack([q[:-1,:-1],q[:-1,1:],q[1:,1:],q[1:,:-1]],-1).reshape(-1,4); keep=np.ones(len(Q),bool); U,S=u.ravel(),s.ravel()
+    for c,(hu,hs,hr) in enumerate(holes):
+        hit=[f for f in np.nonzero(keep)[0] if abs(S[Q[f]].mean()-hs)<step and Polygon(np.c_[U[Q[f]],S[Q[f]]]).intersects(circle(hu,hs,hr,20))]; cell=unary_union([Polygon(np.c_[U[Q[f]],S[Q[f]]]) for f in hit]); keep[hit]=False; cut=cell.difference(circle(hu,hs,hr,20))
+        for w in [x[1:] for x in holes_pending(holes,c,cell)]: cut=cut.difference(circle(w[0],w[1],w[2],20))
+        for h in getattr(cut,'geoms',[cut]):
+            if h.area<1e-4: continue
+            V,F=tri(h); V=np.asarray(V); p,n=pos(V[:,0],V[:,1]); p=p-n*.004; f=np.asarray(F); x=np.cross(p[f[0,1]]-p[f[0,0]],p[f[0,2]]-p[f[0,0]])@n[0]; m.add(mt,p,f if x>0 else f[:,::-1],N=n,UV=V,tint=tf(V[:,0],V[:,1]))
+        if hr<.2:      # a lost tile: one looks into the dark between the shells
+            t=np.linspace(0,2*pi,13); p,n=pos(hu+1.9*hr*np.cos(t),hs+1.9*hr*np.sin(t)); o=np.cross(p[1]-p[0],p[2]-p[0])@n[0]; f=np.array([(0,i,i+1) for i in range(1,11)]); m.add('interior',p-n*.14,f if o>0 else f[:,::-1],N=n)
+    F=np.r_[Q[keep][:,[0,1,2]],Q[keep][:,[0,2,3]]]; F=F if a>0 else F[:,::-1]; m.add(mt,G,F,N=N,UV=np.stack([U,S],-1),tint=tf(u,s).reshape(-1,3))
+def holes_pending(holes,c,cell): return [(0,)+tuple(h) for i,h in enumerate(holes) if i!=c and cell.intersects(circle(*h,20))]
 def light(m,pos,u,s,seed,half=.47,r=.21):
     """a round opening in a square frame of dark stone, let in flush with the tiles"""
     rng=np.random.default_rng(seed); p,n=pos(np.array([u,u,u+.5]),np.array([s,s+.5,s])); o=p[0]; y=p[1]-o; y/=np.linalg.norm(y); x=p[2]-o; x/=np.linalg.norm(x); z=np.cross(x,y); 
@@ -70,9 +80,9 @@ def rib(m,line,w0,w1,L,seed):
         s=-.05; 
         while s<L:
             l=min(rng.uniform(.75,1.55),L+.02-s); blk=rng.uniform(.88,1.08); g=.006+rng.random()*.008; ns=max(3,int(l/.16)) if m.cine else 1; na=7 if m.cine else 2
-            v=np.linspace(s+g,s+l-g,ns+1); a=np.linspace(0,1,na+1); A,V=np.meshgrid(a,v); hw=wd(V)/2; lat=.008+A*(hw-.008); dz=rng.normal(0,.008); hgt=.66-.10*A**1.6+dz
-            ch=np.clip((nz(V/.22,V*0,seed+30+sg)-.60)*3.2,0,1)*.11; lat-=ch*(A>.99); hgt=hgt-(ch*.5+.012)*(A>.99)-.01*(A<.01)       # broken arris
-            end=np.zeros_like(V); end[0]=end[-1]=1; hgt-=end*(.008+.05*np.clip((nz(A*5,V*9,seed+40)-.62)*4,0,1)); hgt+=(nz(A*hw/.25,V/.3,seed+41)-.5)*.014
+            v=np.linspace(s+g,s+l-g,ns+1); a=np.linspace(0,1,na+1); A,V=np.meshgrid(a,v); hw=wd(V)/2; lat=.008+A*(hw-.008); dz=rng.normal(0,.005); hgt=.66-.10*A**1.6+dz
+            ch=np.clip((nz(V/.16,V*0,seed+30+sg)-.66)*4,0,1)*(.055 if rng.random()<.13 else .006); lat-=ch*(A>.99); hgt=hgt-(ch*.5+.012)*(A>.99)-.01*(A<.01)       # broken arris
+            end=np.zeros_like(V); end[0]=end[-1]=1; hgt-=end*(.006+.022*np.clip((nz(A*5,V*9,seed+40)-.68)*4,0,1)); hgt+=(nz(A*hw/.25,V/.3,seed+41)-.5)*.014
             p,n,e=line(V.ravel()); P=(p+n*hgt.ravel()[:,None]+e*(sg*lat).ravel()[:,None]).reshape(ns+1,na+1,3); C=tint(sg*A,V,1.,blk); UV=np.stack([sg*lat+seed*1.7,V],-1); fl=np.cross(P[0,1]-P[0,0],P[1,0]-P[0,0])@n[0]<0; m.grid(MB,P,UV=UV,tint=C,flip=fl)
             # outer face of the slab, its two ends, and the crest joint
             R_=P[:,-1]; nR=n.reshape(ns+1,na+1,3)[:,-1]; eR=e.reshape(ns+1,na+1,3)[:,-1]; D=R_-nR*.20-eR*sg*.02; G=np.stack([R_,D],1); m.grid(MB,G,UV=np.stack([np.stack([V[:,0],V[:,0]*0],-1),np.stack([V[:,0],V[:,0]*0-.2],-1)],1),tint=np.stack([C[:,-1]*.92,C[:,-1]*.60],1),flip=(np.cross(G[0,1]-G[0,0],G[1,0]-G[0,0])@eR[0]*sg)<0,smooth=False)
@@ -111,7 +121,7 @@ def main_dome(m,F2,CR,SP,OFF,corner,FT=None):
             st=(.90+.20*nz(u/2.6,s/3.4,sd))*(1-.16*np.clip((nz(u/.9,s/9.,sd+7)-.5)*3.,0,1))
             for du_,ds,w,L,k in Dp: d=ds-s; st=st*(1-k*.8*np.clip(1.3-np.abs(u-du_)/(w*1.1),0,1)*(d>0)*np.clip(1-d/L,0,1)**.6)
             return st[...,None]*np.ones(3)
-        if m.cine: bed(m,pos,hw_,S1,sd,start=SF); tiles(m,pos,hw_,S1,seed=sd,start=SF,holes=hol,drip=Dp+[(u,s,.16,rng.uniform(.8,2.5),.5) for u,s in small]); [light(m,pos,h[0],h[1],sd+k) for k,h in enumerate(H)]
+        if m.cine: bed(m,pos,hw_,S1,sd,start=SF,holes=[(u,s,.24) for u,s,_ in H]+[(u,s,.19) for u,s in small]); tiles(m,pos,hw_,S1,seed=sd,start=SF,holes=hol,drip=Dp+[(u,s,.16,rng.uniform(.8,2.5),.5) for u,s in small]); [light(m,pos,h[0],h[1],sd+k) for k,h in enumerate(H)]
         else:
             bed(m,pos,lambda s:hwc(min(max(s,0),S1)),S1,sd,start=SF,step=.8 if m.near else 5.,tint=stain if m.near else None,cols=33 if m.near else None)
             if m.near: [light(m,pos,h[0],h[1],sd+k) for k,h in enumerate(H)]

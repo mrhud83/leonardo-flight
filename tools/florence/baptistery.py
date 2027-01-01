@@ -55,14 +55,10 @@ def bronze(m,i,w=2.9,h=5.3):
 def group(m,i,s):
     """figures over the doors in the spring of 1505: S Baptism of Christ with an angel (Tino di Camaino's shop, gone 1569-71), N the older Preaching of the Baptist, E three Virtues by Tino (Sansovino's group lay
     unfinished in the works; that the Virtues were still up is an inference)"""
-    f=lambda x,h,ry,seed,**k: sculpt.carved(m,s/2+x,6.38,.52,h,'marble_aged',ry,cell=.026 if m.cine else .05,seed=seed,**k) if m.near else statue(m,s/2+x,6.38,.52,h,'marble_aged',seed)
-    if i==0:
-        f(0,1.85,0,3,dress='none',nude=True,beard=True,hair='long',L='pray',R='pray'); f(-1.15,1.9,.7,4,dress='tunic',beard=True,hair='long',L='rest',R='raise'); f(1.15,1.7,-.7,5,dress='robe',hair='long',L='hold',R='hold',wings=True)
-        if m.near: m.extrude('marble_aged',Polygon([(s/2-.55,6.36),(s/2+.55,6.36),(s/2+.42,6.95),(s/2+.2,7.1),(s/2-.25,7.06),(s/2-.45,6.9)]),.18,.44,smooth=False,tint=.85)      # the water heaped round him
-    elif i==4:
-        f(0,2.0,0,7,dress='mantle',beard=True,hair='long',L='point',R='raise'); f(-1.2,1.75,.6,8,dress='robe',beard=True,hair='cap',L='face',R='hold'); f(1.2,1.75,-.6,9,dress='mantle',beard=True,hair='cap',L='hold',R='rest')
-    else:
-        for q,x in enumerate((-1.2,0,1.2)): f(x,1.95 if q==1 else 1.75,-.35*(q-1),11+q,dress='mantle',hair=('veil','long','veil')[q],L=('hold','raise','pray')[q],R=('rest','hold','pray')[q],wings=q==1)
+    f=lambda n,x,h,ry=0,mir=False,y=6.38,z=.52: carved_figure(m,n,s/2+x,y,z,h,'marble_aged',ry=ry,mir=mir) or statue(m,s/2+x,y,z,h,'marble_aged',int(abs(x*9))+i)
+    if i==0: f('baptised',0,1.85); f('baptiser',-1.02,1.85,.55); f('angel_cloth',1.10,1.62,-.55)
+    elif i==4: f('baptist',0,1.95); f('bearded',-1.15,1.72,.6); f('mourner_book',1.15,1.66,-.6)
+    else: f('faith',-1.2,1.72,.3); f('charity',0,1.90); f('hope',1.2,1.66,-.3)
 def face(m,i,s):
     """x 0..s, i: 0 S, 2 E, 4 N doors; 6 W scarsella. the pattern follows a photograph of the south-east side"""
     door=i in(0,2,4); H1,H2,H3=8.3,16.9,20.9; ed=.85; bw=(s-2*ed)/3; X=[ed+k*bw for k in range(4)]

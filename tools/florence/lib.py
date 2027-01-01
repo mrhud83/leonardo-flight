@@ -369,7 +369,7 @@ def grille(m,g,z,d,seed=0):
         s=rng.uniform(.35,.95)*w; nb=3
         for i in range(nb): u=x0+i*s/nb; m.extrude('wood_shutter_brown',Polygon([(u+.004,y0+.01),(u+s/nb-.004,y0+.012+rng.uniform(0,.012)),(u+s/nb-.005,y1-.01),(u+.003,y1-.012)]).intersection(g),zz-.03,zz+rng.uniform(0,.006),tint=rng.uniform(.75,1.15),smooth=False)
         for f in(.2,.78): m.box('wood_shutter_brown',x0+.02,y0+f*h-.035,zz,x0+s-.02,y0+f*h+.035,zz+.022,skip='k',tint=.8)
-    elif k<.75: G=np.array([[(x0+w*u,y0+h*v,zz-.010*np.sin(pi*u)*np.sin(pi*v)*(1+np.sin(9*u+seed)*.3)) for u in np.linspace(0,1,9)] for v in np.linspace(1,0,9)]); m.grid('cloth_oiled',G,tint=rng.uniform(.8,1.1)); [m.box('wood_dark',x0+f*w-.018,y0,zz-.03,x0+f*w+.018,y1,zz+.006,skip='k') for f in(.02,.5,.98)]
+    elif k<.75: G=np.array([[(x0+w*u,y0+h*v,zz-.010*np.sin(pi*u)*np.sin(pi*v)*(1+np.sin(9*u+seed)*.3)) for u in np.linspace(0,1,9)] for v in np.linspace(0,1,9)]); m.grid('cloth_oiled',G,tint=rng.uniform(.8,1.1)); [m.box('wood_dark',x0+f*w-.018,y0,zz-.03,x0+f*w+.018,y1,zz+.006,skip='k') for f in(.02,.5,.98)]
     if d<.18: return
     zb=z-min(.22,d*.45); nx=max(2,int(round(w/.17))-1); ny=max(2,int(round(h/.20))-1)
     bend=lambda: rng.normal(0,.004)
@@ -753,7 +753,7 @@ def snag(m,x,z,w,seed):
     rng=np.random.default_rng(seed); big=int(rng.integers(2,5)); twig=int(rng.integers(26,60)) if m.cine else 5
     def bough(L,r,y,ang,tilt,cx,cz,n,seg,mat,t):
         d=np.array([np.cos(ang),np.tan(tilt),np.sin(ang)]); u=np.linspace(-.5,.5,n); P=np.array([cx,y,cz])+np.outer(u*L,d); k=np.cumsum(rng.normal(0,1,(n,3)),0); k-=np.outer(np.linspace(0,1,n),k[-1]); P+=k*L*.022*[1,.7,1]; rr=r*(1-.62*(u+.5))*rng.uniform(.88,1.12,n)
-        a=np.linspace(0,2*pi,seg+1); s=np.array([-d[2],0,d[0]]); s/=np.hypot(*s[[0,2]]); q=np.cross(s,d/np.linalg.norm(d)); G=P[:,None]+(np.cos(a)[None,:,None]*s+np.sin(a)[None,:,None]*q)*rr[:,None,None]*(1+.10*np.sin(3*a+seed)[None,:,None]); m.grid(mat,G,tint=t); return P,rr
+        a=np.linspace(0,2*pi,seg+1); s=np.array([-d[2],0,d[0]]); s/=np.hypot(*s[[0,2]]); q=np.cross(s,d/np.linalg.norm(d)); G=P[:,None]+(np.cos(a)[None,:,None]*s+np.sin(a)[None,:,None]*q)*rr[:,None,None]*(1+.10*np.sin(3*a+seed)[None,:,None]); m.grid(mat,G,tint=t,flip=True); return P,rr
     y=-.05
     for i in range(big):
         L=rng.uniform(2.2,6.0); r=rng.uniform(.09,.24); P,rr=bough(L,r,y+r*.6,rng.normal(0,.35),rng.normal(0,.07),x+rng.normal(0,.7),z-r-rng.uniform(0,.35),14 if m.cine else 6,14 if m.cine else 6,'wood_grey',rng.uniform(.6,1.1)); y+=r*rng.uniform(.7,1.4)

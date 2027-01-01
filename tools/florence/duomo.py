@@ -101,18 +101,19 @@ def oculus(m,x,y,r0,r1,d=1.0,rings=3,mat=WM,wheel=False):
         for k in range(8):   # iron glazing bars
             a=k*pi/8; m.tube('iron',[(x-r1*np.cos(a),y-r1*np.sin(a),-d-.2),(x+r1*np.cos(a),y+r1*np.sin(a),-d-.2)],.03,4)
         m.reveal('iron',circle(x,y,r1*.55,24).exterior.coords,-d-.23,-d-.17,outward=True)
-def crocket(m,mat,x,y,z,h,lean=0.,turn=0.,seed=0):
-    """leaf of a gable edge: it grows out of the moulding, swells, curls over and hangs its tip back (x, y, z = its root)"""
+def crocket(m,mat,x,y,z,h,lean=0.,turn=0.,seed=0,face=None):
+    """flower of a gable edge (photograph 006084): a short thick stalk, five full petals that bulge and curl back at the tips, a knob in the middle. x, y, z = its root; it looks to +z"""
     if not m.near: 
         with m.push(T(x,y,z),RZ(lean)): m.lathe(mat,[(.0,-.05),(h*.34,h*.35),(h*.3,h*.8),(0,h)],3)
         return
-    r=np.random.default_rng(int(abs(x*977+y*131+z*17+seed*7))%99991); k=h*r.uniform(.9,1.08); n=11 if m.cine else 6; w=9 if m.cine else 5; q=np.linspace(0,1,n); a=-.10+3.9*q**1.35; st=.34*k/n*3.9*(1-.55*q)
-    o=np.cumsum(st*np.sin(a)); u=np.cumsum(st*np.cos(a)); u=(u-u[0])/(u.max()-u[0])*k*1.0-.06*k; W=k*(.13+.27*np.sin(pi*np.clip(q*1.05+.05,0,1))**.8); c=np.linspace(-1,1,w); W[0]=max(W[0],k*.15); lob=1+.22*np.cos(q*17+r.uniform(0,2)); G=np.array([[(cc*W[i]*lob[i],u[i]-.10*k*cc*cc*(q[i]>.3),o[i]-.13*k*cc*cc*np.sin(q[i]*2.6)+.035*k*(1-abs(cc))) for cc in c] for i in range(n)])
-    with m.push(T(x,y,z),RZ(lean),RY(turn)):
-        
-        N=np.cross(np.gradient(G,axis=1),np.gradient(G,axis=0)); N/=np.linalg.norm(N,axis=-1,keepdims=True)+1e-9; e=.5+.5*np.sin(pi*np.clip(np.linspace(0,1,n)+.15,0,1))[:,None,None]; e=e*(1-np.abs(c)**4*.8)[None,:,None]; A_=(G+N*.045*k*e).reshape(-1,3); B=(G-N*.045*k*e).reshape(-1,3); q_=np.arange(n*w).reshape(n,w); Q=np.stack([q_[:-1,:-1],q_[:-1,1:],q_[1:,1:],q_[1:,:-1]],-1).reshape(-1,4); M_=n*w
-        rim=np.r_[q_[0,:-1],q_[:-1,-1],q_[-1,:0:-1],q_[:0:-1,0]]; r2=np.roll(rim,-1); F=np.r_[Q[:,[0,1,2]],Q[:,[0,2,3]],Q[:,[0,2,1]]+M_,Q[:,[0,3,2]]+M_,np.c_[rim,rim+M_,r2],np.c_[r2,rim+M_,r2+M_]]; V=np.r_[A_,B]; NN=np.r_[N.reshape(-1,3),-N.reshape(-1,3)]
-        m.add(mat,V,F,N=NN,UV=V[:,:2],tint=np.r_[np.full(M_,1.),np.full(M_,.82)][:,None]*np.ones(3))
+    r=np.random.default_rng(int(abs(x*977+y*131+z*17+seed*7))%99991); k=h*r.uniform(.92,1.08); nr,na=(8,40) if m.cine else (4,20); t=np.linspace(0,1,nr); a=np.linspace(0,2*pi,na,endpoint=False); ph=r.uniform(0,6.28); q5=np.abs(np.cos(2.5*(a-ph)))
+    pet=.50+.50*q5**.55; pet=pet*(1+.10*np.sin(a*1.0+r.uniform(0,6))); Rr=k*.47*t[:,None]*(pet[None]*t[:,None]+(1-t[:,None])*.80); up=k*(.10+.20*np.sin(np.clip(t*1.25,0,1)*pi*.62)[:,None]*(.72+.28*q5**1.5)[None]-.26*np.clip(t-.72,0,1)[:,None]/.28*(.4+.6*q5)[None]-.035*np.cos(5*(a-ph)*2)[None]*t[:,None]*(1-t[:,None])*3)
+    F=np.stack([Rr*np.cos(a),Rr*np.sin(a),up],-1); B=F[::-1]*[.97,.97,1]-[0,0,k*.07]; G=np.concatenate([F,B],0); sh=np.concatenate([np.repeat((.55+.45*np.clip(t*2.2,0,1)*1.0)[:,None]*(.72+.28*q5**.7)[None],1,0),np.full((nr,na),.55)],0)
+    with m.push(T(x,y,z),RZ(lean)):
+        m.lathe(mat,[(k*.16,-.06*k),(k*.13,k*.12),(k*.17,k*.26),(0,k*.34)],8 if m.cine else 5)
+        with m.push(T(0,k*.50,k*.10 if face is None else 0),RX(r.uniform(-.22,-.02)),RY(r.uniform(-.14,.14)) if face is None else RY(face)):
+            m.grid(mat,np.concatenate([G,G[:,:1]],1),flip=True,tint=np.concatenate([sh,sh[:,:1]],1)[...,None]*np.ones(3))
+            with m.push(RX(pi/2),T(0,k*.16,0)): m.lathe(mat,[(k*.11,0),(k*.12,k*.06),(k*.07,k*.13),(0,k*.15)],9 if m.cine else 6)
 def finial(m,mat,x,y,z,h):
     """the knob at the point of a gable: a stalk, two crowns of curled leaves and a bud"""
     with m.push(T(x,y,z)):
@@ -392,22 +393,22 @@ def mosaic_figure(m,name,x,y,z,h,cols):
         m.add('majolica',V,F,np.tile([0,0,1.],(len(V),1)),V[:,:2]*1.,s[:,None]*np.array(cols)[k])
 def portal(m,x,z,w=2.7,h=6.2,kind='campanile',flip=1):
     """marble portal standing out from the wall, steep gable, real opening with wooden leaves. the four side doors differ (Poggi 1909, pp. XX, LXV-LXXIV)"""
-    import sculpt; A='marble_aged'
+    import sculpt; A='marble_aged'; ST=.17; YS=h+.28; arc=lambda o,y=.75: pointed(0,y,2*o,YS-y+1.12*o,.5636,16 if m.cine else 9); HO=w/2+.85      # the arches rise from the lintel and their steps are narrow, so that the whole lunette stands open
     sp=dict(campanile=dict(g=5.0,o=1.05,cols=PM,ord=(GM,WM,PM)),canonici=dict(g=6.4,o=1.25,cols=WM,ord=(WM,PM,WM)),balla=dict(g=4.4,o=.95,cols=GM,ord=(WM,GM,WM)),mandorla=dict(g=7.2,o=1.35,cols=WM,ord=(WM,WM,PM)),
             main=dict(g=6.2,o=1.35,cols=PM,ord=(PM,WM,PM)),side=dict(g=4.6,o=1.15,cols=GM,ord=(PM,WM,GM)),sideN=dict(g=4.6,o=1.15,cols=PM,ord=(GM,WM,PM)))[kind]; O=sp['o']; gt=h+1.2+sp['g']; bw=w/2+1.7
     def st(name,X,Y,Z,H,ry=0,mir=False,cut=1800,mat='marble_aged',**k):
         if m.near and not carved_figure(m,name,X,Y,Z,H,mat,ry,mir=mir,cut=cut,**k): print('no statue',name)
     fig=lambda X,Y,Z,H,ry=0,mat=WM,**k: sculpt.carved(m,X,Y,Z,H,mat,ry,cell=(.028 if m.cine else .085),**k) if m.near else None
-    with m.push(T(x,0,z)):
+    with m.push(T(x,0,z),S(flip,1,1)):      # the north flank is drawn as a mirror image: the doors are turned back, left is the viewer's left everywhere
         for q in range(4 if kind not in('main','side','sideN') else 0): e=.45*(3-q); m.box(WM,-bw-e,q*.19,0,bw+e,(q+1)*.19,O+.25+e,skip='kb',tint=.88)
-        body_=Polygon([(-bw,.5),(bw,.5),(bw,h+1.2),(0,gt),(-bw,h+1.2)]); arch=pointed(0,.75,w+1.7,h+1.9,1.0,12)
+        body_=Polygon([(-bw,.5),(bw,.5),(bw,h+1.2),(0,gt),(-bw,h+1.2)]); arch=arc(HO)
         m.extrude(WM,body_.difference(arch),0,O,smooth=False)
         n=3 if m.near else 1
         for k in range(n):       # receding orders with a colonnette in every step
-            a=pointed(0,.75,w+1.7-k*.56,h+1.9-k*.44,1.0,12); b=pointed(0,.75,w+1.7-(k+1)*.56,h+1.9-(k+1)*.44,1.0,12); zf=O-.05-k*(O-.15)/3; m.extrude(sp['ord'][k],a.difference(b),zf-.32,zf-.12)
+            a=arc(HO-k*ST); b=arc(HO-(k+1)*ST); zf=O-.05-k*(O-.15)/3; m.extrude(sp['ord'][k],a.difference(b),zf-.32,zf-.12)
             if m.near:
-                for s in(-1,1): (twist if (k+(kind in('mandorla','canonici')))%2==0 else lambda m,mt,X,Z,ya,yb,r: column(m,mt,X,Z,ya,yb,r,seg=8))(m,sp['cols'] if k!=1 else WM,s*(w/2+.85-k*.28-.10),zf-.06,.95,h-.35,.10)
-        inner=pointed(0,.75,w+.1,h+.6,1.0,12); ty=sbox(-w,h,w,h+9).intersection(inner)
+                for s in(-1,1): (twist if (k+(kind in('mandorla','canonici')))%2==0 else lambda m,mt,X,Z,ya,yb,r: column(m,mt,X,Z,ya,yb,r,seg=8))(m,sp['cols'] if k!=1 else WM,s*(HO-k*ST-.06),zf-.06,.95,h+.12,.085)
+        inner=arc(HO-3*ST+.03); ty=sbox(-w,h,w,h+9).intersection(inner)
         m.box(WM,-w/2-.3,h-.5,-.1,w/2+.3,h,.34); m.box(WM,-w/2-.3,h-.02,-.1,w/2+.3,h+.07,.42)
         for s in(-1,1): m.box(WM,s*(w/2+.15)-.15,.75,-.3,s*(w/2+.15)+.15,h-.5,.12,skip='kb')
         g=sbox(-w/2,.75,w/2,h-.5)
@@ -420,7 +421,7 @@ def portal(m,x,z,w=2.7,h=6.2,kind='campanile',flip=1):
                     for yy in(1.2,2.6,4.0,5.1): m.box('wood_dark',s*w/4-w/4+.05,yy,-.16,s*w/4+w/4-.05,yy+.16,-.10,skip='k',tint=.8)
                 for i in range(6):
                     for j in range(9): m.lathe  if False else m.box('iron',-w/2+.2+i*(w-.4)/5-.03,1.0+j*.55,-.15,-w/2+.2+i*(w-.4)/5+.03,1.06+j*.55,-.07,skip='k')
-        lz=.10; m.poly(WM,ty,lz,tint=.9); m.poly(WM,pointed(0,.75,w+1.66,h+1.88,1.0,12).difference(sbox(-w/2-.29,0,w/2+.29,h-.02)),.025,tint=.85);      # nothing may shine through beside the lunette
+        lz=.10; m.poly(WM,ty,lz,tint=.9); m.poly(WM,arc(HO-.02).difference(sbox(-w/2-.29,0,w/2+.29,h-.02)),.025,tint=.85);      # nothing may shine through beside the lunette
         [m.box(WM,s*(w/2+.42)-.16,.5,-.3,s*(w/2+.42)+.16,h+.2,.03,skip='kb',tint=.85) for s in(-1,1)]
         if m.near:      # the lunette
             led=lambda a,b_=.62,hh=.20: [m.box(WM,-a,h+.07,.1,a,h+.07+hh*.55,b_,tint=.95),m.box(WM,-a-.06,h+.07+hh*.55,.1,a+.06,h+.07+hh,b_+.07)]
@@ -433,59 +434,60 @@ def portal(m,x,z,w=2.7,h=6.2,kind='campanile',flip=1):
                 m.poly('majolica',sbox(-.345,base+.45,-.325,base+1.10),lz+.050,tint=(.12,.34,.12))
                 for x_ in(-w*.235-.02,w*.245): m.poly('gold',circle(x_,base+1.235,.215,24).difference(circle(x_,base+1.235,.19,24)),lz+.030,tint=(.62,.30,.14))
             elif kind=='canonici':      # Madonna with the child between two kneeling angels with bronze wings (about 1396-1402)
-                led(w*.47); st('madonna_stand',0,h+.27,.36,1.55,cut=3000)
+                led(w/2+.26); st('madonna_stand',0,h+.27,.36,1.55,cut=3000)
                 for s in(-1,1): st('angel_bronze',s*.84,h+.27,.34,1.30,ry=-s*.95,mir=s>0,cut=1700,mat2='bronze_verdigris')
             elif kind=='main':      # Madonna enthroned between Zenobius and Reparata, two angels draw back a curtain
-                led(w*.50)
+                led(w/2+.28)
                 for s in(-1,1):      # the curtain hangs from a ring under the point of the arch and is caught up in the angels' hands
                     R_=12 if not m.cine else 34; C_=10 if not m.cine else 30; G=[]
                     for v in np.linspace(0,1,R_):
-                        xa=s*(.10+.22*v**2); xb=s*(w*.10+(w*.40)*np.sin(min(1,v*1.25)*pi/2)*(1 if v<.62 else 1-.16*(v-.62)/.38)); y_=h+.27+(1-v)*(w*.5+1.35); G.append([(xa+(xb-xa)*u if v<.62 else xb-(xb-xa)*(1-u)*(.62+.38*np.cos((v-.62)/.38*pi/2)),y_-.20*u*v*(v<.62)-.10*np.sin(u*pi)*v,.135+.045*np.sin(u*21+v*2.2)*(.25+.75*v)+.03*np.sin(u*8+v*5)) for u in np.linspace(0,1,C_)])
-                    m.grid('cloth_dyed',np.array(G),tint=(.62,.13,.10),flip=s<0)
+                        xa=s*(.10+.22*v**2); xb=s*(w*.10+(w*.40)*np.sin(min(1,v*1.25)*pi/2)*(1 if v<.62 else 1-.16*(v-.62)/.38)); y_=h+.27+(1-v)*2.50; G.append([(xa+(xb-xa)*u if v<.62 else xb-(xb-xa)*(1-u)*(.62+.38*np.cos((v-.62)/.38*pi/2)),y_-.20*u*v*(v<.62)-.10*np.sin(u*pi)*v,.135+.045*np.sin(u*21+v*2.2)*(.25+.75*v)+.03*np.sin(u*8+v*5)) for u in np.linspace(0,1,C_)])
+                    m.grid('cloth_dyed',np.array(G),tint=(.62,.13,.10),flip=s>0)
                 m.box(WM,-.56,h+.27,.12,.56,h+1.75,.24); m.extrude(WM,Polygon([(-.60,h+1.75),(.60,h+1.75),(.34,h+2.10),(0,h+2.42),(-.34,h+2.10)]),.12,.26,smooth=False); m.box(WM,-.60,h+1.70,.12,.60,h+1.78,.30)
                 st('madonna_glass',0,h+.34,.42,1.85,cut=3600); st('eligius',-1.02,h+.27,.40,1.42,ry=.35,cut=2600); st('reparata',1.02,h+.27,.40,1.38,ry=-.35,cut=2600)
                 for s in(-1,1): st('angel_curtain',s*1.72,h+.27,.34,1.12,ry=-s*.30,mir=s<0,cut=2200)
             elif kind in('side','sideN'):      # Arnolfo's groups: the Nativity at the north door, the Dormition at the south door
-                led(w*.47,.72,.42)
+                led(w/2+.26,.72,.42)
                 if kind=='side':
                     st('dormition',0,h+.47-.0,.50,1.55 if w>2.9 else 1.45,cut=3200)
-                    for q,(a,H_,nm) in enumerate(((-.40,1.22,'mourner'),(-.25,1.30,'mourner_book'),(-.10,1.34,'peter'),(.06,1.36,'john_old'),(.21,1.30,'mourner_young'),(.36,1.22,'mourner'))): st(nm,a*w,h+.52,.24-.03*(q%2),H_*.92,ry=.30*(1 if a<0 else -1)+.1*(-1)**q,mir=q>2,cut=1300)
+                    for q,(a,H_,nm) in enumerate(((-.38,1.10,'mourner'),(-.24,1.28,'mourner_book'),(-.09,1.36,'peter'),(.06,1.38,'john_old'),(.21,1.28,'mourner_young'),(.35,1.10,'mourner'))): st(nm,a*w,h+.52,.24-.03*(q%2),H_*.92,ry=.30*(1 if a<0 else -1)+.1*(-1)**q,mir=q>2,cut=1300)
                 else:
                     st('dormition',0,h+.47,.48,1.55 if w>2.9 else 1.45,mir=True,cut=3200); m.box(WM,-.42,h+.49,.14,.34,h+1.14,.34,tint=.95)
                     with m.push(T(-.04,h+1.20,.25),RZ(pi/2)): m.lathe(WM,[(0,-.30),(.075,-.25),(.10,-.08),(.085,.10),(.055,.16),(.07,.24),(.05,.31),(0,.34)],12)
                     for s in(-1,1): st('angel_pray',s*w*.33,h+.49,.24,1.02,ry=-s*.45,mir=s>0,cut=2000)
             else:      # Madonna between two angels
-                led(w*.47); st('madonna_stand' if kind=='balla' else 'madonna_glass',0,h+.27,.38,1.50 if kind=='balla' else 1.80,cut=3200)
+                led(w/2+.26); st('madonna_stand' if kind=='balla' else 'madonna_glass',0,h+.27,.38,1.50 if kind=='balla' else 1.80,cut=3200)
                 for s in(-1,1): st('angel_pray' if kind=='balla' else 'angel_scroll',s*.80,h+.27,.34,1.18,ry=-s*.40,mir=s>0,cut=2000)
         # the gable
-        cy=h+2.45+sp['g']*.14
         if m.near:
-            e=.34; inner_=Polygon([(-bw+.5,h+1.55),(bw-.5,h+1.55),(0,gt-.85)]).difference(arch.buffer(.34)).buffer(0)
+            e=.34; inner_=Polygon([(-bw+.5,h+1.55),(bw-.5,h+1.55),(0,gt-.85)]).difference(arch.buffer(.20)).buffer(0)
             for q in getattr(inner_,'geoms',[inner_]):
                 if q.area>.1: m.poly(GM if kind not in('mandorla','canonici') else WM,q.difference(q.buffer(-.13,join_style=2)) if q.buffer(-.13,join_style=2).area>.02 else q,O+.008)
             rim=Polygon([(-bw-.12,h+1.05),(0,gt+.15),(bw+.12,h+1.05),(bw-.22,h+1.05),(0,gt-.42),(-bw+.22,h+1.05)]).buffer(0); m.extrude(WM,rim,O,O+.16,smooth=False)
-            if kind=='mandorla':      # Assumption of the Virgin in an almond, carried by angels, 1414-21 (Nanni di Banco)
-                t=np.linspace(0,2*pi,41); al=Polygon([(.92*np.sin(a)*(1-.10*abs(np.cos(a))),h+4.55+1.62*np.cos(a)) for a in t]).buffer(0); m.extrude(WM,al.difference(al.buffer(-.13)),O,O+.22); m.poly(GM,al.buffer(-.13),O+.006,tint=1.1)
-                with m.push(T(0,h+3.35,O)): m.lathe(WM,[(0,-.10),(.42,-.02),(.50,.10),(.44,.24),(0,.26)],14)      # a bank of cloud
-                st('assunta',0,h+3.45,O+.16,1.95,cut=4200)
-                for s in(-1,1): st('angel_fly',s*1.28,h+2.78,O+.20,1.30,ry=-s*.75,mir=s>0,cut=2600); st('angel_fly',s*1.10,h+4.35,O+.14,1.02,ry=-s*.95,mir=s>0,cut=2200); st('angel_horn',s*.46,h+5.70,O+.10,.80,ry=s*.5,mir=s>0,cut=2000)
-                st('thomas_kneel',-1.95,h+2.02,O+.18,1.22,ry=.95,cut=2400)
-                m.tube(WM,[(1.72,h+1.75,O+.08),(1.78,h+2.20,O+.10),(1.70,h+2.62,O+.12),(1.80,h+2.95,O+.10)],[.10,.075,.06,.03],8); R_=np.random.default_rng(5)      # the oak with the bear that climbs it
-                for q in range(26 if m.near else 0): a=R_.uniform(0,2*pi); rr=.34*np.sqrt(R_.random()); crocket(m,WM,1.78+rr*np.cos(a),h+2.95+rr*.8*np.sin(a),O+.06+R_.uniform(0,.12),.20,R_.uniform(-2.5,2.5),R_.uniform(-.8,.8),seed=q)
-                if m.near: m.tube(WM,[(1.98,h+1.90,O+.16),(2.00,h+2.12,O+.24),(1.92,h+2.36,O+.24),(1.86,h+2.50,O+.20)],[.09,.14,.11,.05],9); m.tube(WM,[(1.95,h+2.30,O+.22),(1.80,h+2.44,O+.20)],[.05,.035],6); m.tube(WM,[(1.98,h+1.98,O+.20),(1.80,h+1.94,O+.18)],[.06,.04],6)
+            if kind=='mandorla':      # Assumption of the Virgin in an almond, carried by angels, 1414-21 (Nanni di Banco): Thomas kneels below on the left and takes her girdle, a bear climbs an oak on the right, three angels make music at the top
+                u=.34; t=np.linspace(0,2*pi,41); al=Polygon([(.92*np.sin(a)*(1-.10*abs(np.cos(a))),h+u+4.55+1.56*np.cos(a)) for a in t]).buffer(0); m.extrude(WM,al.difference(al.buffer(-.13)),O,O+.22); m.poly(GM,al.buffer(-.13),O+.006,tint=1.1)
+                with m.push(T(0,h+u+3.35,O)): m.lathe(WM,[(0,-.10),(.42,-.02),(.50,.10),(.44,.24),(0,.26)],14)      # a bank of cloud
+                st('assunta',0,h+u+3.45,O+.16,1.90,cut=4200)
+                for s in(-1,1): st('angel_fly',s*1.28,h+u+2.98,O+.20,1.15,ry=-s*.75,mir=s>0,cut=2600); st('angel_fly',s*1.06,h+u+4.35,O+.14,.96,ry=-s*.95,mir=s>0,cut=2200)
+                for s in(-1,0,1): st('angel_horn',s*.50,h+u+(5.62 if s else 6.12),O+(.10 if s else .16),.72,ry=s*.5,mir=s>0,cut=1800)
+                st('thomas_kneel',-1.98,h+2.02,O+.18,1.22,ry=.95,cut=2400)
+                m.tube('gold',[(-.30,h+u+4.35,O+.42),(-.72,h+u+3.95,O+.50),(-1.20,h+u+3.35,O+.46),(-1.66,h+3.16,O+.42)],[.030,.034,.034,.030],6,tint=(.55,.33,.20))      # the girdle, of copper since 1435
+                m.tube(WM,[(2.02,h+1.72,O+.06),(2.08,h+2.20,O+.10),(1.98,h+2.66,O+.12),(2.02,h+3.02,O+.10)],[.11,.085,.07,.04],8); [m.tube(WM,[(2.0,h+2.55+.1*q_,O+.11),(2.0+dx,h+2.95+.1*q_,O+.14)],[.045,.02],6) for q_,dx in enumerate((-.26,.16,-.12))]; R_=np.random.default_rng(5)
+                for q in range(30): a=R_.uniform(0,2*pi); rr=.40*np.sqrt(R_.random()); crocket(m,WM,1.96+rr*np.cos(a),h+3.02+rr*.8*np.sin(a),O+.06+R_.uniform(0,.14),.17,R_.uniform(-2.5,2.5),0,seed=q)
+                with m.push(T(1.62,h+1.78,O+.20),RY(.55)): bear(m,1.02)
                 for s in(-1,1):
                     for q in range(3):
                         with m.push(T(s*(w/2+1.32),2.2+q*1.9,O+.02)): c=foil(0,0,.33,6,0,4); m.extrude(WM,c.difference(circle(0,0,.22,12)),0,.07); m.lathe(WM,[(0,-.17),(.10,-.07),(.085,.03),(.10,.12),(.05,.20),(0,.22)],8)
             elif kind=='canonici':
                 c=circle(0,h+4.1,.62,24); m.extrude(WM,c.difference(circle(0,h+4.1,.46,24)),O,O+.14); m.poly(GM,circle(0,h+4.1,.46,24),O+.01)
                 with m.push(T(0,0,0)): sculpt.carve(m,WM,circle(0,h+4.1,.46,24),O+.01,.20,[sculpt.F_(0,1.5,dress='mantle',beard=True,hair='long',L='hold',R='raise',y=-.9)],1.9,h+3.68,N=54 if m.cine else 22)
-            else: c=circle(0,h+3.5,.5,20); m.extrude(WM,c.difference(foil(0,h+3.5,.33,4,0,5)),O,O+.1); m.poly(PM if kind!='balla' else GM,foil(0,h+3.5,.33,4,0,5),O+.012)
+            else: yc,rc=(h+4.72,.60) if kind=='main' else (h+3.66,.42); c=circle(0,yc,rc,28); m.extrude(WM,c.difference(foil(0,yc,rc*.68,4,0,5)),O,O+.1); m.poly(PM if kind!='balla' else GM,foil(0,yc,rc*.68,4,0,5),O+.012)
         for s in(-1,1):
             X=s*(w/2+1.4); m.box(WM,X-.38,.5,O-.05,X+.38,h+1.4,O+.42,skip='b')
             if m.near:
                 for q in range(3): ya=1.2+q*(h-.2)/3; f=lancet_(X,ya,ya+(h-.2)/3-.35,.34); m.poly(sp['cols'] if sp['cols']!=WM else GM,f,O+.426)
                 m.box(WM,X-.46,h+1.25,O-.05,X+.46,h+1.45,O+.50)
-            if kind in('mandorla','canonici','main') and m.near: m.box(WM,X-.26,h+1.4,O-.02,X+.26,h+2.5,O+.38); st({'mandorla':('angel_scroll','reparata'),'canonici':('beardless','jeremiah'),'main':('stephen','luke')}[kind][s>0],X,h+2.5,O+.18,1.25,ry=-s*.35,cut=2400)
+            if kind in('mandorla','canonici','main') and m.near: m.box(WM,X-.26,h+1.4,O-.02,X+.26,h+2.5,O+.38); st({'mandorla':('obadiah','thinker'),'canonici':('beardless','jeremiah'),'main':('stephen','luke')}[kind][s>0],X,h+2.5,O+.18,1.25,ry=-s*.35,cut=2400)
             else:
                 with m.push(T(X,h+1.4,O+.15)): m.lathe(WM,[(.42,0),(.5,.1),(.3,.4),(.05,2.6),(.16,2.75),(0,3.1)],4 if not m.cine else 8,a0=pi/4,a1=2*pi+pi/4,smooth=False)
             n=int(sp['g']*1.6)
@@ -497,6 +499,17 @@ def portal(m,x,z,w=2.7,h=6.2,kind='campanile',flip=1):
         if kind in('canonici','main','mandorla'): st({'canonici':'angel_scroll','main':'baptist_young','mandorla':'philip'}[kind],0,gt+.5,O-.25,1.5,cut=2600)
         else:
             finial(m,WM,0,gt+.5,O-.25,1.05)
+def bear(m,h):
+    """the bear of the Porta della Mandorla: it stands on its hind legs and has its forepaws on the trunk of the oak, which is at its left"""
+    import sculpt as sc
+    C=lambda P,a,b,r,q: sc.cone(P,a,b,r,q)[0]; B=lambda P,c,r: sc.ball(P,c,r)
+    def f(P):
+        d=sc.smin(C(P,(0,.50,0),(.06,.98,.02),.26,.20),B(P,(.0,.44,-.04),.27),.10); d=sc.smin(d,C(P,(.06,.98,.02),(.10,1.20,.05),.17,.13),.09); d=sc.smin(d,B(P,(.11,1.30,.07),.145),.05); d=sc.smin(d,C(P,(.14,1.28,.14),(.20,1.25,.29),.085,.060),.04); d=sc.smin(d,B(P,(.21,1.265,.335),.035),.01)
+        for s in(-1,1): d=sc.smin(d,B(P,(.10+s*.115,1.43,.03),.048),.02)
+        for s,y in((-1,.98),(1,1.14)): e=(.26+.05*s,y-.06,.14+.05*s); d=sc.smin(d,C(P,(.06+s*.10,.95,.08),e,.105,.075),.07); d=sc.smin(d,C(P,e,(.47,y+.06,.10),.070,.060),.04)
+        for s in(-1,1): k=(s*.17,.34,.16); d=sc.smin(d,C(P,(s*.13,.46,.02),k,.16,.115),.07); d=sc.smin(d,C(P,k,(s*.16,.08,.04),.095,.075),.05); d=sc.smin(d,C(P,(s*.16,.055,.02),(s*.17,.05,.20),.065,.055),.04)
+        fur=.010*np.sin(P[:,0]*31+2*np.sin(P[:,1]*13))*np.sin(P[:,1]*26+1.5*np.sin(P[:,2]*17)); return np.minimum(d+fur,sc.bx(P,(0,-.02,.04),(.30,.03,.22),.02))
+    with m.push(S(h/1.5)): sc.nets(m,WM,f,(-.45,-.08,-.42),(.62,1.58,.48),.026 if m.cine else .06)
 def lancet_(x,y0,y1,w): return pointed(x,y0,w,y1-y0,1.,6)
 def facade(m):
     """west front in 1505: Arnolfo's and his followers' coloured marble front with three portals and about twenty large figures, unfinished at about 18 m, bare wall above it
@@ -511,7 +524,7 @@ def facade(m):
             for c0,c1,h0,h1 in((-W+.1,-W+1.0,H,YA-.2),(W-1.0,W-.1,H,YA-.2)):   # brick quoins ready for the facing
                 for q in np.arange(h0,h1,.55): m.box('brick_medieval',c0,q,0,c1-(.25 if int(q/.55)%2 else 0),q+.27,.06,skip='k')
         # marble, with a stepped and broken upper edge
-        rng=np.random.default_rng(1587); zw=.85; lv=lambda x: float(np.interp(x,(-W,-17.5,-14.5,-11.,-8.5,-5.,-2.,2.,5.,8.5,11.,13.5,16.5,W),(H-1.9,H-1.3,H-.2,H-.5,H+1.0,H+1.5,H+.4,H+.7,H+.5,H+1.3,H+.3,H+.1,H-.7,H-1.5))); t=TR.toothed(-W,W,lv,rng)
+        rng=np.random.default_rng(1587); zw=.85; lv=lambda x: float(np.interp(x,(-W,-17.5,-13.,-9.,-5.,-1.,3.,7.,11.,15.,W),(H-1.0,H-.7,H-.3,H+.2,H+.6,H+.35,H+.5,H+.75,H+.3,H-.2,H-.8))); t=TR.toothed(-W,W,lv,rng,c=.27,jump=False)
         st=Polygon([(W,0),(-W,0)]+t).buffer(0); doors=[(0,4.1,8.6,'main'),(-14.2,2.9,6.2,'sideN'),(14.2,2.9,6.2,'side')]; inl=[]; piers=(-W+.85,-9.95,9.95,W-.85); nich=[]
         rows=((2.15,4.75),(5.95,8.35),(9.55,12.0),(13.2,15.7)); bays=((-20.0,-17.6),(-10.9+1.8-.0,-3.9),(3.9,9.1),(17.6,20.0))
         if m.lod<1:
@@ -521,11 +534,11 @@ def facade(m):
                     if abs(a)<17 and abs(b)<17 and abs(a)>10 and y0<12.9: continue
                     inl+=TR.hexes(a,b,y0,y1,n,.30,.16) if r%2==0 else TR.squares(a,b,y0,y1,n,.28,.14)
         with m.push(T(0,0,zw)):
-            put(m,WM,st,[dict(g=unary_union([pointed(x,.75,w+1.6,h+1.85,1.0,10),rect(x,0,w+1.6,2)]),back=None,depth=zw) for x,w,h,_ in doors],inl)
+            put(m,WM,st,[dict(g=unary_union([pointed(x,.75,w+1.66,h+.28-.75+1.12*(w/2+.83),.5636,12),rect(x,0,w+1.6,2)]),back=None,depth=zw) for x,w,h,_ in doors],inl)
         m.reveal(WM,np.array([(-W,0)]+t+[(W,0)]),0,zw,closed=False,smooth=False)
         with m.push(T(0,0,zw)): TR.worn_edge(m,t,np.random.default_rng(1588),.5,[(p-.9,p+.9) for p in piers])
         PO=(.62,.34,.33)      # porphyry
-        gaps=[(x-w/2-1.9,x+w/2+1.9,-1,h+2.4) for x,w,h,_ in doors]; B=[(0,.55,.55,WM),(.55,.35,.40,GM),(.9,.5,.46,WM),(1.4,.5,.25,PM)]
+        gaps=[(x-w/2-1.9,x+w/2+1.9,-1,h+2.2) for x,w,h,_ in doors]+[(x-w/2-.9,x+w/2+.9,-1,h+3.9) for x,w,h,_ in doors]; B=[(0,.55,.55,WM),(.55,.35,.40,GM),(.9,.5,.46,WM),(1.4,.5,.25,PM)]
         for y in(4.95,8.5,12.15,15.85): B+=[(y,.22,.10,GM),(y+.22,.14,.34,WM),(y+.36,.30,.16,PM),(y+.66,.16,.40,WM),(y+.82,.20,.10,GM)]
         with m.push(T(0,0,zw)): TR.gapped(m,-W-.02,W+.02,B,gaps,16.9)
         for x in piers:      # the four great piers, every face filled with coloured panels, a Doctor of the Church high up in each
@@ -536,7 +549,7 @@ def facade(m):
                     g=lancet_(x,y0+.15,y1-.1,.86); m.poly((GM,PM,GM)[r],g,1.757,tint=PO if r==1 else None); m.extrude(WM,g.buffer(.1,join_style=2).difference(g),1.74,1.81,smooth=False)
                     for s in(-1,1): (twist if r%2 else (lambda m,mt,X,Z,a,b,r_: column(m,mt,X,Z,a,b,r_,seg=8)))(m,(PM,GM,PM)[r],x+s*.70,1.84,y0+.1,y1-.15,.10)
             niche(m,x,9.30,1.72,1.00,2.25); carved_figure(m,{-1:'jeremiah',0:'baptist_young',1:'thinker',2:'matthew'}[int(np.sign(x))*(1 if abs(x)>12 else 0)+(2 if 0<x<12 else 0)],x,9.52,2.02,1.66,WM,seed=int(abs(x)*5),ry=.1*np.sign(x)) or statue(m,x,9.5,2.0,1.6,WM,int(abs(x)*5)%50)      # the standing figure of the second order on each pier
-            niche(m,x,12.95,1.72,1.05,2.55); fig(x,13.25,2.02,2.0,dress='mantle',beard=x<9,hair='cap',L='hold',R='raise' if x<0 else 'hold',seed=int(abs(x)*3+(x>0)))
+            niche(m,x,12.95,1.72,1.05,2.55); carved_figure(m,('gregory','ambrose','augustine','jerome')[piers.index(x)],x,13.02,2.05,1.72,WM,ry=.08*np.sign(-x)) or statue(m,x,13.0,2.02,1.8,WM,int(abs(x)*3))
             if x>0: m.box(WM,x-.62,15.6,.75,x+.62,16.25,1.75); carved_figure(m,'moses' if x<12 else 'philip',x,16.25,1.25,2.75,WM,seed=int(x)) or statue(m,x,16.25,1.25,2.75,WM,int(x))      # fourth order, just begun: two large statues beside the small round window on the south
             else:
              with m.push(T(x,16.7,1.3)): m.lathe(WM,[(.5,-1.1),(.6,-.9),(.42,-.5),(.05,1.7),(.14,1.85),(0,2.1)],4 if not m.cine else 8,a0=pi/4,a1=2*pi+pi/4,smooth=False)
@@ -550,19 +563,17 @@ def facade(m):
         # second order (Poggi 1909, pp. LV-LVI): beside the main door Stephen, Lawrence, Victor and Barnabas in four large niches under a straight entablature, each with two angels; heights and sizes are estimates
         for n,(x,nm) in enumerate(((-7.65,'stephen'),(-5.10,'beardless'),(5.10,'matthew'),(7.65,'bearded'))):
             flat_niche(m,x,8.95,zw,1.45,2.55); carved_figure(m,nm,x,9.02,1.22,2.15,WM,seed=n+9,ry=.12*(-1)**n) or statue(m,x,9.02,1.15,2.1,WM,30+n)
-            for s in(-1,1): carved_figure(m,'angel_pray' if n%2 else 'angel_scroll',x+s*.56,8.95+2.55*1.13,1.20,.92,WM,ry=-s*.35,mir=s>0,cut=1400) if m.near else None
+            for s in(-1,1): carved_figure(m,'angel_pray' if n%2 else 'angel_scroll',x+s*.56,8.95+2.55*1.13,1.20,.70,WM,ry=-s*.35,mir=s>0,cut=1400) if m.near else None
         # each side door between two double niches under gables: four figures at the north door, the ones at the door towards the tower never got theirs
         for dx,full in((-14.2,True),(14.2,False)):
             for k,s in enumerate((-1,1)):
                 for q in(-1,1):
-                    x=dx+s*2.32+q*.50; niche(m,x,9.05,zw,.72,2.15)
-                    if full: nm=('james','john_old','philip','moses')[k*2+(q>0)]; carved_figure(m,nm,x,9.24,1.16,1.50,WM,seed=40+k*2+q,ry=-.1*q) or statue(m,x,9.2,1.12,1.5,WM,40+k*2+q)
+                    x=dx+s*2.50+q*.44; niche(m,x,10.0,zw,.60,1.95,shelf=(q*s>0,s))
+                    if full: nm=('james','john_old','philip','moses')[k*2+(q>0)]; carved_figure(m,nm,x,10.19,1.16,1.36,WM,seed=40+k*2+q,ry=-.1*q) or statue(m,x,10.15,1.12,1.36,WM,40+k*2+q)
         # Boniface VIII enthroned between two deacons, left of the main door, in the third order
         x,y=-6.4,13.0; m.box(WM,x-2.05,y-.35,zw,x+2.05,y,1.85); g=pointed(x,y,3.3,3.1,.8,10); m.extrude(WM,Polygon([(x-2.0,y),(x+2.0,y),(x+2.0,y+2.3),(x,y+4.6),(x-2.0,y+2.3)]).difference(g),zw,1.55,smooth=False); m.poly(GM,g,zw+.02)
-        m.box(WM,x-.62,y,zw,x+.62,y+.55,1.55); m.box(WM,x-.55,y+.55,zw,x+.55,y+2.0,1.08); fig(x,y+.10,1.22,2.25,dress='mantle',pose='sit',L='hold',R='raise',hair='cap',seed=83)
-        if m.near:
-            with m.push(T(x,y+1.72,1.26)): m.lathe(WM,[(.16,0),(.19,.10),(.15,.34),(.06,.56),(0,.62)],12)
-        for s in(-1,1): fig(x+s*1.15,y,1.25,1.65,ry=-s*.5,dress='robe',hair='short',L='hold' if s<0 else 'pray',R='hold',seed=85+s)
+        m.box(WM,x-.62,y,zw,x+.62,y+.55,1.55); m.box(WM,x-.55,y+.55,zw,x+.55,y+2.0,1.08); carved_figure(m,'boniface',x,y+.07,1.26,2.15,WM) or statue(m,x,y+.1,1.22,2.1,WM,83,seated=True)
+        for s in(-1,1): carved_figure(m,'deacon',x+s*1.16,y+.07,1.25,1.62,WM,ry=-s*.5,mir=s>0) or statue(m,x+s*1.15,y,1.25,1.6,WM,85+s)
 def flat_niche(m,x,y,z,w,h):
     """large niche between two columns under a straight entablature, two small angels stand on it"""
     with m.push(T(x,y,z)):
@@ -570,13 +581,15 @@ def flat_niche(m,x,y,z,w,h):
         for s in(-1,1): column(m,PM if s<0 else GM,s*(w/2+.18),.50,0,h*.86,.12,seg=10 if m.near else 5,cap='doric')
         m.box(WM,-w/2-.42,h*.86,0,w/2+.42,h*.97,.72); m.box(PM,-w/2-.43,h*.97,0,w/2+.43,h*1.03,.70); m.box(WM,-w/2-.52,h*1.03,0,w/2+.52,h*1.13,.84)
         g=rect(0,.05,w,h*.80); m.poly(GM,g,.02); m.extrude(WM,g.buffer(.10,join_style=2).difference(g),.0,.10,smooth=False)
-def niche(m,x,y,z,w,h):
-    d=.55;
+def niche(m,x,y,z,w,h,shelf=None):
+    """shelf: (outer one of a pair?, side) for the double niches beside a door, whose shelf ends at the gable"""
+    d=.55; a_,b_=-w/2-.35,w/2+.35
+    if shelf: o_,s_=shelf; a_,b_=sorted((s_*((-w/2-.14) if o_ else (-w/2-.18)),s_*((w/2+.20) if o_ else (w/2+.14))))
     with m.push(T(x,y,z)):
         for s in(-1,1):
             if m.near: column(m,PM,s*(w/2+.12),.42,0,h*.62,.1,seg=8,cap='doric')
             m.box(WM,s*(w/2+.12)-.14,h*.62,0,s*(w/2+.12)+.14,h*.68,.6)
-        m.box(WM,-w/2-.35,-.35,0,w/2+.35,0,.75); a=pointed(0,h*.1,w,h*.82,1,8)
+        m.box(WM,a_,-.35,0,b_,0,.75); a=pointed(0,h*.1,w,h*.82,1,8)
         g=Polygon([(-w/2-.28,h*.68),(w/2+.28,h*.68),(0,h*1.38)]).difference(a); m.extrude(WM,g,.0,.6,smooth=False); m.poly(GM,a.intersection(sbox(-9,0,9,h*.68)),.02)
         with m.push(T(0,h*1.36,.35)): m.lathe(WM,[(.06,0),(.14,.18),(0,.42)],6)
 def build_t(m):

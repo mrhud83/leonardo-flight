@@ -12,7 +12,7 @@ def bands(k):
     y=H[k]
     if k==0: return [(0,.45,.50,WM),(.45,.45,.34,WM),(.9,.45,.20,WM),(1.35,.40,.04,GM),(1.75,.12,.10,WM),(1.87,.23,.24,WM),(2.1,.27,.03,PM),(2.9,.35,.04,GM),(5.65,.33,.04,GM),(6.42,.26,.03,PM),(6.70,.25,.12,WM),(6.97,.43,.04,GM),(7.4,.12,.14,WM),(7.52,.20,.28,WM),(7.74,.28,.03,PM),(8.64,.32,.04,GM),(11.22,.26,.04,GM),(11.50,.22,.03,PM)]
     if k==1: return [(y+.20,.22,.20,WM),(y+.44,.18,.06,PM),(y+1.12,.30,.04,GM),(y+1.46,.16,.16,WM),(y+6.15,.32,.04,GM),(y+6.50,.16,.14,WM),(y+6.68,.24,.03,PM),(y+6.95,.28,.04,GM),(y+11.25,.34,.04,GM),(y+12.20,.30,.03,PM),(y+12.52,.12,.14,WM)]
-    e=H[k+1]; return [(y+.20,.20,.18,WM),(y+1.42,.28,.04,GM),(y+1.74,.14,.18,WM),(e-1.60,.28,.04,GM),(e-.66,.28,.03,PM)]
+    e=H[k+1]; return ([(y+.20,.20,.18,WM),(y+1.42,.28,.04,GM),(y+1.74,.14,.18,WM)] if k==4 else [(y+.20,.20,.18,WM),(y+1.42,.28,.04,GM),(y+1.74,.14,.18,WM),(e-1.60,.28,.04,GM),(e-.66,.28,.03,PM)])
 MOS={0:((2.40,2.86),(6.0,6.40),(8.05,8.62),(11.74,12.10)),1:((.66,1.08),(11.62,12.16)),2:(),3:(),4:()}
 def mosaic(x0,x1,y0,y1):
     """narrow course of inlaid stone: lozenges and triangles in green and pink"""
@@ -38,8 +38,25 @@ def cells(x0,x1,y0,y1,n,w=.84,fr=.09,lean=None,mid=PM):
     for q in range(n):
         g=sbox(x0+(q+.5-w/2)*c,y0+.06,x0+(q+.5+w/2)*c,y1-.06); f=g.buffer(-fr-.05,join_style=2); o+=[(GM,sbox(x0+q*c,y0,x0+(q+1)*c,y1).difference(g),0),(mid,f,0)]
     return o
+def tracery(m,x,y,w,h,k,lights,depth):
+    """open work of a window (photographs 006084, 006099): round slender posts with capitals, cusped lights, above them linked arches with several small holes. Gives back the opening like lib.bifora"""
+    if not m.near: return bifora(m,x,y,w,h,WM,depth=depth,lights=lights,k=k,plate=.22,frame=(WM,.16,.1))
+    big=pointed(x,y,w,h,k,12); rise=np.sqrt((k*w)**2-(k*w-w/2)**2); ys=y+h-rise; lw=w/lights; pr=.118 if lights>2 else .078; ww=lw-1.9*pr; yc=ys-(.35 if lights>2 else .10); zc=-depth*.55; th=.20; hol=[]; n_=10 if m.cine else 5; C=[x-w/2+lw*(i+.5) for i in range(lights)]
+    for cx in C:      # cusped head
+        q=pointed(cx,y,ww,yc-y+ww*.866,1.,n_); yh=yc+ww*.06; cu=unary_union([circle(cx+s*ww*.53,yh+ww*.16,ww*.17,16 if m.cine else 9) for s in(-1,1)]+[circle(cx+s*ww*.34,yh+ww*.52,ww*.10,12 if m.cine else 7) for s in(-1,1)]); q=q.difference(cu); q=max(q.geoms,key=lambda t:t.area) if hasattr(q,'geoms') else q; hol.append(q)
+    if lights>2: fo=[(x+s*lw*.5,ys+.80,.17,4) for s in(-1,1)]+[(x+s*lw*1.16,ys+.92,.13,3) for s in(-1,1)]+[(x+d*lw,ys+1.42,.17,4) for d in(-.62,0,.62)]+[(x+s*lw*.30,ys+1.98,.15,4) for s in(-1,1)]+[(x,ys+2.48,.15,3)]
+    else: cy=ys+.60*ww+.44; fo=[(x+.185*np.cos(a),cy+.185*np.sin(a),.078,0) for a in np.linspace(0,2*pi,6,endpoint=False)+pi/2]+[(x,cy,.072,0)]
+    hol+=[foil(a,b,r,f,pi/4 if f==4 else pi/2,7 if m.cine else 4) if f else circle(a,b,r,14 if m.cine else 8) for a,b,r,f in fo]; U=unary_union(hol); up=big.intersection(sbox(x-w,yc,x+w,y+h+1)); pl=up.difference(U); m.extrude(WM,pl,zc-th,zc,back=True)
+    for g in hol[lights:]: m.extrude(WM,g.buffer(.035).difference(g).intersection(pl.buffer(.001)),zc-.01,zc+.035)
+    for g in hol[:lights]: m.extrude(WM,g.buffer(.045).difference(g).intersection(pl.buffer(.001)),zc-.01,zc+.055)
+    arcs=[(x,2*lights*lw*.5-.02,rise/w*2)] if lights<3 else [(x+s*lw*.5,2*lw,1.30) for s in(-1,1)]      # the linked arches stand out as ribs
+    if lights>2:
+        for a,W_,_ in arcs: g=pointed(a,yc-.02,W_-.10,W_*.60,.60,16); m.extrude(WM,g.buffer(.06).difference(g.buffer(-.04)).intersection(pl.buffer(.001)),zc-.01,zc+.075)
+    m.extrude(WM,up.difference(up.buffer(-.07)).intersection(pl.buffer(.001)),zc-.01,zc+.09)
+    for i in range(lights+1): X=x-w/2+lw*i+(.72*pr if i==0 else -.72*pr if i==lights else 0); column(m,WM,X,zc-th/2,y,yc+.01,pr*(1 if 0<i<lights else .8),seg=14 if m.cine else 8,cap='corinthian')
+    return dict(g=big,depth=depth,back='interior',frame=(WM,.16,.1),gz=zc,glaze='stained')
 def aed_window(m,W,x,y,w,h,lights,gab):
-    k=1.0 if lights<3 else .8; rise=np.sqrt((k*w)**2-(k*w-w/2)**2); a=w/2+(.40 if lights<3 else .52); o=bifora(m,x,y,w,h,WM,depth=1.05,lights=lights,k=k,plate=.22,frame=(WM,.16,.1))
+    k=1.0 if lights<3 else .8; rise=np.sqrt((k*w)**2-(k*w-w/2)**2); a=w/2+(.40 if lights<3 else .52); o=tracery(m,x,y,w,h,k,lights,1.05)
     if m.near:
         for s in(-1,1):
             for q,(dx,mt) in enumerate(((.17,WM),(.33,WM))): twist(m,mt,x+s*(w/2+dx),.20-.10*q,y+.15,y+h-rise,.085)
@@ -139,6 +156,49 @@ def bells(m):
             m.lathe('bronze_verdigris',[(r*.90,.0),(r,.02),(r*.97,r*.14),(r*.80,r*.42),(r*.66,r*.85),(r*.58,r*1.25),(r*.50,r*1.52),(r*.30,r*1.66),(0,r*1.72)],n); m.lathe('bronze_verdigris',[(0,r*1.45),(r*.5,r*1.2),(r*.72,r*.42),(r*.90,.0)],n,tint=.5)
             for s in(-1,1): m.tube('iron',[(s*r*.16,r*1.66,0),(s*r*.16,r*2.05,0)],.035,6)
             m.tube('iron',[(0,r*1.4,0),(0,-.10,0)],.03,6); m.lathe('iron',[(0,-.22),(.10,-.12),(.07,.02),(0,.06)],8)
+BS=tuple(H[4]+q for q in(1.50,8.05,12.75,16.95,20.75))      # strings round the buttresses of the belfry, heights from photograph 006099, +-1 m
+def crown(m):
+    """head of the tower after photograph 006099: it follows wall and corner buttresses in and out. Patterned band, tall stepped brackets with small pointed arches, pink course, white squares with dark stars, pierced parapet"""
+    c=S0; fz=S0+BR*.62; v=BR*np.sin(pi/8); w=BR*np.cos(pi/8); j=c+w-fz; C=[(c-v-j,fz),(c-v,c+w),(c+v,c+w),(c+w,c+v),(c+w,c-v),(fz,c-v-j)]; P=[]
+    for _ in range(4): P+=C; C=[(z,-x) for x,z in C]
+    P=np.array(P); n=len(P); d=np.roll(P,-1,0)-P; d/=np.linalg.norm(d,axis=1)[:,None]; N=np.c_[-d[:,1],d[:,0]]; mi=(N+np.roll(N,1,0))/(1+(N*np.roll(N,1,0)).sum(1))[:,None]; off=lambda o:[tuple(q) for q in P+mi*o]
+    o=1.15; Q=np.array(off(o)); yf=H[5]-.25; ring=lambda mt,a,b,o_,tint=None,**k: m.prism(mt,off(o_),yf+a,yf+b,tint=tint,**k); rng=np.random.default_rng(1359)
+    ring(WM,-.16,.0,.16,bottom=True); ring(WM,-1.24,-1.10,.10,bottom=True); ring(GM,-.20,-.16,.06); ring(GM,-1.10,-1.04,.03)
+    for k in range(n):
+        a,b=P[k],P[(k+1)%n]; L=np.hypot(*(b-a)); A,B=Q[k],Q[(k+1)%n]; LQ=np.hypot(*(B-A)); nb=max(1,int(round(LQ/.60)))
+        if m.near:      # patterned band that runs round wall and buttresses
+            with m.push(wallframe(a,b,yf)):
+                g=sbox(0,-1.04,L,-.20); m.poly(GM,g,.010); q=max(1,int(round(L/.46))); p=L/q
+                for i in range(q):
+                    x=(i+.5)*p; D=Polygon([(x-p*.47,-.62),(x,-1.01),(x+p*.47,-.62),(x,-.23)]); m.extrude(WM,D.difference(D.buffer(-.065,join_style=2)),.008,.03,smooth=False); m.poly(WM,D.buffer(-.13,join_style=2),.014); m.poly(PM,foil(x,-.62,.055,4,0,3),.02)
+                    for s in(0,1): X=(i+s)*p; m.poly(WM,Polygon([(X-p*.20,-.235),(X+p*.20,-.235),(X,-.40)]).intersection(g),.014); m.poly(WM,Polygon([(X-p*.20,-1.005),(X,-.84),(X+p*.20,-1.005)]).intersection(g),.014)
+        for i in range(nb):      # brackets, each of six projecting stones
+            p0=a+(b-a)*i/nb; q0=A+(B-A)*i/nb; u=q0-p0; l=np.hypot(*u); u/=l; t=np.array([-u[1],u[0]])*.085; st=6 if m.near else 2
+            for s in range(st):
+                f=(s+1)/st*.97; ya,yb=yf+1.36*s/st,yf+1.36*(s+1)/st
+                for h0,h1,e,g_ in(((ya,yb-.055,0,-.05),(yb-.055,yb,.022,.0)) if m.near else((ya,yb,0,0),)):
+                    w_=t*(1+e/.085); x0=p0-u*.06; x1=p0+u*(l*f+g_); pl=[tuple(x0-w_),tuple(x1-w_),tuple(x1+w_),tuple(x0+w_)]; pl=pl if area2(pl)<0 else pl[::-1]; m.prism(WM,pl,h0,h1,bottom=True,tint=rng.uniform(.9,1.06) if m.near else None)
+        with m.push(wallframe(A,B,yf)):
+            p=LQ/nb; f=sbox(0,1.34,LQ,1.98)
+            if m.near:
+                hw=(p-.17)/2; H_=[]
+                for i in range(nb):
+                    x=(i+.5)*p; H_.append(unary_union([pointed(x,1.33,hw*1.28,.50,1.,6),circle(x-hw*.55,1.45,hw*.43,10),circle(x+hw*.55,1.45,hw*.43,10),sbox(x-hw*.96,1.33,x+hw*.96,1.44)]))
+                f=f.difference(unary_union(H_)); m.extrude(WM,f,-.13,0,back=True,smooth=False); [m.extrude(WM,q.buffer(.022).difference(q).intersection(sbox(0,1.34,LQ,1.98)),0,.018) for q in H_] if m.cine else None
+            else: m.poly(WM,f,0)
+            if m.near:      # white squares with dark stars
+                q=max(1,int(round(LQ/.74))); p=LQ/q; m.poly(GM,sbox(0,2.60,LQ,3.44),.004)
+                for i in range(q):
+                    x=(i+.5)*p; r=min(p/2-.035,.38); m.extrude(WM,sbox(x-r,3.02-.385,x+r,3.02+.385),.004,.03,smooth=False); cc=circle(x,3.02,r*.74,24 if m.cine else 12); m.extrude(WM,cc.difference(cc.buffer(-.045)),.03,.05); star=Polygon([(x+(r*.56 if e%2==0 else r*.24)*np.sin(e*pi/8),3.02+(r*.56 if e%2==0 else r*.24)*np.cos(e*pi/8)) for e in range(16)]); m.poly(GM,star,.034); m.poly(WM,circle(x,3.02,r*.10,8),.038)
+                    for sx in(-1,1):
+                        for sy in(-1,1): m.poly(GM,Polygon([(x+sx*(r-.04),3.02+sy*.345),(x+sx*(r-.14),3.02+sy*.345),(x+sx*(r-.04),3.02+sy*.245)]) if sx*sy<0 else Polygon([(x+sx*(r-.04),3.02+sy*.345),(x+sx*(r-.04),3.02+sy*.245),(x+sx*(r-.14),3.02+sy*.345)]),.034)
+            f=sbox(0,3.66,LQ,4.84); q=max(1,int(round(LQ/.78))); p=LQ/q
+            if m.near: H_=[foil((i+.5)*p,4.27,min(.29,p*.38),(4,6)[(i+k)%2],pi/4,7 if m.cine else 4) for i in range(q)]; m.extrude(WM,f.difference(unary_union(H_)),-.20,0,back=True,smooth=False); [m.extrude(WM,h_.buffer(.03).difference(h_),0,.022) for h_ in H_] if m.cine else None
+            else: m.box(WM,0,3.66,-.2,LQ,4.84,0)
+    ring(WM,0,1.9,.0,.8,top=False)      # the wall behind the brackets
+    m.prism(WM,off(o-.07),yf+1.86,yf+1.98,bottom=True,top=False); ring('pink' if 0 else PM,1.98,2.42,o+.012,PP,bottom=True); ring(WM,2.42,2.50,o+.07,bottom=True); ring(WM,2.50,2.60,o+.13,bottom=True); ring(WM,2.60,3.44,o,top=False); ring(WM,3.44,3.56,o+.10,bottom=True); ring(WM,3.56,3.66,o+.17,bottom=True,topmat='paving_flag')
+    a=P+mi*(o-.27); b=P+mi*(o+.09); 
+    for k in range(n): k2=(k+1)%n; q=[tuple(b[k]),tuple(b[k2]),tuple(a[k2]),tuple(a[k])]; q=q if area2(q)<0 else q[::-1]; m.prism(WM,q,yf+4.84,yf+5.05,bottom=True)
 def build(m): m.glass=False; build_(m); bells(m); m.glass=True      # open belfry
 def build_(m):
     fz=S0+BR*.62      # front plane of the walls
@@ -157,6 +217,8 @@ def build_(m):
             for z in range(5):
                 for y,h,o,mt in bands(z):
                     if m.near or o>.1 or h>.25: r=(BR+o/np.cos(pi/8)); m.prism(mt,oc(*c,r),y,y+h,bottom=o>.15 and m.near,tint=PP if mt==PM else None)
+            for y in BS[1:]:
+                for dy,h,o,mt in((0,.24,.05,GM),(.24,.13,.17,WM),(.37,.07,.10,WM)): m.prism(mt,oc(*c,BR+o/np.cos(pi/8)),y+dy,y+dy+h,bottom=o>.1 and m.near)
             if not m.near: continue
             for k in range(8):
                 a,b=np.array(p[k]),np.array(p[(k+1)%8]); mid=(a+b)/2-c
@@ -170,33 +232,15 @@ def build_(m):
                         if (k+j)%2==0: shield(m,L/2,ym,.012,k//2+j)
                     strip_=lambda y0,y1: [f(GM,g.difference(g.buffer(-.07,join_style=2))) or f(PM,g.buffer(-.18,join_style=2),.005,PP) for g in [sbox(L/2-.34,y0,L/2+.34,y1)]]
                     y0=H[1]; strip_(y0+1.80,y0+6.02); strip_(y0+7.36,y0+11.12)
-                    for z in(2,3,4):
+                    for u,v in zip(BS,BS[1:]+(H[5]-1.40,)):      # belfry: a string at every stage, two upright pink strips to a face
+                        g=sbox(.10,u+.52,L-.10,v-.10); m.extrude(WM,g.difference(g.buffer(-.07,join_style=2)),0,.022,smooth=False); [f(PM,sbox(q-.085,u+.72,q+.085,v-.30),.006,PP) for q in(L*.33,L*.67)]
+                    for z in(2,3):
                         y0,y1=H[z],H[z+1]; f(PM,sbox(L/2-.16,y0+.50,L/2+.16,y0+1.32),.005,PP); ys=(y0+2.05,y0+3.5,y1-3.9,y1-1.75) if z<4 else (y0+2.05,y0+3.5,(y0+y1)/2,y1-3.9,y1-1.75)
                         for q,(u,v) in enumerate(zip(ys,ys[1:])):
                             if q in(0,len(ys)-2): f(PM,sbox(L/2-.17,u+.12,L/2+.17,v-.12),.005,PP)
                             else: g=sbox(.16,u+.05,L-.16,v-.05); f(GM,g.difference(g.buffer(-.045,join_style=2)),.004)
-    # terrace: deep machicolated gallery on brackets, then the low tile roof inside the parapet
-    e=S0+BR*.92; c=.75*BR; P=[(-e,-e+c),(-e+c,-e),(e-c,-e),(e,-e+c),(e,e-c),(e-c,e),(-e+c,e),(-e,e-c)][::-1]; P=[P[k] for k in range(8)]
-    if area2(P)>0: P=P[::-1]
-    # walk with the outside on +z of wallframe: from the south-west going east along the south side
-    n=8
-    for k in range(n):
-        a,b=np.array(P[k]),np.array(P[(k+1)%n]); corbel_table(m,WM,a,b,H[5]-.3,3.0,1.15,1.05,arch='round',nxt=P[(k+2)%n])
-    y=H[5]+2.7; o=1.15; Q=[]
-    for k in range(n):
-        a=np.array(P[k]); d1=a-np.array(P[k-1]); d2=np.array(P[(k+1)%n])-a; n1=np.array([-d1[1],d1[0]])/np.hypot(*d1); n2=np.array([-d2[1],d2[0]])/np.hypot(*d2); mi=(n1+n2)/(1+n1@n2); Q.append(tuple(a+mi*o))
-    for k in range(n):      # the gap between two straight rows of brackets is closed at each corner
-        a=np.array(P[k]); d1=a-np.array(P[k-1]); d2=np.array(P[(k+1)%n])-a; n1=np.array([-d1[1],d1[0]])/np.hypot(*d1); n2=np.array([-d2[1],d2[0]])/np.hypot(*d2); c_=[tuple(a),tuple(a+n1*o),Q[k],tuple(a+n2*o)]; c_=c_ if area2(c_)<0 else c_[::-1]; m.prism(WM,c_,H[5]+1.18,y,bottom=True); m.prism(WM,[tuple(a+(np.array(v)-a)*.45) for v in c_],H[5]-.25,H[5]+1.18,bottom=True)
-    m.prism(WM,Q,y-.05,y+.35,bottom=True); m.prism(WM,P,H[5]-.42,H[5]-.28,bottom=True); band(m,GM,Q,y+.35,.2,.05,True)
-    for k in range(n):
-        a,b=np.array(Q[k]),np.array(Q[(k+1)%n]); L=np.hypot(*(b-a)); q=max(1,int(round(L/1.05))); p=L/q
-        with m.push(wallframe(a,b,y+.55)):
-            f=sbox(0,0,L,1.25)
-            if m.near: m.extrude(WM,f.difference(unary_union([foil((j+.5)*p,.62,min(.42,p*.42),4,pi/4,8) for j in range(q)])),-.22,0,back=True,smooth=False)
-            else: m.box(WM,0,0,-.2,L,1.25,0)
-            m.box(WM,-.0,1.25,-.32,L,1.5,.1)
-    hiprect(m,-S0-.4,S0+.4,-S0-.4,S0+.4,y+.45,2.6,.3,'roof_embrice')
-    m.prism(WM,[(-S0-.4,S0+.4),(S0+.4,S0+.4),(S0+.4,-S0-.4),(-S0-.4,-S0-.4)],y,y+.5,top=False)
+    crown(m); y=H[5]+2.75; hiprect(m,-S0-.4,S0+.4,-S0-.4,S0+.4,y+.75,2.3,.02,'roof_embrice')
+    m.prism(WM,[(-S0-.4,S0+.4),(S0+.4,S0+.4),(S0+.4,-S0-.4),(-S0-.4,-S0-.4)],y+.5,y+.8,top=False)
     with m.push(T(0,y+3.0,0)): m.lathe('iron',[(.05,0),(.05,2.0),(0,2.1)],6)      # Talenti's spire was never built; a short iron pole
 if __name__=='__main__':
     m=Mesh(0); build(m); D=merged(m); print(sum(len(v[4]) for v in D.values()),max(v[0][:,1].max() for v in D.values()))

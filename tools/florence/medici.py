@@ -22,7 +22,7 @@ def window(m,x,y,w,h,seed,fanw,fproud,ty=None):
     """two round-headed lights under a round arch, an emblem in the field between; wedge stones to a point"""
     o=bifora(m,x,y,w,h,TR,depth=.62,round_=True,oculus=None); g=o['g']; o['frame']=(TR,.17,.07); r=w/2; ys=y+h-r; z=-.62*.55
     if m.near:
-        c=circle(x,ys+r*.60,r*.235,22); m.extrude(TR,c.difference(c.buffer(-.055)),z,z+.07,smooth=True); m.extrude(TR,shapely.affinity.scale(SH,r*.24,r*.24,origin=(0,0)).buffer(0) if False else foil(x,ys+r*.60,r*.13,(5,6,8,3)[seed%4],seed,6),z,z+.05,smooth=True)
+        c=circle(x,ys+r*.60,r*.30,26); m.extrude(TR,c.difference(c.buffer(-.05)),z,z+.10,smooth=True); m.extrude(TR,c.buffer(-.045).difference(c.buffer(-.075)),z,z+.05,smooth=True); m.poly(TR,c.buffer(-.05),z+.006,tint=.72); m.extrude(TR,foil(x,ys+r*.60,r*.185,(5,6,8,3)[seed%4],seed,6),z,z+.075,smooth=True,tint=1.05)      # the roundel with its emblem
         q=g.difference(g.buffer(-.07)).intersection(sbox(-99,y,99,99)); m.extrude(TR,q,-.30,-.12,smooth=True)
     return o,fan(m,g,.17,fanw[0],fanw[1],fproud,seed) if fanw else g.buffer(.2)
 def great_cornice(m,L):
@@ -123,7 +123,7 @@ def garden(m,P):
         for q in(g.geoms if hasattr(g,'geoms') else [g]):
             if q.area<.1: continue
             t,f=tri(q); m.add(mat,[(x,yg(np.array([x,z]))+dy,z) for x,z in t],[(a_,b_,c_) if (t[b_]-t[a_])[0]*(t[c_]-t[a_])[1]-(t[b_]-t[a_])[1]*(t[c_]-t[a_])[0]<0 else (a_,c_,b_) for a_,b_,c_ in f],tint=tint)
-    flat('gravel',area,0); cross=[shapely.LineString([c-u*60,c+u*60]).buffer(1.1),shapely.LineString([c-v*60+u*0,c+v*60]).buffer(1.0),circle(*c,2.6,20)]; beds=area.buffer(-1.5).difference(unary_union(cross))
+    flat('sand',area,0); cross=[shapely.LineString([c-u*60,c+u*60]).buffer(1.1),shapely.LineString([c-v*60+u*0,c+v*60]).buffer(1.0),circle(*c,2.6,20)]; beds=area.buffer(-1.5).difference(unary_union(cross))
     for g in beds.geoms:
         flat('grass',g.buffer(-.3),.09); e=g.difference(g.buffer(-.34)); rng=np.random.default_rng(int(g.area)); R=np.array(g.buffer(-.17).segmentize(.22 if m.near else 1.2).exterior.coords)[:-1]; n=len(R)      # clipped box round each bed, not quite even
         if m.near:
@@ -169,7 +169,7 @@ def medici(m):
                 for k,x in enumerate(X):
                     if street or i==2 and k<3: q,t=window(m,x,y0+.04,2.1 if s==0 else 2.0,3.95 if s==0 else 3.35,i*31+s*11+k,((.62,1.2) if s==0 else (.60,.95)) if m.near else None,.034 if s==0 else .008); o.append(q); tk.append(t)
                     elif (k*3+s+i)%5: o.append(dict(g=rect(x+.3*((k*5+s)%3-1),y0+1.3+.2*(k%2),1.1,1.95 if s==0 else 1.6),depth=.4,frame=(ST,.16,.05),back='glass_dark')); tk.append(o[-1]['g'].buffer(.18,join_style=2))
-                wall(m,PF if near_street else 'wall_plaster_ochre',sbox(0,y0,L,y1),o,tint=None if near_street else (.86,.82,.76)); bx=sbox(0,y0+.02,L,y1-.45)
+                wall(m,PF if near_street else 'wall_plaster_ochre',sbox(0,y0,L,y1),o,tint=None if near_street else (.86,.82,.76)); bx=sbox(0,y0+.02,L,y1-(.45 if s==0 else .01))
                 if near_street and m.cine: masonry(m,PF,bx,tk,*(((.40,.47),(.75,1.55),(.028,.036)) if s==0 else ((.36,.50),(.8,1.6),(.003,.008))),300+i*7+s,None,.030 if s==0 else .005,0,'ashlar',.25)
                 elif near_street: blocks(m,PF,bx,tk,seed=300+i*7+s,true=True,**(dict(ch=(.40,.47),bl=(.75,1.55),proud=(.028,.036),bevel=.008,joint=.032) if s==0 else dict(ch=(.36,.50),bl=(.8,1.6),proud=(.002,.006),bevel=.003,joint=.005)))
             for y in(Y1,Y2):

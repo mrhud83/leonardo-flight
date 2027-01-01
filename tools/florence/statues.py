@@ -238,7 +238,21 @@ STAT=dict(david=david,george=george,christ_thomas=christ_thomas,coronati=coronat
  ev_mark=S_('ev_mark',33,dict(HOLD('L')|arm('R','.30,-1,.28','-.2,-.1,1','-.1,-.2,1')),sit=True,old=.8,beard=.18,hair=.08,extra=lambda s:(s.book('L',(.2,.28,.05),-14),armchair(s)),plinth=False),
  ev_luke=S_('ev_luke',34,dict(arm('L','.30,-1,.25','-.35,.0,1','-.4,0,.9')|arm('R','.42,-1,-.05','-.45,-.3,1','-.3,-.4,.8')),sit=True,old=.55,beard=.09,hair=.07,curl=1.3,head='y14',extra=lambda s:(s.book('L',(.2,.28,.05),-14),armchair(s)),plinth=False,side=-1),
  ev_john=S_('ev_john',35,dict(arm('L','.30,-1,.28','-.35,-.1,1','-.5,-.1,.8')|arm('R','.30,-1,.25','-.35,-.25,1','-.4,-.3,.8')),sit=True,old=.95,beard=.23,long=.16,hair=.1,head='y12 x-4',extra=lambda s:(s.book('L',(.18,.26,.05),-10),armchair(s)),plinth=False),
+ # the old front: Boniface VIII enthroned between two deacons, and the four Doctors of the Church high up in the piers
+ boniface=S_('boniface',91,dict(SPEAK('R')|arm('L','.28,-1,.22','-.30,-.05,1','-.35,.0,1',0)),sit=True,old=.45,bald=True,dress='cloak',head='y0 x2',neck='y0',extra=lambda s:(tiara(s),s.book('L',(.05,.20,.03),-6),armchair(s)),plinth=False),
+ deacon=S_('deacon',92,dict(CM,**HOLD('R'),**BREAST('L')),old=0,hair=.045,curl=.9,head='y-16 x10',tonsure=True,dress='robe',hem=.09,extra=lambda s:s.book('R',(.17,.24,.05),-8)),
+ gregory=S_('gregory',93,dict(CP,**SPEAK('R'),**HOLD('L')),old=.75,bald=True,dress='cloak',head='y8 x8',extra=lambda s:(tiara(s),s.book('L'))),
+ ambrose=S_('ambrose',94,dict(CM,**HOLD('R'),**BREAST('L')),old=.7,beard=.10,hair=.05,dress='cloak',head='y-14 x10',extra=lambda s:(s.mitre(),s.book('R'))),
+ augustine=S_('augustine',95,dict(CP,**HANG('R'),**HOLD('L')),old=.85,beard=.17,hair=.05,dress='cloak',head='y16 x12',extra=lambda s:(s.mitre(),s.book('L',(.22,.30,.05),-10))),
+ jerome=S_('jerome',96,dict(CP,**CHIN('R'),**HOLD('L')),old=1.,beard=.22,long=.05,hair=.05,bald=False,tonsure=True,dress='cloak',weight=('min',.5),head='y10 x14',extra=lambda s:s.book('L',(.22,.30,.05),-10)),
  ev_matthew=S_('ev_matthew',36,dict(HOLD('L')|BREAST('R')),sit=True,old=.75,beard=.16,hair=.07,head='y-12',extra=lambda s:(s.book('L',(.2,.28,.05),-14),armchair(s)),plinth=False,side=-1))
+def tiara(s,h=.30):
+    """the tall pointed papal cap with one crown at its foot, as on Arnolfo's seated pope"""
+    H=s.frame('head'); hd=np.unique(BO[(wHEAD[BO]>.9).all(1)]); c=s.j('head'); P_=(s.X[hd]-c)@H; ey=((s.j('eye.L')+s.j('eye.R'))/2-c)@H; y0=ey[1]+.045; th=np.linspace(-pi,pi,64,endpoint=False); q=P_[np.abs(P_[:,1]-y0)<.015]; q=q[np.abs(q[:,0])<.1]; mid=(q[:,[0,2]].max(0)+q[:,[0,2]].min(0))/2; D=np.c_[np.sin(th),np.cos(th)]; R=((q[:,[0,2]]-mid)@D.T).max(0)+.014
+    k=lambda t:(1-t**1.9)**.75; G=[np.c_[mid[0]+D[:,0]*R*k(t),np.full(64,y0+t*h),mid[1]-.02*t+D[:,1]*R*k(t)] for t in(0,.1,.2,.32,.45,.58,.7,.8,.89,.96,.995)]; s.sheet(np.array(G)@H.T+c,1.,STONE,wrap=True)
+    for t0,w in((0,.030),(.0,.0)):
+        if w: G=[np.c_[mid[0]+D[:,0]*(R+o),y0+y+.022*np.abs(np.cos(th*4))**3*(y>.03),mid[1]+D[:,1]*(R+o)] for y,o in((-.006,.0),(-.006,.010),(.026,.010),(.040,.013),(.040,.004))]; s.sheet(np.array(G)@H.T+c,1.,STONE,wrap=True)
+    for sx in(-1,1): X=np.array([[(sx*.03+x*.020,y0-.02-.28*t,mid[1]-R.max()-.012-.02*np.sin(t*3)) for x in(-1,0,1)] for t in np.linspace(0,1,12)]); s.sheet(X@H.T+c,1.,STONE)
 def crown(s):
     H=s.frame('head'); hd=np.unique(BO[(wHEAD[BO]>.9).all(1)]); c=s.j('head'); P_=(s.X[hd]-c)@H; ey=((s.j('eye.L')+s.j('eye.R'))/2-c)@H; y0=ey[1]+.055; q=P_[np.abs(P_[:,1]-y0)<.015]; q=q[np.abs(q[:,0])<.1]; mid=(q[:,[0,2]].max(0)+q[:,[0,2]].min(0))/2; th=np.linspace(-pi,pi,80,endpoint=False); D=np.c_[np.sin(th),np.cos(th)]; R=((q[:,[0,2]]-mid)@D.T).max(0)+.020
     G=np.array([np.c_[mid[0]+D[:,0]*(R+o),np.broadcast_to(y0+h,80),mid[1]+D[:,1]*(R+o)] for h,o in((0,0),(0,.006),(.03,.006),(.045+.045*np.abs(np.sin(th*4))**1.5,.016),(.045+.045*np.abs(np.sin(th*4))**1.5,.010),(.02,0))]); s.sheet(G@H.T+c,1.,STONE,wrap=True)

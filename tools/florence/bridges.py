@@ -1,11 +1,11 @@
 """The four bridges of 1505, the two weirs and the river mills. y = 0 is the water level of the pool between the weirs (41.8 m)."""
 from lib import *
 from arch import *
-from duomo import statue
+from duomo import statue,WM as WM_
 def frame(m,a,b,at):
     """x runs a->b (plan east,north), z to the right hand = downstream for north->south bridges"""
     A=np.array([a[0]-at[0],-(a[1]-at[1])]); B=np.array([b[0]-at[0],-(b[1]-at[1])]); return wallframe(A,B,0),np.hypot(*(B-A))
-def body(m,L,spans,W,deck,ysp=1.0,mat=PF,parapet=1.05,cut=2.6,open_=(),pw=None,seed=1,ring=.75,cut_h=None):
+def body(m,L,spans,W,deck,ysp=1.0,mat=PF,parapet=1.05,cut=2.6,open_=(),pw=None,seed=1,ring=.75,cut_h=None,flat=None):
     """spans: (x0,x1,rise). deck(x) = road height. arches are true segments, barrel full width"""
     hw=W/2; xs=np.linspace(0,L,41 if m.near else 13); prof=[(x,deck(x)) for x in xs]; ar=[seg_arch((a+b)/2,ysp-3.4,b-a,3.4+r,r,18 if m.near else 8) for a,b,r in spans]
     side=Polygon([(0,-3)]+[(L,-3)]+prof[::-1]); g=side.difference(unary_union(ar))
@@ -22,6 +22,7 @@ def body(m,L,spans,W,deck,ysp=1.0,mat=PF,parapet=1.05,cut=2.6,open_=(),pw=None,s
                             for r0,r1 in two: rec(m,'stone_pietraforte',[P_(v,r0),P_(v,r1),P_(u,r1),P_(u,r0)],0,rv.uniform(.05,.12),'rustic',tn,int(rv.integers(1<<30)))
                     else:
                       for k in range(n): t0,t1=-th+2*th*k/n+.0006,-th+2*th*(k+1)/n-.0006; m.extrude(mat,Polygon([(c+R*np.sin(t0),cy+R*np.cos(t0)),(c+(R+ring)*np.sin(t0),cy+(R+ring)*np.cos(t0)),(c+(R+ring)*np.sin(t1),cy+(R+ring)*np.cos(t1)),(c+R*np.sin(t1),cy+R*np.cos(t1))]),0,.10+.03*(k%3)/3,tint=.88+.24*((k*37)%11)/11,smooth=False)
+            if parapet: [m.box(mat,x-.03,y-.05,-.38,x+.03,y+parapet,0,skip='b') for x,y in(prof[0],prof[-1])]
             for (x0,y0),(x1,y1) in zip(prof[:-1],prof[1:]):
                 if any(a<(x0+x1)/2<b for a,b in open_): continue
                 m.add(mat,[(x0,y0-.05,.16),(x1,y1-.05,.16),(x1,y1+.12,.16),(x0,y0+.12,.16),(x0,y0-.05,0),(x1,y1-.05,0),(x0,y0+.12,-.0),(x1,y1+.12,0)],[[0,1,2],[0,2,3],[4,5,1],[4,1,0]])
@@ -38,7 +39,14 @@ def body(m,L,spans,W,deck,ysp=1.0,mat=PF,parapet=1.05,cut=2.6,open_=(),pw=None,s
     pz=[(spans[i][1],spans[i+1][0]) for i in range(len(spans)-1)]
     for a,b in pz:
         if (int((a+b)*7)+seed)%3: snag(m,(a+b)/2,-(hw+cut*1.25),(b-a)/2,int(a*10)+seed)
-    for a,b in pz:       # piers with pointed cutwaters both sides, capped by stepped stone hoods
+    for a,b in pz if flat else ():      # piers that stand straight up to the foot of the shops, flat on top [P]
+        c=(a+b)/2
+        for s in(1,-1):
+            tip=cut*(1.15 if s<0 else 1.0); P=[(a-.05,s*hw),(c,s*(hw+tip)),(b+.05,s*hw)]; P=P if s>0 else P[::-1]; m.prism(mat,P,-3,flat-.28); Q=[(a-.14,s*(hw-.1)),(c,s*(hw+tip+.22)),(b+.14,s*(hw-.1))]; m.prism('paving_flag' if False else mat,Q if s>0 else Q[::-1],flat-.28,flat,bottom=True,tint=.97)
+            for (p,q) in zip(P[:-1],P[1:]):
+                if m.near:
+                    with m.push(wallframe(p,q,0)): blocks(m,mat,sbox(0,-.2,np.hypot(q[0]-p[0],q[1]-p[1]),flat-.28),seed=int(c)+s,proud=(.01,.05),ch=(.34,.55),bl=(.5,1.3))
+    for a,b in pz if not flat else ():       # piers with pointed cutwaters both sides, capped by stepped stone hoods
         c=(a+b)/2; h=min(cut_h or 99,ysp+1.7)
         for s in(1,-1):
             tip=cut*(1.25 if s<0 else 1.0); P=[(a-.05,s*hw),(c,s*(hw+tip)),(b+.05,s*hw)]; P=P if s>0 else P[::-1]; m.prism(mat,P,-3,h,top=False); 
@@ -51,35 +59,45 @@ def body(m,L,spans,W,deck,ysp=1.0,mat=PF,parapet=1.05,cut=2.6,open_=(),pw=None,s
                     with m.push(wallframe(p,q,0)): blocks(m,mat,sbox(0,-.2,np.hypot(q[0]-p[0],q[1]-p[1]),h),seed=int(c),proud=(.01,.05))
     return prof,pz
 AT_PV=(-230,-566.5)
-def shop_row(m,x0,x1,z0,zdir,deck,seed):
-    """a block of stone shops of 1345: one arched bay each, one common roof line, a few raised by their private owners after 1495. street face on z=z0, river face 4.7 m out"""
-    rng=np.random.default_rng(seed); n=int(round((x1-x0)/3.75)); w=(x1-x0)/n; D=4.7; yb=(deck(x0)+deck(x1))/2; H=5.6
+def shop_row(m,x0,x1,z0,zdir,deck,seed,jut=(),n=12):
+    """a block of stone shops of 1345: one arched bay each, one common roof line, a few raised by their private owners after 1495 [E]. jut: bays with a back room on struts over the water After the measured plates of Rohault de Fleury: bays 3.4 m, opening 3.1 m under a flat arch (springing 3.75, crown 4.8), stone counters either side of the way in, tiled hood at 5.15 m, arms between lion heads. His battlements, taken from a miniature, are left off. street face on z=z0, river face 4.7 m out"""
+    rng=np.random.default_rng(seed); w=(x1-x0)/n; D=4.67; yb=(deck(x0)+deck(x1))/2; H=6.7; UP=rng.random(n)<.13; UP[list(jut)]=False
     with m.push(S(1,1,zdir)):      # street face looks to -z, river face to +z
         for i in range(n):
-            xa=x0+i*w; y=deck(xa+w/2); top=yb+H; up=rng.random()<.24; t=rng.uniform(.88,1.08)
+            xa=x0+i*w; y=deck(xa+w/2); top=yb+H; up=bool(UP[i]); wa,wb=(-.13 if i==0 else 0),(w+.13 if i==n-1 else w); t=rng.uniform(.88,1.08)
             with m.push(T(xa,0,z0)):
                 # river wall
                 with m.push(T(0,0,D)):
                     op=[dict(g=rect(w/2+rng.uniform(-.5,.5),y+1.5,.75,.95),depth=.45)]; 
                     if rng.random()<.6: op.append(dict(g=rect(w*.25,y+3.9,.55,.65),depth=.45))
-                    wall(m,PF,sbox(0,y-1.2,w,top),op,tint=t); blocks(m,PF,sbox(0,y-1.1,w,top),[o['g'].buffer(.03) for o in op],seed=seed*50+i,proud=(.01,.04),ch=(.28,.42),bl=(.4,1.0))
+                    wall(m,PF,sbox(wa,y-.16,wb,top),op,tint=t); blocks(m,PF,sbox(wa,y-.10,wb,top),[o['g'].buffer(.03) for o in op],seed=seed*50+i,proud=(.01,.04),ch=(.28,.42),bl=(.4,1.0))
                     if m.near:
                         g=op[0]['g'].bounds
                         for q in range(4): xx=g[0]+.1+q*.18; m.box('iron',xx,g[1],-.12,xx+.025,g[3],-.095)
                         shutters(m,(g[0]+g[2])/2,g[1],.75,.95,.04,rng.uniform(1.2,2.9))
                         if rng.random()<.5: k=rng.uniform(.6,w-.6); m.tube('wood_dark',[(k,y+3.0,0),(k,y+3.15,1.7)],.045,5); m.tube('rope',[(k,y+3.14,1.6),(k,y-3.2,1.62)],.014,4); m.lathe('wood_dark',[(.0,0),(.13,0),(.17,.3)],8) if False else None
-                        if rng.random()<.35:      # hanging closet over the river on two brackets
-                            k=w*.68; m.box('wood_dark',k-.55,y+.4,0,k+.55,y+2.5,1.05,skip='k',tint=1.1); slope(m,[(k-.65,y+2.5,1.2),(k+.65,y+2.5,1.2),(k+.65,y+2.85,0),(k-.65,y+2.85,0)],thick=.05); [m.tube('wood_dark',[(k+q,y+.4,.95),(k+q,y-.6,0)],.06,5) for q in(-.45,.45)]
+                    if i in jut:      # a back room over the water on slanting timbers: most are later, a few may have stood in 1505 [P, E]
+                        J=.95; a_,b_=.35,w-.35; yy=y+.25; mt=PLA[(seed+i)%6]
+                        for p_,r_,g_ in(((a_,J),(b_,J),1),((b_,J),(b_,0),0),((a_,0),(a_,J),0)):
+                            with m.push(wallframe(p_,r_,0)): l_=float(np.hypot(r_[0]-p_[0],r_[1]-p_[1])); wall(m,mt,sbox(0,yy,l_,yy+2.55+(0 if g_ else 0)),[dict(g=rect(l_/2,yy+1.05,.7,.85),depth=.12,frame=('wood_dark',.09,.04))] if g_ else [],tint=t)
+                        m.poly(mt,sbox(a_,yy,b_,yy+2.55),.01) if False else None; m.box('wood_dark',a_-.08,yy-.18,-.1,b_+.08,yy,J+.08); slope(m,[(a_-.2,yy+2.48,J+.3),(b_+.2,yy+2.48,J+.3),(b_+.2,yy+2.95,0),(a_-.2,yy+2.95,0)]); [m.add(mt,[(x_,yy+2.5,0),(x_,yy+2.5,J),(x_,yy+2.9,0)],[[0,1,2]] if x_<w/2 else [[2,1,0]]) for x_ in(a_+.01,b_-.01)]
+                        if m.near: [m.tube('wood_dark',[(x_,yy-.1,J-.08),(x_,yy-1.35,-.05)],.085,6) for x_ in np.linspace(a_+.15,b_-.15,4)]
                     if up:   # a low plastered storey added on top
                         h2=2.5; op=[dict(g=rect(w/2,top+.75,.8,1.0),depth=.25,frame=(ST,.12,.04))]; wall(m,PLA[i%6],sbox(0,top,w,top+h2),op,tint=t)
                 # street front
                 with m.push(RY(pi),T(-w,0,0)):
-                    g=round_arch(w/2,y,w-.95,4.0,10); wall(m,PF,sbox(0,y-.4,w,top),[dict(g=g,depth=.45,back=GD),dict(g=rect(w/2,y+4.45,.5,.55),depth=.3)],tint=t); blocks(m,PF,sbox(0,y,w,top),[g.buffer(.42),rect(w/2,y+4.4,.6,.7)],seed=seed*70+i,proud=(.01,.035),ch=(.28,.42),bl=(.4,1.0)); voussoirs(m,PF,g,11,.4,.06,seed=i)
+                    ow=w-.40; g=seg_arch(w/2,y,ow,4.8,1.05,10); wall(m,PF,sbox(w-wb,y-.4,w-wa,top),[dict(g=g,depth=1.7,back='interior',reveal='wall_plaster_grey')],tint=t); blocks(m,PF,sbox(w-wb,y,w-wa,top),[g.buffer(.40)],seed=seed*70+i,proud=(.01,.035),ch=(.28,.42),bl=(.4,1.0)); flat_wedges(m,w/2,y+3.75,ow,1.05,13,.36,.05,seed*9+i)
                     if up: wall(m,PLA[i%6],sbox(0,top,w,top+2.5),[dict(g=rect(w/2,top+.75,.85,1.1),depth=.25,frame=(ST,.12,.04))],tint=t)
                     if m.near:
-                        bw=w-1.0; m.box('wood_dark',w/2-bw/2,y+.85,-.35,w/2+bw/2-.8,y+.95,.75); [m.box('wood_dark',w/2-bw/2+q,y,.55,w/2-bw/2+q+.09,y+.85,.64) for q in(.05,bw-1.0)]
+                        bw=w-1.0; kw=(ow-.85)/2
+                        for y_ in(1.35,1.95,2.55):      # shelves with the stock
+                            m.box('wood_dark',w/2-ow/2+.05,y+y_,-1.66,w/2+ow/2-.05,y+y_+.035,-1.32); u_=w/2-ow/2+.25
+                            while u_<w/2+ow/2-.3:
+                                r_=rng.uniform(.05,.12); h_=rng.uniform(.10,.34); k_=rng.random(); u_+=r_*2.1+rng.exponential(.12)
+                                with m.push(T(u_,y+y_+.035,-1.49)): m.lathe(('terracotta','wood_dark','stone_serena')[int(k_*3)] if False else 'wood_dark' if k_<.45 else 'roof_coppo',[(r_*.6,0),(r_,h_*.45),(r_*.55,h_*.85),(r_*.68,h_)],8,tint=rng.uniform(.8,1.5))
+                        for a_ in(w/2-ow/2,w/2+ow/2-kw): m.box(PF,a_,y-.05,-.50,a_+kw,y+.98,-.06,skip='b',tint=.95); m.box(ST,a_-(0 if a_<w/2 else .05),y+.98,-.52,a_+kw+(.05 if a_<w/2 else 0),y+1.06,.06); k_=rng.random(); m.box('wood_dark',a_+.05,y+.97,.0,a_+kw-.05,y+1.03,.55) if k_<.6 else None; [m.tube('wood_dark',[(x_,y+.97,.5),(x_,y+.45,-.02)],.028,4) for x_ in(a_+.15,a_+kw-.15)] if k_<.6 else None
                         if rng.random()<.62:   # cloth awning on poles
-                            c=[(1.3,1.2,.95),(1.3,.55,.35),(1.0,.9,.55),(.55,.65,.8)][rng.integers(4)]; u=np.linspace(0,1,7); v=np.linspace(0,1,4); G=np.array([[(w/2+(a-.5)*bw*1.05,y+3.15-1.0*b-.12*np.sin(pi*a)*np.sin(pi*b)*1.5,b*1.7) for a in u] for b in v[::-1]]); m.grid('cloth_awning',G,tint=c); [m.tube('wood_dark',[(w/2+q*bw*.5,y+3.1,0),(w/2+q*bw*.5,y+2.1,1.72)],.03,4) for q in(-1,1)]
+                            c=[(1.3,1.2,.95),(1.3,.55,.35),(1.0,.9,.55),(.55,.65,.8)][rng.integers(4)]; u=np.linspace(0,1,7); v=np.linspace(0,1,4); G=np.array([[(w/2+(a-.5)*bw*1.05,y+3.15-1.0*b-.12*np.sin(pi*a)*np.sin(pi*b)*1.5,b*1.5) for a in u] for b in v[::-1]]); m.grid('cloth_awning',G,tint=c); [m.tube('wood_dark',[(w/2+q*bw*.5,y+3.1,0),(w/2+q*bw*.5,y+2.1,1.72)],.03,4) for q in(-1,1)]
                         m.tube('wood_dark',[(.55,y+2.75,.12),(w-.55,y+2.75,.12)],.03,5); k=rng.integers(3)
                         for q in range(rng.integers(3,7)):     # the butchers' and poulterers' goods
                             xx=.8+q*(w-1.6)/6; 
@@ -87,41 +105,77 @@ def shop_row(m,x0,x1,z0,zdir,deck,seed):
                                 if k==0: m.lathe('wall_plaster_rose',[(.02,0),(.05,-.12),(.13,-.45),(.16,-.8),(.1,-1.1),(0,-1.15)][::-1],7,tint=(.9,.38,.3))
                                 elif k==1: m.lathe('cloth_awning',[(0,-.55),(.09,-.4),(.1,-.25),(.03,-.1),(.02,0)],6,tint=(1.3,1.15,.95))
                                 else: m.lathe('wall_plaster_rose',[(0,-.5),(.045,-.45),(.05,-.1),(.02,0)],6,tint=(.75,.3,.2))
-            m.box(PF,xa-.12,y-.4,z0+.02,xa+.12,top+(2.5 if up else 0),z0+D-.02,skip='tb')
+            ht=top+(2.5 if up or i and UP[i-1] else 0); m.box(PF,xa-.12,y-.4,z0+.02,xa+.12,ht,z0+D-.02,skip='tb'); rz=ht+D*.30*.55      # party wall up to the higher of its two roofs, closed under the slope
+            m.add(PF,[(xa+q_,ht-.10,z0+.02) for q_ in(-.12,.12)]+[(xa+q_,ht-.10,z0+D-.02) for q_ in(-.12,.12)]+[(xa+q_,rz-.16,z0+D*.45) for q_ in(-.12,.12)],[[0,2,4],[1,5,3],[0,4,5],[0,5,1],[2,3,5],[2,5,4]])
             if m.near and i in(0,n-1):        # the end walls of each block: rough stone, one barred window, a lantern bracket
-                e0,e1=((xa-.13,z0+.02),(xa-.13,z0+D-.02)) if i==0 else ((xa+w+.13,z0+D-.02),(xa+w+.13,z0+.02)); ht=top+(2.5 if up else 0)
+                e0,e1=((xa-.13,z0),(xa-.13,z0+D)) if i==0 else ((xa+w+.13,z0+D),(xa+w+.13,z0)); ht=top+(2.5 if up else 0)
                 with m.push(wallframe(e0,e1,0)):
-                    o_=[dict(g=rect(D*.55,y+3.5,.7,.95),depth=.2,frame=(ST,.12,.05)),dict(g=round_arch(D*.45,y,1.0,2.15,8),depth=.12,back='wood_dark',leaves=True)]; wall(m,PF,sbox(0,y-.4,D-.04,ht),o_,tint=.95); blocks(m,PF,sbox(0,y-.3,D-.04,ht-.05),[q_['g'].buffer(.16) for q_ in o_],seed=seed+i,proud=(.01,.045),ch=(.28,.42),bl=(.4,1.0),fine=True)
+                    o_=[dict(g=rect(D*.5,y+5.55,.55,.7),depth=.2,frame=(ST,.12,.05)),dict(g=round_arch(D*.47,y,1.35,3.4,12),depth=.3,back='wood_dark',leaves=True)]; wall(m,PF,sbox(0,y-.4,D,ht),o_,tint=.95); blocks(m,PF,sbox(0,y-.3,D,ht-.05),[q_['g'].buffer(.16) for q_ in o_],seed=seed+i,proud=(.01,.045),ch=(.28,.42),bl=(.4,1.0),fine=True)
+            yh=y+5.12
+            with m.push(T(xa,0,z0)):
+                m.box(PF,wa,yh,-.09,wb,yh+.16,.02,skip='k'); slope(m,[(wb,yh-.55,-1.25),(wa,yh-.55,-1.25),(wa,yh+.02,-.02),(wb,yh+.02,-.02)])
+                if m.near:
+                    for x_ in(.12,w/2,w-.12): m.tube('wood_dark',[(x_,yh-.10,-.02),(x_,yh-.62,-1.15)],.045,4); m.tube('wood_dark',[(x_,yh-.95,-.02),(x_,yh-.48,-.85)],.04,4)
+                    if i%4==(2 if zdir>0 else 1):
+                        import fort
+                        with m.push(T(w/2,yh+.82,0),RY(pi)): SC=lambda q:shapely.affinity.scale(q,.50,.50,origin=(0,0)); c_,Q_=fort.arms((1,5,0)[(i//4)%3]); m.extrude(ST,SC(fort.SH.buffer(.14,join_style=2).envelope),0,.05,smooth=False); m.extrude(ST,SC(fort.SH),.05,.10,smooth=False); [m.extrude(ST,SC(s_.intersection(fort.SH)),.10,.135,smooth=False,tint=1.06) for s_,_ in Q_]; m.lathe(ST,[(0,.0),(.10,.03),(.12,.12),(.08,.20),(0,.23)],8) if False else None
             # roofs: a low lean-to sheds to the river
             zt=top+(2.5 if up else 0); ov=.5; sl=.30
             with m.push(T(xa,0,z0)): 
                 slope(m,[(0,zt-ov*sl,D+ov),(w,zt-ov*sl,D+ov),(w,zt+D*sl*.55,D*.45),(0,zt+D*sl*.55,D*.45)] if zdir>0 else [(0,zt-ov*sl,D+ov),(w,zt-ov*sl,D+ov),(w,zt+D*sl*.55,D*.45),(0,zt+D*sl*.55,D*.45)]); slope(m,[(w,zt-ov*sl,-ov),(0,zt-ov*sl,-ov),(0,zt+D*sl*.55,D*.45),(w,zt+D*sl*.55,D*.45)]); ridge_tiles(m,(0,zt+D*sl*.55,D*.45),(w,zt+D*sl*.55,D*.45))
                 for xx,q in((0,1),(w,0)):
-                    if up or i in(0,n-1): m.add(PF,[(xx,zt-.02,0),(xx,zt-.02,D),(xx,zt+D*sl*.55,D*.45)],[[0,1,2]] if q else [[0,2,1]])
+                    if up or i in(0,n-1): x_=xx+(-.13 if q and i==0 else .13 if not q and i==n-1 else 0); m.add(PF,[(x_,zt-.02,0),(x_,zt-.02,D),(x_,zt+D*sl*.55,D*.45)],[[0,1,2]] if q else [[2,1,0]])
+def pier_room(m,c,w,y0,y1,d,hw,s,seed):
+    """back room of two shops that stands on the flat head of a pier [P; its height E]"""
+    rng=np.random.default_rng(seed); mt=PF if seed%3 else PLA[seed%6]; t=rng.uniform(.9,1.05)
+    with m.push(S(1,1,s),T(c-w/2,0,hw)):
+        for p,q,f in(((0,d),(w,d),1),((w,d),(w,0),0),((0,0),(0,d),0)):
+            l=float(np.hypot(q[0]-p[0],q[1]-p[1]))
+            with m.push(wallframe(p,q,0)):
+                o=[dict(g=rect(l*x,y0+1.5,.65,.9),depth=.35) for x in(.27,.73)] if f else []; wall(m,mt,sbox(0,y0-.1,l,y1),o,tint=t)
+                if mt==PF: blocks(m,PF,sbox(0,y0,l,y1),[a['g'].buffer(.03) for a in o],seed=seed+f,proud=(.008,.04),ch=(.26,.40),bl=(.35,.95))
+                if m.near: [shutters(m,a['g'].centroid.x,y0+1.5,.65,.9,.04,rng.uniform(1.2,2.9)) for a in o[:1]]
+        slope(m,[(-.3,y1-.08,d+.4),(w+.3,y1-.08,d+.4),(w+.3,y1+.55,-.02),(-.3,y1+.55,-.02)]); [m.add(mt,[(x,y1-.02,0),(x,y1-.02,d),(x,y1+.52,0)],[[0,1,2]] if x<w/2 else [[2,1,0]],tint=t) for x in(.01,w-.01)]
+def flat_wedges(m,x,ys,w,r,n,d,pr,seed):
+    """wedge stones round a flat arch: springing height ys, rise r"""
+    if not m.near: return
+    R_=(w*w/4+r*r)/(2*r); cy=ys+r-R_; th=np.arcsin(w/2/R_); rng=np.random.default_rng(seed)
+    for k in range(n):
+        t0,t1=-th+2*th*k/n+.004,-th+2*th*(k+1)/n-.004; o=R_+d*rng.uniform(.9,1.1); q=[(x+a*np.sin(t),cy+a*np.cos(t)) for a,t in((R_,t1),(o,t1),(o,t0),(R_,t0))]
+        if m.cine: rec(m,'stone_pietraforte',q,0,rng.uniform(pr*.6,pr*1.2),'ashlar',np.ones(3)*rng.uniform(.85,1.12),int(rng.integers(1<<30)))
+        else: m.extrude(PF,Polygon(q),0,pr*rng.uniform(.7,1.2),tint=rng.uniform(.88,1.1),smooth=False)
+def sundial(m,x,y,z):
+    """the sundial of the bridge: a slim many-sided shaft on the corner of the shop roofs, on it a half bowl with the pointer [R de Fleury, plate]"""
+    with m.push(T(x,y,z)): m.box(WM_,-.22,-.6,-.22,.22,.12,.22); m.lathe(WM_,[(.17,.12),(.12,.2),(.105,1.35),(.16,1.42),(.20,1.6),(.15,1.66)],8,smooth=False); m.box(WM_,-.16,1.66,-.16,.16,1.95,.16); m.lathe(WM_,[(.04,1.95),(.20,2.02),(.30,2.2),(.33,2.36),(.29,2.36),(.22,2.16),(0,2.08)],14); m.tube('iron',[(0,2.1,0),(-.28,2.66,.28)],.012,4)
 def ponte_vecchio(m):
+    """1345. After Rohault de Fleury's measured plates and two photographs [P]. Heights above the water: arches spring at 3.9 m, crowns 7.0, 8.0, 7.0, road 9.4 at the crown; widths from the north 25.4, 27.6, 25.1; piers 7.2 m broad, pointed, upright to the foot of the shops; rows 41 m, open square 18.8 m, 41.7 m"""
     F,L=frame(m,(-210,-519.5),(-250.5,-613),AT_PV)
     with m.push(F):
-        W=18.9; deck=lambda x: 8.35+1.75*np.sin(pi*np.clip(x/L,0,1))+.9*x/L; c=L/2
-        sp=[(3.0,c-15-6.2,3.9),(c-15,c+15,4.6),(c+15+6.2,L-3.0,3.9)]
-        body(m,L,sp,W,deck,ysp=1.3,parapet=1.1,cut=5.6,open_=[(6,c-7.6),(c+7.6,L-6)],seed=7,ring=.85)
-        for a,b in((6.2,c-7.4),(c+7.4,L-6.2)):
-            for s in(1,-1): shop_row(m,a,b,4.75,s,deck,int(a)+(3 if s>0 else 9))
+        W=19.1; deck=lambda x: 8.35+.60*np.sin(pi*np.clip(x/L,0,1))+.9*x/L; c=50.4
+        sp=[(3.5,28.9,3.1),(36.2,63.8,4.1),(71.0,96.1,3.1)]
+        body(m,L,sp,W,deck,ysp=3.9,parapet=.95,cut=5.7,open_=[(.5,41.0),(59.8,100.5)],seed=7,ring=.72,flat=8.45)
+        for a,b,s,n,j in((.35,41.0,1,12,(6,)),(.35,41.0,-1,12,()),(59.8,101.4,1,13,(6,)),(59.8,96.2,-1,11,(7,))): shop_row(m,a,b,4.88,s,deck,int(a)+(3 if s>0 else 9),jut=j,n=n)
+        for x in(32.55,67.4):
+            for s in(1,-1): pier_room(m,x,4.2,8.45,8.45+(3.5 if (x>c)==(s>0) else 4.1),1.55,W/2,s,int(x)+s+40)
+        sundial(m,40.7,deck(20)+7.1,9.2)
+        for x,a in((0,-1),(L,1)):      # the ends run back into the bank: no slit under the road
+            y=deck(x); m.box(PF,min(x,x+a*2.2),-3,-W/2+.02,max(x,x+a*2.2),y-.03,W/2-.02,skip='b')
         # corbel course carrying the shops, and the slim arches between piers
         if m.near:
             for s in(1,-1):
                 with m.push(T(0,0,s*W/2),S(1,1,s)):
-                    for x in np.arange(6.6,L-6.4,.95): 
-                        if abs(x-c)>7.6: y=deck(x)-1.05; m.box(PF,x-.16,y,0,x+.16,y+.4,.34,skip='k',tint=.95)
+                    for x in np.arange(.9,L-.9,.95): 
+                        if abs(x-c)>9.5 and min(abs(x-32.55),abs(x-67.4))>3.7 and not(s<0 and x>96): y=deck(x)-.62; m.box(PF,x-.16,y,0,x+.16,y+.4,.30,skip='k',tint=.95)
         # sundial/column in the little square, benches
-        y=deck(c); m.box(ST,c-6.5,y,8.2,c+6.5,y+.45,8.95); m.box(ST,c-6.5,y,-8.95,c+6.5,y+.45,-8.2)
+        y=deck(c); m.box(ST,c-6.5,y,8.2,c+6.5,y+.45,9.05); m.box(ST,c-6.5,y,-9.05,c+6.5,y+.45,-8.2)
         for x in(4.3,L-4.3): pass
         if m.near:   # the gutters under the street and iron rings
             for x in np.arange(8,L-8,5.1): m.box('stone_serena',x-.25,deck(x)-.02,-.2,x+.25,deck(x)+.012,.2)
 def towers_pv(m):
     """tower of the Mannelli at the south-east head of the bridge and that of the Rossi-Cerchi at the south-west; both cut down after 1250, still standing"""
     k=getattr(m,'bk',1.6); m.bk=1.0
-    for (e,n,w,d,h,a,s) in((-249,-621,9.4,9.0,23,23.4,3),(-272,-627,6.0,5.4,18,23.4,4)):
-        with m.push(T(e-AT_PV[0],9.6,-(n-AT_PV[1])),RY(np.radians(-a))): tower_house(m,w,d,h,s,top='roof',crown=False)
+    for (e,n,w,d,h,a,s) in((-248.8,-621,9.6,9.1,23,30.1,3),(-272,-627,6.0,5.4,18,23.4,4)):
+        with m.push(T(e-AT_PV[0],9.6,-(n-AT_PV[1])),RY(np.radians(-a))): tower_house(m,w,d,h,s,top='roof',crown=False,base=6.0 if s==3 else 0)
     m.bk=k
 AT_TR=(-457,-451.7); AT_CA=(-699.5,-317); AT_GR=(220.5,-768)
 def equal(L,n,pier,e=3.0,rise=.21,peak=None):

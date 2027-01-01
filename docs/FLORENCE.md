@@ -16,9 +16,9 @@ Footprints from Overture (OpenStreetMap) fix place and direction. City frame: x 
 | Campanile | 84.70 m, side 14.45 m [S] | 85.4 m to the tip of the parapet detail | Complete. Hexagon subjects follow the known programme [G]; five on the east side because of the door [G] |
 | Baptistery | footprint measured; height [E] | 38.3 m with lantern cross | Complete. Gilded east doors in ten squares, the other doors in 28 quatrefoils [G]. Scenes are invented in their manner, not copies |
 | Palazzo della Signoria | tower 94 to 95 m; council hall about 53 x 22 m [S] | 93.1 m | Rebuilt after LANDMARK_REVIEW.md part 1: windows with a three-lobed head, closed gallery with nine painted arms, raised platform, council hall 12.5 m further east with its own gabled roof, connecting wing and customs court. Platform form north of the door [E]. David at the door since 1504 [S]. Donatello's bronze David in the first court [G], near levels only |
-| Loggia della Signoria | three arches, bays 12.7 m, arch 10.6 m, crown 17.4 m [P, review part 2] | 22.4 m | Rebuilt: solid wall to the west, steps in the middle bay only, Virtues on blue above the piers, carved shields, parapet of paired foils. Iron ties [E]. Empty of sculpture; no roof garden. A narrow house [E] closes the gap beside it, where the map's outline ran 3 m into the platform |
+| Loggia della Signoria | three arches, bays 12.7 m, arch 10.6 m, crown 17.4 m [P, review part 2] | 22.4 m | Rebuilt: solid wall to the west, steps in the middle bay only, Virtues on blue above the piers, carved shields (stepped rolls and painted shields stand in `signoria.py`, not yet in the model), parapet of paired foils. Iron ties [E]. Empty of sculpture; no roof garden. A narrow house [E] closes the gap beside it, where the map's outline ran 3 m into the platform |
 | San Pier Scheraggio and houses | [E] | 22.8 m | On the later Uffizi site. North aisle already gone: cut off in 1410 [S, review part 3]; its arches show walled up in the flank |
-| Ponte Vecchio | way 16 braccia, shops 8 each side, 32 in all; 43 to 46 shops; three low arches [S] | same widths | Mixed trades in 1495, goldsmiths only from 1593, back rooms over the river 17th century [S], so only small closets hang out [E]. Mannelli tower free, no corridor |
+| Ponte Vecchio | After the measured plates of Rohault de Fleury [S]: arches from the north 25.4 / 27.6 / 25.1 m, springing 3.9 m above the water, middle crown 8.0; shop rows 41.0 and 41.7 m, open square 18.8 m, street 9.8 m, rows 4.7 m deep; bays 3.4 m with flat arches, stone counters, tiled hood; 48 shops sold in 1495 [S] | same; side crowns 7.0 [read from the plate]; road 9.4 m at the crown | Battlements of the plate left off: his own restoration. Mixed trades in 1495, goldsmiths only from 1593. Four back rooms stand on the flat pier heads [P; size E], three stand out on struts [E]. Sundial on the corner of the north-west row [place E]. Mannelli tower free, no corridor, 9.6 x 9.1 m after the footprint (the review gives 11.7 x 9.3: open) |
 | Santa Trinita, alla Carraia | [E] | | Medieval bridges; Santa Trinita rebuilt after 1557 [S] |
 | Ponte alle Grazie | nine arches, two closed in 1347 [S] | | Small houses and chapels on the piers [S] |
 | Santa Croce | 115.6 m inside [F]; seven bays, cross arm 93 to 108 m from the front, choir to 121 m [M] | tower 60.4 m | Length, arms lower than the nave, high roof over the crossing to a tall east gable, ten chapels with own gables, Pazzi chapel moved 20 m [M, P]. Still to do: painted detail of cloisters, refectory, sacristy, dormitory; ordinary houses stand there. The old tower over the choir end still stands: it fell in 1512 [S]; its place and form [E] |
@@ -38,7 +38,7 @@ Footprints from Overture (OpenStreetMap) fix place and direction. City frame: x 
 | Mercato Vecchio | column height [E] | | Donatello's Dovizia, about 1430/31, on its column [S] |
 
 ## How it is built and shown
-Each landmark has four levels: far (one file for the whole city), mid, near, and `cine` for films. Film models carry their stones as records (`*.stones`) and their roofs as planes (`*.roofs.json`); the page cuts every stone, lays every tile, and leans, sags and wears the building when it loads (`stones.js`, `age.js`). Church and palace glass is made of single tilted panes (`glass.js`). Statues are cut from one block, so they carry no joints. Crowd, stalls, boats and smoke are in `life.js`, flags in `flags.js`, and who notices the flying machine in `notice.js`; all of it follows the passed time only.
+Each landmark has four levels: far (one file for the whole city), mid, near, and `cine` for films. Film models carry their stones as records (`*.stones`) and their roofs as planes (`*.roofs.json`); the page cuts every stone, lays every tile, and leans, sags and wears the building when it loads (`stones.js`, `age.js`). Church and palace glass is made of single tilted panes (`glass.js`). No stone may stand in a door or window: `stones_clear.py` holds every stone record against the glass and the leaves of the finished model and cuts it back; `make.py` calls it after each film model. Statues are cut from one block, so they carry no joints. Crowd, stalls, boats and smoke are in `life.js`, flags in `flags.js`, and who notices the flying machine in `notice.js`; all of it follows the passed time only.
 
 ## The cathedral, its tower, the Baptistery and the square
 Rebuilt after the expert's table (`docs/DUOMO_REVIEW.md`, 119 items, 62 wrong). Marks there and here: **[M]** measured by us in a photograph, **[S]** stated in a source, **[E]** our estimate, **[?]** open.
@@ -72,10 +72,12 @@ All five lie about 1 m low together, so the distance between two lines is safer 
 | Gallery on the north aisle | only over the two eastern bays | that it was unfinished [S]; **which bays is [E]** |
 | Aisle windows | six a side, the four western ones blind, with marble and a middle colonnette | photographs |
 | Marble | white panels on a green ground, green bands 0.45 m between the storeys, red between; single motifs simplified | photographs 006096, 006084 |
+| Arches of the doors | rise from the lintel in three narrow steps, so that every figure of the lunette is seen whole | the groups filled the lunettes: Poggi 1909 [S]; form of the arch [E] |
+| Porta della Mandorla | Thomas at the viewer's left takes the girdle, a bear climbs the oak at the right, prophets on the side pinnacles, three angels with horns at the top | Poggi 1909, pp. LXX-LXXII [S]; left and right, and the three angels, from search extracts only |
 | Side doors | four different ones with real openings and wooden or bronze leaves; Mandorla with Nanni di Banco's Assumption and the gold and blue mosaic of the Annunciation | Poggi 1909 [S]; the figures are our own carving [E] |
 | Old west front | coloured marbles, red arch, gables standing forward, steps along the whole front, rough stone above about 20 m | Poggi 1909 [S] |
 | Figures of the west front, lowest order | the four seated evangelists only; on the piers and beside the side doors blind windows without figures | Poggi 1909, pp. LV-LVI [S] |
-| second order | Stephen, Lawrence, Victor, Barnabas in four large niches under a straight entablature, two small angels to each; double niches with pointed gables beside the side doors, four figures at the north door, none at the one towards the tower; a standing figure on each pier | places and number [S]; **sizes, and the heads and dress, [E]: our carvings of other saints stand in for the four named ones** |
+| second order | Stephen, Lawrence, Victor, Barnabas in four large niches under a straight entablature, two small angels to each; double niches with pointed gables beside the side doors, high enough to clear the gables of the doors, four figures at the north door, none at the one towards the tower; a standing figure on each pier | places and number [S]; **sizes, and the heads and dress, [E]: our carvings of other saints stand in for the four named ones** |
 | third order | the four Doctors, Boniface VIII with his deacons | [S] |
 | fourth order, just begun | two large statues on the piers beside the small round window on the right | [S]; **2.75 m high, and who they are, [E]** |
 | Upper edge of the old facing | ragged, corners knocked off, blocks out of true, dark runs of rain | that it stopped there [S]; **line and weathering [E]** |
@@ -84,6 +86,8 @@ All five lie about 1 m low together, so the distance between two lines is safer 
 | Giant on the south tribune | not built | [?] |
 | Gable at the north-west corner, survey width over the cross arms and the octagon, panels below the drum cornice, date of the drum's marble, older frieze of the dome | left as they were | [?] |
 | Bell tower | cornices at 12.4, 25.5, 39.0, 53.5 and 77.8 m; green ground round windows and niches; two pierced strips a side between the niches; three small figures over the east door (1431) | 25.5 [M]; figures [S] |
+| Crown of the bell tower | follows wall and corner buttresses in and out; patterned band, brackets of six stones about 0.6 m apart, small cusped arches, pink course, white squares with dark stars, pierced parapet | photograph 006099, by eye; **heights of the single bands [E]** |
+| Belfry windows and buttresses | round posts with leaf capitals, cusped lights, linked arches with small holes; five strings round each buttress, two pink strips to a face | photographs 006084, 006099, by eye |
 | Statues of the bell tower, north | sibyl, king, older John, sibyl | expert's table; likeness [E] |
 | Pole on the tower's roof, first cornice, passage from church to tower | left as they were | [?] |
 | Baptistery | attic with fluted pilasters and one slit a face, dark frieze 0.9 m, arches with two green lines and corner triangles, three arched panels a bay | photograph 006063 |
@@ -92,7 +96,7 @@ All five lie about 1 m low together, so the distance between two lines is safer 
 | Windows of nave and drum | nave: three panels a side, 1.9 m apart, ring 5.7 m; drum: band of diamonds over half the splay | [M] by the expert |
 | Middle storey of the Baptistery | green grid beside the windows, two green lines on each arch, pale capitals | photograph [M] |
 | Porphyry shafts | two, dark red, free of the wall beside the east door, with iron hoops | Horner 1884, p. 31 [S] |
-| Groups over the Baptistery doors | south Baptism of Christ, north Preaching of the Baptist [S]; east three Virtues [E, inference] | |
+| Groups over the Baptistery doors | south Baptism of Christ, north Preaching of the Baptist [S]; east three Virtues [E, inference]; our own carved figures | |
 | Outer width, roof and lantern of the Baptistery | as before | [?] |
 
 Left out because later than 1505: railings, lamps, lightning wires, the finished side of the drum gallery (1512 to 1515), the west front of the 1880s, the Baptistery's later groups, and the fresh cleaning: marble here is grey and streaked.
@@ -105,7 +109,7 @@ Left out because later than 1505: railings, lamps, lightning wires, the finished
 | Loggia of the Misericordia, later del Bigallo | one rich arch to each street, painted tabernacles, paired windows, wide eave | site from the map; Horner 1884 [S]; details [E] |
 | Row of equal house fronts of 1388 | north and north-east side; sill line at 12 braccia (7.0 m), rusticated piers 0.88 m wide, arches deeper at the crown, stone to 15 braccia (8.75 m) | Guasti 1887, documents 385 to 390 [S]. **Distance [E]:** it stands 20 to 21 m from the aisle wall on today's house line; document 387 asks for 27 braccia = 15.8 m |
 | Houses south of the cathedral | ordinary houses, from the city model | [E] |
-| House of the cathedral works | behind the choir; seven window arches with a carved shield over each, a round lamb stone at each end | Guasti 1887, document 393 [S]; **place and height [E]** |
+| House of the cathedral works | behind the choir; seven window arches with seven different arms (Church, King, People, Commune, Guelf party, halved, Liberty), a round lamb stone at each end | Guasti 1887, document 393 [S]; **order and drawing of the arms, place and height [E]** |
 
 ## Statues
 | Work | Place in April 1505 | State |
@@ -127,7 +131,7 @@ The hillside lane, its houses, garden walls, terrace, pergola and banner at Cost
 ## Comparison with pictures
 | Landmark | Period picture | Photograph | Result |
 |---|---|---|---|
-| Cathedral, bell tower, Baptistery | Poggi's drawing of the old front, as read by the expert | photographs in `docs/DUOMO_REVIEW.md` | three reviews; the third list is worked off |
+| Cathedral, bell tower, Baptistery | Poggi's drawing of the old front, as read by the expert | photographs in `docs/DUOMO_REVIEW.md` | four reviews; the fourth list is worked off and waits for the expert's next look |
 | all others | | | second expert at work |
 
 ## Not built here

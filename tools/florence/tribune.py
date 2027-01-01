@@ -226,13 +226,13 @@ def tribune(m,i):
         gallery(m,iz,HW); half_dome(m,iz,(0,c[1]+1.0),YG-.75,10.4,40+i); m.poly('paving_flag',Polygon(iz).buffer(.9,join_style=2),YG-1.35,plane='xz',tint=.7)
 AR=((2.1,5.6),(6.65,10.3),(11.25,14.9),(15.85,19.35))      # four storeys of tall fields
 AB=tuple(q for y in(5.66,10.36,14.96) for q in((y,.26,.05,GM),(y+.28,.12,.14,WM),(y+.40,.14,.22,WM),(y+.58,.28,.05,GM)))+((19.45,.42,.05,GM),(19.95,.16,.22,WM),(20.11,.24,.42,WM),(20.60,.55,.05,GM),(21.35,.62,.05,PM),(22.18,.38,.05,GM),(23.55,.18,.20,WM),(23.73,.34,.05,GM))
-def toothed(x0,x1,y,rng,d=1.,c=.34):
+def toothed(x0,x1,y,rng,d=1.,c=.34,jump=True):
     """ragged head of a marble facing that waits for the next course. The line wanders up and down by single courses (.3 to .5 m) round the height y (a number, or a function of x); runs are short
     or long as they come, ends of blocks are out of true, here and there a slab is broken off or its neighbour already set"""
     f=y if callable(y) else (lambda x: y); P=[(x0,f(x0))]; x=x0; q=f(x0); drift=0.
     while x<x1-.02:
         w=min(float(np.exp(rng.normal(-.25,.62))),2.9); w=max(w,.24); h=c*rng.uniform(.88,1.25)*d; drift=.75*drift+rng.normal(0,.20); want=f(x+w/2)+drift-q
-        st=0 if abs(want)<h*.45 and rng.random()<.55 else (np.sign(want) if abs(want)>h*.45 else rng.choice((-1,1))); q+=st*h*(2 if abs(want)>h*3.2 else 1); e=min(x+w,x1); lean=rng.normal(0,.035)
+        st=0 if abs(want)<h*.45 and rng.random()<.55 else (np.sign(want) if abs(want)>h*.45 else rng.choice((-1,1))); q+=st*h*(2 if jump and abs(want)>h*3.2 else 1); e=min(x+w,x1); lean=rng.normal(0,.035)
         if len(P)>1: P.append((max(P[-1][0],x+lean),q))
         else: P=[(x0,q)]
         tl=rng.normal(0,.012)

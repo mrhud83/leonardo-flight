@@ -200,6 +200,24 @@ def bigallo(m,at=(-53.2,30.6)):
     from arch import house
     with m.push(wallframe((X0,Z0+.0),(X0-11.1,Z0+.55),0)): house(m,11.1,11.8,12.6,353,floors=3,jetty=False,shop=False,mat='wall_plaster_cream',roof='gable'); m.box('wall_plaster_cream',-.03,0,-.9,.02,12.5,-.01)
     with m.push(wallframe((X0+W,43.0),(X0+W,Z0+D),0)): house(m,43.0-Z0-D,7.6,16.8,355,floors=4,jetty=False,shop=True,roof='gable'); m.box('wall_plaster_cream',43.0-Z0-D-.02,0,-.9,43.0-Z0-D+.03,16.7,-.01)
+def arms(m,g,x,y,z,k):
+    """seven painted shields of the works (Guasti 1887, doc. 393, 21 November 1390): Church, King, People, Commune, Guelf party, the halved arms, Liberty. Which hung where is not told; old paint on stone"""
+    RED,BL,YE,WH,GN=(.50,.085,.06),(.075,.13,.33),(.66,.47,.13),(.78,.74,.66),(.10,.22,.12); P=lambda c,q,d=0: [m.poly('majolica',h,z+d,tint=c) for h in getattr(q.intersection(g),'geoms',[q.intersection(g)]) if h.geom_type=='Polygon' and h.area>1e-5]; w=.36; R=lambda q,a: shapely.affinity.rotate(q,a,origin=(x,y))
+    lily=lambda cx,cy,r: unary_union([Polygon([(cx,cy+r),(cx+r*.24,cy+r*.45),(cx+r*.13,cy-r*.1),(cx-r*.13,cy-r*.1),(cx-r*.24,cy+r*.45)]),sbox(cx-r*.42,cy-r*.20,cx+r*.42,cy-r*.05),Polygon([(cx-r*.16,cy-r*.18),(cx+r*.16,cy-r*.18),(cx+r*.05,cy-r*.75),(cx-r*.05,cy-r*.75)])]+[Polygon([(cx+s*r*a,cy+r*b) for a,b in((.10,-.10),(.22,.28),(.48,.52),(.78,.34),(.70,.08),(.56,.20),(.44,.16),(.28,-.10))]) for s in(-1,1)])
+    if k=='church':
+        P(RED,g)
+        for s in(-1,1): P(YE if s<0 else WH,R(unary_union([sbox(x-.018,y-.30,x+.018,y+.18),circle(x,y-.30,.062,14).difference(circle(x,y-.30,.032,10)),sbox(x,y+.08,x+s*.10,y+.18).difference(sbox(x+s*.045 if s>0 else x-.065,y+.115,x+.065 if s>0 else x-.045,y+.145))]),s*38),.002*(1+(s>0)))
+    elif k=='king':
+        P(BL,g); [P(YE,lily(x+a*.17+(b%2)*.085,y+.20-b*.16,.075),.002) for b in range(4) for a in(-1,0,1)]; P(RED,unary_union([sbox(x-w,y+.27,x+w,y+.305)]+[sbox(x+a*.14-.016,y+.19,x+a*.14+.016,y+.28) for a in(-2,-1,0,1,2)]),.004)
+    elif k=='people': P(WH,g); P(RED,unary_union([sbox(x-.05,y-1,x+.05,y+1),sbox(x-1,y-.02,x+1,y+.08)]),.002)
+    elif k=='commune': P(WH,g); P(RED,lily(x,y+.02,.30),.002)
+    elif k=='guelf':
+        P(WH,g); P(RED,unary_union([Polygon([(x-.05,y+.20),(x+.05,y+.20),(x+.045,y-.05),(x,y-.16),(x-.045,y-.05)]),circle(x-.01,y+.235,.042,10),Polygon([(x-.05,y+.25),(x-.10,y+.222),(x-.045,y+.21)])]+[Polygon([(x+s*a,y+b) for a,b in((.04,.16),(.12,.27),(.27,.24),(.25,.16),(.235,.05),(.20,.10),(.17,-.02),(.14,.06),(.10,-.05),(.04,.02))]) for s in(-1,1)]),.002)
+        t=np.linspace(0,1,18); c=np.c_[x-.20+.40*t,y-.19+.045*np.sin(t*9)]; P(GN,unary_union([shapely.LineString(c).buffer(.028),Polygon([(x+.16,y-.20),(x+.26,y-.14),(x+.24,y-.24)]),Polygon([(x-.06,y-.17),(x+.02,y-.08),(x+.05,y-.18)])]),.004)
+    elif k=='halved': P(WH,g); P(RED,sbox(x,y-1,x+1,y+1),.002)
+    else:
+        P(BL,g); q=.040; L_=dict(L=[(0,0,.3,1),(0,0,1,.2)],I=[(.35,0,.65,1)],B=[(0,0,.3,1),(0,.8,.85,1),(0,.4,.85,.6),(0,0,.85,.2),(.65,.1,.95,.9)],E=[(0,0,.3,1),(0,.8,1,1),(0,.4,.8,.6),(0,0,1,.2)],R=[(0,0,.3,1),(0,.8,.9,1),(0,.4,.9,.6),(.65,.5,.95,.9),(.6,0,.95,.42)],T=[(.35,0,.65,1),(0,.8,1,1)],A=[(0,0,.3,.9),(.7,0,1,.9),(.15,.8,.85,1),(.2,.35,.8,.55)],S=[(0,.8,1,1),(0,.5,.3,.9),(0,.4,1,.6),(.7,.1,1,.5),(0,0,1,.2)])
+        for i,c in enumerate('LIBERTAS'): X=x-.265+i*.068; Y=y+.245-i*.060; P(YE,unary_union([sbox(X+a*q,Y+b*.075,X+c_*q,Y+d*.075) for a,b,c_,d in L_[c]]),.002)
 def opera(m,a=(138.3,-13.2),b=(145.1,13.9)):
     """front of the works: rough stone below with a cart gate into the yard, seven windows above in one line, a shield over each, a round stone with the lamb of the Wool Guild at either end"""
     a,b=np.array(a),np.array(b); d=(b-a)/np.hypot(*(b-a)); n=np.array([d[1],-d[0]]); a,b=a-n*.0,b; a,b=b,a
@@ -220,8 +238,7 @@ def opera(m,a=(138.3,-13.2),b=(145.1,13.9)):
             for j,x in enumerate(X):
                 voussoirs(m,TP,up[j]['g'],9,.30,.05,seed=10+j)
                 g=Polygon([(x-.36,9.74),(x+.36,9.74),(x+.36,9.18),(x,8.78),(x-.36,9.18)]); m.extrude(WM,g.buffer(.06,join_style=2),0,.07,smooth=False); m.extrude(WM,g,.07,.10,smooth=False,tint=.85)      # seven shields, one over each window arch (Guasti 1887, doc. 393)
-                if j%2: m.poly(GM,Polygon([(x-.17,9.05),(x+.17,9.05),(x+.10,9.55),(x-.10,9.55)]),.106)
-                else: sculpt.carve(m,WM,g.buffer(-.05),.10,.06,[sculpt.put_(sculpt.beast,0,.2,0,.8)],1.9,8.95,N=40 if m.cine else 14)
+                arms(m,g.buffer(-.05,join_style=2),x,9.36,.104,('church','king','people','commune','guelf','halved','liberty')[j])
             for x in(.55,L-.55):      # a round stone with the lamb of the Wool Guild at either end of the row
                 c_=circle(x,9.24,.42,28); m.extrude(WM,c_.buffer(.08).difference(c_),0,.09); m.poly(WM,c_,.03,tint=.9); sculpt.carve(m,WM,circle(x,9.24,.38,20),.03,.08,[sculpt.put_(sculpt.beast,0,.2,0,.8)],1.9,8.98,N=44 if m.cine else 16)
         m.box(TP,0,H-.32,0,L,H-.14,.14,skip='k'); eave(m,0,L,H,.95,rng); D=10.5; r_=2.0; slope(m,[(-.1,H,1.0),(L+.1,H,1.0),(L+.1,H+r_+.2,-D/2),(-.1,H+r_+.2,-D/2)]); slope(m,[(L+.1,H,-D-.5),(-.1,H,-D-.5),(-.1,H+r_+.2,-D/2),(L+.1,H+r_+.2,-D/2)])

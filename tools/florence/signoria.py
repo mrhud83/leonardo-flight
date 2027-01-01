@@ -311,17 +311,19 @@ def loggia(m):
         xs=[(ps[k]+ps[k+1])/2 for k in range(3)]; zc=-w
         for k,x in enumerate(ps): big_pier(m,x,zc,yb,ysp,sides=('f','fr','fl','fr')[0] if k in(1,2) else 'fl' if k==0 else 'fr')
         big_pier(m,w,-D+w,yb,ysp,sides='l')
-        def arcade(L_,cs,solid=False):
+        def arcade(L_,cs,vx):
             """wall over the arches, its stepped mouldings, inside face"""
             ar=[round_arch(x,ysp-.02,2*r,r+.02,40 if m.cine else 26 if m.near else 12) for x in cs]; f=sbox(0,ysp,L_,yp).difference(unary_union(ar)); hole=[circle(x,ysp,r+.92,40).intersection(sbox(-99,ysp,99,99)) for x in cs]
-            wall(m,PF,f,[]); blocks(m,PF,f,hole+[sbox(-9,yf-.15,99,yp)],seed=int(L_),**rb); m.poly(PF,sbox(0,ysp,L_,yp-.6).difference(unary_union(ar)),-th,flip=True)
+            wall(m,PF,f,[]); blocks(m,PF,f,hole+[sbox(-9,yf-.15,99,yp)]+[pointed_foil(q,16.35,1.0).buffer(.17,join_style=2) for q in vx],seed=int(L_),**rb); m.poly(PF,sbox(0,ysp,L_,yp-.6).difference(unary_union(ar)),-th,flip=True)
             for a in ar: open_reveal(m,PF,a,-th,0)
             for x in cs:
-                for q,(r0,r1,z1) in enumerate(((0,.30,.05),(.26,.62,.13),(.58,.92,.22))):
-                    g=circle(x,ysp,r+r1,44).difference(circle(x,ysp,r+r0,44)).intersection(sbox(-99,ysp-.01,99,99)); m.extrude(PF,g,0,z1,smooth=True)
-                    if m.near: m.extrude(PF,circle(x,ysp,r+r1-.05,44).difference(circle(x,ysp,r+r1-.13,44)).intersection(sbox(-99,ysp-.01,99,99)),z1,z1+.045,smooth=True)
-        arcade(L,xs)
-        with m.push(wallframe((0,-D),(0,0),0)): arcade(D,[D/2])
+                # three rolls with a hollow between, each standing further out than the one inside it [P]
+                pr=[(0,0)]
+                for q,(r0,z0) in enumerate(((0,.05),(.31,.15),(.62,.25))): pr+=[(r0+.005,z0-.02)]+[(r0+.15-.115*np.cos(t),z0+.115*np.sin(t)) for t in np.linspace(0,pi,9 if m.cine else 6)]+[(r0+.275,z0-.01),(r0+.305,z0+.01)]
+                pr+=[(.93,.25),(.93,0)]; pr=np.array(pr); t=np.linspace(0,pi,97 if m.cine else 49 if m.near else 13); rr=r+pr[:,0]
+                m.grid(PF,np.stack([x-rr[:,None]*np.cos(t),ysp+rr[:,None]*np.sin(t),np.repeat(pr[:,1:2],len(t),1)],2))
+        arcade(L,xs,[min(max(x,1.12),L-1.12) for x in ps])
+        with m.push(wallframe((0,-D),(0,0),0)): arcade(D,[D/2],(1.12,D-1.12))
         # west wall: solid, rough courses, the same cornice
         with m.push(wallframe((L,0),(L,-D),0)): g=sbox(0,-1,D,yp); ops=[dict(g=rect(D*.3,9.5,.8,1.3),depth=.5)]; putlogs(np.random.default_rng(5),D,2.4,17.5,ops,pitch=2.9,row=2.2,keep=.8) if m.near else None; wall(m,PF,g,ops); blocks(m,PF,sbox(0,0,D,yf-.15),[o['g'].buffer(.03) for o in ops],seed=71,ch=(.24,.42),bl=(.3,.95),proud=(.01,.05),bevel=.025); m.poly('wall_plaster_cream',sbox(0,yb,D,ysp+6.1),-.9,flip=True)
         with m.push(wallframe((L,-D),(0,-D),0)): ops=[dict(g=rect(x,7.4,.9,1.4),depth=.5) for x in(8,20,31)]; putlogs(np.random.default_rng(6),L,2.4,19,ops,pitch=3.1,row=2.2,keep=.8) if m.near else None; wall(m,'stone_rubble',sbox(0,-1,L,yp+.3),ops); blocks(m,'stone_rubble',sbox(0,0,L,yp+.3),[o['g'].buffer(.03) for o in ops],seed=72,ch=(.17,.32),bl=(.26,.8),proud=(.005,.035),bevel=.014,film=((.13,.28),(.18,.6)))
@@ -363,7 +365,7 @@ def loggia(m):
                 m.sweep(PF,[(0,-.14),(.10,-.08),(.14,.04),(0,.12)],[(0,yf,0),(ln[i],yf,0)])
                 if m.near and i<2:
                     X_=sorted([min(max(x,.7),L-.7) for x in ps]+xs) if i==1 else [1.05,D/2,D-1.05]
-                    for k,x in enumerate(X_): pl=lambda q:shapely.affinity.translate(shapely.affinity.scale(q,.74,.74,origin=(0,0)),x,yf+.72); c,Q=fort.arms([1,0,5,1,3,0,6][k%7]); m.extrude(PF,pl(fort.SH.buffer(.10)),0,.07,smooth=False); m.extrude(WM,pl(fort.SH),.07,.13,smooth=False); m.extrude(WM,pl(unary_union([s for s,_ in Q]).intersection(fort.SH)),.13,.17,smooth=False,tint=.92)
+                    for k,x in enumerate(X_): pl=lambda q:shapely.affinity.translate(shapely.affinity.scale(q,.74,.74,origin=(0,0)),x,yf+.72); c,Q=fort.arms([1,0,5,1,3,0,6][k%7]); m.extrude(PF,pl(fort.SH.buffer(.10)),0,.07,smooth=False); m.extrude('wall_plaster_white',pl(fort.SH),.07,.13,smooth=False,tint=np.array(c)*.86); [m.extrude('wall_plaster_white',pl(s_.intersection(fort.SH)),.12,.155+.004*j_,smooth=False,tint=np.array(t_)*.86) for j_,(s_,t_) in enumerate(Q)]
         fort.machicoulis(m,PF,per,yc,20.05,20.62,.52,[int(D/.75),int(L/.75),int(D/.75)],bw=.18,arch='pointed',k=.80,closed=False,seed=990,foot=.05,slab=.07)
         o=.52; E=[(-o,-D),(-o,o),(L+o,o),(L+o,-D)]
         for i in range(3):

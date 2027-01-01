@@ -64,7 +64,7 @@ for ln in (LineString([(-126,45),(-125,320)]),LineString([(-310,180),(-55,177)])
         if free(x,z,.35): one(x,z,rng.uniform(0,6.28))
 # Ponte Vecchio: along the deck; y above the pool from the same curve as bridges.py
 a=np.array([-210,519.5]); b=np.array([-250.5,613]); BL=np.hypot(*(b-a)); u=(b-a)/BL; nrm=np.array([u[1],-u[0]])
-deck=lambda x: 8.35+1.75*np.sin(np.pi*x/BL)+.9*x/BL
+deck=lambda x: 8.35+.60*np.sin(np.pi*x/BL)+.9*x/BL
 for i in range(74):
     x=rng.uniform(4,BL-4); o=rng.uniform(-3.0,3.0) if abs(x-BL/2)>8 else rng.uniform(-7.5,7.5); p=a+u*x+nrm*o; one(p[0],p[1],np.arctan2(u[0],u[1])+(np.pi if rng.random()<.5 else 0)+rng.normal(0,.3),None if rng.random()<.85 else 'p_porter',deck(x))
 for x,s in((BL/2-3,1),(BL/2+1,1),(BL/2+3.6,-1),(BL/2-5,-1)): p=a+u*x+nrm*s*7.9; put('p_sit',p[0],p[1],np.arctan2(*(-nrm*s)),1,np.array(DRESS[int(x)%12])*.72,deck(x)+.0)

@@ -27,6 +27,7 @@ def make(name,lods):
         e['files'][l]=fn; e['tris'][l]=nt; e['bytes'][l]=b; P=np.vstack([a[0] for a in D.values()]); e['box']=[[round(float(v),1) for v in P.min(0)],[round(float(v),1) for v in P.max(0)]]
         print(f'{name:18s} {l:5s} {nt:9d} tris {b/1e6:6.2f} MB  {time.time()-t0:5.1f}s  top {P[:,1].max():.1f}',flush=True)
     man=json.load(open(MAN)) if os.path.exists(MAN) else {}
+    if 'cine' in lods and e.get('stones'): import stones_clear; g,c,e['stones'],_=stones_clear.clear(name); print('   stones taken out of doors and windows',g,'cut',c)
     man[name]=e; json.dump(man,open(MAN+'.tmp','w'),indent=0,default=float); os.replace(MAN+'.tmp',MAN)
 if __name__=='__main__':
     names=[a for a in sys.argv[1:] if a not in('near','far','cine')]; lods=[a for a in sys.argv[1:] if a in('near','far','cine')] or ['near','far']

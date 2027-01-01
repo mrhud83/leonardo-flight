@@ -280,7 +280,7 @@ def bracket(m,x,y,rng,mat=PF,out=.42,w=.24,h=.36):
     """stone bracket that once carried a timber gallery: hooked nose, often broken"""
     k=rng.uniform(.45,1.0) if rng.random()<.3 else 1; o=out*k*rng.uniform(.9,1.08); w*=rng.uniform(.88,1.12); q=[(-.1,0),(o*.45,.02),(o*.82,h*.38),(o,h*.62),(o*.98,h),(o*.62,h*1.0),(o*.58,h*.86),(-.1,h*.9)] if k==1 else [(-.1,0),(o*.5,.03),(o*.9,h*.4),(o*.7,h*.7),(o*.8,h*.95),(-.1,h*.92)]
     with m.push(T(x+w/2,y,0),RY(pi/2)): m.extrude(mat,Polygon([(-a,b) for a,b in q]),-w,0,tint=rng.uniform(.75,1.05),back=True,smooth=False)
-def tower_house(m,W,D,H,seed=0,mat=PF,top='flat',windows=True,crown=False,gallery=None):
+def tower_house(m,W,D,H,seed=0,mat=PF,top='flat',windows=True,crown=False,gallery=None,base=0):
     """medieval family tower cut down to H; centred at the origin. brackets and beam holes of the lost timber galleries, scaffold holes, doors high up, some walled"""
     rng=np.random.default_rng(seed); p=[(-W/2,D/2),(W/2,D/2),(W/2,-D/2),(-W/2,-D/2)]; lv=[]; y=rng.uniform(5.2,6.4)
     while y<H-3.4: lv.append(y); y+=rng.uniform(3.6,5.2)
@@ -304,7 +304,8 @@ def tower_house(m,W,D,H,seed=0,mat=PF,top='flat',windows=True,crown=False,galler
                         if any(o['g'].buffer(.12).intersects(g.buffer(.1).union(rect(x,yy,.3,.4))) for o in ops): continue
                         ops.append(dict(g=g,depth=.5,back='interior',hole=True)); br.append((x,yy))
                 if m.cine or L<9: putlogs(rng,L,3.0,H-1.2,ops,keep=.62 if m.cine else .3)
-            wall(m,mat,sbox(0,-2,L,H),ops); blocks(m,mat,sbox(0,0,L,H),[o['g'].buffer(.02 if o.get('hole') else .27 if m.cine else .02) for o in ops]+[rect(x,y,.26,.36) for x,y in br],seed=seed+i,proud=(.006,.030),ch=(.3,.5),bl=(.45,1.2),film=((.19,.36),(.24,.86)))
+            wall(m,mat,sbox(0,-2,L,H),ops); ks=[o['g'].buffer(.02 if o.get('hole') else .27 if m.cine else .02) for o in ops]+[rect(x,y,.26,.36) for x,y in br]; blocks(m,mat,sbox(0,base,L,H),ks,seed=seed+i,proud=(.006,.030),ch=(.3,.5),bl=(.45,1.2),film=((.19,.36),(.24,.86)))
+            if base: blocks(m,mat,sbox(0,0,L,base),ks,seed=seed+i+40,proud=(.004,.014),ch=(.50,.70),bl=(.8,1.9),bevel=.012,joint=.010,film=((.48,.66),(.7,1.8)))      # large smooth blocks below
             if m.near:
                 for o in ops:
                     if not o.get('hole') and m.cine: jambs(m,mat,o['g'],rng)
