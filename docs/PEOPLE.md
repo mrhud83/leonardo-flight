@@ -1,6 +1,6 @@
 # People of Florence, 14 April 1505
 
-25 different grown-ups, about 3,800 places in the town. Bodies, clothes and movements are worked out by the scripts in `tools/people/`; `src/world/florence/people.js` places them and `src/world/materials/people.js` lights them.
+33 different grown-ups and 15 animals (`data/florence/people/ready.json` is the list). How many stand and walk where is in `crowd.json.gz`. Bodies, clothes and movements are worked out by the scripts in `tools/people/`; `src/world/florence/people.js` places them and `src/world/materials/people.js` lights them.
 
 ## How a person is made
 1. `body.py`: a body from the MakeHuman base mesh and its shape targets (CC0), with age, weight, height, bones of the face and a left-right difference of its own.
@@ -39,6 +39,59 @@ The picture depends only on the time and on this list, so a film repeats exactly
 | `duck` | 2.6 | ginevra lucrezia monna grip the veil; lorenzo nanni cecco nello grip the cap |
 
 People who sit, the porter and the basket carrier have no such movement; their heads and eyes still follow the machine.
+
+## Trades and animals
+Besides the people of the street there are: butcher (`berto`), dyer (`bindo`), smith (`maso`), cloth seller with the measuring rod (`neri`), barber and player (`gio`), two old players (`duccio`, `bartolo`), bird seller (`tano`), water carrier (`agnola`), old beggar with a stick (`meo`), sweeper (`nello`), porter (`beppe`). The list of each one's movements is `cast.json`.
+
+Animals (`beast.py`): `dog dog2 hen horse horse2 mule mule2 mule3 donkey donkey2 ox sow lion lioness`. Same file form as the people (`.bin` version 2), marked `beast: true` in `cast.json`, no face pictures. `speed` is the walking speed in m/s at size 1.
+
+## For Unreal: the first man in full detail
+Folder `data/florence/people/unreal/`. One man, `tommaso` (35 files, 137 MB, the largest 35 MB). People near the camera get head, skin and hair from MetaHuman, so no further glb people are planned until he is proven. Build: `cd tools/people && python3 unreal_tex.py OUT && python3 unreal.py OUT tommaso --apart`. `python3 unreal_look.py file.glb out.png walk:.4:35` reads a file back from outside and draws it.
+
+- **`tommaso.glb`**: one skeleton and two skinned meshes, `body` and `head`, and all clips. glTF units: metres, Y up, he looks along +Z, origin on the ground between the feet.
+- **Skeleton**: bone names of the Unreal mannequin (`root, pelvis, spine_01 ... upperarm_l ... thumb_01_l ... ball_l`) with `eye_l, eye_r` added. The x axis of every bone runs along the limb. Towards the next joint: spine, neck, head, left arm, right leg. Away from it: right arm, left leg, as in the mannequin. The turn round that axis is our own choice (y as near to the front as it can be), so bind clips by retargeting, not by copying bone rotations.
+- **Skin weights**: up to 8 per point (`JOINTS_0/1`). Set the project to allow 8, or the shoulders get worse.
+- **Cloth**: simulated, then written as morph targets `sim_00 ...` on `body`, with a weight curve in every clip. Do not drop or compress the morph curves: without them the clothes are stiff. No cloth simulation is needed at run time.
+- **Face**: morph targets on `head` with common capture names (`eyeBlinkLeft`, `jawOpen`, `mouthSmile` ...). Blinks, speech and smiles are in the clips.
+- **Clips**: on the spot, no root motion. `tommaso.json` gives for each clip `seconds`, `loop`, and `speed` in m/s. Move the actor by `speed` x play rate x actor scale, and the feet do not slide. Last frame = first frame in loops. `way`, if there is one, is the way along +Z in metres for the 21 even moments of a clip that moves by itself.
+- **Pictures**: `*_color` is sRGB, `*_normal` is OpenGL style (green up: flip green for Unreal), `*_orm` is linear: red = occlusion, green = roughness, blue = metal. Do not use the red channel of skin as anything but 1.
+- **Colour of cloth**: fabric pictures are grey. Base colour = picture x material factor x vertex colour. The factor is the dye times `dye_gain` (1.6). `dyes` in the json lists the other dye sets of this person, as linear RGB: put another one in as a material instance and he wears other clothes.
+- **Vertex data**: `COLOR_0` RGB = unevenness, fading, folds of the dye; alpha = how much sky the point sees (use as occlusion). UV1 = (dust, closeness to the hem). UV2 = (seam, light through the cloth). UV0 on cloth is metres / 0.256, so the weave has its true size.
+- **Skin** needs a subsurface profile in Unreal, hair (`hair_cards`) a masked two-sided hair shader, eyes a clear coat. glTF cannot say that.
+
+## Tommaso as a MetaHuman: what to take from here
+All in `data/florence/people/unreal/`, all on one skeleton, one rest pose, origin between the heels.
+
+| file | what |
+|---|---|
+| `tommaso_bare_head.glb` / `.obj` | closed head with neck, and his two eyes as own meshes with their picture (the fitting needs to see iris and white). No hair, no cap |
+| `tommaso_bare_body.glb` / `.obj` | closed skin from crown to sole. For fitting only, never to be shown |
+| `tommaso_clothes.glb` | each piece of clothing as its own mesh, with the `sim_` shapes and all clips |
+| `tommaso.glb` | the whole man as he was, for the comparison |
+
+**Who he is, for the sliders**
+- Man of 47, master of a workshop in the wool trade. 1.69 m, about 60 kg (58 litres measured on the mesh): lean and firm, strong forearms and hands, shoulders slightly forward.
+- Head long and squarish. Long nose with a hump, a little to his left. High cheek bones, deep folds from nose to mouth, thin closed mouth, long wide jaw (left side heavier), low brows, pouches under the eyes. Keep the left-right difference, it is part of the man.
+- Skin: southern European, tanned on face, neck and hands by 47 summers, pale above the cap line and below the collar. Red in cheeks, nose and ears with fine broken veins. Crow's feet, two furrows between the brows, three lines on the forehead, creased neck. Pores open on nose and cheeks. A few sun spots. No make-up evenness, no film-star teeth: uneven, yellowed, worn.
+- Eyes brown, whites a little yellow and veined.
+- Hair dark brown with first grey at the temples, almost straight, to the lower edge of the ear at the sides and to the collar at the back (the *zazzera* of the men in Ghirlandaio's frescoes), combed down, a little greasy, pressed flat by the cap. Brows thick and unplucked.
+- Beard: shaven, not today: two to three days of stubble, grey at the chin. Full beards were rare on citizens of Florence in 1505. Shaving was the barber's work, once or twice a week.
+- Hands: thick fingers, short broken nails, dirt in the creases, old small scars, veins.
+
+**Clips to the mannequin**
+| chain | our bones |
+|---|---|
+| root | `root` (stands still; speed is in `tommaso.json`) |
+| pelvis, spine | `pelvis`, `spine_01`-`spine_03` (a MetaHuman has five: map the chain, not single bones) |
+| neck, head | `neck_01`, `head` (MetaHuman has `neck_02` too: chain) |
+| arms | `clavicle`, `upperarm`, `lowerarm`, `hand` (no twist bones: MetaHuman makes them itself) |
+| fingers | `thumb_01`-`03`, `index`, `middle`, `ring`, `pinky`, each `01`-`03` |
+| legs | `thigh`, `calf`, `foot`, `ball` |
+| eyes | `eye_l`, `eye_r`: drive the look of the MetaHuman, x is the line of sight |
+
+Set the retarget pose first: bring the MetaHuman into our rest pose (arms hang 42 degrees out from the body, palms to the thighs), then the feet stay on the ground and the hands meet. Turn on foot IK in the retargeter; leg length differs by some centimetres. Face: our names follow face capture; `mouthPart, mouthWide, browUp, eyeWide, eyeSquint, browDown, mouthSmile, mouthFrown` are both sides at once, feed them to the left and the right curve.
+
+**The clothes were simulated on his own body.** If the MetaHuman body comes out thicker by more than about 5 mm anywhere, skin will come through: hide the body under the clothes, or keep only head, neck and hands of the MetaHuman and the legs of the clothes file (hose and shoes are clothes, not skin).
 
 ## Dress: what is known, what is guessed
 We had no picture of a Ghirlandaio fresco to lay beside our people. The first list comes from notes made earlier for this project (`figure_draft`, never shipped) and from general knowledge of the pictures named. It has not been checked detail by detail.

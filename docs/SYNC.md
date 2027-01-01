@@ -15,7 +15,8 @@ The owner gives wishes in one place, the repository session; they arrive here. T
 ## Ready to use in Unreal
 | What | Where | Since |
 |---|---|---|
-| People with simulated clothes and all their movements (those in `ready.json`, now 35) | `data/florence/people/`, reader `src/world/florence/people.js` | this commit |
+| **Tommaso for the MetaHuman test:** bare head and body to fit to (never shown), clothes as separate meshes with their folds, all clips, slider page; and the whole man as glb for the comparison. How: `docs/PEOPLE.md`, "For Unreal" and "Tommaso as a MetaHuman" | `data/florence/people/unreal/` | this commit |
+| People with simulated clothes and all their movements (those in `ready.json`, now 35) | `data/florence/people/`, reader `src/world/florence/people.js` | renewed in this commit: load them again, hems are mended, two donkeys are new |
 | **PACKAGE, first version: start the import here.** `node tools/film/handover.mjs <out dir> --area 32 -416 132 -316` makes the proof street on the final narrow plan: one mesh a house, 16 m ground tiles, roof tiles, street things, people places (23 s, 1.1 GB). Take areas up to about 200 x 200 m for now. Points to test in Unreal are marked "check" in `docs/HANDOVER.md` | `tools/film/handover.mjs`, `docs/HANDOVER.md` | this commit |
 | Street things in full detail: 521 parts (carts with separate wheels, stalls, goods, cloth) and 119,253 places. They come with the package | `data/florence/landmarks/unreal` | this commit |
 | Crowd plan: who stands, works and walks where, 8,345 places on the FINAL narrow streets, so it does not fit the old copy of the city; use it with the package. Denser version coming | `data/florence/people/crowd.json.gz` | new |

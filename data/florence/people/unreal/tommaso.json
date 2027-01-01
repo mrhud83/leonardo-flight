@@ -1,0 +1,367 @@
+{
+ "name": "tommaso",
+ "who": "master of a workshop: belted gown to the knee, dull madder red, over shirt and grey hose; round black cap",
+ "sex": "man",
+ "age": 47,
+ "tall": 1.69,
+ "glb": "tommaso.glb",
+ "bytes": 35306108,
+ "apart": {
+  "tommaso_clothes.glb": 20856092,
+  "tommaso_bare_body.glb": 6550240,
+  "tommaso_bare_body.obj": 3498344,
+  "tommaso_bare_head.glb": 2178868,
+  "tommaso_bare_head.obj": 1070322
+ },
+ "triangles": {
+  "body": 82526,
+  "head": 70400
+ },
+ "points": {
+  "body": 43765,
+  "head": 46683
+ },
+ "cloth_shapes": 40,
+ "face_shapes": [
+  "eyeBlinkLeft",
+  "eyeBlinkRight",
+  "eyeWide",
+  "eyeSquint",
+  "browUp",
+  "browInnerUp",
+  "browDown",
+  "jawOpen",
+  "mouthPart",
+  "mouthSmile",
+  "mouthPucker",
+  "mouthFrown",
+  "mouthWide",
+  "noseSneer"
+ ],
+ "clips": [
+  {
+   "name": "walk",
+   "seconds": 2.1241,
+   "frames": 57,
+   "loop": true,
+   "speed": 1.22,
+   "cloth_miss_mm": [
+    2.27,
+    9.5
+   ]
+  },
+  {
+   "name": "talk",
+   "seconds": 8.8,
+   "frames": 265,
+   "loop": true,
+   "speed": 0.0,
+   "cloth_miss_mm": [
+    2.27,
+    10.2
+   ]
+  },
+  {
+   "name": "lean",
+   "seconds": 10.2,
+   "frames": 307,
+   "loop": true,
+   "speed": 0.0,
+   "cloth_miss_mm": [
+    1.21,
+    7.4
+   ]
+  },
+  {
+   "name": "look_up",
+   "seconds": 3.2731,
+   "frames": 99,
+   "loop": false,
+   "speed": 0.0,
+   "cloth_miss_mm": [
+    1.7,
+    7.3
+   ]
+  },
+  {
+   "name": "point",
+   "seconds": 3.6606,
+   "frames": 111,
+   "loop": false,
+   "speed": 0.0,
+   "cloth_miss_mm": [
+    2.13,
+    10.3
+   ]
+  },
+  {
+   "name": "hold",
+   "seconds": 3.5358,
+   "frames": 107,
+   "loop": false,
+   "speed": 0.0,
+   "cloth_miss_mm": [
+    2.51,
+    11.7
+   ]
+  },
+  {
+   "name": "laugh",
+   "seconds": 3.2369,
+   "frames": 98,
+   "loop": false,
+   "speed": 0.0,
+   "cloth_miss_mm": [
+    2.84,
+    12.3
+   ]
+  }
+ ],
+ "dyes": [
+  [
+   [
+    0.3,
+    0.04,
+    0.026
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ]
+  ],
+  [
+   [
+    0.205,
+    0.046,
+    0.03
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ]
+  ],
+  [
+   [
+    0.078,
+    0.125,
+    0.05
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ],
+   [
+    0.205,
+    0.046,
+    0.03
+   ]
+  ],
+  [
+   [
+    0.06,
+    0.125,
+    0.225
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ]
+  ],
+  [
+   [
+    0.125,
+    0.034,
+    0.055
+   ],
+   [
+    0.062,
+    0.047,
+    0.036
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ]
+  ],
+  [
+   [
+    0.175,
+    0.072,
+    0.036
+   ],
+   [
+    0.105,
+    0.07,
+    0.045
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ]
+  ],
+  [
+   [
+    0.31,
+    0.135,
+    0.115
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ],
+   [
+    0.049,
+    0.043,
+    0.041
+   ]
+  ]
+ ],
+ "dye_gain": 1.6,
+ "materials": {
+  "hand": {
+   "stuff": "hand",
+   "dye": 0,
+   "factor": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "skin_body": {
+   "stuff": "skin_body",
+   "dye": 0,
+   "factor": [
+    0.619,
+    0.361,
+    0.2357
+   ]
+  },
+  "fab_knit": {
+   "stuff": "fab_knit",
+   "dye": 0,
+   "factor": [
+    0.2844,
+    0.2666,
+    0.2488
+   ]
+  },
+  "fab_leather": {
+   "stuff": "fab_leather",
+   "dye": 0,
+   "factor": [
+    0.1582,
+    0.087,
+    0.0493
+   ]
+  },
+  "fab_linen": {
+   "stuff": "fab_linen",
+   "dye": 0,
+   "factor": [
+    0.8605,
+    0.7916,
+    0.6625
+   ]
+  },
+  "fab_wool_dye1": {
+   "stuff": "fab_wool",
+   "dye": 1,
+   "factor": [
+    0.5314,
+    0.0709,
+    0.0461
+   ]
+  },
+  "head": {
+   "stuff": "head",
+   "dye": 0,
+   "factor": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "eye": {
+   "stuff": "eye",
+   "dye": 0,
+   "factor": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "lash": {
+   "stuff": "lash",
+   "dye": 0,
+   "factor": [
+    0.04,
+    0.024,
+    0.014
+   ]
+  },
+  "hair_cards": {
+   "stuff": "hair_cards",
+   "dye": 0,
+   "factor": [
+    0.2095,
+    0.1725,
+    0.1417
+   ]
+  },
+  "fab_felt_dye2": {
+   "stuff": "fab_felt",
+   "dye": 2,
+   "factor": [
+    0.0834,
+    0.0732,
+    0.0698
+   ]
+  },
+  "mouth": {
+   "stuff": "mouth",
+   "dye": 0,
+   "factor": [
+    0.24,
+    0.075,
+    0.06
+   ]
+  },
+  "teeth": {
+   "stuff": "teeth",
+   "dye": 0,
+   "factor": [
+    0.34,
+    0.29,
+    0.21
+   ]
+  }
+ },
+ "heads": [
+  {
+   "glb": "tommaso.glb",
+   "mesh": "head"
+  }
+ ]
+}

@@ -4,7 +4,7 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter, distance_transform_edt
 from PIL import Image
 from body import *; from core import uvmap, noise, cells
-HW, HH = 1024, 1344; C0 = np.array([.875, .485]); SC = np.array([.075, .085])
+RES = 2; HW, HH = 1024 * RES, 1344 * RES; C0 = np.array([.875, .485]); SC = np.array([.075, .085])
 def warp(uv): return np.arcsinh((uv - C0) / SC)
 LO, HI = warp(np.array([.638, .145])), warp(np.array([.999, .826]))
 def headuv(uv):
@@ -33,7 +33,7 @@ class Atlas:
 def head(): Q, QT, hd, ha, im = faces(); return Atlas(hd & ~im, headuv, HW, HH)
 handuv = lambda uv: np.stack([(uv[:, 0] - .358) / .41, uv[:, 1] / .198], 1)
 @functools.lru_cache(None)
-def hands(): Q, QT, hd, ha, im = faces(); return Atlas(ha, handuv, 1024, 512)
+def hands(): Q, QT, hd, ha, im = faces(); return Atlas(ha, handuv, 1024 * RES, 512 * RES)
 g = lambda P, c, r: np.exp(-(((P - np.asarray(c)) / np.asarray(r)) ** 2).sum(1))
 sm = lambda a, b, x: (lambda u: u * u * (3 - 2 * u))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 @functools.lru_cache(None)
@@ -50,7 +50,7 @@ def tone(spec):
 def head_maps(spec, seed):
     """spec: age, sex, tan 0..1, ruddy, stubble 0..1, dirt, brow (colour, weight), beard colour, freckles"""
     A = head(); P = A.P; X = np.abs(P[:, 0]); rng = np.random.default_rng(seed); age = spec['age']; old = np.clip((age - 28) / 42, 0, 1.2); male = spec.get('sex', 1); n1, n2, n3 = noise(P, 1.1, 3, seed=seed), noise(P, 4.5, 3, seed=seed + 5), noise(P, 16, 3, seed=seed + 9); wob = P + np.stack([noise(P, 3, 2, seed=seed + k) for k in (11, 12, 13)], 1) * .06
-    lip = sm(.25, .75, A.mask('lips')); ear = sm(.2, .8, A.mask('ears')); lid = gaussian_filter(A.img(A.mask('eyelids')), 5)[A.m]; Pw = np.c_[np.abs(wob[:, 0]), wob[:, 1:]]; ru = spec.get('ruddy', .5)
+    lip = sm(.25, .75, A.mask('lips')); ear = sm(.2, .8, A.mask('ears')); lid = gaussian_filter(A.img(A.mask('eyelids')), 5 * RES)[A.m]; Pw = np.c_[np.abs(wob[:, 0]), wob[:, 1:]]; ru = spec.get('ruddy', .5)
     c = np.tile(tone(spec), (len(P), 1)); mel = np.zeros(len(P)); hb = np.zeros(len(P))
     # blood: cheeks, nose, ears, chin, round the eyes, knuckles of the brow
     hb += (.55 * g(Pw, (.43, 6.92, 1.25), (.24, .22, .5)) + .62 * g(Pw, (0, 6.93, 1.65), (.17, .15, .35)) + .3 * g(Pw, (.13, 6.85, 1.5), (.09, .09, .3)) + .22 * g(Pw, (0, 6.33, 1.5), (.2, .13, .4)) + .10 * g(Pw, (0, 7.7, 1.5), (.5, .2, .5))) * (.5 + ru) + .55 * ear * (.6 + .6 * ru)
@@ -95,15 +95,15 @@ def head_maps(spec, seed):
     # brows, hair by hair
     bw = spec.get('brow', 1.); alpha = np.zeros(len(P))
     for e in (1, -1):
-        for _ in range(int(520 * bw * (1 + .1 * rng.normal()))):
-            t = rng.beta(1.15, 1.35); x = .085 + .50 * t + rng.normal(0, .006); yc = 7.405 + .105 * np.sin(np.pi * min(1, t * .78 + .05)) - .05 * t ** 3 + (.010 if e > 0 else 0) * spec.get('odd', 1); w = .036 * (1 - .72 * t) * (.35 + min(1, t * 7) * .65); y = yc + rng.normal(0, .55) * w; a = np.radians(68 - 62 * min(1, t * 1.7) + rng.normal(0, 13)); l = rng.uniform(.05, .10) * (1 - .3 * t); k = np.linspace(0, 1, 14); q = np.stack([e * (x + l * k * np.cos(a)), y + l * k * np.sin(a) * (1 - .55 * k)], 1); z = front()(q); q = np.c_[q, z][np.isfinite(z)]
-            if len(q): d, i = A.tree.query(q, k=6, distance_upper_bound=.012); m = np.isfinite(d); alpha[i[m]] = np.maximum(alpha[i[m]], np.exp(-(d[m] / .0036) ** 2) * .62)
-    c = c * (1 - .28 * gaussian_filter(A.img(alpha), 7)[A.m][:, None] * [.9, 1, 1]); c = c * (1 - alpha[:, None]) + alpha[:, None] * (hc * 1.0 + .03); h += alpha * .12e-3
+        for _ in range(int(820 * bw * (1 + .1 * rng.normal()))):
+            t = rng.beta(1.15, 1.35); x = .085 + .50 * t + rng.normal(0, .006); yc = 7.405 + .105 * np.sin(np.pi * min(1, t * .78 + .05)) - .05 * t ** 3 + (.010 if e > 0 else 0) * spec.get('odd', 1); w = .036 * (1 - .72 * t) * (.35 + min(1, t * 7) * .65); y = yc + rng.normal(0, .55) * w; a = np.radians(68 - 62 * min(1, t * 1.7) + rng.normal(0, 13)); l = rng.uniform(.05, .10) * (1 - .3 * t); k = np.linspace(0, 1, 36 * RES); q = np.stack([e * (x + l * k * np.cos(a)), y + l * k * np.sin(a) * (1 - .55 * k)], 1); z = front()(q); q = np.c_[q, z][np.isfinite(z)]
+            if len(q): d, i = A.tree.query(q, k=6 * RES * RES, distance_upper_bound=.012); m = np.isfinite(d); alpha[i[m]] = np.maximum(alpha[i[m]], np.exp(-(d[m] / .0038) ** 2) * .90)
+    c = c * (1 - .28 * gaussian_filter(A.img(alpha), 7 * RES)[A.m][:, None] * [.9, 1, 1]); c = c * (1 - alpha[:, None]) + alpha[:, None] * (hc * .62 + .004); h += alpha * .12e-3
     # lash line and wet rim
     # scalp under the hair takes some of its colour
-    fol = cells(P, 46, seed=seed + 77); sc = sm(7.84, 8.16, P[:, 1] + .30 * (X - .3) + .1 * n1 + .05 * n2 + .05 * n3 + .8 * sm(.4, -.3, P[:, 2] - .3)) * (1 - ear) * sm(6.9, 7.3, P[:, 1] + .4 * sm(.2, -.6, P[:, 2])); sc = sc * (1 - (1 - sc) * sm(.10, .34, fol[:, 0]) * .85); c = c * (1 - .72 * sc[:, None]) + .72 * sc[:, None] * (hc * .9 + .01)
+    fol = cells(P, 46, seed=seed + 77); sc = sm(7.82, 8.06, P[:, 1] + .30 * (X - .3) + .1 * n1 + .05 * n2 + .05 * n3 + .8 * sm(.4, -.3, P[:, 2] - .3)) * (1 - ear) * sm(6.9, 7.3, P[:, 1] + .4 * sm(.2, -.6, P[:, 2])); sc = sc * (1 - (1 - sc) * sm(.10, .34, fol[:, 0]) * .50); c = c * (1 - .86 * sc[:, None]) + .86 * sc[:, None] * (hc * .5 + .004)
     di = spec.get('dirt', 0); dn = sm(-.1, .8, noise(P, 2.2, 4, seed=seed + 70)); c *= 1 - di * (.10 + .35 * dn)[:, None] * np.array([.6, .75, .85]); c *= 1 + .05 * noise(P, 60, 2, seed=seed + 71)[:, None]
-    ro = .52 + .04 * (1 - male) - .06 * g(Pw, (0, 7.65, 1.5), (.4, .22, .4)) - .12 * g(Pw, (0, 6.98, 1.65), (.12, .3, .4)) - .04 * g(Pw, (.4, 7.0, 1.2), (.2, .15, .4)) - .12 * lip - .06 * lid + .06 * n2 + .05 * pore + .12 * alpha + .08 * di + .05 * old + .12 * sc
+    ro = .55 + .04 * (1 - male) - .06 * g(Pw, (0, 7.65, 1.5), (.4, .22, .4)) - .12 * g(Pw, (0, 6.98, 1.65), (.12, .3, .4)) - .04 * g(Pw, (.4, 7.0, 1.2), (.2, .15, .4)) - .12 * lip - .06 * lid + .06 * n2 + .05 * pore + .12 * alpha + .08 * di + .05 * old + .12 * sc
     n = A.tonormal(h.astype(np.float32)); return A.img(np.clip(c, .004, .95).astype(np.float32)), np.dstack([A.img(n[:, 0].astype(np.float32)) * .5 + .5, A.img(n[:, 1].astype(np.float32)) * .5 + .5, A.img(np.clip(ro, .2, .95).astype(np.float32))])
 def hand_maps(spec, seed):
     A = hands(); P = A.P; B = base(); S = skeleton(B['V']); H = S[0]; rng = np.random.default_rng(seed); age = spec['age']; old = np.clip((age - 28) / 42, 0, 1.2); wk = spec.get('work', .5); n1, n2, n3 = noise(P, 1.6, 3, seed=seed), noise(P, 6, 3, seed=seed + 5), noise(P, 22, 3, seed=seed + 9); W = weights(); bk = np.zeros(len(P)); kn = np.zeros(len(P)); tip = np.zeros(len(P)); nail = np.zeros(len(P)); h = np.zeros(len(P)); dk = np.zeros(len(P)); ten = np.zeros(len(P))
