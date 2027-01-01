@@ -48,7 +48,8 @@ void main(){
 
 export const aoFrag = UTIL + DEPTHFN + /* glsl */`
 uniform vec2 uLensB; uniform vec2 uTexel; uniform vec4 uFrameJit; uniform float uRad;
-vec3 vp(vec2 uv){ float z = linZ(texture(uDepth, uv).r); return vec3((uv * 2.0 - 1.0) * uLensB * z, z); }
+// the point is taken where the depth was drawn, in the middle of its pixel: half a pixel beside it, a wall seen at a slant would shade itself in stripes
+vec3 vp(vec2 uv){ vec2 k = vec2(textureSize(uDepth, 0)), q = clamp(floor(uv * k), vec2(0.0), k - 1.0); float z = linZ(texelFetch(uDepth, ivec2(q), 0).r); return vec3(((q + 0.5) / k * 2.0 - 1.0) * uLensB * z, z); }
 void main(){
   vec3 p = vp(vUv); if (p.z > 2500.0) { outColor = vec4(1.0, p.z, 0.0, 1.0); return; }
   vec3 r = vp(vUv + vec2(uTexel.x, 0.0)) - p, l = p - vp(vUv - vec2(uTexel.x, 0.0)), t = vp(vUv + vec2(0.0, uTexel.y)) - p, b = p - vp(vUv - vec2(0.0, uTexel.y));
@@ -62,7 +63,8 @@ void main(){
 // Written as a share of the sky light falling on the same point, so the resolve can scale the point's own ambient light with it.
 export const bounceFrag = UTIL + DEPTHFN + /* glsl */`
 uniform vec2 uLensB; uniform vec4 uCurSize; uniform vec4 uFrameJit; uniform sampler2D uCur; uniform vec3 uSH[9]; uniform mat4 uCamWorld; uniform vec3 uKeyDir;
-vec3 vp(vec2 uv){ float z = linZ(texture(uDepth, uv).r); return vec3((uv * 2.0 - 1.0) * uLensB * z, z); }
+// the point is taken where the depth was drawn, in the middle of its pixel: half a pixel beside it, a wall seen at a slant would shade itself in stripes
+vec3 vp(vec2 uv){ vec2 k = vec2(textureSize(uDepth, 0)), q = clamp(floor(uv * k), vec2(0.0), k - 1.0); float z = linZ(texelFetch(uDepth, ivec2(q), 0).r); return vec3(((q + 0.5) / k * 2.0 - 1.0) * uLensB * z, z); }
 vec3 nrm(vec2 uv, vec3 p){ vec2 e = uCurSize.zw; vec3 r = vp(uv + vec2(e.x, 0.0)) - p, l = p - vp(uv - vec2(e.x, 0.0)), t = vp(uv + vec2(0.0, e.y)) - p, b = p - vp(uv - vec2(0.0, e.y)); vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b) + 1e-20); return dot(n, p) > 0.0 ? -n : n; }
 // the last centimetres: a short walk towards the sun through the depth picture. 1 = open, 0 = something stands close by
 float contact(vec3 p, vec3 n){

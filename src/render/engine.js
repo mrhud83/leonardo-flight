@@ -263,7 +263,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     if (F?.exposureEV !== undefined) P.uManual.value.x = ex;
     else {
       P.uManual.value.x = 0; if (noBloom && T.eOk) return finish(); T.ei = 1 - (T.ei ?? 0); if (E.expoReset || !T.eOk) { P.uRate.value.set(1, 1); E.expoReset = false; T.eOk = true; } else P.uRate.value.set(1 - Math.exp(-dt / LOOK.meter.up), 1 - Math.exp(-dt / LOOK.meter.down));
-      P.uTex.value = T.bloom[Math.min(3, T.bloom.length - 1)].texture; P.uPrevE.value = T.e[1 - T.ei].texture; P.uMeter.value.set(nom, ev, 1.6 * (1 - clamp((s.keyDir.y - 0.2) / 0.4, 0, 1)), 0); runPass(renderer, mMeter, T.e[T.ei]); P.uExpo.value = T.e[T.ei].texture;
+      P.uTex.value = T.bloom[Math.min(3, T.bloom.length - 1)].texture; P.uPrevE.value = T.e[1 - T.ei].texture; P.uMeter.value.set(nom, ev, 1.9 * (1 - clamp((s.keyDir.y - 0.2) / 0.4, 0, 1)), 0); runPass(renderer, mMeter, T.e[T.ei]); P.uExpo.value = T.e[T.ei].texture;
     }
     finish();
     function finish() {
