@@ -11,6 +11,9 @@ Last change: 1 January 2027, 05:10 UTC
 - PC, morning, in this order: package two with `joinery/` in one go, renewed people and mended machine; Tommaso's skin and hair; live flight.
 - For the repository: mule1's jars take a cloth colour in the first package (check in package two). Not in Unreal yet: dog, dog2, beppe, antonio, bartolo, lapa, sandra.
 
+- **Machine, second review answered (this commit):** darker, dirtier linen; brown wood and rust-red iron; bare wooden hands with dark joints instead of gloves; narrower head; loose parts joined. Values for Unreal: `docs/MACHINE.md`. Take it with package two.
+- **Repository, morning:** looking down from the pilot's eyes must show arms and hands (neck about z -.40 in `src/flight/cameras.js`, straight ahead stays free); tail rails bend only in the rear part (shared change in rig, shader and exports); climb before the cathedral; then the review once more.
+
 ## Next steps on the PC, in this order
 Wishes of the owner, given in either session, are collected here. Take the first open step, and look here again after each one.
 1. **Running now, from the owner's words in the PC session:** "needs to not feel at all like 3d ... like it was really recorded from a gopro or a video above the flying machine"; no visible repeat on walls; "more atmosphere, more distortion"; "color needs to look extra real"; "the distance needs to look completely real". So: lens (bend, fringes, grain, glare, true motion blur), haze and smoke, land and trees out to the hills from the package. The PC makes lens, air and colour; the repository makes walls, land and plants.

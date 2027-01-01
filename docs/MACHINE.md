@@ -20,7 +20,7 @@ All geometry is original (`src/craft/parts.js`, pilot: `tools/craft/sculpt.py`).
 |---|---|---|
 | Span | | 6.56 m at rest |
 | Length, front block to tail end | | about 2.5 m |
-| Root poles, crossing side by side over the shoulders | 2 | 80 mm thick, 95 mm apart, cut end 0.62 m past the centre |
+| Root poles, crossing side by side over the shoulders | 2 | 80 mm thick, 95 mm apart, cut end 0.59 m past the centre, bent 42 mm clear of the other pole |
 | Leading spar, running on from the root pole | 2 | 76 to 32 mm, nearly bare, small stitches along its back edge |
 | Mid spar, under the ribs | 2 | 68 to 40 mm |
 | Ribs, laced, with bare points behind the hem | 7 and a tip pole per wing | 26 to 14 mm |
@@ -31,17 +31,18 @@ All geometry is original (`src/craft/parts.js`, pilot: `tools/craft/sculpt.py`).
 | Breast board: hewn front block with staples, side rails, planks | 1 | 0.33 m wide, 0.66 m long, 90 mm deep |
 | Hand bar with a turned drum and pegs at each end | 1 | 1.09 m long, 52 mm thick |
 | Side straps from board to hand bar, iron | 2 | 58 mm wide |
+| Flat riveted leather straps from front spar to mid spar | 2 per wing | 27 and 24 mm wide |
 | Hanging pegs with rollers | 2 | at x 0.205, down to y -0.415 |
 | Grooved wheels for the drive ropes, behind the pilot's back | 2 per side | 92 and 100 mm |
 | Saddle block with one thick round pin, two bent wooden stirrups round the poles | 1 | |
 | Tail: twin ridge poles, two rails, rear centre pole, bent bar, open front arch, fan at the rear | 1 | 1.80 m long, 0.81 m wide at the end |
 
 ## Pilot
-Sculpted offline as solids (signed distances), meshed, fitted and written to `tex/craft/pilot/pilot-<level>.bin`. Head with brow, shallow hollows, planed nose ridge and a saw cut behind the face; collar cut into five points; chest with a pegged lid; hands in worn leather gloves with a cuff (a real human hand, MakeHuman CC0, closed round the bar, see `tools/craft/hand/README.md`); stirrups with a wound shank. Leather presses into the wood beside it. The left limbs are not copies of the right ones: each side has its own wobble, knocks and dirt.
+Sculpted offline as solids (signed distances), meshed, fitted and written to `tex/craft/pilot/pilot-<level>.bin`. Head a narrow egg (about 15 cm wide) with one shallow hollow for each eye, one planed nose ridge and a saw cut behind the face; creased brown collar cut into five points and shoulder patches, both held with iron tacks; chest with a pegged lid; bare wooden hands with free fingers, dark hide in the finger joints and a dark band at the wrist (a real human hand, MakeHuman CC0, closed round the bar, whittled by `tools/craft/hand/wood.py`); stirrups with a wound shank. Leather presses into the wood beside it. The left limbs are not copies of the right ones: each side has its own wobble, knocks and dirt.
 
 Grain is projected in the space of each part, so it runs straight through a limb; cut ends show growth rings.
 
-Arms and legs are solved from the grips and stirrups backwards, so hands and feet stay in place in every position. `setHead(false)` hides head and neck for the view through his own eyes; a wooden stump closes the chest.
+Arms and legs are solved from the grips and stirrups backwards, so hands and feet stay in place in every position. `setHead(false)` hides head and neck for the view through his own eyes; a wooden stump closes the chest. When the mesh `nibbio-pilot` is made invisible, the next `setPose` also puts away his back loop, tacks and stirrups.
 
 ## Nothing straight, nothing repeated
 - Poles: drawknife flats, splits, knots and slow bends (up to about 1 cm on wings and tail, different left and right). `bendWood()` in `parts.js` applies the same bend to wood, rope, cords and cloth, so all stays joined. Dark, pressed-in places under rope, leather and hands.
@@ -54,21 +55,21 @@ Arms and legs are solved from the grips and stirrups backwards, so hands and fee
 Wing beat, sweep, bending and twist along nine stations per wing; ribs and stitching ride on the simulated cloth. The laced sheet stays nearly flat between the ribs: `taut()` in `machine.js` lets small ripples pass and holds back a deep belly. Cords re-aim and sag when slack. The drive ropes turn the grooved wheels and lift the hanging pegs with the beat. The pilot shifts his weight, pedals, rocks the hand bar and turns his head.
 
 ## Wind on small things
-Loose rope ends and their frays, the two strap ends and the spare peg by the hand bar, a few long hem threads, the free edge of the cloth and the taut cords answer to the air (`AIR` in `shader.js`). In steady air they lie almost still, leaning back with the airspeed; they come alive in a gust (`state.gust`) or a stall. Nothing uses a clock or chance of its own: the same state gives the same frame. No dust or specks.
+Loose rope ends and their frays, a few long hem threads, the free edge of the cloth and the taut cords answer to the air (`AIR` in `shader.js`). In steady air they lie almost still, leaning back with the airspeed; they come alive in a gust (`state.gust`) or a stall. Nothing uses a clock or chance of its own: the same state gives the same frame. No dust or specks.
 
 ## Added by us (not visible in the pictures, needed for a working machine)
-The two strap ends and the spare peg on a cord at the hand bar.
+The cord and peg that hold the foot of each post to the hand bar. Two flat riveted straps per wing from the front spar across to the mid spar (after the barn picture).
 
 The course of each drive rope: from the butt of the opposite root pole, over the upper wheel, round the lower wheel, to the hanging peg.
 
 ## Detail levels
 | Quality | Triangles | Textures |
 |---|---|---|
-| low | 114,000 | 512 |
+| low | 119,000 | 512 |
 | medium | 187,000 | 1024 |
 | high | 355,000 | 1024, second finer look at each photograph |
-| ultra | 415,000 | 2048, second finer look |
-| cine | 5.26 million | timber, pilot and linen 4096, cloth sheets 3072, rope, iron and leather 2048 |
+| ultra | 426,000 | 2048, second finer look |
+| cine | 5.46 million | timber, pilot and linen 4096, cloth sheets 3072, rope, iron and leather 2048 |
 
 One rig and one set of poses serves all levels. If a file of one level is missing, the nearest one is used, so the page always starts. `cine` is the level for recorded film.
 
@@ -83,13 +84,19 @@ node tools/craft/export_pilot.mjs && python3 tools/craft/sculpt.py <joints.json>
 
 ## Colour of wood, rope and linen
 Old ash and poplar: warm grey brown, never olive. The pictures alone are not the final colour; `SOLID_SURFACE` and `CLOTH_SURFACE` in `shader.js` finish it, and any other renderer has to do the same (all values linear):
-- Timber: picture x (1.12, 1.08, 1.25) x vertex tint x 2; then 80 % of the way to its own luminance x (1.285, .943, .725); then x 1.42. Where ropes, leather and hands have polished it the target is (1.480, .905, .520); the pole builder marks those places with less blue in the vertex tint.
-- Rope: picture x (1.00, 1.01, 1.25) x vertex tint x 2.
-- The pilot's wood: picture x (1.16, 1.06, .97) x vertex tint x 2, paler and warmer than the frame so that he stands out from it in the shade.
-- Linen: weave x stain picture, then saturation 86 %, then x (.930, .845, .825).
+In the lines below `lum(x)` is the Rec. 709 luminance, `l` the plain weight (.30, .55, .15) of the picture, `tint` the vertex colour x 2, and `smoothstep` as in GLSL.
+- Timber: A = picture x (1.12, 1.08, 1.25) x tint. Then 86 % of the way from A to lum(A) x (1.335, .935, .640). Then x 1.42, then x k with k = 1.55 for dark wood falling to 1.12 for pale wood (smoothstep .07 to .30 of lum(A) x 1.42). Where ropes, leather and hands have polished it the target is (1.480, .905, .500); the pole builder marks those places with less blue in the vertex tint.
+- Sawn board ends and the turned hand drums carry `aA.w` = 1 + distance from the heart of the tree in metres (mode 0, `aA.z` = 0): rings about 2.9 mm apart, early wood x 1.22, late wood x .52, relief at 35 %.
+- Iron (hoop, side straps, pole collars, nails): dull red-brown. 80 % of the way from picture x 2.3 to (.200, .100, .068) x (.15 + .85 x l / .050, l / .050 held between .25 and 2.4), then x tint. Rubbed edges go at most 55 % towards (.172, .128, .104), metalness .20, roughness .50; elsewhere roughness .62 or more.
+- Straps on the machine (leather): half way to grey (55 % of the colour kept), x .92, x tint; the riveted wing straps have tint (1.62, 1.12, .98).
+- The pilot's leather: 40 % of the colour kept (52 % where rubbed), then x (1.95, 1.62, 1.22), rubbed places x (2.90, 2.35, 1.74), x tint. Roughness .36 to .90, lower where rubbed, for broad worn highlights.
+- Rope: picture x (1.00, 1.01, 1.25) x tint. Drive ropes: 8.6 mm thick, tint (.60, .53, .44).
+- The pilot's wood: picture x (1.16, 1.06, .97) x tint, paler and warmer than the frame so that he stands out from it in the shade.
+- Linen, both faces, wings and tail alike: weave x stain picture, then saturation 84 %, then x (.690, .618, .565).
+- Light through the linen: (.475, .398, .270) x weave x stain, divided by thickness, x .60. On its shaded side the sheet also gives off a little of the sunlight that spreads in it: linen colour x (1, .80, .56) x sun x .15 / pi. The edge of a shadow on cloth is widened by 3 cm.
 - A sail in the sun lights its own poles, ribs and stitches from above. The browser adds this by hand; a path tracer gets it by itself.
 
-The cloth pictures show sized linen: grime close to ribs, edge and hem, brush strokes of size in three directions, a few small sharp stains, two patches on each wing and one on the tail. No large clouds: against the sun they looked like mould. The alpha of `cloth*_a` x 4 is the thickness (1 = one layer, patches, seams and hem more).
+The cloth pictures show sized linen: grime along ribs, front edge, seams, hem and wing root, drawn out unevenly and strong enough to be seen from a distance, brush strokes of size in three directions, a stitch hole under each end of every thread (`stitchSpan`, `stitchSkew`, `tailStitch` in `parts.js`), a few small sharp stains, two patches with a raised, fraying edge on each wing and one on the tail. No large clouds: against the sun they looked like mould. The alpha of `cloth*_a` x 4 is the thickness (1 = one layer, patches, seams and hem more).
 
 ## Moving parts, for other programmes
 Names and storage below are fixed; Unreal loads them. Space: metres, x right wing, y up, -z forward, origin at `state.pos`. `s` is +1 on the right, -1 on the left; the left wing is the mirror image, its angles have the same sign as the right one.

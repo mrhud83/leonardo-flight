@@ -145,12 +145,15 @@ if want('cloth'):
         de=seg_dist(P,edge,1)[0]; dm=seg_dist(P,mid,1)[0]; dh,ah,_=seg_dist(P,hem,1) if hem else (np.full_like(de,9.),de,0)
         p1,p2,p3,p5=[np.flip(a,1) if k==1 else np.flip(a,0) if k==2 else a for a in (P1,P2,P3,P5)]      # turned over, never wrapped: the photographs do not tile
         # Sized linen as it looks against the light: even ground, strokes of the size brush (colour and thickness), dirt close to ribs, spars and hem, a few small hard-edged stains. No large soft clouds: those read as mould.
-        grime=.42*np.exp(-dr/.022)+.40*np.exp(-de/.055)+.16*np.exp(-dm/.035)+.24*np.exp(-dh/.028)
+        X=P[...,0]+.10*P[...,1]*(1 if k==0 else -1); seams=[1.31,1.98,2.63] if k==0 else [1.12,1.83,2.49] if k==1 else [.86,1.52]; dse=np.min([np.abs(X-q+.004*np.sin(P[...,1]*9+q)) for q in seams],0)
+        # drawn out by rain and hands along the line it clings to, so it is never an even band; strong enough to be read from fifty metres
+        run=lambda d,w,i:np.exp(-d/(w*(.55+.9*N(26,i)+.35*(N(90,i+1)-.5)+.4*(N(7,i+2)-.3)))); root=np.clip(P[...,0]-.66,0,9) if k<2 else np.full_like(dr,9.); end=np.clip((1.93 if k==2 else 99)-P[...,0],0,9)
+        grime=.58*run(dr,.019,500)+.27*run(dr,.055,505)+.50*run(de,.050,510)+.22*run(de,.13,515)+.22*run(dm,.035,520)+.42*run(dh,.026,525)+.24*run(dh,.085,530)+.34*run(dse,.013,535)+.14*run(dse,.045,540)+.55*run(root,.085,545)+.45*run(end,.06,550)
         speck=np.clip((p2*.5+N(40,3)*1.2+N(9,4)*1.6-1.95)*1.8,0,1)
         mk=[np.clip((N(3.1,84+q)-.5)*3.2+.5,0,1) for q in range(3)]; mk=[m/(mk[0]+mk[1]+mk[2]+.05) for m in mk]; lay=.25+.95*np.clip((N(4.3,88)-.33)*2.6,0,1)      # the brush turned as the arm did: three ways of working, each in its own places
         brush=sum(m*(.60*ori(a,l,w,80+4*q)+.40*ori(a+.13,l*.7,w*.45,81+4*q)+.30*ori(a+.05,l,.0042,82+4*q)) for q,(m,a,l,w) in enumerate(zip(mk,(.16,.85,-.52),(.34,.26,.30),(.046,.038,.052)))); brush=np.clip(brush*lay,-1.2,1.2)
-        dark=np.clip(grime*(.55+.75*N(16,5)+.10*p3)+speck*.05+.05*brush,0,.9)[...,None]
-        tint=np.array([1.02,1.02,1.00])*(1-dark)+np.array([.50,.415,.275])*dark
+        dark=np.clip(grime*(.60+.70*N(16,5)+.10*p3)+speck*.05+.05*brush,0,.88)[...,None]
+        tint=np.array([1.02,1.02,1.00])*(1-dark)+np.array([.49,.405,.265])*dark*(1+.22*np.clip(ori(1.2,.050,.004,560)*.6+p3*.25,-1,1)+.5*(N(55,561)-.5))[...,None]
         tint*=(1+.035*p5[...,None]*np.array([1.,.85,.6]))*(.965+.07*N(4,7)[...,None])*(1-.045*brush[...,None]*np.array([.8,1.,1.35]))
         sr=np.random.default_rng(s+77)
         for _ in range(11 if k<2 else 7):                                 # drops of tallow, rust and dirty water: small, sharp, with a dried rim
@@ -160,21 +163,30 @@ if want('cloth'):
         ring=np.exp(-((N(9,8)+.10*N(45,18)-.70)/.008)**2)*np.clip((N(5,9)-.58)*6,0,1); tint*=(1-.09*ring[...,None]*np.array([.7,.9,1.1]))   # a tide mark or two
         # thickness: selvedge seams between loom widths, patches, hem, rib tapes
         thick=1.06+.085*brush; hgt=np.zeros_like(u)
-        X=P[...,0]+.10*P[...,1]*(1 if k==0 else -1); seams=[1.31,1.98,2.63] if k==0 else [1.12,1.83,2.49] if k==1 else [.86,1.52]
         for q in seams:
             d=np.abs(X-q+.004*np.sin(P[...,1]*9+q)); thick+=1.0*(d<.011); hgt+=.0016*np.clip(1-d/.013,0,1)**.5; st=(np.sin((P[...,1]+.0060*(N(60,61)-.5)+.004*(N(170,62)-.5))*2*np.pi/.0085)>.1+.9*(N(45,63)-.5))&(np.abs(d-.0085+.0022*(N(80,64)-.5))<.0010); hgt+=.0011*np.exp(-np.abs(d-.010)/.012)*ori(0,.030,.006,65); tint[st]*=[.62,.58,.5]; hgt-=.0010*st
         pr=np.random.default_rng(s); pat=[]
         for _ in range(2 if k<2 else 1):                              # a patch or two, sewn on by hand
             cx,cy=(pr.uniform(1.,2.9),pr.uniform(-.45,.6)) if k<2 else (pr.uniform(.4,1.6),pr.uniform(-.3,.3)); w,h=pr.uniform(.035,.085,2); an=pr.uniform(-.5,.5); ca,sa=np.cos(an),np.sin(an)
             a=(P[...,0]-cx)*ca+(P[...,1]-cy)*sa; b=-(P[...,0]-cx)*sa+(P[...,1]-cy)*ca; jag=.006*(N(90,17)-.5)+.026*(N(17,18)-.5); d=np.maximum(np.abs(a)-w,np.abs(b)-h)+jag
-            m=d<0; thick+=.55*m; hgt+=.0015*np.clip(-d/.0025,0,1); g=pr.uniform(.90,1.08); tint[m]=tint[m]*.65*np.array([g,g*.985,g*.94])+.35*np.array([1.,.97,.90])*g; e=(np.abs(d+.007)<.0011)&(np.sin((a+b)*2*np.pi/.011)>0); tint[e]*=[.5,.42,.32]; hgt-=.0014*e
+            m=d<0; thick+=.55*m; fl=ori(an,.0035,.0016,600+_)+.6*ori(an+np.pi/2,.0035,.0016,610+_); m|=(d<.0062*np.clip(.25+.9*N(60,620+_),0,1))&(fl>.25); hgt+=.0026*np.clip(-d/.0020,0,1)+.0017*np.exp(-((d+.0035)/.0028)**2)*(.5+N(70,630+_)); tint*=(1-.34*np.exp(-(np.maximum(d,0)/.0026)**2)*(d>0)*~m)[...,None]; g=pr.uniform(.90,1.08); tint[m]=tint[m]*.65*np.array([g,g*.985,g*.94])+.35*np.array([1.,.97,.90])*g; tint*=(1-.16*np.exp(-((d+.0015)/.0018)**2)*m)[...,None]; e=(np.abs(d+.0085+.0015*(N(50,640+_)-.5))<.0012)&(np.sin((a+b)*2*np.pi/.0115+2*N(30,650+_))>-.1); tint[e]*=[.45,.38,.28]; hgt-=.0016*e
         hemm=np.clip(1-dh/.017,0,1)>0; thick+=1.*hemm*(dh<.017); hst=(np.abs(dh-.0135-.0050*(N(50,66)-.5))<.0009)&(np.sin((ah+.010*(N(40,67)-.5))*2*np.pi/.011)>.9*(N(35,68)-.45)); hgt+=.0016*np.exp(-dh/.016)*(ori(np.pi/2,.030,.0075,69) if hem else 0); tint[hst]*=[.6,.55,.45]
         # puckers: short folds square to the laced ribs, one per stitch, plus drag lines and old fold creases
         pit=.036; q0=np.round(al/pit); best=np.full_like(al,9.)                              # same uneven stitches as stitchShift() in parts.js
         for o in (-1,0,1): i=q0+o; e=al-(i+.17*np.sin(i*2.399+ir*1.7+k*3.1)+.11*np.sin(i*5.13+ir*.9+k*1.3))*pit; best=np.where(np.abs(e)<np.abs(best),e,best)
         lean=best+dr*.55*(N(16,70)-.5); wide=.0065+.12*dr; pull=N(38,71)*1.5; hgt-=.0024*np.exp(-dr/.026)*np.exp(-(lean/wide)**2)*pull; hgt+=.0009*np.exp(-dr/.034)*ori(np.pi/2,.050,.009,72)
-        ph0=best/pit
-        hole=np.exp(-(((dr-.019)/.0021)**2+((ph0*pit)/.0021)**2)); hole*=(al>.004)&(al<np.choose(ir,[(lambda q:np.full_like(al,np.hypot(*np.diff(np.array(q),axis=0).T).sum()-.004))(q) for q in lines])); tint*=(1-.62*hole[...,None]); hgt-=.0012*hole
+        # the thread goes down on one side of the rib a little ahead, on the other a little behind (stitchSpan, stitchSkew and tailStitch in parts.js): one hole under each end
+        end_=np.choose(ir,[np.full_like(al,np.hypot(*np.diff(np.array(q),axis=0).T).sum()-.004) for q in lines]); hole=np.zeros_like(al); side_=sd*(1 if k==0 else -1)
+        if k<2:
+            p0=np.where(ir==len(lines)-1,.040,.036); i0=np.round(al/p0)
+            for o in (-1,0,1):
+                i=i0+o; at=(i+.17*np.sin(i*2.399+ir*1.7+k*3.1)+.11*np.sin(i*5.13+ir*.9+k*1.3))*p0+side_*(.0095+.0042*np.sin(i*1.93+ir*.8+1)); hole=np.maximum(hole,np.exp(-(((dr-(.0172+.0028*np.sin(i*3.7+ir*2.1)))/.0021)**2+((al-at)/.0021)**2))*(i>=1))
+        else:
+            i0=np.round(al/.067+.4); out=np.where(ir==1,sd,np.where(ir==2,-sd,0.))
+            for o in (-1,0,1):
+                i=i0+o; c=(i-.4+.13*np.sin(i*2.399+ir*1.7)+.07*np.sin(i*5.13+ir*.9))*.067; sk=.019+.004*np.sin(i*1.93+ir*.8+1)
+                for w in (-1,1): hole=np.maximum(hole,np.exp(-(((dr-.0135)/.0023)**2+((al-c-w*sk)/.0023)**2))*(i>=1)*((out==0)|(out==w)))
+        hole*=(al>.004)&(al<end_); tint*=(1-.70*hole[...,None]); hgt-=.0014*hole; hgt+=.0008*np.exp(-((1-hole)/.35)**2)*(hole<.6)*(hole>.12)
         leal=seg_dist(P,edge,1)[1]; hgt+=.0030*np.exp(-de/.055)*ori(np.pi/2,.090,.016,73)*(.4+1.2*N(12,74))
         # folds follow the pull: from the laced ribs towards the free edge, and slantwise from corner to corner of a bay. No two alike, none at a fixed distance
         sg=1 if k!=1 else 1; amp=np.clip((N(5,12)-.38)*2.6,0,1); amp2=np.clip((N(4,14)-.42)*2.8,0,1); amp3=np.clip((N(6,75)-.45)*3,0,1)
@@ -191,5 +203,5 @@ if want('cloth'):
         n=np.stack([-gx,-gy],-1); n/=np.sqrt(1+(n**2).sum(-1,keepdims=True))
         rel=nd.gaussian_filter(hgt,.0016/px); keep=(1-np.exp(-(dr/.016)**2))*(1-np.exp(-(de/.030)**2)); high=np.clip(.5+(rel-np.median(rel))*keep/.016,0,1)      # relief in metres for the vertex program, nothing where stitches and spars touch
         cav=np.clip(1-(nd.gaussian_filter(hgt,.012/px)-hgt)*190,.45,1); wear=np.clip(np.exp(-dh/.012)*.8+.3*speck,0,1)
-        mean=(tint*(dr<2)[...,None]).reshape(-1,3).mean(0); print(tag,'tint mean',mean.round(2))
+        mean=(tint*(dr<2)[...,None]).reshape(-1,3).mean(0); print(tag,'tint mean',mean.round(2),'median',np.median(tint,(0,1)).round(2))
         a=np.concatenate([srgb(np.clip(tint*.5,0,1)),np.clip(thick*.25,0,1)[...,None]],-1); save('cloth'+tag,a,np.concatenate([np.clip(n*.5+.5,0,1),cav[...,None],high[...,None]],-1),M)

@@ -47,7 +47,7 @@ three.js r188 (MIT), `vendor/`.
 - Code in `src/world/materials/`, `src/world/water.js` and `src/world/plants.js` is original. The red lily on the banners is drawn from arcs in the shader.
 - The owner's two pictures in `/home/user/data/refs/florence/` and the slides in its `photos/` folder were looked at only. Nothing from them ships.
 - Published reflectance values and what is estimated: `docs/SURFACES.md`, section J.
-- The pilot's hands (`tools/craft/hand`): MakeHuman base mesh, skeleton and weights (CC0, from the MPFB2 data in the `anny` package), posed on the bar and dressed in a glove by our own scripts. The owner's render was the visual reference for pose and look; no geometry of that model was used.
+- The pilot's hands (`tools/craft/hand`): MakeHuman base mesh, skeleton and weights (CC0, from the MPFB2 data in the `anny` package), posed on the bar and turned into bare wooden hands with dark joints by our own scripts. The owner's render was the visual reference for pose and look; no geometry of that model was used.
 
 ## Birds
 - Models, plumage and movement are original: `src/world/birds.js`, `src/world/birds/`, `tools/birds/paint.py`, `data/florence/birds/`. Every feather is painted by script from the anatomy. No photograph, scan or model was used. Nothing was compared with photographs: Wikimedia Commons refused the downloads (429) and Openverse is blocked by the network settings.
@@ -60,5 +60,6 @@ The people of `data/florence/people/` and the tools in `tools/people/`.
 - **Body**: base mesh, shape targets and expression targets of MakeHuman, taken from `data/mpfb2` of the package `anny` 0.6.2. Licence of these files: CC0 1.0 (licence note `data/mpfb2/LICENSE.md` in the package, read before use). Of the package only these data files were used, none of its code. No other body, scan, photograph or motion capture is in the files.
 - **Animals**: shapes, coats, harness straps on them and movements are our own work (`beast.py`), no scan or model was used. Packs and harness parts are taken from our own street models (landmark builder).
 - **Everything else is our own work**, made by the scripts: skeleton and movements, pattern pieces, cloth solver (`core.c`), hair, caps, baskets, broom, board, pictures of skin, shaders.
-- **Build only, not shipped**: meshoptimizer simplifier and encoder (MIT), NumPy, SciPy, Shapely, Pillow.
+- **The mule in hair** (`unreal/mule_fur_*`) is our own work too, shape and every strand.
+- **Build only, not shipped**: Blender 5.3.1 as a Python module (GPL; it thins the mule's skin and writes the Alembic files, what comes out is ours), meshoptimizer simplifier and encoder (MIT), NumPy, SciPy, Shapely, Pillow.
 - **Looked at, not shipped**: notes on dress from an earlier draft of this project. What is known and what is guessed about the clothes stands in `docs/PEOPLE.md`.

@@ -109,9 +109,9 @@ export const PILOT_SURFACE = /* glsl */`
   #endif
   vec3 B = normalize(G - s.N * nt + 1e-5), T = cross(s.N, B); vec2 q = vec2(qa.x * sy - qb.x * sx, qa.y + qb.y) * uCraftK.x * (wood ? 1.0 : 0.75); q *= smoothstep(0.02, 0.35, dot(s.N, s.V));          // no streaks where the eye only grazes the surface
   if (wood) A.rgb *= vec3(1.16, 1.06, 0.97);          // the figure is paler and warmer than the weathered frame, so that he stands out from it also in the shade
-  if (!wood) { float l = dot(A.rgb, vec3(0.3, 0.55, 0.15)); float rub = smoothstep(0.42, 0.85, vCC.r); A.rgb = mix(vec3(l), A.rgb, 0.34 + 0.12 * rub) * mix(vec3(0.62, 0.59, 0.51), vec3(0.88, 0.80, 0.67), rub); }          // rubbed places show the brown hide under the black
+  if (!wood) { float l = dot(A.rgb, vec3(0.3, 0.55, 0.15)); float rub = smoothstep(0.42, 0.85, vCC.r); A.rgb = mix(vec3(l), A.rgb, 0.40 + 0.12 * rub) * mix(vec3(1.95, 1.62, 1.22), vec3(2.90, 2.35, 1.74), rub); }          // dark brown hide, worn pale where it is rubbed
   s.albedo = A.rgb * vCC.rgb * 2.0; float cav = M.a; s.ao = vCC.a * mix(1.0, cav, 0.6); s.albedo *= mix(1.0, cav, 0.45) * mix(0.62, 1.0, vCC.a);
-  s.rough = wood ? clamp(M.b * 0.55 + 0.44, 0.4, 1.0) : clamp(M.b * 0.45 + 0.40 + 0.30 * min(vCC.r - 0.32, 0.12), 0.55, 0.95); s.spec = wood ? 0.036 : 0.036;
+  s.rough = wood ? clamp(M.b * 0.55 + 0.44, 0.4, 1.0) : clamp(M.b * 0.42 + 0.30 - 0.25 * clamp(vCC.r - 0.42, 0.0, 0.5), 0.36, 0.90); s.spec = wood ? 0.036 : 0.042;
   s.N = normalize(s.N * sqrt(max(1.0 - dot(q, q), 0.05)) + T * q.x + B * q.y); }`;
 export const SOLID_SURFACE = /* glsl */`
 { float L = floor(vCT.w + 0.5); vec4 A, M; vec2 j0 = vec2(0.0), j1 = vec2(0.0); float jw = 0.0; vec2 gx = dFdx(vCU), gy = dFdy(vCU);
@@ -123,23 +123,26 @@ export const SOLID_SURFACE = /* glsl */`
   #else
   A = texture(uTexA, vec3(vCU, L)); M = texture(uTexN, vec3(vCU, L));
   #endif
+  if (L == 0.0 && vCP.y > 0.95 && abs(vCP.x) < 1e-4) {          // end grain of a sawn board and turned wood: rings round the heart of the tree (vCP.y = 1 + distance from it), early wood pale and porous, late wood dark
+    float r = vCP.y - 1.0, l = dot(A.rgb, vec3(0.3, 0.55, 0.15)) / 0.070, q = r * 350.0 + 1.1 * sin(r * 83.0) + 0.10 * (clamp(l, 0.0, 2.0) - 1.0), w = fwidth(r) * 350.0, k = fract(q), late = smoothstep(0.35, 0.90, k) * (1.0 - smoothstep(0.93, 1.0, k)); late = mix(late, 0.33, smoothstep(0.30, 0.90, w));
+    A.rgb = mix(A.rgb, vec3(dot(A.rgb, vec3(0.3, 0.55, 0.15))) * vec3(1.2, 1.0, 0.75), 0.4) * mix(1.22, 0.52, late); M.a *= mix(1.0, 0.82, late); }
   if (L == 0.0) A.rgb *= vec3(1.12, 1.08, 1.25); else if (L == 4.0) A.rgb *= vec3(1.00, 1.01, 1.25);          // dry, grey: the low sun brings the yellow
   if (L == 3.0) { float l = dot(A.rgb, vec3(0.3, 0.55, 0.15)); A.rgb = mix(vec3(l), A.rgb, 0.55) * 0.92; }           // straps and iron have gone brown-grey
-  vec3 B = normalize(vCT.xyz - s.N * dot(vCT.xyz, s.N)), T = cross(B, s.N); vec2 q = (M.xy * 2.0 - 1.0) * uCraftK.x * (L == 2.0 ? 0.90 : L == 1.0 ? 0.7 : 1.0);
+  vec3 B = normalize(vCT.xyz - s.N * dot(vCT.xyz, s.N)), T = cross(B, s.N); vec2 q = (M.xy * 2.0 - 1.0) * uCraftK.x * (L == 2.0 ? 0.90 : L == 1.0 ? 0.7 : L == 0.0 && vCP.y > 0.95 && abs(vCP.x) < 1e-4 ? 0.35 : 1.0);
   #ifdef CRAFT_NEAR
   // second look at the same photograph, finer and shifted: keeps grain, pores and scale crisp at half a metre
   if (L < 3.5) { vec2 uk = L < 1.5 ? vec2(3.0, 5.0) : vec2(3.7), u2 = vCU * uk + 0.37 + (jw > 0.5 ? j1 : j0) * 1.7; vec4 A2 = textureGrad(uTexA, vec3(u2, L), gx * uk, gy * uk), M2 = textureGrad(uTexN, vec3(u2, L), gx * uk, gy * uk); float g = dot(A2.rgb, vec3(0.3, 0.5, 0.2)) / max(dot(textureLod(uTexA, vec3(u2, L), 7.0).rgb, vec3(0.3, 0.5, 0.2)), 1e-3);
     A.rgb *= mix(1.0, clamp(g, 0.35, 1.8), L == 1.0 ? 0.22 : 0.42); q += (M2.xy * 2.0 - 1.0) * uCraftK.x * (L == 2.0 ? 0.25 : L == 1.0 ? 0.22 : 0.55); M.a *= mix(1.0, M2.a, 0.6); M.b = clamp(M.b + (M2.b - 0.6) * 0.35, 0.0, 1.0); }
   #endif
-  vec3 vt = vCC.rgb; if (L == 2.0) vt.b = min(vt.b, vt.g);
+  vec3 vt = vCC.rgb; if (L == 2.0) { vt.b = min(vt.b, vt.g); float l = clamp(dot(A.rgb, vec3(0.3, 0.55, 0.15)) / 0.050, 0.25, 2.4); A.rgb = mix(A.rgb * 2.3, vec3(0.200, 0.100, 0.068) * mix(1.0, l, 0.85), 0.80); }          // hammered iron gone dull red-brown
   s.albedo = A.rgb * vt * 2.0;
-  if (L == 0.0) { float l = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), am = 1.0 - smoothstep(0.50, 0.72, vt.b / max(vt.r, 1e-3)); s.albedo = mix(s.albedo, l * mix(vec3(1.285, 0.943, 0.725), vec3(1.480, 0.905, 0.520), am), 0.80) * 1.42; }      // old ash and poplar: warm grey brown, never olive; amber only where hands, ropes and leather have polished it (told by the blue missing from the vertex tint)
+  if (L == 0.0) { float l = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), am = 1.0 - smoothstep(0.50, 0.72, vt.b / max(vt.r, 1e-3)); s.albedo = mix(s.albedo, l * mix(vec3(1.335, 0.935, 0.640), vec3(1.480, 0.905, 0.500), am), 0.86) * 1.42 * mix(1.55, 1.12, smoothstep(0.07, 0.30, l * 1.42)); }      // old ash and poplar: warm grey brown, never olive; amber only where hands, ropes and leather have polished it (told by the blue missing from the vertex tint)
   float cav = M.a; s.rough = clamp(L == 1.0 ? CRAFT_PILOT_ROUGH : M.b, 0.2, 1.0); s.ao = vCC.a * mix(1.0, cav, 0.6); s.albedo *= mix(1.0, cav, 0.35) * mix(0.72, 1.0, vCC.a);
   #ifdef CRAFT_LOBES
   if (L == 4.0) { float a = 3.14159265 * 3.0 * vCU.x, c = cos(a), k = abs(c); float fw = 1.0 - smoothstep(0.15, 0.6, fwidth(vCU.x)); q.x += sin(a) * sign(c) * 0.75 * (0.35 + 0.65 * sqrt(k)) * fw; float d = mix(0.78, 0.46 + 0.54 * sqrt(k), fw); s.albedo *= mix(1.0, d, 0.75); s.ao *= d; q *= min(1.0, 0.92 / max(length(q), 1e-4)); }
   #endif
   s.N = normalize(s.N * sqrt(max(1.0 - dot(q, q), 0.05)) + T * q.x + B * q.y);
-  if (L == 2.0) { float bare = smoothstep(0.45, 1.05, smoothstep(0.62, 1.0, vCC.b) * 0.80 + (A.a - 0.5) * 0.55); s.albedo = mix(s.albedo, vec3(0.165, 0.150, 0.135) * (0.7 + 0.6 * A.a), bare * 0.75); s.metal = bare * 0.55; s.rough = mix(max(s.rough, 0.55), 0.48, bare); s.spec = 0.045; } else if (L == 1.0) s.spec = 0.040; else if (L > 3.5) s.spec = 0.025; else if (L == 3.0) { s.rough = max(s.rough, 0.50); s.spec = 0.035; }
+  if (L == 2.0) { float bare = smoothstep(0.45, 1.05, smoothstep(0.62, 1.0, vCC.b) * 0.80 + (A.a - 0.5) * 0.55); s.albedo = mix(s.albedo, vec3(0.172, 0.128, 0.104) * (0.7 + 0.6 * A.a), bare * 0.55); s.metal = bare * 0.20; s.rough = mix(max(s.rough, 0.62), 0.50, bare); s.spec = 0.038; } else if (L == 1.0) s.spec = 0.040; else if (L > 3.5) s.spec = 0.025; else if (L == 3.0) { s.rough = max(s.rough, 0.50); s.spec = 0.035; }
   float dust = smoothstep(0.35, 0.95, s.N.y) * (0.5 + 0.5 * cav) * smoothstep(0.2, 0.7, vCC.a) * (L == 4.0 || L == 1.0 ? 0.06 : 0.13); s.albedo = mix(s.albedo, vec3(0.30, 0.262, 0.205), dust); s.rough = mix(s.rough, 0.95, dust * 2.0);
   // a sunlit sail glows onto its own poles, ribs and stitches: sun x what the linen lets through x the share of the view the sheet fills (it lies over the poles)
   float mode = floor((vCP.z + 1.0) / 8.0 + 0.5); if (mode > 0.5 && mode < 3.5) s.emissive += s.albedo * uKeyE * nibSunLow(s.P.y) * nibCloudShadow(s.P) * vec3(0.40, 0.33, 0.21) * ((0.22 + 0.78 * max(uKeyDir.y, 0.0)) * (0.20 + 0.36 * clamp(0.5 + 0.5 * s.N.y, 0.0, 1.0)) * vCC.a / NIB_PI); }`;          // dust lies on what looks up
@@ -183,6 +186,7 @@ export const CLOTH_SURFACE = /* glsl */`
   float face = gl_FrontFacing ? 1.0 : -1.0, thick = A.a * 4.0; vec3 tint = A.rgb * 2.0; tint = mix(vec3(dot(tint, vec3(0.35, 0.5, 0.15))), tint, 0.80); tint = pow(max(tint, vec3(0.01)) / 1.1, vec3(1.45)) * 1.1; vec3 up = s.N * face;                  // up = the upper face of the sheet
   vec3 b = cBump(vNibW, up, vCU, (M.xy * 2.0 - 1.0) * uCraftK.y) + cBump(vNibW, up, vCW.xy, (Q.xy * 2.0 - 1.0) * uCraftK.z * (0.12 + 0.88 * fine)); vec3 nn = normalize(up + b); s.N = nn * face; s.Ng = up * face;
   float under = 0.5 - 0.5 * face; tint *= mix(vec3(1.0), vec3(0.93, 0.90, 0.84), under);
-  s.albedo = W.rgb * tint * 1.02; s.albedo = mix(vec3(dot(s.albedo, vec3(0.2126, 0.7152, 0.0722))), s.albedo, 0.86) * vec3(0.930, 0.845, 0.825);          // old flax: a warm tan, neither khaki nor white
-  s.rough = 0.92; s.spec = 0.022; s.ao = M.z * mix(1.0, Q.a, 0.5);
-  float open = mix(0.75, 1.35, 1.0 - W.a); s.trans = vec3(0.49, 0.425, 0.295) * mix(vec3(1.0), W.rgb / vec3(0.440, 0.352, 0.212), 0.6) * tint * mix(vec3(1.0), tint, 0.35) * open / pow(max(thick, 1.0), 0.95) * uCraftK.w; }`;
+  s.albedo = W.rgb * tint * 1.02; s.albedo = mix(vec3(dot(s.albedo, vec3(0.2126, 0.7152, 0.0722))), s.albedo, 0.84) * vec3(0.690, 0.618, 0.565);          // old flax gone yellow-brown
+  s.rough = 0.92; s.spec = 0.022; s.ao = M.z * mix(1.0, Q.a, 0.5); s.shadowSoft = 0.030; s.scatter = vec3(0.10, 0.070, 0.038);          // light spreads in the threads: no cut-out shadows
+  s.emissive += s.albedo * vec3(1.0, 0.80, 0.56) * uKeyE * nibSunLow(s.P.y) * nibCloudShadow(s.P) * (0.15 * s.ao / NIB_PI);          // what the sunlit rest of the sheet sends on: the shaded side stays warm
+  float open = mix(0.75, 1.35, 1.0 - W.a); s.trans = vec3(0.475, 0.398, 0.270) * mix(vec3(1.0), W.rgb / vec3(0.440, 0.352, 0.212), 0.6) * tint * mix(vec3(1.0), tint, 0.35) * open / pow(max(thick, 1.0), 0.95) * uCraftK.w; }`;

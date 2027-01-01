@@ -88,6 +88,12 @@ def leather(dw, region, x, y, z, th, sd):
     w = .0011 * nz(x*60+sd, y*60, z*60) + .0006 * nz(x*150, y*150+sd, z*150)
     return smax(dw - th + w, region, .0028)
 
+@njit(cache=True)
+def hide(dw, region, x, y, z, th, sd):                          # the big pieces at neck and shoulder: creased where they bend, a clean cut edge that stands up a little
+    a = nz(x*26+sd, y*26, z*26) + .35 * nz(x*70, y*70+sd, z*70); b = nz(x*44, y*44+sd*2, z*44) + .30 * nz(x*120+sd, y*120, z*120)
+    w = .0012 * np.exp(-(a/.085)**2) + .0007 * np.exp(-(b/.10)**2) - .0009 * nz(x*18, y*18+sd, z*18) + .0003 * nz(x*150, y*150+sd, z*150) - .0007 * np.exp(-((region + .0030)/.0016)**2)
+    return smax(dw - th + w, region, .0016)
+
 LUA = np.linalg.norm(EL - SH); LFA = np.linalg.norm(WR - EL); LTH = np.linalg.norm(KN - HIP); LSH = np.linalg.norm(AN - KN)
 R_UA = np.array([.046, .053, .0555, .0535, .049, .0445, .041]); R_FA = np.array([.0440, .0475, .0470, .0425, .0365, .0315, .0275])
 R_TH = np.array([.066, .076, .0795, .0765, .069, .060, .052]); R_SH = np.array([.043, .051, .0545, .0505, .0425, .0355, .0315])
@@ -102,7 +108,7 @@ def p_upperarm(x, y, z):
 def p_forearm(x, y, z):
     L = LFA; w = limb(x, y, z, L, R_FA, .92, .0, L - .012, 5.3, -.003); r0 = np.sqrt(x*x + y*y + z*z); w = smin(w, r0 - .0452, .010)
     ys = y + .012; seam = smax(abs(ys) - .0012, .012 - x, .001); w = smax(w, -seam, .0008)                                                     # joint of the two halves, below the light side
-    sh = leather(w, tabr(x, y, z, -.012, .098, .0150, .75, 8.0), x, y, z, .0020, 6.0); sh = min(sh, leather(w, smax(abs(ys) - .0050, .004 - x, .002), x, y, z, .0012, 5.0)); sh = min(sh, leather(w, strap(x, y, z, L - .018, .0055, 9.0), x, y, z, .0022, 7.0))
+    sh = leather(w, tabr(x, y, z, -.012, .098, .0150, .75, 8.0), x, y, z, .0020, 6.0); sh = min(sh, leather(w, smax(abs(ys) - .0050, .004 - x, .002), x, y, z, .0012, 5.0))
     t = -z*.80 + x*.0; sh = min(sh, leather(w, abs(t - .021 - .002*nz(x*40, y*40, 8.0)) - .0075, x, y, z, .0014, 9.0))
     return w, sh
 @njit(cache=True)
@@ -133,9 +139,10 @@ def p_chest(x, y, z):
     wa = np.sqrt((x/1.18)**2 + (y + .030)**2 + (z - .118)**2); d = smax(d, -(wa - .0800), .004)
     # leather: cup in the shoulder socket that runs out over the chest; collar lobe round the neck; black band at the waist end
     pu = (y - SH[1] - .024)*.80 + (z - SH[2] - .010)*.60; pv = -(y - SH[1] - .024)*.60 + (z - SH[2] - .010)*.80; e1 = abs(pu) - .040 - .0020*nz(pv*60, pu*9, 5.0); e2 = abs(pv) - .034 - .0020*nz(pu*60, pv*9, 6.0); rim = smax(smax(e1, e2, .008), .125 - ax, .004)      # patch of leather nailed over the top of the socket
-    cup = smax(abs(so - .0535) - .0026, d - .002, .003); s = min(cup, leather(d, rim, x, y, z, .0024, 22.0))
+    cup = smax(abs(so - .0535) - .0026, d - .002, .003); s = min(cup, hide(d, rim, x, y, z, .0026, 22.0))
     an = np.arctan2(y - NK[1], x); pt = abs(((an / np.pi * 2.5 + .25) % 1.0) - .5) * 2; lobe = smax(np.sqrt(x*x + ((y - NK[1])*1.08)**2) - .080 - .024 * (1 - pt) - .0025 * nz(an*7, z*30, 2.0), z + .165, .004)                        # collar cut into five points
-    s = min(s, leather(d, lobe, x, y, z, .0030, 23.0)); s = min(s, smax(abs(nk - .0675) - .0022, d - .008, .003))
+    s = min(s, hide(d, lobe, x, y, z, .0032, 23.0))
+    s = min(s, smax(abs(nk - .0675) - .0022, d - .008, .003))
     s = min(s, leather(d, -(z - .079 - .003 * nz(x*25, y*25, 9.0)), x, y, z, .0036, 24.0))
     # pegs either side of the joint
     for q in range(4):
@@ -163,11 +170,12 @@ def p_pelvis(x, y, z):
 def p_neck(x, y, z):                                            # gaiter: ball in the collar, tube into the skull
     a = np.sqrt((x)**2 + (y-NK[1])**2 + (z-NK[2])**2) - .0655; hx = HD[0]; hy = HD[1] - .004; hz = HD[2] - .012
     b = cone(x, y, z, NK[0], NK[1] + .004, NK[2] - .010, hx, hy, hz, .0625, .0520); d = smin(a, b, .02); t = (NK[2] - z) / (NK[2] - HD[2])
-    d += .0015 * np.sin(t * 13 + 5.0 * nz(x*13, y*13, 3.0)) * ss(-.1, .35, t) * (.5 + .5*nz(x*11+4, y*11, z*11)) + .0016 * nz(x*30, y*30, z*30) + .0010 * nz(x*50, y*50, z*50) + .0004 * nz(x*150, y*150, z*150)
+    d += .0015 * np.sin(t * 13 + 5.0 * nz(x*13, y*13, 3.0)) * ss(-.1, .35, t) * (.5 + .5*nz(x*11+4, y*11, z*11)) + .0016 * nz(x*30, y*30, z*30) + .0016 * np.exp(-((nz(x*13, y*13, z*34) + .3*nz(x*50, y*50, z*80))/.10)**2) + .0004 * nz(x*150, y*150, z*150)
     return 1.0, d
 
 # ------------------------------------------------------------------ head: v from chin (0) to crown (1)
-W_HD = np.array([.064, .0660, .0675, .0715, .0765, .0815, .0868, .0914, .0920, .0890, .0860]); F_HD = np.array([.086, .0860, .0850, .0840, .0850, .0880, .0920, .0950, .0950, .0920, .0880]); B_HD = np.array([.062, .0600, .0600, .0590, .0590, .0600, .0620, .0650, .0675, .0700, .0700])
+W_HD = np.array([.0560, .0570, .0580, .0600, .0630, .0668, .0708, .0742, .0758, .0745, .0720]); F_HD = np.array([.0840, .0845, .0845, .0850, .0865, .0890, .0920, .0945, .0950, .0925, .0885]); B_HD = np.array([.062, .0600, .0600, .0590, .0590, .0600, .0620, .0650, .0675, .0700, .0700])
+NOSE = np.array([.0, .0024, .0050, .0100, .0155, .0128, .0078, .0028, .0, .0, .0]); NOSEW = np.array([.022, .0200, .0180, .0158, .0142, .0120, .0110, .0118, .014, .014, .014])      # height and half width of the ridge, chin to crown
 HH = .252
 @njit(cache=True)
 def headbase(x, h, f):                                          # egg: the tables give the half widths once the round of an ellipse is taken out
@@ -176,33 +184,33 @@ def headbase(x, h, f):                                          # egg: the table
     r = (abs(x/a)**k + abs(f/b)**k) ** (2/k); return (np.sqrt(r + s*s) - 1) * min(a, b)
 @njit(cache=True)
 def p_head(x, y, z):
-    c = np.cos(.10); s = np.sin(.10); yy = y - HC[1]; zz = z - HC[2]; h = yy*c + zz*s*0 + (-zz)*(-s); f = -(zz*c) + yy*(-s)*(-1)*0 - yy*s*0       # f forward, h up
-    h = yy*c - zz*s; f = -(zz*c + yy*s); ax = abs(x)
+    c = np.cos(.10); s = np.sin(.10); yy = y - HC[1]; zz = z - HC[2]; h = yy*c - zz*s; f = -(zz*c + yy*s); ax = abs(x)                         # f forward, h up
     d = headbase(x, h, f)
-    d = smin(d, ell(x, h - .0060, f - .0710, .050, .0130, .0170), .034)                                                                     # the brow is only a swelling
-    d = smax(d, -ell(ax - .0340, h + .0230, f - .1105, .0290, .0220, .0215), .040)                                                          # shallow hollows where the eyes would be
-    n = cone(x, h, f, 0, -.002, .0770, 0, -.0400, .0905, .0095, .0125); m = cone(x, h, f, 0, -.0400, .0905, 0, -.1020, .0560, .0125, .0170); d = smin(d, smin(n, m, .004), .030)       # one planed wedge: nose, then straight down to the chin
+    if f > 0:                                                                                                                                # one shallow hollow for each eye, one planed ridge for the nose that runs out towards the chin
+        v = min(max(h / HH + .5, 0.0), 1.0); g = ss(.0, .035, f)
+        d += g * .0064 * np.exp(-((ax - .0300)/.0150)**2 - ((h + .0130 - .10*(ax - .0315))/.0200)**2)
+        w = tab(NOSEW, v); q = ax / w; d -= g * tab(NOSE, v) * np.exp(-q*q*.9)
     d = smax(d, -f - .0480, .010)                                                                                                            # the back of the head is sawn nearly flat
-    d += carve(x, f, h, .85, 41.9)
-    g = f + .0060 + .0009 * nz(h*20, x*20, 1.0); d = smax(d, -max(abs(g) - .0017, -d - .009), .0010)                                                             # saw cut between face and back of the head
-    if f < -.0060: d += .0022
+    d += carve(x, f, h, .42, 41.9)
+    g = f + .0060 + .0006 * nz(h*20, x*20, 1.0); d = smax(d, -max(abs(g) - .0013, -d - .009), .0010)                                         # saw cut between face and back of the head
+    if f < -.0060: d += .0014
     return d, 1.0
 
-# ------------------------------------------------------------------ hand: a real hand closed round the bar, in a worn leather glove. Its distance field comes from tools/craft/hand (CC0 MakeHuman body)
-_Z = np.load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'hand_sdf.npz')); GLOVE = np.ascontiguousarray(_Z['D'], np.float32); GLO = _Z['lo'].astype(float); GH = float(_Z['h']); GN = GLOVE.shape; GAT = GLOVE.ctypes.data
+# ------------------------------------------------------------------ hand: a real hand closed round the bar, as a bare wooden one: free fingers, dark hide in the joints and round the wrist. Its two distance fields come from tools/craft/hand (CC0 MakeHuman body; wood.py)
+_Z = np.load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'hand_sdf.npz')); GLOVE = np.ascontiguousarray(_Z['D'], np.float32); GLO = _Z['lo'].astype(float); GH = float(_Z['h']); GN = GLOVE.shape; GAT = GLOVE.ctypes.data; GSKIN = np.ascontiguousarray(_Z['S'], np.float32); GST = GSKIN.ctypes.data
 @intrinsic
 def _ptr(typingctx, a):
     def codegen(ctx, b, sig, args): return b.inttoptr(args[0], ctx.get_value_type(sig.return_type))
     return signature(types.CPointer(types.float32), a), codegen
 @njit                                                                                       # not cached: it holds the address of the field
 def p_hand(x, y, z):
-    D = carray(_ptr(GAT), GN); a = (x-GLO[0])/GH; b = (y-GLO[1])/GH; c = (z-GLO[2])/GH; a2 = min(max(a, 0.0), GN[0]-1.001); b2 = min(max(b, 0.0), GN[1]-1.001); c2 = min(max(c, 0.0), GN[2]-1.001)
-    i = int(a2); j = int(b2); k = int(c2); u = a2-i; v = b2-j; w = c2-k; r = GH * np.sqrt((a-a2)**2 + (b-b2)**2 + (c-c2)**2)
+    D = carray(_ptr(GAT), GN); E = carray(_ptr(GST), GN); a = (x-GLO[0])/GH; b = (y-GLO[1])/GH; c = (z-GLO[2])/GH; a2 = min(max(a, 0.0), GN[0]-1.001); b2 = min(max(b, 0.0), GN[1]-1.001); c2 = min(max(c, 0.0), GN[2]-1.001)
+    i = int(a2); j = int(b2); k = int(c2); u = a2-i; v = b2-j; w = c2-k; r = GH * np.sqrt((a-a2)**2 + (b-b2)**2 + (c-c2)**2); e = r
     for p in range(2):
         for q in range(2):
-            for m in range(2): r += (u if p else 1-u) * (v if q else 1-v) * (w if m else 1-w) * D[i+p, j+q, k+m]
-    r += .00016*nz(x*420, y*420, z*420) + .00010*nz(x*900, y*900, z*900); bar = np.sqrt((y-BAR[1])**2 + (z-BAR[2])**2) - RB - .0002
-    return 1.0, smax(r, -bar, .0008)
+            for m in range(2): t = (u if p else 1-u) * (v if q else 1-v) * (w if m else 1-w); r += t * D[i+p, j+q, k+m]; e += t * E[i+p, j+q, k+m]
+    r += .00060*nz(x*62, y*62, z*40) + .00018*nz(x*210, y*210, z*120); e += .00030*nz(x*260, y*260, z*260) + .00020*nz(x*600, y*600, z*600); bar = np.sqrt((y-BAR[1])**2 + (z-BAR[2])**2) - RB - .0002
+    return smax(r, -bar, .0008), smax(e, -bar, .0008)
 
 # ------------------------------------------------------------------ foot, relative to the ankle: toes down, sole aft
 @njit(cache=True)
@@ -355,12 +363,11 @@ def main():
                 if which == 0:
                     dirt = 1 - .38 * (1 - sm(.0, .017, dO + .004*fine)) if dO.min() < .5 else np.ones(len(P)); tone = (1 + .07*big + .045*fine) * dirt * (1 - .20*sm(.55, 1.1, 1 - ao + .25*fine)); hand = fbm(P, 22, share*700); tone = tone * (1 + .30*sm(.20, .70, -cur + .20*fine)) * (1 - .30*sm(.18, .55, hand)) * (1 - .35*sm(.25, .8, cur)); c = np.stack([tone, tone*(1 - .010*big), tone*(1 - .030*big)], 1)
                     if name == 'head': c *= np.where((-(P[:,2]-HC[2])*np.cos(.1) - (P[:,1]-HC[1])*np.sin(.1)) < -.0062, .55, 1.0)[:, None]
-                    if name == 'foreArm': dh = np.minimum(handAt(P @ F + org, 0), handAt(P @ F + org, 1)); c *= (1 - .58*sm(.0065, .0005, dh + .0015*fine) - .30*sm(.055, .004, dh + .012*fine + .010*big))[:, None] * np.array([1, .985, .95]) ** sm(.05, .0, dh)[:, None]          # dirt and a dark line where the cuff sits
+                    if name == 'foreArm': dh = handAt(P @ F + org, 1); c *= (1 - .45*sm(.0050, .0005, dh + .0015*fine) - .14*sm(.045, .004, dh + .012*fine + .010*big))[:, None]          # dirt and a dark line where the band sits
+                    if name == 'hand': near = np.hypot(P[:,1]-BAR[1], P[:,2]-BAR[2]) - RB; c *= (1 - .34*sm(.011, .001, near + .005*fine + .003*big))[:, None]          # grip
                     if name == 'foot': c *= (1 - .35*sm(-.12, -.18, P[:,1]-AN[1] + .02*fine))[:, None]
                 else:
                     rub = sm(.10, .55, -cur + .25*fine); tone = (.86 + .20*big + .12*fine) + .80*rub*rub; c = np.stack([tone*1.0, tone*.985, tone*.96], 1)
-                    if name == 'hand':                              # dark hide, greased black where it holds the bar, rubbed pale and brown on knuckles, folds and seams
-                        near = np.hypot(P[:,1]-BAR[1], P[:,2]-BAR[2]) - RB; tone = (.62 + .13*big + .09*fine) * (1 - .42*sm(.016, .001, near + .004*fine)); wear = sm(.12, .60, -cur + .30*fine + .10*big); tone = tone * (1 - .30*sm(.10, .55, cur)); c = tone[:, None] * np.array([1.04, .98, .92]) + (wear * (.80 + .25*fine) * sm(-.001, .012, near))[:, None] * np.array([1.12, .96, .80])
                 for s in ((1, -1) if sides else (1,)):
                     Q = P @ F if F is not I3 else P.copy(); Q = Q + org; Mn = Nn @ F if F is not I3 else Nn.copy(); fr = G.copy(); o = org if name in ('upperArm', 'foreArm', 'thigh', 'shin') else (HC if name == 'head' else AN if name == 'foot' else WR if name == 'hand' else np.zeros(3)); o = o.copy(); t = T
                     cs = c

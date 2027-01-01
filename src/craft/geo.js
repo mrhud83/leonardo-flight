@@ -64,12 +64,12 @@ export class Builder {
     const nor = (i, j) => { const a = G[i][j === 0 ? m - 1 : j - 1], b = G[i][j === m ? 1 : j + 1], c = o.closed ? G[(i - 1 + n - 1) % (n - 1)][j] : G[Math.max(i - 1, 0)][j], d = o.closed ? G[(i + 1) % (n - 1)][j] : G[Math.min(i + 1, n - 1)][j]; return V.norm(V.cross(V.sub(b, a), V.sub(d, c))); };
     const anchored = rings[0].a !== undefined;
     for (let i = 0; i < n; i++) {
-      const r = rings[i]; if (i) s += r.ds ?? V.len(V.sub(r.c, rings[i - 1].c)); const sv = r.s ?? s;
+      const r = rings[i]; if (i) s += r.ds ?? V.len(V.sub(r.c, rings[i - 1].c)); const sv = r.s ?? s; 
       for (let j = 0; j <= m; j++) {
         let N = nor(i, j); if (o.flip) N = V.mul(N, -1); let T = r.T, u = arcs[j], v = sv;
         if (o.twist) { const k = 2 * Math.PI * sv / o.twist, rr = o.r; u = (ang[j] - k) / (2 * Math.PI) * tu; const B = V.cross(N, r.T); T = V.norm(V.mad(r.T, B, -2 * Math.PI * rr / o.twist * -1)); }     // fibres follow the strands
         const tn = o.tint ? o.tint(i, ang[j], j) : this.tint, ao = (r.ao ?? 1) * (o.shade ? o.shade(i, ang[j], j) : 1) * this.ao;
-        if (o.cross) this.vert(sub(G[i][j], r), N, V.norm(V.cross(N, r.T)), v / tu + uo, u / tv + vo, tn, ao, r.a ?? 0, r.b ?? 0); else this.vert(sub(G[i][j], r), N, T, u / tu + (o.twist ? 0 : uo), v / tv + vo, tn, ao, r.a ?? 0, r.b ?? 0);
+        const hb = o.heart && r.b === undefined ? 1 + Math.hypot(V.dot(V.sub(G[i][j], r.c), r.X) - o.heart[0] - .0022 * noise(sv * 24, 7), V.dot(V.sub(G[i][j], r.c), r.Y) - o.heart[1] - .0022 * noise(sv * 24, 77)) : r.b ?? 0; if (o.cross) this.vert(sub(G[i][j], r), N, V.norm(V.cross(N, r.T)), v / tu + uo, u / tv + vo, tn, ao, r.a ?? 0, r.b ?? 0); else this.vert(sub(G[i][j], r), N, T, u / tu + (o.twist ? 0 : uo), v / tv + vo, tn, ao, r.a ?? 0, hb);
       }
       if (i) for (let j = 0; j < m; j++) { const a = base + (i - 1) * (m + 1) + j, b = a + 1, c = a + m + 1, d = c + 1; if (o.flip) { this.tri(a, c, b); this.tri(b, c, d); } else { this.tri(a, b, c); this.tri(b, d, c); } }
     }
@@ -78,13 +78,13 @@ export class Builder {
   }
   /** Sawn or hewn end: a worn bevel, then end grain. Growth rings come from the same photograph, wrapped round the heart. */
   end(r, ring, dir, o, uo, vo, m, ang) {
-    const [tu, tv] = TILE[this.layer], c = r.c, T = V.mul(r.T, dir), rad = ring.reduce((a, p) => a + V.len(V.sub(p, c)), 0) / ring.length, bev = o.bevel ?? rad * .10, tint = o.endTint || this.tint, ao = (r.ao ?? 1) * this.ao, R = this.rnd, ecc = [(R() - .5) * rad * .5, (R() - .5) * rad * .5]; if (o.angles) { const h = R() * 6.283, d = rad * (.75 + .8 * R()); ecc[0] = Math.cos(h) * d; ecc[1] = Math.sin(h) * d; }      // a sawn plank: the heart of the tree lies off to one side, so the rings cross its end as arcs
+    const [tu, tv] = TILE[this.layer], c = r.c, T = V.mul(r.T, dir), rad = ring.reduce((a, p) => a + V.len(V.sub(p, c)), 0) / ring.length, bev = o.bevel ?? rad * .10, tint = o.endTint || this.tint, ao = (r.ao ?? 1) * this.ao, R = this.rnd, ecc = [(R() - .5) * rad * .5, (R() - .5) * rad * .5]; if (o.angles) { const h = R() * 6.283, d = rad * (.75 + .8 * R()); ecc[0] = Math.cos(h) * d; ecc[1] = Math.sin(h) * d; } const heart = this.layer === LAYER.timber && (this.mode === MODE.bone || this.mode === MODE.tail);      // a sawn plank: the heart of the tree lies off to one side, so the rings cross its end as arcs
     const loops = [[0, 0], [bev, bev * .75], [bev * 1.6, bev * .98], [rad * .5, bev * 1.02], [rad * 4, bev * .95]], st = []; if (o.dome) loops.splice(0, 5, [0, 0], [rad * .25, o.dome * .55], [rad * .55, o.dome * .88], [rad * 4, o.dome]);
     for (let l = 0; l < loops.length; l++) {
       const [ins, up] = loops[l], row = [];
       for (let j = 0; j <= m; j++) { const p = ring[j === m ? 0 : j], d = V.sub(p, c), L = V.len(d) || 1e-6, k = Math.max(0, 1 - ins / rad), q = V.mad(V.mad(c, d, k), T, up + (l > 1 && !o.dome ? noise(d[0] * 160 * k, d[1] * 160 * k + d[2] * 90 * k, uo * 90) * bev * .12 : 0));
-        const out = V.mul(d, 1 / L), w = o.dome ? [.85, .55, .25, 0][l] : l === 0 ? .8 : l === 1 ? .25 : 0, N = V.norm(V.add(V.mul(out, w), V.mul(T, 1 - w * .6))), tan = V.norm(V.cross(T, out)), th = ang[j], flat = !!o.angles, px = V.dot(d, r.X) * k, py = V.dot(d, r.Y) * k, ex = (flat ? px : L * k * Math.cos(th)) - ecc[0], ey = (flat ? py : L * k * Math.sin(th)) - ecc[1], rr = Math.hypot(ex, ey) || 1e-6, eu = rr, ev = (flat ? Math.atan2(-(ex * ecc[1] - ey * ecc[0]), -(ex * ecc[0] + ey * ecc[1])) : Math.atan2(ey, ex)) * .012, along = flat ? V.norm(V.add(V.mul(r.X, -ey / rr), V.mul(r.Y, ex / rr))) : tan;
-        row.push(this.vert(r.sub ? V.sub(q, r.sub) : q, N, along, eu / tu + uo + .31, ev / tv + vo, l === 0 && !o.dome ? this.tint : tint, ao * (l > 0 ? 1 : .95), r.a ?? 0, r.b ?? 0)); }
+        const out = V.mul(d, 1 / L), w = o.dome ? [.85, .55, .25, 0][l] : l === 0 ? .8 : l === 1 ? .25 : 0, N = V.norm(V.add(V.mul(out, w), V.mul(T, 1 - w * .6))), tan = V.norm(V.cross(T, out)), th = ang[j], flat = !!o.angles, px = V.dot(d, r.X) * k, py = V.dot(d, r.Y) * k, ex = (flat ? px : L * k * Math.cos(th)) - ecc[0], ey = (flat ? py : L * k * Math.sin(th)) - ecc[1], rr = Math.hypot(ex, ey) || 1e-6, eu = rr, ev = flat ? Math.atan2(-(ex * ecc[1] - ey * ecc[0]), -(ex * ecc[0] + ey * ecc[1])) * Math.hypot(ecc[0], ecc[1]) : Math.atan2(ey, ex) * .012, along = flat ? V.norm(V.add(V.mul(r.X, -ey / rr), V.mul(r.Y, ex / rr))) : tan;
+        row.push(this.vert(r.sub ? V.sub(q, r.sub) : q, N, along, eu / tu + uo + .31, ev / tv + vo, l === 0 && !o.dome ? this.tint : tint, ao * (l > 0 ? 1 : .95), r.a ?? 0, r.b ?? (flat && heart ? 1 + rr : o.heart ? 1 + Math.hypot(px - o.heart[0], py - o.heart[1]) : 0))); }
       st.push(row); if (l) for (let j = 0; j < m; j++) { const a = st[l - 1][j], b = st[l - 1][j + 1], cc = row[j], d = row[j + 1]; if (dir > 0 !== !!o.flip) { this.tri(a, b, cc); this.tri(b, d, cc); } else { this.tri(a, cc, b); this.tri(b, cc, d); } }
     }
   }

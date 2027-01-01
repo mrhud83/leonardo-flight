@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import * as RIG from './rig.js';
 import { V, clamp, mix, smooth, noise } from './geo.js';
-import { buildSolids, clothGeometry, BONE, ROPE, POLES, REST_LIMB, bendWood, solveLimb, upright, drivePath, rowOfV } from './parts.js';
+import { buildSolids, clothGeometry, BONE, ROPE, POLES, REST_LIMB, bendWood, solveLimb, upright, drivePath, rowOfV, TIE } from './parts.js';
 import * as SH from './shader.js';
 import { loadTextures } from './textures.js';
 import { loadPilot } from './pilot.js';
@@ -31,11 +31,11 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
   const cine = quality === 'cine', defs = cine ? { CRAFT_CINE: 1, CRAFT_NEAR: 1 } : quality === 'low' ? {} : quality === 'medium' ? { CRAFT_LOBES: 1 } : { CRAFT_LOBES: 1, CRAFT_NEAR: 1 };      // NEAR: a second, finer look at the photographs, for views at arm's length
   const solid = (thin, surface = SH.SOLID_SURFACE, more = {}) => engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.FrontSide }), { surface, fragmentPars: SH.SOLID_FRAG_PARS, vertexPars: SH.SOLID_VERT_PARS, vertexNormal: SH.SOLID_VERT_NORMAL, vertex: SH.SOLID_VERT, uniforms: U, defines: { ...defs, ...more }, machine: true, ...(thin ? { thin } : {}) });
   const cloth = engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), { surface: SH.CLOTH_SURFACE, fragmentPars: SH.CLOTH_FRAG_PARS, vertexPars: SH.CLOTH_VERT_PARS, vertexNormal: SH.CLOTH_VERT_NORMAL, vertex: SH.CLOTH_VERT, uniforms: U, defines: cine ? { CRAFT_CINE: 1 } : {}, machine: true, trans: [.5, .38, .19] });
-  const meshes = [], add = (g, m, name) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; meshes.push(o); group.add(o); return o; }, stats = { triangles: 0, tags: {} };
+  let body = null; const meshes = [], add = (g, m, name) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; meshes.push(o); group.add(o); return o; }, stats = { triangles: 0, tags: {} };
   { const b = buildSolids(quality), g = b.finish(THREE), r = g.clone(); stats.triangles = b.ni / 3; stats.tags = b.count; const idx = g.index.array; r.setIndex(new THREE.BufferAttribute(idx.slice(b.solidEnd), 1)); g.setIndex(new THREE.BufferAttribute(idx.slice(0, b.solidEnd), 1)); for (const k in g.attributes) r.setAttribute(k, g.attributes[k]); r.boundingSphere = g.boundingSphere; r.boundingBox = g.boundingBox; add(g, solid(0), 'nibbio-solids'); add(r, solid(.0030), 'nibbio-ropes'); }
   for (const k of [0, 1, 2]) { const g = clothGeometry(THREE, k, DIV[quality] ?? 5); stats.triangles += g.index.count / 3; add(g, cloth, ['cloth-R', 'cloth-L', 'cloth-T'][k]); }
 
-  const figure = loadPilot(THREE, quality, textures ? textures + 'pilot/' : undefined).then(g => { add(g, solid(0, SH.PILOT_SURFACE, { CRAFT_FIGURE: 1 }), 'nibbio-pilot'); stats.triangles += g.index.count / 3; stats.tags.figure = g.index.count / 3; }).catch(e => console.warn('machine: flying without the pilot,', e.message));
+  const figure = loadPilot(THREE, quality, textures ? textures + 'pilot/' : undefined).then(g => { body = add(g, solid(0, SH.PILOT_SURFACE, { CRAFT_FIGURE: 1 }), 'nibbio-pilot'); stats.triangles += g.index.count / 3; stats.tags.figure = g.index.count / 3; }).catch(e => console.warn('machine: flying without the pilot,', e.message));
 
   /* ---- state texture */
   const put = (x, y, a, b, c, d) => { const i = (y * W + x) * 4; data[i] = a; data[i + 1] = b; data[i + 2] = c; data[i + 3] = d; }, bone = (id, m) => { const x = (id % 10) * 3, y = ROW.bone + Math.floor(id / 10); for (let r = 0; r < 3; r++) put(x + r, y, m[r * 4], m[r * 4 + 1], m[r * 4 + 2], m[r * 4 + 3]); };
@@ -59,7 +59,7 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
   const qi = new THREE.Quaternion(), dn = new THREE.Vector3(), Lp = PILOT.lengths, cb = [0, FRAME.crossbar.y, FRAME.crossbar.z], zr = { R: SPARS.root.z.R, L: SPARS.root.z.L }, drum = [0, 0], peg = CORDS.map(c => c.from.p), ribRow = rowOfV(.975);
   const drive = [1, -1].map(drivePath), Wh = FRAME.wheels;
   const SHOE = .035, ROOF = []; for (let i = 0; i < rest.T.length; i += 3) if (Math.abs(rest.T[i]) < .22 && rest.T[i + 2] > .98 && rest.T[i + 2] < 1.20) ROOF.push([rest.T[i], rest.T[i + 1], rest.T[i + 2]]);          // room between an ankle and the lowest cloth above it: leaves the top of the shoe about 4 cm of air
-  let last = REFERENCE_POSE, headOff = false;
+  const GEAR = [BONE.pelvis, BONE.waist, BONE.chest, BONE.neck, BONE.head, ...BONE.thigh, ...BONE.shin, ...BONE.foot], GONE = [0, 0, 0, 0, 0, 0, 0, -.19, 0, 0, 0, 0]; let last = REFERENCE_POSE, headOff = false;
   const place = (id, A, B, sag, sway) => { put(id, ROW.ropeA, A[0], A[1], A[2], sag); put(id, ROW.ropeB, B[0], B[1], B[2], sway); };
 
   function setPose(st) {
@@ -93,12 +93,13 @@ export function createMachine({ engine, quality = 'high', textures = null } = {}
       // post: its foot stays in the bar, its head follows the pole (the few centimetres of travel are taken along the wood)
       const u = L.up, top = deformWing(u.top, Dk, s, []), d0 = V.sub(u.top, u.guide), d1 = V.sub(top, u.guide); bone(BONE.upright[k], fromTo(basis(d0, [0, 0, 1]), u.guide, basis(d1, [0, 0, 1]), u.guide, V.len(d1) / V.len(d0)));
       // drive rope on this side belongs to the other wing: its butt crosses over here. Butt up = wing down = the hanging peg goes down.
-      const q0 = drive[k], O = D[k ? 'R' : 'L'], zb = zr[k ? 'R' : 'L'], tie = deformWing([q0.x, SPARS.root.y + SPARS.root.radius + .004, zb + .006], O, -s, []), rise = clamp(tie[1] - SPARS.root.y - SPARS.root.radius - .004, -.11, .11), ten = clamp(st.ropes?.[k ? 'R' : 'L'] ?? st.ropes?.tension ?? 1, 0, 1);
+      const q0 = drive[k], O = D[k ? 'R' : 'L'], zb = zr[k ? 'R' : 'L'], tie = deformWing([q0.x, SPARS.root.y + TIE[0], zb + TIE[1]], O, -s, []), rise = clamp(tie[1] - SPARS.root.y - TIE[0], -.11, .11), ten = clamp(st.ropes?.[k ? 'R' : 'L'] ?? st.ropes?.tension ?? 1, 0, 1);
       place(ROPE.butt[k], tie, q0.upperArc[0], .003 + .02 * (1 - ten), 0); const end = q0.lowerArc[q0.lowerArc.length - 1], hang = [q0.x, FRAME.hangers.topY + .082 - rise * .8, FRAME.hangers.z]; place(ROPE.hang[k], end, hang, .002, 0);
       for (const [id, c0, a] of [[BONE.wheel[k], [s * Wh.x, Wh.upper.y, Wh.upper.z], -rise / Wh.upper.radius], [BONE.lower[k], [s * Wh.x, Wh.lower.y, Wh.lower.z], rise / Wh.lower.radius]]) bone(id, about(rotYXZ(0, a, 0), c0, c0)); bone(BONE.roller[k], about(I3, [0, 0, 0], [0, -rise * .8, 0]));
       // guide cords
       const row0 = k ? ROW.L : ROW.R; for (let i = 0; i < CORDS.length; i++) { const P = peg[i], A = deformWing(bendWood([P[0] * s, P[1] - .046, P[2]], false, k), Dk, s, []), B = ribPoint(row0, ribCols[i], ribRow, .019, s); place(ROPE.cord[k][i], A, B, .006 + .03 * (1 - ten), .003 * noise(t * 2.1 + i * 3.3, k * 7) * (st.demo || st.airspeed > 2 ? 1 : 0)); }
     }
+    if (body && !body.visible) for (const id of GEAR) bone(id, GONE);          // without the pilot his back loop, tacks and stirrups are put away too
     tex.needsUpdate = true;
   }
   /** Largest gap (m) at wrists, elbows, ankles and post rings for the current pose. */
