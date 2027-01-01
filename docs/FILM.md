@@ -1,5 +1,7 @@
 # Films and other engines: one export, metres, plain files
 
+For Unreal use the package of `tools/film/handover.mjs`, described in `docs/HANDOVER.md`. This page is about views for the path tracer.
+
 `tools/film/export.mjs` turns the city into standard files. Blender Cycles (`scene.py`) and Unreal read the same ones. It runs the live city's own code (houses, openings, roof tiles, ageing, stones), so all versions show the same houses.
 
     node --max-old-space-size=24000 tools/film/export.mjs tools/film/views.json bell <out dir>
@@ -59,6 +61,13 @@ Holes are real: walls are cut open, reveals 9 to 27 cm deep (doors 24 cm, shops 
     blender -b --factory-startup -P tools/film/scene.py -- <city dir> <frames dir> --shot <shot dir> --frames 0:96 --hour golden
 
 The shots are those of `src/cine/shots.js`; pose, cloth and pilot come from the recorded take through the live machine's own code. Each `f_0000.bin` holds, for all corners in turn, positions from the machine's place (`craft` in shot.json), normals, grain directions and speeds in m/s (float32, y up), so the motion blur follows the beating wing. `scene.py` skips frames that are there already, so a long shot can be stopped and taken up again.
+
+## More options of a view
+`frames`, `fps`: people walk through a moving shot (`people_frames.bin`). `deck`: people on a bridge, { line, half, n }. `more`, `around`: passers-by by rule where the crowd list has nobody near. `crew`, `nets`, `life`, `smoke`, `birds`: 0 or false leaves them out. `reach`: how far single tiles, slabs and people go; every tile costs time in every frame. `area`, `ring`: the package, see HANDOVER.
+
+**Two traps.** Haze that glows must not be sampled as a lamp (`emission_sampling NONE`), or every triangle of the city is sorted as one in each frame. The relief pictures `*_d.webp` hold four pictures in one; they have no alpha.
+
+**Times, measured** on a 10 core laptop with Metal, river scene at golden hour, 128 samples and denoising, one frame each: 1920 wide 60 s, 2560 wide 91 s, 3840 wide 183 s, and 33 s of loading once. Use a new seed each frame.
 
 ## Known limits
 - Only scans from CC0 sources and our own shapes are used. Reference photographs are never in here.

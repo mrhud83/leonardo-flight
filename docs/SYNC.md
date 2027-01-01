@@ -8,6 +8,8 @@ Last change: 1 January 2027, 03:10 UTC
 | What | Where | Since |
 |---|---|---|
 | People with simulated clothes and all their movements (those in `ready.json`, now 35) | `data/florence/people/`, reader `src/world/florence/people.js` | this commit |
+| **PACKAGE, first version: start the import here.** `node tools/film/handover.mjs <out dir> --area 32 -416 132 -316` makes the proof street on the final narrow plan: one mesh a house, 16 m ground tiles, roof tiles, street things, people places (23 s, 1.1 GB). Take areas up to about 200 x 200 m for now. Points to test in Unreal are marked "check" in `docs/HANDOVER.md` | `tools/film/handover.mjs`, `docs/HANDOVER.md` | this commit |
+| Street things in full detail: 521 parts (carts with separate wheels, stalls, goods, cloth) and 119,253 places. They come with the package | `data/florence/landmarks/unreal` | this commit |
 | Crowd plan: who stands, works and walks where, 8,345 places on the FINAL narrow streets, so it does not fit the old copy of the city; use it with the package. Denser version coming | `data/florence/people/crowd.json.gz` | new |
 | Animals with gaits, same `.bin` form, same reader: mule, mule2, mule3, horse, horse2, ox, sow, hen, dog, dog2. Play these, no stand-ins | `data/florence/people/` | this commit |
 | Not for close views yet: bono, tessa, ciuto, matteo, tommaso, ginevra, vanni, cecco; not yet seen dressed: tano, berto, bindo, maso, meo, neri | being rebuilt | |
@@ -26,7 +28,7 @@ Last change: 1 January 2027, 03:10 UTC
 | Dyers' street, then Mercato Vecchio, then the other trade streets; carts of eight kinds | first street building |
 | Full-detail people as glb (mannequin bone names, face shapes, several heads per body): replaces the `.bin` people in Unreal once the first man is proven there; until then play the `.bin`. Busy crowd plan by trade, donkey | first man next, then all |
 | Flying machine with moving parts in full detail | running |
-| Package command `node tools/film/handover.mjs <out dir> --area x0 z0 x1 z1` and `docs/HANDOVER.md` | running; a first version with the fronts of e466158 comes before the new tiles are final, so that the import can be written against the real layout |
+| Package, next version: joinery as repeated parts (the whole block round the cathedral is still 12 GB), machine and people as glb | running; names, lists and columns stay as they are |
 
 ## Being made in Unreal on the PC
 | Order | What |

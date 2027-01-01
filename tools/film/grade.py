@@ -1,22 +1,40 @@
 # From light to a photograph: lens glare, bloom, halation, falling off to the corners, film curve, grain. Reads what scene.py wrote.
 # blender -b --factory-startup -P tools/film/grade.py -- <in.exr> <out.png> [--hour golden] [--ev 0] [--frame 0] [--measure x0,y0,x1,y1 ...]
-import sys, json, argparse, numpy as np, OpenImageIO as oiio
-A = argparse.ArgumentParser(); A.add_argument('src'); A.add_argument('out'); A.add_argument('--hour', default='golden'); A.add_argument('--ev', type=float, default=0.0); A.add_argument('--frame', type=int, default=0); A.add_argument('--grain', type=float, default=1.0); A.add_argument('--bloom', type=float, default=1.0); A.add_argument('--measure', nargs='*', default=[]); A.add_argument('--plain', action='store_true')
+import sys, os, re, json, argparse, numpy as np, OpenImageIO as oiio
+A = argparse.ArgumentParser(); A.add_argument('src'); A.add_argument('out'); A.add_argument('--hour', default='golden'); A.add_argument('--ev', type=float, default=0.0); A.add_argument('--frame', type=int, default=0); A.add_argument('--grain', type=float, default=1.0); A.add_argument('--bloom', type=float, default=1.0); A.add_argument('--measure', nargs='*', default=[]); A.add_argument('--plain', action='store_true'); A.add_argument('--shade', type=float, default=0.0)      # 1: white balance set for open shade
+A.add_argument('--cool', type=float, default=.67)      # how much of the blue of open shade stays
+A.add_argument('--look', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'render', 'look.js'))      # the live renderer's exposure, white balance and curve; 'own' for the ones below
 o = A.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 # exposure and white balance of the camera, the same for every frame of an hour
-LOOK = {'golden': dict(ev=-3.6, wb=(.78, 1.0, 1.40)), 'noon': dict(ev=-4.1, wb=(1.0, 1.0, 1.0)), 'morning': dict(ev=-4.6, wb=(.95, 1.0, 1.08))}[o.hour]
+LOOK = {'golden': dict(ev=-3.4, wb=(.74, 1.0, 1.48), k=1.27, sat=1.08), 'noon': dict(ev=-4.35, wb=(1.0, 1.0, 1.02), k=1.42, sat=1.12), 'morning': dict(ev=-4.6, wb=(.95, 1.0, 1.08), k=1.3, sat=1.1)}[o.hour]
 i = oiio.ImageInput.open(o.src); I = np.asarray(i.read_image('float'), np.float32)[..., :3]; i.close(); I = np.nan_to_num(I, nan=0, posinf=1e4); H, W = I.shape[:2]
 for m in o.measure: x0, y0, x1, y1 = (float(v) for v in m.split(',')); q = I[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)].reshape(-1, 3); l = q @ (.2126, .7152, .0722); print('light', m, 'mean', [round(float(v), 4) for v in q.mean(0)], 'R:G:B', [round(float(v), 2) for v in q.mean(0) / q.mean(0)[1]], 'sd/mean %.2f' % (l.std() / l.mean()), 'p1 p50 p99', [round(float(v), 4) for v in np.percentile(l, (1, 50, 99))])
-I = I * np.array(LOOK['wb'], np.float32) * 2.0 ** (LOOK['ev'] + o.ev)
+SHARED = None
+if o.look != 'own' and os.path.exists(o.look):
+    J = open(o.look, encoding='utf-8').read(); num = lambda t: {k: float(v) for k, v in re.findall(r'(\w+):\s*(-?[\d.]+)', t)}; SHARED = num(re.search({'golden': 'golden', 'noon': 'midday', 'morning': 'morning'}[o.hour] + r':\s*\{([^}]*)\}', J)[1]); CV = num(re.search(r'curve:\s*\{([^}]*)\}', J)[1])
+    # light on flat ground from the sky, and of the sun on a surface that faces it, read from a white ground under this sky (scene.py --check); height of the sun as sine
+    SKY, SUN, UP = {'golden': ((3.4, 5.7, 9.1), (101, 65, 30), .139), 'noon': ((10.3, 15.0, 23.5), (159, 138, 112), .853), 'morning': ((7, 11, 17), (150, 122, 88), .438)}[o.hour]; lum = lambda c: float(np.dot(c, (.2126, .7152, .0722)))
+    def kelvin(k): t = k / 100; s = lambda x: (min(max(x, 0), 255) / 255) ** 2.2; r = 255 if t <= 66 else 329.7 * (t - 60) ** -.1332; g = 99.47 * np.log(t) - 161.12 if t <= 66 else 288.12 * (t - 60) ** -.0755; b = 255 if t >= 66 else 0 if t <= 19 else 138.52 * np.log(t - 10) - 305.04; c = np.array([s(r), s(g), s(b)]); return c / c[1]
+    w = kelvin(6500) / kelvin(SHARED.get('wb', 6500) + 1500 * o.shade); w[1] *= SHARED.get('tint', 1); w[2] *= SHARED.get('blue', 1); w /= lum(w); LOOK = dict(wb=tuple(w), ev=np.log2(1.2 * np.pi / (lum(SKY) + lum(SUN) * (.25 + .45 * UP))) + SHARED.get('ev', 0)); o.shade = 0
+I = I * (np.array(LOOK['wb'], np.float32) * (1 - o.shade) + np.array([1.12, 1.0, .82], np.float32) * o.shade) * 2.0 ** (LOOK['ev'] + o.ev)
 l = I @ (.2126, .7152, .0722); print('exposed p1 p10 p50 p90 p99', [round(float(v), 4) for v in np.percentile(l, (1, 10, 50, 90, 99))])
+if o.cool != 1: y0 = l[..., None]; dark = 1 - np.clip((y0 - .10) / .40, 0, 1) ** 2 * (3 - 2 * np.clip((y0 - .10) / .40, 0, 1)); blue = np.clip((I[..., 2:] - I[..., :1]) / (y0 + 1e-6), 0, 1) ** .5; I = I + (y0 - I) * (1 - o.cool) * dark * np.minimum(blue * 1.6, 1)
 if not o.plain:
     # light spreads in glass and film: a narrow core, a wide faint veil (falls off about with the square of the distance), a little red round the brightest places
-    ph, pw = H + H // 2, W + W // 2; fy = np.fft.fftfreq(ph)[:, None]; fx = np.fft.rfftfreq(pw)[None]; f2 = fx * fx + fy * fy; blur = lambda s: np.exp(-2 * np.pi ** 2 * (s * W) ** 2 * f2); K = [.018 * blur(.0012) + .013 * blur(.005) + .010 * blur(.022) + .008 * blur(.08) + c * blur(.0024) for c in (.010, .003, .0008)]; J = np.minimum(I, 60)
+    ph, pw = H + H // 2, W + W // 2; fy = np.fft.fftfreq(ph)[:, None]; fx = np.fft.rfftfreq(pw)[None]; f2 = fx * fx + fy * fy; blur = lambda s: np.exp(-2 * np.pi ** 2 * (s * W) ** 2 * f2); K = [.018 * blur(.0012) + .013 * blur(.005) + .010 * blur(.022) + .008 * blur(.08) + c * blur(.0024) for c in (.010, .003, .0008)]; J = np.minimum(I, 9000)
     for c in range(3): p = np.pad(J[..., c], ((H // 4, ph - H - H // 4), (W // 4, pw - W - W // 4)), 'edge'); b = np.fft.irfft2(np.fft.rfft2(p) * K[c], (ph, pw))[H // 4:H // 4 + H, W // 4:W // 4 + W]; I[..., c] = I[..., c] * (1 - .049 * o.bloom - (.010, .003, .0008)[c] * o.bloom) + b * o.bloom
-    y, x = np.mgrid[0:H, 0:W].astype(np.float32); r2 = ((x - W / 2) ** 2 + (y - H / 2) ** 2) / (W / 2) ** 2; I *= (1 / (1 + .16 * r2) ** 2)[..., None]
-def curve(x, mid=.18, out=.18, k=1.32, white=1.0):      # a straight middle with a soft shoulder and an open toe, on scene light
+    # the blades of the iris draw a small star on the sun, as large as the part of the sun that is seen
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32); hot = np.maximum(l - 400, 0); E = float(hot.sum())
+    if E > 0:
+        cx, cy = float((hot * x).sum() / E), float((hot * y).sum() / E); dx, dy = (x - cx) * 1920 / W, (y - cy) * 1920 / W; r = np.sqrt(dx * dx + dy * dy) + 1; a = np.arctan2(dy, dx) * 7 + .9; star = np.exp(-(np.sin(a) * r / 7 / (1.1 + r * .006)) ** 2) * (.72 + .28 * np.sin(a / 7 * 3 + 1.0)); I = I + (star * np.minimum(E * (1920 / W) ** 2, 4e6) * 5.5e-4 / (r + 9) ** 1.55 * np.exp(-r / 210))[..., None].astype(np.float32) * np.array([1.0, .90, .74], np.float32) * o.bloom
+    r2 = ((x - W / 2) ** 2 + (y - H / 2) ** 2) / (W / 2) ** 2; I *= (1 / (1 + .16 * r2) ** 2)[..., None]
+def curve(x, mid=.18, out=.18, k=LOOK.get('k', 1.3)):      # a straight middle with a soft shoulder and an open toe, on scene light
     x = np.maximum(x, 0); n = x ** k; s = mid ** k * (1 / out - 1); return n / (n + s)
-Y = np.maximum(I @ np.array([.2126, .7152, .0722], np.float32), 1e-6)[..., None]; per = curve(I); tone = curve(Y); keep = I / Y * tone; D = per * .72 + np.clip(keep, 0, 1.2) * .28; D = .004 + D * .996; D = np.clip(D, 0, 1)
+def develop(v):      # look.js develop(), after exposure and white balance
+    p = CV['contrast'] * SHARED.get('con', 1); half = CV['half'] * .3 ** (p - 1.5)
+    def f(x): x = np.maximum(x, 1e-7); x = np.where(x > CV['knee'], CV['knee'] + CV['knee'] * np.log(np.maximum(x, CV['knee']) / CV['knee']), x) ** p; return CV['white'] * x / (x + half)
+    A_ = np.array([[.842479062253094, .0784335999999992, .0792237451477643], [.0423282422610123, .878468636469772, .0791661274605434], [.0423756549057051, .0784336, .879142973793104]], np.float32); B_ = np.linalg.inv(A_).astype(np.float32); Yw = np.array([.2126, .7152, .0722], np.float32); v = np.maximum(v, 0); y0 = np.maximum(v @ Yw, 1e-7)[..., None]; y = f(y0); a = f(v @ A_.T) @ B_.T; t = SHARED.get('toe', 0); k = np.clip((y - .015) / .085, 0, 1); k = k * k * (3 - 2 * k); s_ = y * (1 + (v / y0 - 1) * SHARED.get('shade', .6)) * np.array([1 + .05 * t, 1, 1 - .17 * t], np.float32); c = s_ + (a - s_) * k; l = (c @ Yw)[..., None]; return np.clip(np.maximum(0, l + (c - l) * SHARED.get('sat', 1)) * (1 - CV['floor']) + CV['floor'], 0, 1)
+Y = np.maximum(I @ np.array([.2126, .7152, .0722], np.float32), 1e-6)[..., None]; per = curve(I); tone = curve(Y); keep = I / Y * tone; D = per * .72 + np.clip(keep, 0, 1.2) * .28; m = (D @ np.array([.2126, .7152, .0722], np.float32))[..., None]; D = m + (D - m) * LOOK.get('sat', 1); D = develop(I) if SHARED else D; D = .004 + D * .996; D = np.clip(D, 0, 1)
 S = np.where(D < .0031308, D * 12.92, 1.055 * D ** (1 / 2.4) - .055)
 if o.grain and not o.plain:      # grain of the size of silver, stronger in the middle greys, new in every frame
     r = np.random.default_rng(1000 + o.frame); s = max(1.0, W / 1920); hh, ww = int(H / s) + 2, int(W / s) + 2; fy = np.fft.fftfreq(H)[:, None]; fx = np.fft.rfftfreq(W)[None]; soft = np.exp(-2 * np.pi ** 2 * (.42 * s) ** 2 * (fx * fx + fy * fy)); g = [np.fft.irfft2(np.fft.rfft2(r.normal(0, 1, (H, W))) * soft, (H, W)) for _ in range(4)]; g = np.stack([(g[0] * .8 + g[c + 1] * .45) / g[0].std() for c in range(3)], -1); L = S.mean(2, keepdims=True); S = S + g * .0065 * o.grain * (.35 + 2.6 * L * (1 - L))
