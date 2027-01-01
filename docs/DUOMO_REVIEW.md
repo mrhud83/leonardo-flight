@@ -1,0 +1,185 @@
+# Florence cathedral group, review for 14 April 1505
+
+119 items: 40 right, 62 wrong, 17 unknown.
+
+**How measured.** The near .glb files were decoded and measured ("mesh"). Scripts were read. About 25 pictures were looked at. Photographs were used only for looking and measuring. Not every item has a mesh measure: where the word "mesh" is missing, the figure comes from the script or from a picture.
+
+**Limits.** duomo.firenze.it, Wikipedia, the heritage catalogue and the Heidelberg journal are blocked here; lines marked [search extract only] were not read in full. Photographs show the building today, not in 1505. Heights from photographs are good to about 1 m. "By eye" means no measure was taken. "Seen from" is my estimate of the largest distance at which the fault is easy to see.
+
+**Height method.** Photograph 006107, from the south-east hill: tower to lantern is 483 pixels; the plan gives 102.7 m across that view (the camera place is assumed to be Piazzale Michelangelo). That gives 0.211 m per pixel at the dome and 0.215 at the tower. Heights are counted from the lantern platform at 89.9 m; if it is 91.0 m, add about 1 m. Photograph 003365 was scaled by the lantern. In dome_day the camera was solved from twelve points, with its place held near the tower terrace (largest miss 6.5 pixels in 1024).
+
+**Books** (archive.org): Poggi 1909 ilduomodifirenze02pogg; Guasti 1857 lacupoladisantam00guas; Guasti 1887 santamariadelfio00guas; Follini 1790 firenzeanticaemo02foll; Horner 1884 walksinflorencei01hornuoft; Nardini 1885 ilcampaniledisan00nard.
+
+## A. Plan and overall sizes
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Total length | 255 br inside, 260 br 18 s with the chapel wall = 152.3 m; outer length about 155 to 158 m | Follini II 1790 (Nelli); map outline 158.3 m | x -108.5 to +49.7 = 158.2 m (mesh) | under 1 % | right | all | none |
+| Width over the cross arms | 160 br with walls = 93.4 m; map outline about 97 m | Follini II 1790; Overture | 97.8 m walls, 99.4 m with plinth | +1 to +5 %, sources disagree | unknown | low | none until a survey is found |
+| Width of nave and aisles | 65 br 2 s inside = 38 m, about 42 m outside | Follini II 1790 | 42.2 m (mesh) | under 1 % | right | all | none |
+| Nave bays | four, arches 34 1/2 br = 20.1 m centre to centre | Poggi 1909 p. XVII | 4 x 19.65 m | -2 % | right | low | none |
+| Octagon width over the faces | inner side 16.96 m; outer "diameter" 54 to 54.8 m, not said whether face or corner [search extract only]; map 52.7 m over the faces | disegnarecon.univaq.it; museoomero.it; Overture | 53.4 m over faces, 57.9 m over corners (mesh) | +1 % by the map; up to +7 % if 54 m is corner to corner | unknown | medium | find the survey width over the faces |
+| Three tribunes, five chapels each | as built | photograph dome_flank, 006096 | 3 x 5 sides | none | right | all | none |
+| Four exedrae on the diagonals | five niches visible, paired half columns | photograph dome_day, dome_flank | same | none | right | 100 m | none |
+
+## B. Dome
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Lantern platform | 154 br = 89.9 m; extract 91.0 m | Vasari in Follini II 1790; disegnarecon [search extract only] | 89.99 m (mesh) | 0 to -1 m | right | all | none |
+| Foot of the tiles and ribs | about 57.5 m, +-1.2. 1420 programme: solid part 5 1/4 br = 3.06 m high at the start of the vault; on a springing at 53.85 [search extract only] this gives 56.9 | photograph 006107 (58.5), 003365 (about 57.6), dome_day (55.9 to 57.5); Guasti 1857 doc. 51 pp. 28-30 | 54.6 m (mesh) | about 3 m too low; tiled part 35.4 m high, should be 31.5 to 34 | wrong | all | leave SP=54.6 for the curve; start tiles, ribs, rib feet and doors at y 57.5 (arc length s about 2.9) in cupola.main_dome |
+| Rough band under the tiles | about 7 m high, 50.5 to 57.5 | photograph 006107, 006103, dome_day | 4.7 m, 49.5 to 54.2 (mesh) | -2 m | wrong | all | drum(): band from 50.5 to 57.2 |
+| Curve of the shell | inner corner arc: pointed fifth of a 45 m diagonal, radius 36, centre 13.5 m past the axis. Outer arc: radius 40.5, same centre | Guasti 1857 doc. 51; disegnarecon [search extract only]; photograph 006107: 49.7 m over the ribs at y 68.8, 41.7 m at y 77 | centre 11.65 m past the axis, radius 39.59; 52.4 m and 44.0 m at these heights (mesh) | about 1.2 m too full on each side. The script takes 22.5 m as half the width over faces; it is half the diagonal | wrong | 200 m and more, outline on the sky | duomo.py line 7: OFF=RI-22.5 (13.5); cupola.main_dome: R=OFF+27.0 instead of OFF+CR*.965. The top stays at 90.0. Close the small step this leaves at the foot with the ledge |
+| Eight white ribs | 1 br high, roof shaped, 2 br = 1.17 m wide at the top, wider below | Guasti 1857 doc. 51 | 2.0 m at foot, 1.12 m at top, 0.66 m high | under 0.1 m | right | all | none |
+| Blocks at the rib feet | tall plain blocks, 2 to 3 m, broader than the rib | photograph dome_flank, dome_day | about half that height | half (by eye) | wrong | 60 m | raise with the new foot |
+| Tile size and laying | flat tiles in level rows, 0.37 x 0.43 m | photograph the project's count; no written source found | 0.37 x 0.43 m | within the 10 % of the count | right | 60 m | none |
+| Tile colours | even red-brown, dark water streaks under the lights | photograph dome_day, dome_flank | chequered, single very dark tiles, weak streaks | contrast too strong (by eye) | wrong | 50 to 150 m | halve the spread of tint in cupola.tiles; longer streaks |
+| Small round lights | three rows of three on each face | photograph dome_day; 16 ordered in 1433, Guasti 1857 | 3 x 3 per face | none | right | 100 m | they move with the new foot |
+| West door at the foot | one small door with a hood | photograph dome_day, dome_flank | present | none | right | 60 m | none |
+| East door at the foot | not proved | the project's own guess | present | - | unknown | 60 m | keep marked as a guess |
+| Marble ledge at the foot | ledge 1/3 br wide for water, on small blocks | Guasti 1857 doc. 51; photograph dome_day | ledge, no blocks | blocks missing | wrong | 40 m | small blocks every 0.9 m |
+
+## C. Drum
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Round windows | eight; ring about 7 m, glass about 4 m | photograph dome_flank (share of the face) | 8; ring 6.9 m, glass 4.2 m (mesh) | under 5 % | right | all | none |
+| Height of window centres | about 47 m, +-1 | photograph 006107, 003365 | 45.75 m | -1 m | wrong | low | move with the marble zone |
+| Main cornice under the windows | 41.4 (006107), 39 to 41 (dome_day) | photograph as named | 41.9 m | 0 to +2 m | right | all | none |
+| Panels beside the windows | two full panels in two rows on each side, the third cut by the ring | photograph dome_flank, dome_day, 006096 | three full panels | one too many | wrong | 80 m | two columns 1.9 m wide and a strip behind the ring |
+| Splay of the rings | inlaid diamonds and roses | photograph dome_flank | plain bands | pattern missing | wrong | 40 m | ring of diamonds in oculus() |
+| Wall below the cornice | today two rows of green and white panels and an inlaid frieze; state in 1505 not found | photograph dome_flank, 006096 | plain stained marble | differs from today; 1505 open | unknown | all | panel it unless a source shows it bare |
+| Marble zone faced in 1505 | work on the Servi side in December 1480; one extract says 1512 to 1515 | Guasti 1857 doc. 336; Follini II 1790; [search extract only] | faced all round | sources disagree | unknown | all | keep |
+| No gallery in 1505 | models 1507, one side shown 1515 | Guasti 1857 docs 341, 342 | none | none | right | all | none |
+| Older frieze pulled down after May 1508 | some frieze existed | Guasti 1857 doc. 342 | none | place and look unknown | unknown | - | none |
+
+## D. Lantern
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Height | 202 br in all; extracts 114.5 to 116 m | Follini II 1790; [search extract only] | 115.9 m (mesh) | inside the spread | right | all | none |
+| Form | eight buttresses with volutes, eight tall windows, shell niches, pinnacles, cone | photograph dome_day; Guasti 1857 docs 337-339 | all present | none | right | all | none |
+| Cone surface | ribbed, green runs from the copper | photograph dome_day; green stain in 1505 not proved | smooth, clean white | ribs missing | wrong | 50 m | eight raised edges, grey streaks |
+| Shell niches | cut into the wall | photograph dome_day | stand out like half balls on a dark wall | turned outside in | wrong | 40 m | lantern(): turn the shells inwards |
+| Ball of 1471 | 4 br less a finger = about 2.3 m, gilt copper | Guasti 1857 docs 332, 334 | 2.34 m (mesh) | none | right | all | none |
+| Look of the gilding | its state in 1505 is not recorded | Guasti 1857 doc. 332 | hard square dark patches | looks like a picture fault | wrong | 40 m | softer, smaller wear |
+| Cross | two pieces of 3 br (doc. 335); Vasari says 8 br | Guasti 1857; Follini II 1790 | about 3.3 m | sources disagree | unknown | all | none |
+| Lightning damage 1492 to 1498 | repairs; a column broken in 1495 | Guasti 1857 pp. 205-206 | sound | state in 1505 not recorded | unknown | - | none |
+
+## E. Nave walls, windows, roofs
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Facing of the north aisle wall | "fatta poco piu che mezza": faced little more than half its height until just before 1587 | Poggi 1909 p. LXI (Settimanni) | faced to the top | whole upper part | wrong | all, the strongest fault of date | body(): for sgn=-1 stop inlay, strings and piers at y 17 to 18; rough stone with toothed edge above |
+| Facing of the south aisle wall | "non erano tirate sino al tetto" | Poggi 1909 p. LXI | faced to the top | upper strip; its depth is not given | wrong | all | leave the top 2 to 4 m rough (depth is a guess) |
+| Gallery on the north aisle | finished only under Uguccioni, 1580s | Poggi 1909 p. XXI n. 2 | complete | western part missing | wrong | all | end it after the eastern bays (which bays is a guess) |
+| Gable at the north-west corner | with angel and prophet, 1362; seen in the Dante picture | Poggi 1909 pp. XX-XXI, doc. 11 | none | that it still stood in 1505 is an inference | unknown | 150 m | decide first |
+| Gallery on top of the nave | no projecting gallery: inlaid frieze, cornice with small blocks, flat marble gutter | photograph dome_flank, dome_day, 006107 | full pierced gallery on brackets, 2.3 m | not there at all | wrong | all | duomo.py line 263: delete gallery(...,2.3,.75); frieze .8, cornice .6, gutter 1.2 m wide |
+| Height of the gallery rail (aisles, tribunes) | about 31.5 m, +-1; 10.3 m below the nave cornice in two pictures | photograph 006107, 003365 | 33.3 m, 8.1 m below the nave cornice | about 2 m too high; likely, not proved: the project's own fit gave 33.3 +-1 | wrong | all | tribune.py: YG=31.5; the clerestory foot follows |
+| Nave cornice and ridge | about 41.4 and 46 m | photograph 006107 | 41.4 and 46.2 m (mesh) | under 1 m | right | all | none |
+| Parapet of the aisle gallery | square panels with star openings, as on the tribunes | photograph dome_flank, 006099 | close row of small pointed arches | wrong pattern | wrong | 80 m | duomo.py line 250: style='star' |
+| Arches under the gallery | three-lobed arches on stepped brackets, large carved blocks at the piers | photograph dome_flank, 006099, 006047 | plain pointed arches | simplified | wrong | 60 m | three-lobed arch in corbel_table, large bracket at each pier |
+| Nave round windows | one in each bay | photograph 006107, dome_flank | four a side | none | right | all | none |
+| Nave wall panels | two rows of narrow upright panels, three full and a part on each side of a window | photograph dome_flank | two nearly square panels a side | too few, too wide | wrong | 100 m | duomo.py line 259: four columns, about 0.95 m wide |
+| Aisle windows, number and place | bays 1 and 2 two each, bays 3 and 4 one each: six a side | Poggi 1909 p. LXXVIII | four a side, none in bay 2 (mesh x -99, -93, -57, -45) | two missing a side | wrong | all | portals(): add two in bay 2, one each side of the door |
+| Blind windows | the eight of bays 1 and 2 are walled up | Poggi 1909 p. LXXVIII; photograph 006047 | dark glass | should be marble | wrong | 60 m | marble filling with a middle colonnette |
+| Window frames | twisted columns, inlaid splay, tall gable with rose, statue on top | photograph 006099, 006047 | plain gable | simplified | wrong | 40 m | add in the near model |
+| Piers of the aisles | strings break round them, blind pointed niches in each storey | photograph 006047, dome_flank | flat strip with green panels | simplified | wrong | 60 m | pointed panels and wrapped strings in pier() |
+| Share of green marble | white panels on a green ground, wide dark bands between storeys | photograph 006096, 006099, 006047 | white wall with thin green lines | far too white (by eye) | wrong | all | hexes(): green ground, white panels; green strings 0.45 m |
+| Row of green strips under the gallery | upright green panels, white bars | photograph dome_flank, 006099 | same | none (south side; see above for north) | right | 100 m | none |
+| Roofs | red tiles, low pitch | photograph dome_flank, dome_day | same | none | right | all | none |
+
+## F. Side doors
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Four different doors | each with its own design | Poggi 1909 pp. XX, LXV-LXXIV | one door used four times | all alike | wrong | 100 m | four sets of values in portals() |
+| Porta della Mandorla | Assumption in an almond in the gable (1414-21), angel busts, prophets on the pinnacles and top | Poggi 1909 pp. LXV-LXXIV | plain gable, three figures | missing | wrong | 100 m | own gable relief |
+| Mosaic over the Mandorla | Annunciation by Ghirlandaio, 1489-90 | Poggi 1909 doc. 401 | three white statues | missing | wrong | 60 m | gold and blue lunette, no statues |
+| Canonici door | standing Madonna, two kneeling angels with bronze wings, half figure of Christ in the gable, archangel above | Poggi 1909 pp. LXV ff.; Follini II 1790 pp. 169-170 | generic group | wrong group | wrong | 50 m | own group, bronze wings |
+| First north door | Madonna between two adoring angels | Poggi 1909 p. XX | three figures | roughly fits | right | 50 m | none |
+| Steps at the side doors | landing with marble steps, 1456 | Poggi 1909 doc. 945 | grey sandstone | wrong stone | wrong | 40 m | portal(): stone_serena to WM |
+| Door leaves | doors, not wall | photograph 006099 | wall panels run across the opening (my picture mandorla.jpg) | the door is walled up | wrong | 40 m | cut the opening through the inlay, hang wooden leaves |
+
+## G. Tribunes
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Outer walls, ledge, sloping buttresses, upper windows | as built | photograph dome_flank, 006096 | all in the right order | none in the main forms | right | all | none |
+| Chapel windows | one tall window per chapel | photograph dome_flank, 006096 | same | none | right | all | none |
+| Base of the walls | small white panels on green, pointed niches on the piers | photograph 006096 | large green squares on white | too plain | wrong | 60 m | see share of green |
+| Height of tribune domes | top about 41 m | photograph 006107 | 43 m | +2 m, goes with the gallery | wrong | all | follows YG |
+| Roofs of the exedrae | cone about 4.5 m high | photograph 006107, dome_flank | 2.5 m (mesh 39.2 to 41.65) | -2 m, too flat | wrong | 150 m | duomo.py line 241: 2.5 to 4.5 |
+| Giant on the north tribune | Donatello's white clay Joshua on the first buttress, still there in Poccetti's fresco | Poggi 1909 pp. LXXV-LXXVII | none | missing | wrong | 150 m | white standing figure at the first north buttress; its height is not sourced |
+| Giant on the south tribune | a figure is shown on the map of 1584, perhaps by Agostino di Duccio, 1463 | Poggi 1909 pp. LXXV-LXXVII | none | identity open | unknown | 150 m | decide first |
+
+## H. West front
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Height of the marble | "quasi al mezzo" or "il terzo, o in circa" | Poggi 1909 pp. LXI-LXIV | 18.0 m stepped, about 40 % | inside the range | right | all | none |
+| Round windows | main one 10 to 10 1/2 br = 5.8 to 6.1 m, two smaller | Guasti 1887 docs 424-427; Follini II 1790 | 5.8 m and 3.8 m | none | right | all | none |
+| Colour | varied marbles, porphyry, red arch at the main door (1359), twisted and plain columns | Poggi 1909 pp. XXVIII-XLVII | nearly plain white in every picture; the near model has only a few panels | colour and ornament missing | wrong | all | inlay as on the tower, red arch, pink and green columns |
+| Number of figures | about twenty large ones visible in the drawing | Poggi 1909 pp. LXI-LXIV | ten, and nine small ones in the doors | half | wrong | 100 m | four orders as listed by Poggi |
+| Evangelists | four, seated, low, two each side of the main door | Poggi 1909 pp. XXVIII ff. | four, at the right sides; shapes like bottles | unreadable | wrong | 60 m | use carved figures |
+| Main door group | Madonna enthroned, saints Zenobius and Reparata, two angels drawing a curtain | Poggi 1909 pp. XXVIII ff. | three small standing figures | wrong group | wrong | 60 m | own group |
+| Side door groups | Nativity at the north door, Dormition at the south door | Poggi 1909 pp. XXVIII ff. | three standing figures | wrong | wrong | 50 m | two lying groups |
+| Boniface VIII and the four Doctors | pope enthroned between two deacons left of the main door; Doctors high in the piers | Poggi 1909 pp. XLVI-XLVII, LXI | none | missing | wrong | 80 m | add in the third order |
+| Gables of the doors | stand forward | Poggi 1909 pp. LXI-LXIV | buried: only slanting lines show | gable at z -0.1, wall at z 0.85 | wrong | 80 m | facade(): gables to z +0.95 |
+| Rough stone above | bare wall | Poggi 1909 pp. LXI-LXIV | nearly black brown at midday, sand colour at evening | tone jumps with the light | wrong | all | rubble of the drum, lighter base colour |
+| Steps before the church | marble steps, about 1415; marble edge carried past the tower, 1388 | Guasti 1887 p. CXI, docs 380, 474 | small grey steps at each door | missing | wrong | 100 m | marble steps along the whole front |
+
+## I. Bell tower
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Height | 144 br = 84.0 m; extract 84.7 m | Vasari; [search extract only] | 82.4 m parapet, 83.5 m roof | under 2 % | right | all | none |
+| Side | 25 br = 14.6 m | Nardini, Il Campanile 1885; Vasari | 14.0 m over the corner buttresses | -4 % | right | low | none needed |
+| First cornice | 11 to 12.5 from photograph 006084; about 14 if the niche storey is 20 br | Nardini, Il Campanile 1885 p. 31 note | 12.4 m | sources disagree | unknown | all | do not move |
+| Second cornice | about 26.0 m, +-1 | photograph 006107 | 23.6 m | -1.5 to -2.5 m | wrong | 150 m | campanile.py line 6: 23.6 to 25.5 |
+| Third, fourth cornice, gallery | 39.3, 53.9, 78, +-1 | photograph 006107 | 38.2, 53.0, 77.6 | under 1.1 m | right | all | none |
+| Windows | two storeys of paired windows, one tall three-light window above | photograph 006084, 006107, 003365 | same | none | right | all | none |
+| Inlay and colours | white, green, pink; green fields round windows and niches | photograph 006084 | pattern present, green too thin | green share low | wrong | 80 m | green ground round windows and niches |
+| Six-sided and diamond reliefs | hexagons below, diamonds above | photograph 006084 | right order | none | right | 50 m | none |
+| Pierced screens between niches | four-leaf holes, two strips a side | photograph 006084 | none | missing | wrong | 40 m | add two strips a side |
+| Statues west | Baptist, Obadiah outside, Jeremiah and Zuccone in the middle | Poggi 1909 pp. LVII-LX | same | none | right | 40 m | none |
+| Statues east | Donatello, Rosso, Abraham, Donatello | Poggi 1909 pp. LVII-LX | beardless, bearded, Abraham, thinker | none | right | 40 m | none |
+| Statues north | Solomon, David, two Sibyls | Poggi 1909 p. LX | 'baptist_young' where David should be | one of four | wrong | 40 m | N list: 'baptist_young' to 'king' |
+| Statues south | four 14th-century prophets | Poggi 1909 pp. LVII-LX | Moses, king, bearded, luke | close; names not proved | right | 40 m | none |
+| Top | gallery on brackets, low tiled roof | photograph 003365, 006107 | same | none | right | all | none |
+| Pole on the roof | in photographs; 1505 not proved | photograph 003365 | 2.1 m pole | - | unknown | all | mark as a guess |
+| Ground door | three figures over the door ordered 1431 | Poggi 1909 doc. 307 | plain opening | missing | wrong | 40 m | three small figures |
+| Passage from church to tower | an arch with two small doors existed in 1397 | Guasti 1887 p. CVI, doc. 408 | none | date of removal not found | unknown | 150 m | none until known |
+
+## J. Baptistery
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Plan, three doors, altar house to the west | octagon, doors S, N, E | Horner I 1884 pp. 20-34 | same | none | right | all | none |
+| Outer width and height | inner diameter 25.6 m; outer height given as 31, 40 and 45 m | [search extract only] | 31.5 m over faces, 38.3 m with cross (mesh) | sources disagree | unknown | all | none |
+| Roof | white marble slabs today; Horner speaks of lead | Horner I 1884 p. 22; the covering in 1505 not found | white slabs | sources disagree | unknown | all | keep |
+| Lantern | Horner prints 1550; I know the tradition as 1150 but found no page for it | Horner I 1884 p. 22 | present | date disputed | unknown | all | keep, mark it |
+| Attic pilasters | plain pale corners, fluted pilasters, three long panels between | photograph 006063 | striped corners, no pilasters | wrong order | wrong | 150 m | baptistery.py storey 3: end stripes at H2, add 4 fluted pilasters a face |
+| Attic windows | a tiny slit at most on the face seen | photograph 006063 | three dark windows 0.62 x 1.5 m on every face | too large, too many | wrong | 150 m | one 0.25 x 0.5 m slit |
+| Arches of the middle storey | white arch with green lines, inlaid corners | photograph 006063 | black and white blocks | wrong pattern | wrong | 80 m | two green lines, triangles in the corners |
+| Panels under the windows | three small round-headed panels | photograph 006063 | one long field | wrong | wrong | 50 m | three arched panels a bay |
+| Green frieze between storeys | broad dark band | photograph 006063 | thin line | too thin | wrong | 80 m | band about 0.9 m |
+| Striped corners, two lower storeys | green and white courses | photograph 006063 | same | none | right | all | none |
+| Porphyry columns | two, dark red, standing free of the wall beside the east door; broken 1424, set up again | Horner I 1884 p. 31; photograph 006063 | pink marble columns bound to the door frame | wrong stone and place | wrong | 60 m | two porphyry shafts free of the wall |
+| Group over the south door | Tino di Camaino's Baptism of Christ, until 1569-71 | duomo.firenze.it, it.wikipedia [search extract only] | three generic figures | subject not readable | wrong | 40 m | Christ and the Baptist, with an angel |
+| Group over the north door | 14th-century Preaching of the Baptist, until about 1506 | it.wikipedia [search extract only] | three old-fashioned figures | fits | right | 40 m | none |
+| Group over the east door | Tino's three Virtues had been there; Sansovino's group still unfinished 31 January 1505 | heritage catalogue ICCD15019108, duomo.firenze.it [search extract only] | three figures | whether the Virtues were already down is not known | unknown | 40 m | three Virtues, marked as an inference |
+| Bronze doors | Pisano south, first Ghiberti door north, gilt ten-panel door east | Horner I 1884 pp. 24-31 | same | none | right | 40 m | none |
+
+## K. Square and distance models
+
+| Item | Should be | Source | We have | Error | Verdict | Seen from | Fix |
+|---|---|---|---|---|---|---|---|
+| Column of San Zanobi | marble column with cross just north of the Baptistery, 14th century | en.wikipedia.org [search extract only] | none | missing | wrong | 150 m | add; its height is not sourced |
+| Loggia of the Bigallo | oratory at the corner of Via Calzaiuoli, built for the Misericordia | Horner I 1884 ch. V | ordinary house (no name in any script) | missing | wrong | 100 m | small marble loggia |
+| Uniform house fronts | row with one sill line at 12 br and stone piers, 1388-90 | Guasti 1887 p. CVII, docs 386-390 | mixed ordinary houses | missing | wrong | 100 m | one sill at 7.0 m, arcaded ground floor; check the side of the square in each document |
+| Opera house | seven windows, carved shields | Guasti 1887 doc. 393 | not in any script | missing | wrong | 60 m | add; place to be checked |
+| Paving | square paved 1339, lanes 1388 to 1397 | Guasti 1887 docs 54, 391, 408 | stone slabs | none | right | all | none |
+| Modern things | no railings, lamps, drum gallery or 1880s front | - | none seen | none | right | all | none |
+| Loss of ornament with distance | pattern still reads from over 1 km | photograph 006107, 003365 | in my pictures the tower is plain white from 77 m and the cathedral flank and drum from 133 m | colour gone. Likely cause: triangle budget in index.js pick() (744,000 + 340,000 against 700,000 at "high") and simplified middle models | wrong | 75 m and more, the worst fault | keep green and pink in middle and far models; show the three buildings at one level. These files were being changed while I worked; I have not tested the new state |
+| South-east dome face at evening | shaded tiles still lit by the sky | - | pure black in camp_120 and camp_200 | no light | wrong | 100 m and more | look for a wrong normal or shade in the middle model |
