@@ -2,12 +2,13 @@
 
 Both sides work from this list. The repository side keeps it up to date. The PC side pulls and reads it **before each new step and before each report**, and writes its faults, wishes and next step into its report; the repository side reads those reports and changes this list. Every item has one maker. Nobody starts an item that the other side holds.
 
-Last change: 1 January 2027, 02:50 UTC
+Last change: 1 January 2027, 02:55 UTC
 
 ## Ready to use in Unreal
 | What | Where | Since |
 |---|---|---|
 | People with simulated clothes and all their movements (those in `ready.json`, now 35) | `data/florence/people/`, reader `src/world/florence/people.js` | this commit |
+| Crowd plan: who stands, works and walks where, 8,345 places on the FINAL narrow streets, so it does not fit the old copy of the city; use it with the package. Denser version coming | `data/florence/people/crowd.json.gz` | new |
 | Animals with gaits, same `.bin` form, same reader: mule, mule2, mule3, horse, horse2, ox, sow, hen, dog, dog2. Play these, no stand-ins | `data/florence/people/` | this commit |
 | Not for close views yet: bono, tessa, ciuto, matteo, tommaso, ginevra, vanni, cecco; not yet seen dressed: tano, berto, bindo, maso, meo, neri | being rebuilt | |
 | Flight model, tested | `src/flight/`, `docs/PHYSICS.md`, checks in `tools/flight/` | c95cfe6; `low.js` (the gust that lifts you) is being changed for the narrow streets, port it last |
