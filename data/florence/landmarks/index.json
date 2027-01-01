@@ -198,7 +198,8 @@
 417.0
 ],
 "replaces": [
-"112483e9-268b-45aa-b646-2afe3f1a237f"
+"112483e9-268b-45aa-b646-2afe3f1a237f",
+"038679f2-fc57-42fa-a040-e0fb19e73b68"
 ],
 "clear": [],
 "radius": 50,
@@ -211,20 +212,20 @@
 "cine": "cine/loggia_signoria.glb"
 },
 "tris": {
-"near": 316925,
-"far": 6482,
-"cine": 1188596
+"near": 320346,
+"far": 7093,
+"cine": 1232476
 },
 "bytes": {
-"near": 3195420,
-"far": 85672,
-"cine": 8443248
+"near": 3216360,
+"far": 93024,
+"cine": 8889828
 },
 "box": [
 [
--55.9,
--1.0,
--0.4
+-60.4,
+-1.5,
+-1.2
 ],
 [
 -12.1,
@@ -236,8 +237,8 @@
 0.018,
 0.03
 ],
-"planes": 4,
-"stones": 15419
+"planes": 6,
+"stones": 15904
 },
 "signoria_quarter": {
 "origin": [
@@ -1084,14 +1085,14 @@
 "palazzo_medici": {
 "origin": [
 -27,
-47.3,
+48.1,
 -240
 ],
 "replaces": [
 "bfec9d2c-2e1a-4918-aaf5-e0bff7503f15"
 ],
 "clear": [],
-"radius": 34,
+"radius": 58,
 "near": 230,
 "hero": false,
 "samples": [],
@@ -1101,24 +1102,24 @@
 "cine": "cine/palazzo_medici.glb"
 },
 "tris": {
-"near": 623398,
-"far": 23599,
-"cine": 2082523
+"near": 532382,
+"far": 46271,
+"cine": 1824592
 },
 "bytes": {
-"near": 6033064,
-"far": 294220,
-"cine": 22564164
+"near": 5644272,
+"far": 590356,
+"cine": 18287476
 },
 "box": [
 [
--30.3,
--1.5,
--11.8
+-38.7,
+-2.6,
+-45.1
 ],
 [
-29.2,
-27.4,
+43.0,
+26.7,
 47.8
 ]
 ],
@@ -1126,8 +1127,8 @@
 0.018,
 0.04
 ],
-"stones": 7981,
-"planes": 8
+"stones": 11861,
+"planes": 24
 },
 "palazzo_pitti": {
 "origin": [

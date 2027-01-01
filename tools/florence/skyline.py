@@ -227,26 +227,6 @@ def strozzi(m):
     for i,(u0,u1) in ((1,(0,1)),(2,(0,.35))):      # finished stretch of cornice
         a,b=np.array(P[i]),np.array(P[(i+1)%4]); c,d=a+(b-a)*u0,a+(b-a)*u1; L=np.hypot(*(d-c))
         with m.push(wallframe(c,d,0)): m.box(ST,0,H,-.4,L,H+1.6,.12); m.sweep(ST,[(0,0),(.3,.1),(.35,.5),(1.5,.7),(1.9,1.15),(1.95,1.35),(0,1.4)],[(0,H+1.6,0),(L,H+1.6,0)]); [m.box(ST,x-.16,H+1.9,.1,x+.16,H+2.35,1.35,skip='k') for x in np.arange(.5,L,1.05)] if m.near else None
-AT_MD=(-27,240)
-def medici(m):
-    """Palazzo Medici, Michelozzo 1444-: rustic below, smooth above, the corner loggia still open (one arch on each street), three great arches on Via Larga as in Granacci's view of 1494 (Cento vedute LXXVII), ten bays. The Signoria's since 1494; Donatello's bronzes gone. The Riccardi wing (1670) is left out"""
-    pts=[(-54.5,212.0),(-17,195),(-.6,232.3),(-38.2,249)]; P,H=palace3(m,pts,AT_MD,[(0,9.2),(9.2,16.0),(16.0,22.4)],(10,10,10,10),240,doors=((1,4),),loggia=((0,9),(1,0),(1,8)),rust=(1.05,.35,.08),trim='trim_pietraforte',win=(2.2,4.3)); court_roof(m,pts,AT_MD,H+2.4,14.0,over=2.1,rise=2.45)
-    for i in range(4):
-        a,b=P[i],P[(i+1)%4]; L=np.hypot(b[0]-a[0],b[1]-a[1])
-        TR='trim_pietraforte'
-        with m.push(wallframe(a,b,0)):     # the great cornice, ten feet high: dentils, egg and dart, leaf brackets under a deep slab (first of its kind since antiquity)
-            m.box(TR,0,H,-.4,L,H+.55,.10); m.sweep(TR,[(0,0),(.10,0),(.28,.12),(.30,.32),(.12,.42),(.12,.80),(.42,.95),(.50,1.12),(0,1.14)],[(-.0,H+.5,0),(L+.0,H+.5,0)],caps=False); m.sweep(TR,[(0,0),(1.86,0),(1.92,.20),(2.06,.42),(2.06,.56),(0,.60)],[(-2.0,H+1.86,0),(L+2.0,H+1.86,0)])
-            m.box(TR,-.42,H+1.55,-.4,L+.42,H+1.88,.42)
-            if m.near:
-                n=int(L/.29); [m.box(TR,(k+.18)*L/n,H+.83,.1,(k+.82)*L/n,H+1.05,.34,tint=.96,skip='k') for k in range(n)]
-            n=int(round(L/.98))
-            for k in range(n+1):
-                x=k*L/n; pr=Polygon([(.40,1.46),(.40,.98),(.62,1.02),(.95,1.16),(1.38,1.20),(1.62,1.10),(1.74,1.22),(1.76,1.86),(.40,1.86)])
-                if m.near:
-                    with m.push(T(x,H,0),RY(-pi/2)): m.extrude(TR,pr,-.17,.17,back=True,tint=.96+.06*((k*7)%5)/5); m.tube(TR,[(1.62,1.24,-.19),(1.62,1.24,.19)],.10,8); m.tube(TR,[(.56,1.16,-.19),(.56,1.16,.19)],.09,8)
-                else: m.box(TR,x-.17,H+1.05,.4,x+.17,H+1.86,1.7,skip='kt')
-    # walled garden behind, with David's empty pedestal and potted lemons
-    with m.push(wallframe(P[2],P[3],0)): m.box(PF,0,-1,.0,37,4.2,.0+.01) if False else None
 AT_PT=(-487,-869)
 def pitti(m):
     """Luca Pitti's palace of 1458-: seven bays, three storeys of the heaviest rustication in the city, unfinished and roughly roofed; belonged to the Pitti until 1549"""
@@ -295,6 +275,6 @@ def innocenti(m):
             m.quad(mt,(W0+k*p,8.9,-D),(W0+(k+1)*p,8.9,-D),(W0+(k+1)*p,8.9,-.6),(W0+k*p,8.9,-.6))
         for x in(0,L): m.quad(mt,*([(x,0,-13),(x,0,0),(x,17.4,0),(x,17.4,-13)] if x==0 else [(x,0,0),(x,0,-13),(x,17.4,-13),(x,17.4,0)]))
         gable(m,0,L,-13,0,17.4,2.6,1.1,ends=mt); rng=np.random.default_rng(8); m.push(wallframe((L,-13),(0,-13),0)); wall(m,mt,sbox(0,-1,L,17.4),[dict(g=rect((k+.5)*L/12+rng.normal(0,.4),y,1.0,1.7),depth=.35,frame=(ST,.15,.05)) for y in(5.2,12.6) for k in range(12) if rng.random()<.8]); m.pop()
-SK=dict(bargello=(bargello,AT_BG),badia=(badia,AT_BD),orsanmichele=(orsanmichele,AT_OR),san_lorenzo=(san_lorenzo,AT_SL),santo_spirito=(santo_spirito,AT_SS),palazzo_strozzi=(strozzi,AT_ST),palazzo_medici=(medici,AT_MD),palazzo_pitti=(pitti,AT_PT),innocenti=(innocenti,AT_IN))
+SK=dict(bargello=(bargello,AT_BG),badia=(badia,AT_BD),orsanmichele=(orsanmichele,AT_OR),san_lorenzo=(san_lorenzo,AT_SL),santo_spirito=(santo_spirito,AT_SS),palazzo_strozzi=(strozzi,AT_ST),palazzo_pitti=(pitti,AT_PT),innocenti=(innocenti,AT_IN))
 if __name__=='__main__':
     for k in(sys.argv[1:] or SK): m=Mesh(0); SK[k][0](m); D=merged(m); print(k,sum(len(v[4]) for v in D.values()),max(v[0][:,1].max() for v in D.values()))

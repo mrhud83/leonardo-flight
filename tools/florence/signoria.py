@@ -406,7 +406,9 @@ def houses(m):
     for a,b,s in((P(118,-410),P(62,-402),11),(P(77,-483),P(117,-411),12),(P(47,-461),P(76,-484),13)): row(m,a,b,s,depth=14,hr=(12,19))
     # the court inside is left open: the yard of the lions stands there (mercato.lions, placed in life.json)
 def build(m): palazzo(m); link(m); salone(m); ringhiera(m)
-def build_loggia(m): loggia(m)
+def build_loggia(m):
+    loggia(m); a,b=P(-53.0,-418.7),P(-57.4,-416.6)      # the narrow house between the loggia and its neighbour: the map's outline reaches 3 m into the platform, so it is built here
+    with m.push(wallframe(a,b,0)): house(m,float(np.hypot(*(np.array(b)-a))),12.8,15.2,8071,roof='gable',shop=True,jetty=False)
 def build_quarter(m): pier_scheraggio(m); houses(m)
 if __name__=='__main__':
     for f in(build,build_loggia,build_quarter): m=Mesh(0); f(m); D=merged(m); print(f.__name__,sum(len(v[4]) for v in D.values()),max(v[0][:,1].max() for v in D.values()))

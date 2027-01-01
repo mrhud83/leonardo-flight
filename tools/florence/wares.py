@@ -414,6 +414,16 @@ def folds(G,rng,top,w,deep=.085):
     x=np.linspace(0,1,G.shape[1])[None,:]; s=np.maximum(0,top-G[...,1]); h=s.max()+1e-6; u=x+.05*np.sin(x*5+rng.uniform(0,6))+.035*np.sin(s*rng.uniform(.7,1.3)+rng.uniform(0,6)); n=max(2.2,w/rng.uniform(.30,.42)); q=rng.uniform(0,6.28,5)
     a=np.sin(u*n*6.283+q[0]); b=np.sin(u*n*6.283*.53+q[1]+s*.35); c=np.sin(u*n*6.283*1.9+q[2]-s*.6); big=np.clip(s/1.6,0,1); f=(.55*a*(1-.5*big)+(.35+.65*big)*b+.22*c*(1-big)); k=deep*(.20+.80*np.clip(s/h*1.5,0,1))*(.75+.5*np.sin(x*9+q[3])**2)
     G=G.copy(); G[...,2]+=k*f; G[...,0]+=.35*k*np.cos(u*n*6.283*.53+q[1]+s*.35); G[...,1]-=.05*np.clip(s/h,0,1)*(1+np.sin(x*6.283*rng.uniform(.8,1.7)+q[4])); return G,(1-.26*np.clip(-f,0,1.2)*(.4+.6*big))[...,None]
+# lengths on one bar: (share of the width where it begins, its width, its drop as a share of the longest, slant of the hem, how far it is drawn together to one side)
+LENGTHS=[[(0,.44,1.,.10,0),(.50,.50,.60,-.16,0)],[(.02,.96,1.,-.20,0)],[(0,.30,.72,.12,0),(.335,.27,1.,-.08,0),(.65,.35,.46,.18,0)],[(0,1.,1.,.08,.62)],[(0,.58,1.,-.12,0),(.66,.34,.42,.10,0)],[(.0,1.,1.,.42,0)]]
+LENGTHSX=[[(0,1.,1.,.16,0)],[(0,.46,.66,-.12,0),(.53,.47,1.,.10,0)],[(.03,.94,1.,-.30,0)],[(0,1.,1.,.06,.55)],[(.0,.40,1.,.12,0),(.50,.5,.55,-.18,0)],[(0,1.,1.,.24,.25)]]
+def blow(G,rng,top,slant,aside,air,h):
+    """what a light wind and careless hands do to a hanging length: a hem that runs askew and turns over, a belly that wanders, one side drawn to the other. Rows from the bar down"""
+    G=G.copy(); nr,nc,_=G.shape; x=np.linspace(-.5,.5,nc)[None,:]; s=np.maximum(0,top-G[...,1]); t=s/h; q=rng.uniform(0,6.28,6); f=1+slant*(x*np.sign(1 if slant else 1)-.5*abs(slant)/max(abs(slant),1e-6))+.025*np.sin(x*9+q[0]); G[...,1]=top-s*np.minimum(f,1.02)
+    w=np.ptp(G[0,:,0]); xc=G[0,:,0].mean()+np.sign(slant or 1)*w*.28; g=aside*np.clip(np.sin(np.clip(t/.72,0,1)*np.pi/2)**2,0,1)*(1-.55*np.clip((t-.72)/.28,0,1)); G[...,0]+=(xc-G[...,0])*g; G[...,2]+=g*.10*np.sin(x*31+q[1])
+    sway=rng.uniform(.5,1.)*rng.choice([-1,1]); G[...,0]+=air*.55*sway*t**1.7*(1+.3*np.sin(x*4+q[2])); G[...,2]+=air*(t**1.5*(.75+.45*np.sin(x*5.5+q[3]))+.28*np.sin(t*5.2+x*2.4+q[4])*t); G[...,1]+=.10*air*t**2
+    if nr>5: k=rng.uniform(.5,1)*np.clip(np.sin(x[0]*7+q[5])*1.4,-1,1); G[-1,:,2]+=.045*k; G[-1,:,1]+=.03*abs(k); G[-2,:,2]-=.012*k      # the cut edge rolls
+    return G
 def fall(v,across=False):
     """lengths of wool hung to dry from the top floor: two upright irons at the window hold a wooden bar that bends under the wet cloth. Dye from the instance"""
     def f(m):
@@ -422,12 +432,13 @@ def fall(v,across=False):
         else:
             for s in(-1,1): x=s*(w/2+.10); m.tube(FE,[(x,-.10,0),(x,-.06,out),(x,.16,out)],.013,5 if m.near else 4); m.tube(FE,[(x,-.42,0),(x,-.10,out*.7)],.010,4)
             sag=.035+.02*w; bar=lambda q: .135-sag*(1-np.clip(np.asarray(q,float)/(w/2+.1),-1,1)**2); X=np.linspace(-w/2-.22,w/2+.22,7); m.tube(DK,np.c_[X,bar(X),np.full(7,out)],.026,6 if m.near else 4,tint=(1.2,1,.78)); L=lambda q:(bar(q)+.02,np.zeros(np.shape(q)))
-        bk=drop*rng.uniform(.25,.92); G=over(L,.32 if across else -w/2,w*1.10,drop,bk,rng,d=.10,gather=.90,round_=.035,ragged=.06,steps=380,wind=.25); i0=int(np.argmax(G[...,1].mean(1))); R=[]
-        cols=int(w*(20 if m.near else 9))+3
-        for part,hh in((G[:i0+1],bk),(G[i0:],drop)):      # behind and before the bar
-            if len(part)<2: continue
-            g,l=folds(finer(part,max(3,int(hh*(3.6 if m.near else 1.6))+2),cols),rng,part[...,1].max(),w); R.append((g,l))
-        for g,l in R: g=turned(g) if across else np.maximum(g+[0,0,out],[-99,-99,.05]); l=l[:,::-1] if across else l; m.grid(CL,g,tint=np.ones(g.shape)*l*(.93+.07*np.sin(g[...,1:2]*1.3+v))*(1-.18*(v%3==0)*np.clip((.9-(g[...,1:2]-g[...,1].min()))/.9,0,1))*rng.uniform(.95,1.04))
+        w0=-w/2 if not across else .32; W_=w*1.10; lim=-99 if across else .05
+        for x_,w_,d_,sl,asd in(LENGTHSX if across else LENGTHS)[v%6]:
+            dr=drop*d_; bk=min(dr*rng.uniform(.25,.92),drop*.9); ww=W_*w_; G=over(L,w0+W_*x_,ww,dr,bk,rng,d=.10,gather=.90,round_=.035,ragged=.05,steps=380,wind=.25); i0=int(np.argmax(G[...,1].mean(1))); R=[]; cols=int(ww*(20 if m.near else 9))+3; tn=rng.uniform(.90,1.04); air=rng.uniform(.10,.24); sd=int(rng.integers(1<<30))
+            for part,hh in((G[:i0+1][::-1],bk),(G[i0:],dr)):      # behind and before the bar
+                if len(part)<2: continue
+                g,l=folds(finer(part,max(3,int(hh*(3.6 if m.near else 1.6))+2),cols),rng,part[...,1].max(),ww); g=blow(g,np.random.default_rng(sd),part[...,1].max(),sl,asd,air*min(1,dr/1.6),dr); g=g if hh==dr else g-np.array([0,0,1.])*np.minimum(.11,.25*(g[...,1:2].max()-g[...,1:2])); R.append((g,l) if hh==dr else (g[::-1],l[::-1]))
+            for g,l in R: g=turned(g) if across else np.maximum(g+[0,0,out],[-99,-99,lim]); l=l[:,::-1] if across else l; m.grid(CL,g,tint=np.ones(g.shape)*l*(.93+.07*np.sin(g[...,1:2]*1.3+v))*(1-.18*(v%3==0)*np.clip((.9-(g[...,1:2]-g[...,1].min()))/.9,0,1))*tn)
     return f
 def skeins(v):
     """dyed hanks on a bar before the window"""
@@ -482,7 +493,7 @@ def canopy(v):
     """patched cloth over the shop front, tied to the wall and to two poles leaning out (rule of 1415: no wider than the stall): roped hem, eyelets with cords, stains and patches"""
     def f(m):
         rng=R_(2810+v); W=[2.1,2.6,2.3,1.9,2.4,2.0,2.5,2.2,2.3][v]; d=[1.35,1.25,1.5,1.2,1.4,1.25,1.45,1.3,1.35][v]; hf=-.48+rng.uniform(-.08,.08); [m.tube(GR,[(s*(W/2-.02),-1.5,.02),(s*(W/2+.03),hf+.05,d+.03)],.022,6 if m.near else 4,tint=(1.2,1.05,.82)) for s in(-1,1)]; m.tube(GR,[(-W/2-.08,hf+.02,d),(W/2+.08,hf+rng.normal(0,.03),d)],.020,5)
-        c=np.array([(1.05,.98,.84),(.92,.80,.60),(1.0,.90,.72),(.80,.72,.60),(1.06,.97,.80),(.70,.22,.13),(1.04,.97,.82),(1.02,.93,.72),(.30,.44,.24)][v]); st=[None]*4+[((.74,.18,.11),.50,.5),None,((.22,.34,.56),.42,.45),((.92,.62,.16),.62,.35),((.95,.88,.68),.55,.3)]
+        c=np.array([(1.05,.98,.84),(.92,.80,.60),(1.0,.90,.72),(.80,.72,.60),(1.06,.97,.80),(.70,.22,.13),(1.04,.97,.82),(1.02,.93,.72),(.30,.44,.24)][v]); st=[None]*6+[((.22,.34,.56),.19,.022),None,None]
         awning(m,-W/2,W/2,d,hf,.03,.0,rng,c,sag=.14,flap=[.22,.12,.30,.18,.28,.2,.24,.3,.2][v],worn=True,stripe=st[v])
     return f
 def chain(v):

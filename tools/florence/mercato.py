@@ -29,8 +29,16 @@ def table(m,x,z,w,rng,d=.8):
         elif k==2: a=rng.uniform(0,3); [m.tube(PL,[(px+.045*i*np.cos(a),.90,pz+.045*i*np.sin(a)),(px+.045*i*np.cos(a)-.06*np.sin(a),.98,pz+.045*i*np.sin(a)+.06*np.cos(a)),(px+.045*i*np.cos(a)-.16*np.sin(a),.92,pz+.045*i*np.sin(a)+.16*np.cos(a))],.016,5,tint=c*[1,1.3,1.3]) for i in range(5)]
         elif k==3: lump(m,PL,(px,.97,pz),.10,rng,(1.15,.88,.66),(.85,.9,1.3),.10,12); [lump(m,PL,(px+s*.06,1.04,pz-.07),.035,rng,(1.1,.8,.6),(1,.5,1.2),.1,6) for s in(-1,1)]; lump(m,PL,(px,.95,pz+.13),.05,rng,(1.15,.75,.6),(1,1,1),.05,7)      # a pig's or calf's head
         else: m.tube(CD,[(px-.16,.905,pz),(px,.915,pz+.05),(px+.15,.905,pz-.02)],.022,7,tint=(1.1,.5,.4))
+def tiles(m,a,b,top,rng,p=.235,ex=.36,L=.46,r=.088):
+    """cover tiles in rows up a slope, each a little off its place, some slipped, a few darker: eave a->b, top: any point of the ridge"""
+    u=(b-a)/np.linalg.norm(b-a); W=np.linalg.norm(b-a); v=top-a; v=v-(v@u)*u; H_=np.linalg.norm(v); v/=H_; n=np.cross(u,v); n=n if n[1]>0 else -n; K=int(W/p); J=int((H_-.05)/ex); i,j=np.meshgrid(np.arange(K),np.arange(1,J+1)); i=i.ravel(); j=j.ravel(); N=len(i); wave=.012*np.sin(i*.37+rng.uniform(0,6))+.010*np.sin(j*.9+i*.11)
+    x=(i+.5)*W/K+rng.normal(0,.006,N)+.010*np.sin(j*.7+rng.uniform(0,6)); y=j*ex-.06+rng.normal(0,.010,N)-.07*(rng.random(N)<.02); w=rng.normal(0,.018,N); tl=rng.normal(0,.006,N); th=np.linspace(0,pi,7); P=[]
+    for y_,r_,h_ in((0,r,.030),(L,r*.84,.012)):
+        c=a+(x+w*y_)[:,None]*u+(y+y_)[:,None]*v+(h_+wave+tl)[:,None]*n; P.append(c[:,None]+r_*np.cos(th)[None,:,None]*u+r_*.92*np.sin(th)[None,:,None]*n)
+    lip=P[0]+(-.004*v)[None,None]-.014*(np.cos(th)[None,:,None]*u+np.sin(th)[None,:,None]*n); P=np.stack([lip,P[0],P[1]],1); M=7; I=np.arange(3*M).reshape(3,M); F=np.concatenate([np.stack([I[q,:-1],I[q,1:],I[q+1,1:]],1) for q in(0,1)]+[np.stack([I[q,:-1],I[q+1,1:],I[q+1,:-1]],1) for q in(0,1)]); F=(F[None]+3*M*np.arange(N)[:,None,None]).reshape(-1,3); P=P.reshape(-1,3); g=np.cross(P[F[0,1]]-P[F[0,0]],P[F[0,2]]-P[F[0,0]]); q=len(F)//N; g=np.cross(P[F[:q,1]]-P[F[:q,0]],P[F[:q,2]]-P[F[:q,0]]).sum(0); F=F if g@n>0 else F[:,::-1]
+    t=rng.uniform(.80,1.16,N)*np.where(rng.random(N)<.06,.72,1); t=t[:,None]*np.array([1,1,1])*(1+rng.normal(0,.03,(N,1))*[1,0,-1]); m.add('roof_coppo__edge',P,F,tint=np.repeat(t,3*M,0))
 def beccherie(m):
-    """nineteen by fourteen metres, four rows of oak posts on stone feet, open trusses, tiled hip roof; stalls in four rows"""
+    """nineteen by fourteen metres, four rows of oak posts on stone feet, open trusses, a plain ridge roof with tiles laid one by one; stalls in four rows"""
     W,D,H=19.,14.,3.7; rng=R_(4101); X=np.linspace(-W/2+.3,W/2-.3,6); Z=(-D/2+.3,-D/6,D/6,D/2-.3)
     m.box('paving_flag',-W/2-.2,-.6,-D/2-.2,W/2+.2,.14,D/2+.2,bev=.02); [m.box(PF,-W/2-.5,-.6,s*(D/2+.35)-.17,W/2+.5,.02,s*(D/2+.35)+.17) for s in(-1,1)]
     with m.push(T(0,.14,0)):
@@ -45,18 +53,15 @@ def beccherie(m):
         for x in X: beam(m,(x,H+.36,-D/2-.5),(x,H+.36,D/2+.5),.20,.24,rng)
         R_h=3.1; yr=H+.50; ov=1.0; hw=D/2+ov; slp=R_h/hw; top=lambda z: yr+R_h*(1-abs(z)/hw)      # underside of the roof
         if m.near:
-            for x in X[1:-1]: beam(m,(x,H+.45,0),(x,yr+R_h-.35,0),.18,.18,rng); [beam(m,(x,H+.42,s*(D/2)),(x,yr+R_h-.30,s*.05),.17,.19,rng) for s in(-1,1)]; [beam(m,(x,H+.9,s*.1),(x,top(s*3.4)-.42,s*3.4),.12,.14,rng) for s in(-1,1)]
+            for x in X: beam(m,(x,H+.45,0),(x,yr+R_h-.35,0),.18,.18,rng); [beam(m,(x,H+.42,s*(D/2)),(x,yr+R_h-.30,s*.05),.17,.19,rng) for s in(-1,1)]; [beam(m,(x,H+.9,s*.1),(x,top(s*3.4)-.42,s*3.4),.12,.14,rng) for s in(-1,1)]
             for s in(-1,1):
-                for zz in(1.9,3.9,5.9): L=max(W/2+ov-hw+zz,2.); beam(m,(-L,top(zz)-.20,s*zz),(L,top(zz)-.20,s*zz),.13,.15,rng)
+                for zz in(1.9,3.9,5.9): L=W/2+ov-.1; beam(m,(-L,top(zz)-.20,s*zz),(L,top(zz)-.20,s*zz),.13,.15,rng)
                 for x in np.arange(-W/2-.7,W/2+.8,.62):
-                    e=min(1,(W/2+ov-abs(x))/hw); z0=hw*(1-e)
-                    if e>.08: beam(m,(x,top(hw)-.10,s*(hw-.05)),(x,top(z0)-.10,s*max(z0,.05)),.09,.11,rng)
-                for z in np.arange(-D/2-.7,D/2+.8,.62):
-                    e=(hw-abs(z))/hw
-                    if e>.08: beam(m,(s*(W/2+ov-.05),top(hw)-.10,z),(s*(W/2+ov-hw*e),yr+R_h*e-.10,z),.09,.11,rng)
-        hiprect(m,-W/2,W/2,-D/2,D/2,yr+.02+ov*slp,R_h-ov*slp,ov)
-        a_=(-(W/2+ov-hw),yr+R_h-.03,0); b_=(W/2+ov-hw,yr+R_h-.03,0); c4=[(-W/2-ov,yr-.03,hw),(W/2+ov,yr-.03,hw),(W/2+ov,yr-.03,-hw),(-W/2-ov,yr-.03,-hw)]      # boards on the rafters, seen from below
-        for q in((c4[0],a_,b_,c4[1]),(c4[2],b_,a_,c4[3]),(c4[1],b_,c4[2]),(c4[3],a_,c4[0])): q=np.array(q); u=q[-1]-q[0]; u/=np.linalg.norm(u); nn=np.cross(q[1]-q[0],q[2]-q[0]); v=np.cross(nn/np.linalg.norm(nn),u); m.add(BR,q,[[0,1,2],[0,2,3]] if len(q)==4 else [[0,1,2]],UV=np.c_[(q-q[0])@u,(q-q[0])@v],tint=OAK*.55)
+                    beam(m,(x,top(hw)-.10,s*(hw-.05)),(x,top(.05)-.10,s*.05),.09,.11,rng)
+        gable(m,-W/2,W/2,-D/2,D/2,yr+.02+ov*slp,R_h-ov*slp,ov,ends=None,rover=ov)
+        if m.cine: [tiles(m,np.array((-s*(W/2+ov),yr+.02,s*hw)),np.array((s*(W/2+ov),yr+.02,s*hw)),np.array((0,yr+.02+R_h,0.)),rng) for s in(1,-1)]
+        a_=(-(W/2+ov),yr+R_h-.03,0); b_=(W/2+ov,yr+R_h-.03,0); c4=[(-W/2-ov,yr-.03,hw),(W/2+ov,yr-.03,hw),(W/2+ov,yr-.03,-hw),(-W/2-ov,yr-.03,-hw)]      # boards on the rafters, seen from below
+        for q in((c4[0],a_,b_,c4[1]),(c4[2],b_,a_,c4[3])): q=np.array(q); u=q[-1]-q[0]; u/=np.linalg.norm(u); nn=np.cross(q[1]-q[0],q[2]-q[0]); v=np.cross(nn/np.linalg.norm(nn),u); m.add(BR,q,[[0,1,2],[0,2,3]] if len(q)==4 else [[0,1,2]],UV=np.c_[(q-q[0])@u,(q-q[0])@v],tint=OAK*.55)
         for r,z in enumerate((-4.55,-1.4,1.4,4.55)):
             s=1 if r%2 else -1
             for i in range(5):

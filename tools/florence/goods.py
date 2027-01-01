@@ -1,6 +1,7 @@
 """Working things of the streets and the river, several versions of each, no two boards alike: planked boats, ox carts, pack mules, market stalls under cloth hung by the solver, barrels, stacked wood.
 Goods are those of mid April just after Easter (Easter 1505 was 23 March): cabbage and greens, broad beans, onions, garlic, lemons, eggs, March cheese, bread, salted fish, pots, cloth. Nothing from America."""
 from lib import *
+from scipy.interpolate import CubicSpline
 import figlib as Fg, sculpt as sc
 from linens import Air,cat,rope,pole,thin,LINEN,WOOL,MADDER,WOAD
 PF='stone_pietraforte'; CL='cloth_awning'; DK='wood_dark'; GR='wood_grey'; BR='wood_shutter_brown'; PL='wall_plaster_rose'
@@ -224,7 +225,12 @@ def awning(m,x0,x1,z0,y0,z1,y1,rng,tint,sag=.10,flap=.35,worn=False,stripe=None)
     for q in ties: hold[0,q]=hold[j,q]=True
     I=np.arange(nu*nv).reshape(nv,nu); Q=np.stack([I[:-1,:-1],I[1:,:-1],I[1:,1:],I[:-1,1:]],-1).reshape(-1,4); g=rng.normal(0,.6,2); V=Fg.drape(G.reshape(-1,3),Q,Air(),hold.reshape(-1),rest=R.reshape(-1,3),steps=300,iters=14,dt=.008,damp=.972,self=0.,bend=.05,floor=-50.,grav=(g[0],-9.8,g[1])).reshape(nv,nu,3)
     V=thin(V,m.near); n=V.shape; c=np.ones(n)*np.asarray(tint)*(1+.10*np.sin(V[...,:1]*2.1+3)*np.sin(V[...,2:]*1.7)); q=rng.uniform(0,6.28,6); st=np.clip(np.sin(V[...,:1]*3.1+q[0])*np.sin(V[...,2:]*4.3+q[1])+.5*np.sin(V[...,:1]*7.7+q[2]+V[...,2:]*5),0,1.5) if worn else 0; c=c*(1-.20*st*np.array([.7,1.,1.3]) if worn else 1)
-    if stripe is not None: u_=np.linspace(0,W,n[1]); k_=((u_/stripe[1]+.3)%1<stripe[2])[None,:,None]; c=c*np.where(k_,np.asarray(stripe[0])/np.asarray(tint),1)
+    if stripe is not None:      # narrow woven stripes along the warp: (colour, distance, width in metres). Far off they only tone the cloth
+        q_=np.asarray(stripe[0])/np.asarray(tint); f_=stripe[2]/stripe[1]
+        if not m.near: c=c*(1-f_+f_*q_)
+        else:
+            if m.cine: V,c=(np.stack([CubicSpline(np.linspace(0,1,A.shape[1]),B_,axis=1)(np.linspace(0,1,A.shape[1]*2-1)) for B_ in (CubicSpline(np.linspace(0,1,A.shape[0]),A,axis=0)(np.linspace(0,1,A.shape[0]*2-1)),)])[0] for A in(V,np.broadcast_to(c,V.shape)))
+            u0=np.linspace(0,W,V.shape[1]); a_=np.arange(stripe[1]*.4,W-stripe[2],stripe[1]); a_=a_+rng.normal(0,.003,len(a_)); b_=a_+stripe[2]*rng.uniform(.85,1.15,len(a_)); e_=.0008; E_=np.r_[a_-e_,a_+e_,b_-e_,b_+e_]; u_=np.r_[u0[np.min(abs(u0[:,None]-E_[None]),1)>.006],E_]; u_=np.unique(np.r_[0,u_[(u_>.004)&(u_<W-.004)],W]); i_=np.clip(np.searchsorted(u0,u_)-1,0,len(u0)-2); t_=((u_-u0[i_])/(u0[i_+1]-u0[i_]))[None,:,None]; lerp=lambda A: A[:,i_]*(1-t_)+A[:,i_+1]*t_; V,c=lerp(V),lerp(np.broadcast_to(c,V.shape)); k_=((u_[:,None]>a_)&(u_[:,None]<b_)).any(1)[None,:,None]; c=np.where(k_,c*q_*rng.uniform(.9,1.1),c); n=V.shape
     if worn: e=np.linspace(0,1,n[0])[:,None,None]; c=c*(1-.22*np.clip((e-.72)/.28,0,1))      # grey from the street along the free edge
     m.grid(CL,V,tint=c,flip=True)
     if worn and m.near:
