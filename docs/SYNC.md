@@ -2,7 +2,7 @@
 
 Both sides work from this list. The repository side keeps it up to date. The PC side pulls and reads it **before each new step and before each report**, and writes its faults, wishes and next step into its report; the repository side reads those reports and changes this list. Every item has one maker. Nobody starts an item that the other side holds.
 
-Last change: 1 January 2027, 02:55 UTC
+Last change: 1 January 2027, 03:00 UTC
 
 ## Ready to use in Unreal
 | What | Where | Since |
@@ -14,6 +14,7 @@ Last change: 1 January 2027, 02:55 UTC
 | Flight model, tested | `src/flight/`, `docs/PHYSICS.md`, checks in `tools/flight/` | c95cfe6; `low.js` (the gust that lifts you) is being changed for the narrow streets, port it last |
 | City as at the proof (old fronts, wide streets): keep it until the handover | commit 4cb987d | |
 | City of 1505, final plan: narrow streets, 22,701 houses with age and standing, terrain, trees, lamps, list of streets wide enough to fly (`docs/GEO.md`). Comes into Unreal with the package, not by hand | `data/florence/{tiles,streets,terrain,trees}` | e5840b5 |
+| How walls, roofs, paving and joinery are built, in numbers, for Unreal materials | `docs/SURFACES.md` section M, `src/world/materials/look.js`, `tools/art/unpack.py` (scans as PNG), `tex/city/paint/` | new, not yet tried in Unreal |
 | What was in the streets, with sources | `docs/STREET_LIFE.md`, `docs/HISTORY.md` | c95cfe6 |
 
 ## Being made in the repository (wait for these, or use a named stand-in)
