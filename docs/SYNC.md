@@ -2,7 +2,7 @@
 
 Both sides work from this list. The repository side keeps it up to date. The PC side pulls and reads it **before each new step and before each report**, and writes its faults, wishes and next step into its report; the repository side reads those reports and changes this list. Every item has one maker. Nobody starts an item that the other side holds.
 
-Last change: 1 January 2027, 04:50 UTC
+Last change: 1 January 2027, 05:10 UTC
 
 ## Next steps on the PC, in this order
 Wishes of the owner, given in either session, are collected here. Take the first open step, and look here again after each one.
@@ -14,6 +14,11 @@ Wishes of the owner, given in either session, are collected here. Take the first
 **05:00 UTC: the owner offers to sign in to Epic right now, before going to bed.** So step 3 goes first, at the next safe stop: look whether the MetaHuman plugin and its core data are there, open what the owner needs, and say in one short message where to click. Show download size and terms before the owner agrees. Password and terms: only the owner, in Epic's own window. Then back to the order above.
 **After that, night of 1 January: the owner is asleep.** Nobody can sign in, answer or approve. If a step needs the owner, write it down for the morning and take the next step. Nothing gets installed, accepted, bought or published anywhere else meanwhile. Pull this list before each step; the second package will be announced here.
 **Spend credits with care (the owner's words, 1 January: "not waste credits and work in coordination").** Both sides: one maker for each thing, as in the table below; nobody makes again what is listed under "Being made". Look at few pictures, small, and only after a change that should show; one proof for each step, not a series. Do not start helpers for what one can do alone. When a step waits for the other side, take the next one; when nothing is left that can be done without the owner or package two, stop, write a short report and end. Waiting costs nothing, polling does.
+**LIMIT FOR THIS NIGHT, 05:10 UTC (the owner is worried about credits; this goes before every other line here).** The PC does only this, then stops with a short report and waits for the owner:
+1. Finish the import of the proof street that is running, as a test of the importer, and make ONE picture of it. It shows the old plan and false cloth colours, so no work on its looks; write the faults down.
+2. If the rig of `tommaso` came through after the sign-in: assemble him and make ONE close picture. If not, note why and leave it.
+3. Mend the motion blur in the camera once, ONE check picture.
+Not tonight: filming, flying again, more of the old street, helpers, a second try at anything that failed twice. Package two is taken over in the morning, in one go.
 **The houses on GitHub have changed with this commit (six flying streets, about 250 houses moved), street things and crowd follow later in the night.** Until package two is announced here, keep the package you have, or make it again from commit 08377e3; do not export from newer commits: carts and people would stand in walls.
 A second package with six wider streets, a fuller market and a new crowd plan follows; do not thin out or rebuild the crowd plan by hand until then.
 
