@@ -2,51 +2,66 @@
 
 Cathedral, bell tower, Baptistery: see `DUOMO_REVIEW.md`. Started 1 January 2027, near models as they stood that day.
 
-## Verdicts
+## The rule: when a landmark passes
 
-None passes yet. "Fair" means the main form is right.
+One rule for all, cathedral group included. A landmark **passes** when, seen from all four sides and from above:
+1. **Footprint and turn** are within about 1 per cent of the map (which is itself good to about half a metre).
+2. **Heights** are within 1 m, or within the error of the source where that is larger.
+3. **Number, rhythm and form** of bays, windows, doors, buttresses, battlements and roofs are right for April 1505.
+4. **Nothing later than 1505** is there: no marble fronts of the 1800s, later towers, clocks, statues, porches.
+5. **Materials and colours** are right.
+6. **Every part is marked** as sourced or as ESTIMATE. An estimate does not stop a pass if no source exists and it is marked so. An estimate never counts as proof.
 
-| Landmark | Verdict | Faults |
-|---|---|---|
-| 1 Palazzo della Signoria | not yet | 21 |
-| 2 Loggia della Signoria | not yet | 9 |
-| 3 San Pier Scheraggio, houses | not yet | 3 |
-| 4 Ponte Vecchio, south head | not yet | 7 |
-| 5 Santa Croce | not yet | 13 |
-| 6 Palazzo Medici | not yet | 9 |
-| 7 San Lorenzo | not yet | 11 |
-| 8 Santa Maria Novella | not yet | 14 |
-| 9 Bargello | not yet | 8 |
-| 10 Badia | not yet | 7 |
-| 11 Orsanmichele | nearly | 7 |
-| 12 Palazzo Strozzi | not yet | 6 |
-| 13 Palazzo Spini | not yet | 6 |
-| 14 Santa Trinita | fair | 5 |
-| 15 Santo Spirito | not yet | 7 |
-| 16 Palazzo Pitti | fair | 3 |
-| 17 Annunziata | fair | 5 |
-| 18 Innocenti | not yet | 3 |
-| 19 San Miniato | fair | 7 |
-| 20 San Salvatore | not yet | 5 |
-| 21 Ponte Santa Trinita / Carraia | fair | 0 proved |
-| 21 Ponte alle Grazie | not yet | 3 |
+Until a landmark passes, no close hero picture of it counts as final.
 
-## Seen from the air: do these first
+| | Meaning |
+|---|---|
+| yes | meets the rule |
+| part | mostly, named faults left |
+| no | fails |
+| est. | no source exists or none was reached; marked as estimate |
 
-1. Santo Spirito: back to front (15).
-2. Palazzo della Signoria: Great Council hall 12.5 m out of place, wrong roof (1).
-3. Santa Croce: 18 m too short, wrong roofs (5).
-4. Santa Maria Novella: 10 m too short (8).
-5. San Lorenzo: old sacristy on the wrong side (7).
-6. Bargello: tower at the wrong corner, false court (9).
-7. Innocenti: hollow behind the loggia (18).
-8. San Salvatore: turned by 11 degrees (20).
-9. Ponte Vecchio: much too heavy (4).
-10. Ponte alle Grazie: chapel on the wrong side, too many huts (21).
-11. Annunziata cloister and bishops' palace of San Miniato missing (17, 19).
-12. Carmine, San Marco, Ognissanti have no model (22).
+"2nd" = looked at twice, state of 1 January, afternoon. "1st" = first look only, nothing rebuilt since.
 
-Sections 15 to 22 were judged with fewer pictures than 1 to 14; no second look has been made at any rebuilt model.
+| Landmark | Look | Footprint | Heights | Openings | Roof | State of 1505 | Materials | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| 1 Palazzo della Signoria | 2nd | yes | yes | yes | part | yes | part | **nearly**, 3 jobs |
+| 2 Loggia della Signoria | 2nd | yes | yes | yes | yes | yes | part | **nearly**, 3 jobs |
+| 3 San Pier Scheraggio, houses | 2nd | est. | est. | est. | est. | yes | yes | **passes as estimate** |
+| 4 Ponte Vecchio, south head | 1st | part | no | part | yes | yes | part | not yet |
+| 5 Santa Croce | 2nd | part | yes | part | yes | part | no | not yet |
+| 6 Palazzo Medici | 2nd | yes | yes | yes | yes | yes | yes | **nearly**, 2 small jobs |
+| 7 San Lorenzo | 2nd | no | est. | no | part | yes | no | not yet |
+| 8 Santa Maria Novella | 2nd | yes | no | no | part | no | no | not yet |
+| 9 Bargello | 2nd | yes | part | part | yes | yes | part | not yet |
+| 10 Badia | 1st | no | part | no | no | yes | no | not yet |
+| 11 Orsanmichele | 1st | yes | yes | no | part | yes | part | not yet |
+| 12 Palazzo Strozzi | 1st | part | yes | part | no | est. | part | not yet |
+| 13 Palazzo Spini | 1st | part | yes | no | yes | part | part | not yet |
+| 14 Santa Trinita | 1st | part | est. | est. | part | part | est. | not yet |
+| 15 Santo Spirito | 2nd | yes | yes, eaves est. | yes | yes | yes | yes | **passes** |
+| 16 Palazzo Pitti | 1st | yes | est. | part | yes | part | no | not yet |
+| 17 Annunziata | 1st | part | est. | part | part | yes | est. | not yet |
+| 18 Innocenti | 2nd | no | est. | part | part | yes | part | not yet |
+| 19 San Miniato | 1st | part | part | part | no | yes | part | not yet |
+| 20 San Salvatore | 2nd | part | est. | no | part | yes | no | not yet |
+| 21 Ponte Santa Trinita, Ponte alla Carraia | 1st | yes | est. | est. | yes | yes | est. | **pass as estimate** |
+| 21 Ponte alle Grazie | 1st | part | est. | no | part | part | est. | not yet |
+| 24 Walls, towers, gates | 1st, parts and plan | part | part | no | part | part | part | not yet |
+| 22 Churches and palaces without a model | none | no | no | no | no | no | no | missing |
+
+## Order for the builder (after the cathedral)
+
+First what the flights show, and within that what is best known.
+1. Signoria and Loggia: the six small jobs left (section 23).
+2. **Ponte Vecchio** (4): the worst fault still standing in a flight line.
+3. Santa Croce (23), 4. Santa Maria Novella front and tower (23, 8), 5. San Lorenzo (23, 7), 6. Bargello (23, 9).
+7. Badia (10), 8. Orsanmichele (11), 9. Strozzi (12), 10. Pitti (16, needs a picture), 11. Spini (13), 12. Santa Trinita (14).
+13. Innocenti (18, 23), 14. Annunziata (17), 15. San Miniato (19), 16. San Salvatore (20, 23), 17. Ponte alle Grazie (21), last jobs at Medici.
+
+**Missing landmarks, order decided by the owner:** 1. walls with towers and gates (24); 2. San Marco, church and convent (22); 3. Carmine; 4. Ognissanti; 5. Palazzo Rucellai and loggia; then Santo Stefano, Santa Felicita, San Pancrazio, San Niccolo, Santa Maria Maggiore, San Remigio, Mercanzia.
+
+Sections 1 to 21 below are the **first look**, kept as the job lists; where section 23 says otherwise, section 23 counts.
 
 ## How it was judged
 Each model was drawn alone from four sides square to its own walls, from straight above, and from two slanting places about 40 m up. Pictures lie outside the repository, in the review folder, one folder a landmark. Heights count from the model's own zero.
@@ -130,7 +145,7 @@ Scale: middle arch 30 m, side arches 27 m [X, several sites; the map agrees]. He
 
 ## 5. Santa Croce: not yet, 13 faults
 Plan from today's map outline [M] and Fantozzi's inside measures [F]: length from the door to the end of the choir 198 br = **115.6 m**; width of the three naves 38.3 m; middle nave 18.8 m between pillars; cross arm 58.2 m long without its end chapels, 73.9 m with them, 12.0 m wide; end chapels 7.3 m deep. Heights from the hill photograph, scaled by the map width of the front, good to 1.5 m [P].
-1. **WRONG, church about 18 m too short.** Ours ends at 102 m from the front; the apse ends at 121 m [M, F]. The cross arm must move 6.5 m away from the front; the row of east chapels is 10 to 11 m deep, not 8; the apse stands out 11 m beyond the chapels (ours 4).
+1. **WRONG, church about 18 m too short.** Ours ends at 102 m from the front; the apse ends at 121 m [M, F]. *(Settled since: arm now right, front to move, see 23.)* The cross arm must move 6.5 m away from the front; the row of east chapels is 10 to 11 m deep, not 8; the apse stands out 11 m beyond the chapels (ours 4).
 2. **WRONG, roofs at the crossing.** The high nave roof runs on over the crossing to the east wall and ends there in a tall gable. The two arms are **lower**: ridge about 24 m, one gable at each end, its tip near the height of the nave eaves [P]. Ours has one box 75 m long and 33 high cutting across the nave.
 3. **WRONG, height of the nave.** Eaves about 27, ridge about 33 (ours 30 and 37) [P]. Side aisles with gables 20 and 15.5: right.
 4. **WRONG, east end.** Each of the ten chapels (five a side) has its own small gable roof with the gable to the east [P]; ours has one long lean-to. Apse: each wall of the polygon ends in its own steep gable, with buttresses between, higher than the chapels [P].
@@ -177,7 +192,7 @@ Plan from the map [M] and Fantozzi, inside [F]: front wall to choir arch 67.1 m,
 Plan from the map [M] and Fantozzi, inside [F]: front door to choir window 98.3 m, cross arm 41.9 m and with its end chapels 61.3 m, 11.5 m wide, middle nave 12.5, side naves 5.9, over all 28.1 m. Front measured in a straight photograph, width 35 m, good to 0.4 m [P]; heights from the floor at the door.
 1. **WRONG, axis.** The nave leans to the **east** going away from the front, 2 to 3 degrees off square; ours leans west. At the cross arm the error is 5 to 7 m [M].
 2. **WRONG, 10 m too short.** Choir and chapels must reach 103 m from the front [M, F].
-3. **WRONG, levels of the front** [P]: capitals at **12.0** (ours 13.7), top of the main cornice **13.5** (15.2), top of the attic **17.8** (19.8), centre of the round window **20.3** (23.9), foot of the pediment **28.4** (30.5), tip 34.6 (35.3). So the pediment is 6.3 m high, ours 4.8.
+3. *(Numbers replaced, see 23.)* **WRONG, levels of the front** [P]: capitals at **12.0** (ours 13.7), top of the main cornice **13.5** (15.2), top of the attic **17.8** (19.8), centre of the round window **20.3** (23.9), foot of the pediment **28.4** (30.5), tip 34.6 (35.3). So the pediment is 6.3 m high, ours 4.8.
 4. **WRONG, scrolls.** One long S-curve from the outer edge of the attic up to the capital height, ending in a small disc above and below; the great disc (3.9 m) lies wholly **inside** it [P]. Ours has the disc sticking out.
 5. **LATER, marble on the right scroll:** only laid in 1920 [X]. In 1505 the right one is bare stone or brick in the same outline.
 6. **WRONG, middle door.** Deep round arch 6.2 m wide over all, crown at 11.2 m, just under the capitals, on fluted piers, straight-headed door beneath a half-round field [P]. Ours is 2 m too low in a square frame. Fresco in the field LATER.
@@ -188,7 +203,7 @@ Plan from the map [M] and Fantozzi, inside [F]: front door to choir window 98.3 
 11. **MISSING, frieze of sails** with scrolls under the attic [P]; sun face in the pediment disc 3.1 m wide (ours 2) and inlay in its corners.
 12. **WRONG, bell tower.** Spire four-sided, **red brick**, with a steep little gable and round hole on each face, stone ball; **no corner pinnacles** [P]. Openings from the top: three lights, three, two, one; arcaded corbel course under each string course [P]. 3 m further north [M].
 13. **WRONG, sides:** brown rubble stone, interlaced pointed corbel arches under the eaves, round clerestory windows (right) [P]; ours is plaster. Choir window: broken brick filling as at Santa Croce.
-14. **WRONG, Green Cloister.** Court 29 x 27 m with its middle near (-572, 168), so 13 m further north, joined to the church on its east [M]; low round arches in green and white stones on eight-sided piers [P]. Ours: grey arches, bare outer walls. Chapter house (Spanish Chapel) on its north side and the great cloister to the west are MISSING.
+14. **WRONG, Green Cloister.** Court 29 x 27 m with its middle near (-569.5, 165), joined to the church on its east [M]; low round arches in green and white stones on eight-sided piers [P]. Ours: grey arches, bare outer walls. Chapter house (Spanish Chapel) on its north side and the great cloister to the west are MISSING.
 15. Tomb arcade on the right of the front: right in kind. Obelisks LATER, rightly missing.
 
 ## 9. Bargello: not yet, 8 faults
@@ -306,21 +321,158 @@ Ponte alle Grazie: **not yet, 3 faults.** Seven arches right [F, R XXXIV].
 2. **WRONG, buildings on the piers.** Upstream: small church, then the house of the Murate on the next pier, then Santa Caterina, and Santa Maria della Carita at the far end. Downstream: only the Madonna del Soccorso, on the fourth pier [R]. Ours has ten, on both sides. More huts cannot be excluded: ESTIMATE, but thin them out. The timber struts and stairs under the huts are right [R XXXV, XXXVI].
 3. **OPEN, length:** 173.8 m bank to bank [F, in 1857], ours 139.5. Width 7.3 m fits. Do not lengthen before the river width is settled.
 
-## 22. Landmarks of 1505 without a model of their own
-Centres and sizes of today's outline [M]; the outline is not proof for 1505. Most visible first. Dates are general knowledge.
+## 22. Building sheets for landmarks without a model
+Corners are city metres (east, north), from today's outline [M], rounded to 1 m. The outline is proof of the place, not of the form in 1505. Heights marked [P] are read off one photograph, error 2 to 3 m.
 
-| Landmark | Centre | Size (m) | Note |
+**San Marco, church and convent (second to be built).**
+- **Church, plan [M].** Front (221, 573) to (239, 562), 21 m, faces south-west on the square; axis to the north-east. Body to (254, 593) and (238, 603), 35 m long; behind it the choir to (258, 612), together about 50 m. In 1505: one plain oblong hall [F] with an open timber roof, ESTIMATE; Michelozzo's choir of about 1440 polygonal [general knowledge], half-width 5 m, ESTIMATE inside today's outline.
+- **Heights.** No measure found. ESTIMATE: eaves 14, ridge 18.5, choir a little lower.
+- **Front of 1505.** Not known: plain gable, plaster or bare stone, one door with a flat stone frame, one round window: ESTIMATE. Flanks: tall narrow windows, ESTIMATE.
+- **LATER:** whole stone front (1780), side altars (1580), chapel of Saint Antoninus, square choir with little dome (late 1600s), carved ceiling [F].
+- **Bell tower.** Today a red pointed roof shows behind the church on the right [P]. ESTIMATE: small square brick or stone tower beside the choir. Its great bell was taken away after the riot of 1498 and was still gone in 1505 [general knowledge].
+- **Convent [F]:** rebuilt by Michelozzo for Cosimo de' Medici, 1437 to 1452, 36,000 ducats, "few changes since". Outline [M]: (239, 562), (273, 543), (331, 644), (322, 650), (315, 638), (265, 666), (268, 672), (267, 680), (220, 598), (210, 579), (221, 573).
+  - First court, right of the church: open space 21 x 20 m, corners (268, 561), (250, 572), (260, 588), (277, 578) [M]. Low round arches on slim grey columns with plain leaf or scroll capitals, five a side: ESTIMATE; walk vaulted, upper floor above the walk with small round-headed cell windows [general knowledge].
+  - Second court behind it: open space 29 x 28 m, corners (265, 648), (290, 634), (277, 610), (251, 624) [M]. Same kind, arches ESTIMATE.
+  - Between the two: long upper hall of the library, 1440s, three aisles on columns inside [general knowledge]; outside a plain long wing with small windows.
+  - Dormitory floor under one open timber roof, 44 cells along three corridors [P for the roof; general knowledge]. So: eaves about 9 to 10 m, roofs low, tiled, ridge 12 to 13 m, ESTIMATE.
+  - Walls pale plaster, grey stone only at columns, door and window frames.
+- **Around it:** garden and orchard walls to the north and east, ESTIMATE. The Casino to the west (169, 634) is of the 1570s: LATER; in 1505 a Medici garden with sculptures lay by the square [general knowledge].
+- Pictures held: today's front, one upper corridor, one fresco niche. Cloisters: none, see section 25.
+
+**Santa Maria del Carmine.** Front to the north, on its square: corners (-956, -542) and (-977, -537), 21.6 m wide. Nave straight back to about n -620, so some 80 m; cross arms between (-949, -606) and (-1004, -614) [M].
+- Front: one plain gable, rough brown stone in courses that stand out like shelves, one middle door, one upright window above it, small round hole in the gable [P]. Eaves about 28 m, tip about 34 m [P]. Fantozzi says this front is the old one, spared by the fire, and unfinished [F]. Shape of the window in 1505: ESTIMATE. The pale stone door frame looks later: ESTIMATE.
+- LATER: everything inside and the flanks with their large windows; the church burned in January 1771 and was rebuilt [F]. For 1505: single nave, open timber roof, plain stone flanks with narrow pointed windows, ESTIMATE. No dome.
+- Cloister: round arches on columns, above an open gallery on thin columns [P]; age not checked.
+
+**Ognissanti.** Front to the south-west, towards the river: (-827, -70) to (-810, -86), 23 m; cross arms to (-767, -54) and (-782, -44) [M].
+- LATER: the church was rebuilt entirely in 1627, front after that [F]. In April 1505 the older church of the Umiliati: plain gable, one nave, ESTIMATE.
+- Kept: a stone gable with one tall pointed window, and a slim square bell tower with a three-light window and a low roof, seen from the cloister [P]; its plaster may be later. Place of the tower: at the east end, not measured.
+
+**Palazzo Rucellai and its loggia.** Corners (-532, -213), (-506, -207), (-514, -176), (-527, -172), (-538, -175); front to the south, 26.7 m; court near (-529, -184) [M]. Middle of the 1400s [F].
+- Three floors, flat cut blocks; flat pilasters between all bays, Doric below, Corinthian on both upper floors; heavy cornice [F]. Window: two lights with a straight beam, two small half-rounds and a round hole over it, fan of wedge stones; carved band of sails between the floors; shield over some windows [P]. Foot of the front with a diamond pattern [P].
+- Seven bays, unfinished at the right end, two doors [general knowledge]. Height 21 m: ESTIMATE.
+- Loggia opposite: (-497, -228), (-492, -227), (-495, -210), (-501, -211) [M]; three round arches on the long side [general knowledge], in 1505 open.
+
+**Santo Stefano al Ponte.** Front to the west: (-161, -497) to (-153, -479), 19.7 m; rear near (-115, -505) [M].
+- Two kinds of stone: below grey and rough, above even brown blocks, border in a straight line. Middle door in a white and dark green frame: striped arch, white band with small green diamonds. Two side doors, now walled up, each under a half-round with a small wheel window; above each a two-light window with a striped head. Middle: tall round-headed window in a stepped frame. Gable with a row of small round arches under the edge [P, two photographs]. Blank panel under the tip: age not known, leave out.
+- Raised choir inside is of 1649 to 1655 [F]. One nave; flanks ESTIMATE.
+
+**Santa Felicita.** (-294, -687), (-271, -712), (-253, -713), (-281, -677) [M]. LATER: church of 1736, porch of 1564 [F]. For 1505 only: a low church with the convent beside it, ESTIMATE.
+
+**San Pancrazio.** (-504, -145), (-458, -143), (-468, -167), (-495, -123) [M]. Chapel of the Rucellai on the north side, second half of the 1400s [F]. Front ESTIMATE.
+
+**San Niccolo.** (402, -956), (420, -962), (431, -931), (414, -924) [M], old, founded about 1000 [F]; plain stone, ESTIMATE. **Santa Maria Maggiore.** (-226, 8), (-226, 32), (-255, 29), (-256, 9) [M]; bare stone, ESTIMATE. **San Remigio.** (181, -529), (201, -536), (214, -524), (188, -514) [M]; bare stone, gable, ESTIMATE.
+
+**Mercanzia.** East side of the Signoria square [general knowledge]; no outline under its name and no photograph: not ready to build.
+
+**House towers.** The map names more than 30 (Alberti, Amidei, Castagna, Donati, Marsili, Pagliazza and others). Some are in the project. Their footprints are good, their heights in 1505 are not known: ESTIMATE.
+
+## 23. Second look, 1 January, afternoon
+
+**Settled: Santa Croce.** My first list was unclear: it measured from a front that stands in the wrong place. Map, along the axis, counted from the west end of the aisles: cross arm from 90.4 to 105.0, chapels to 112, apse to 118.9; seven bays of 12.3 to 13.5 m [M, building parts]. Inside length 115.6 m [F] agrees. **The cross arm, chapels and apse stand right today; do not move them. The front stands about 2.5 m too far west.** Today's front, with the marble of the 1800s, reaches only 2 to 3 m beyond the west end of the aisles on the map; the bare wall of 1505 stood behind that marble, so nearer the aisles [M]; exactly how much: ESTIMATE. Move the front wall (not the steps of the square) 2 to 3 m east and share the bays evenly: every bay comes right.
+
+**Settled: Santa Maria Novella, heights.** Measured again in two more straight photographs, front taken as 34 m wide (map 33.4, ours 34.7). Ours counts from the square; the floor at the door is 0.9 m higher. Heights **above the floor at the door**, good to 0.6 m:
+
+| Level | Should be | Ours above the same floor | Ours too high by |
 |---|---|---|---|
-| Santa Maria del Carmine | (-976, -589) | 92 x 53 | large plain church; front never finished; inside rebuilt after 1771 |
-| San Marco and convent | (242, 588); (273, 613) | 57 x 22; 140 x 77 | plain front in 1505, today's is later; two cloisters |
-| Ognissanti | (-797, -55) | 63 x 52 | old front unknown, today's is later; bell tower older |
-| Palazzo Rucellai and loggia | (-523, -193); (-496, -219) | 40 x 27; 18 x 5.5 | front with flat pilasters in three orders |
-| Santa Maria Maggiore | (-240, 19) | 30 x 24 | |
-| San Pancrazio | (-481, -144) | 45 x 27 | |
-| Santo Stefano al Ponte | (-137, -497) | 50 x 20 | old front with striped door |
-| Santa Felicita | (-273, -698) | 51 x 17 | old church, rebuilt later: ESTIMATE |
-| San Niccolo | (417, -943) | 39 x 20 | |
-| San Remigio | (197, -526) | 32 x 17 | |
-| Mercanzia | not on the map under its name | | east side of the Signoria square |
+| top of the main cornice | 12.7 | 14.4 | 1.7 |
+| top of the attic | 17.0 | 18.9 | 1.9 |
+| centre of the round window | 19.8 | 23.0 | **3.2** |
+| foot of the pediment (top of its level cornice) | 27.8 | 29.9 | 2.1 |
+| tip of the pediment | 33.4 | 34.6 | 1.2 |
 
-Already in the project, **not judged here**: column of the Mercato Vecchio, town walls and gates, weirs, wool-drying house, small river gates, tower houses.
+So the builder is right: 1.2 to 3.2 m too high. These numbers replace table item 8.3.
+
+**Palazzo della Signoria.** Done: 1 to 10, 12 to 20; first court and both great floors are good. Open:
+1. Spire: still a small red tiled roof. Slim grey cone, 2.2 m wide, 2.3 m high.
+2. Stone: blocks still about 0.5 high and up to 1.5 m long, too regular; 0.25 to 0.45 high, 0.3 to 0.9 long.
+3. Marzocco: the cut corner of the platform cannot be made out from above; check that the corner is cut at 45 degrees.
+
+**Loggia.** Done: 1, 2, 3, 6, 7, 8, 9. Open:
+1. Arches: only one flat ring; three stepped rolls, 0.9 m together.
+2. Vaults: bare inside; ribs down to leaf consoles on the back wall.
+3. Blue fields of the two end Virtues: a brown stone block pokes through. Shields over them blank: paint.
+
+**San Pier Scheraggio and houses.** Done. Passes as estimate.
+
+**Palazzo Medici.** Done: 1 to 5, 7, 8, 9 and the bench; the court is good. Open: a strip of bare wall, 0.4 m high, shows between top floor and cornice; half-round over the windows needs its roundel.
+
+**Santa Croce.** Done: 2, 3, 4, 5, 6, 8, 13. Open: front (above); flat strips between the upper windows and rough stone there and on the arms (7); Pazzi porch and cone (9, partly); cloisters one storey and free-standing (10, 11); refectory, dormitory, sacristy (12).
+
+**Santa Maria Novella.** Done: 1, 2, place of the tower. Open: everything on the front (3 to 11), tower form (12: corner pinnacles still there, spire must be red brick), rubble flanks (13), **choir window still filled with stray blocks**, Green Cloister (14: open court centre on the map (-569.5, 165), ours 3.6 m too far north; item 14 gave 168, which was wrong).
+
+**San Lorenzo.** Done: 1, 5. New, **WRONG: front 4.6 m too far east**, out in the square. Map, from the front: front 0, high cross arm 55.6 to 69.9, choir end 78.9 [M]; Fantozzi's 67.1 m from front wall to choir arch agrees within about 1 m; his choir depth on top of it is some 2.5 m more than the map allows: follow the map. Ours: the arm stands 1.6 m too far east, the front 4.6 m. Eight bays then are 6.9 m each, not 7.3. Open: 2, 3, 4, 6, 7, 9 (open court: centre on the map (-151, 164), about 24 x 24 m; ours (-140, 163), 20 x 20 m, so 11 m too far east [M]).
+
+**Bargello.** Done: 1, 4, 5, 7, court size. Open: lower 25 m of the tower is a smooth slab without stones, seen from every side; upper part partly red brick (2); court without arches, stair, shields (3); side door (6); stone too large (8); lower rear part (4).
+
+**Santo Spirito.** Done: all. Outline lies on the map within 1 m. In the photograph from the hill everything above the eaves of the nave (foot of the dome, its top, tip of the lantern) agrees with ours within about 1 m [P]; the eaves' height above the square (23.5 m) is ESTIMATE. **Passes.** Estimates, to stay marked: bare front, its round window, round window in the choir end, tower stump, form of the convent, colour of the plaster.
+
+**San Salvatore.** Done: 1. Open: body 1.3 m too wide on the south side; **stray stone blocks stand in the door and all three front windows**; front must be pale plaster (2); half gables with cornice (3); convent (4); bell tower is an estimate: drop the brackets.
+
+**Innocenti.** Done: back closed. Open: 1 (courts and hospital; ordinary houses stand there), 2, 3.
+
+**Fault in the tool, seen at two landmarks today:** stray stone blocks inside openings (San Salvatore front, Santa Maria Novella choir). Look for it in every model.
+
+## 24. Building sheet: city walls, towers and gates
+Judged: plan line, the repeated parts (curtain, tower, corner tower, gate) drawn from front and back, the plan of the outer guardhouses. Not judged: the finished circuit in the city.
+
+**Sources.** [F] Fantozzi, entries on the single gates, most of them after Villani. [R] Ricci, plates X (chain view, 1470s), XIV to XXX. [M] map: 14 stretches of wall still standing, seven gates, four towers. Villani himself was not reached; curtain 20 braccia, towers 40 braccia every 200, wall 3.5 braccia thick stay "said to be in Villani".
+
+**Course.** South bank: our ring lies on the standing wall within 2 m almost everywhere, 5 m at worst [M]. Keep it. North bank: pulled down in the 1800s; our line passes through the gates that stand; between them it follows the ring roads, ESTIMATE, good to about 20 m.
+- **WRONG, north-west corner.** The Torre della Serpe is the corner itself: it stood "in the angle formed by the west and the south wall" and still stands opposite Via Montebello [R XXIX]; centre (-1431, 436) [M]. From Porta al Prato the wall runs straight to it, 171 m. From it the river wall goes back **along today's Via Montebello**: (-1419, 427), (-1329, 287), (-1218, 234), (-1147, 172), (-1086, 115) [R XXIX names the street; M], then to the Porticciuola by the mills, opposite Via Curtatone [R XXX], place between (-1086, 115) and (-1144, 37): ESTIMATE. Ours runs on to (-1490, 196) and returns along today's river edge, up to 200 m too far out. Between wall and river lay open gravel, "Sardigna" in the chain view. **Take out** the three ring points (-1400, 415), (-1470, 290), (-1490, 196) and the bank line; the same ring is copied in the city plan, the ground shader and the street dirt: change all. Houses and trees on the new line or outside it must go or be checked.
+- **WRONG, tower of Santa Rosa:** ours stands at (-1232, -104), 33 m off; centre (-1222, -135) [M].
+- Zecca tower: map centre (998, -748), 10 x 9 m; ours 9 m off.
+
+**Curtain.** 11.7 m to the top of the battlements, 2.04 m thick: ours right. Battlements **straight, not swallow-tailed** [F says so of these walls; R X]: ours right. Inner side with the walk on brackets: ESTIMATE. Inner face is bare and smooth: give it stone. Beside Romana and Pinti the wall **climbs to the gate tower** in a slope or in steps, about half a tower width on each side [P, R XXIII]: MISSING. On the hill the battlements go down in steps [R XVIII]. From Giustizia to Pinti the wall stood higher above the inner ground than in later pictures: earth was heaped against it only in the later 1500s [F].
+**Towers.** 23.3 m, every 117 m, standing forward, corbelled straight battlements [R X]; open to the town in arches [R X, hill side]: ours right. Some on the south side are lower and without corbels [R XVIII].
+**Corner towers.** Serpe and Santa Rosa: by far the largest, sloping foot, corbels, straight battlements [R X]. Map plan Serpe about 12 x 8, Santa Rosa 11 x 10, Zecca 10 x 9 (ours 12.6 square) [M]. Height 35 m: ESTIMATE.
+**Ditch.** ESTIMATE, north side only; none is drawn before San Frediano in the chain view.
+**Stone.** Brown pietraforte, small courses, many put-log holes, earth-stained foot [P].
+
+**Height of the gates, checked.** Fantozzi gives 60 braccia (35.0 m) as first height for Croce, Pinti, San Gallo, Prato, Romana, Guelfa and the Massaio tower. Cut down: Croce 1526 [R; F: early 1500s, by Sangallo]; San Gallo and Prato 1526 [R] or in the siege of 1529 to 1530 [F]; Romana "later" [F]. **So in April 1505 all stood at full height.** Ours 34 m to the floor of the battlements, 36.8 to their tips: within the error.
+
+**Faults common to all gates**
+1. One model serves ten gates. The real ones differ in size, see the table. Scaling the height squeezes the arches: San Miniato and San Giorgio need their own.
+2. **WRONG, painting outside.** All sources put the painted lunette on the **town side** [F, R XV, XVI, XX to XXIII, XXIX]. Most paintings we can name are later: Romana, Croce, San Gallo, Prato are of the 1500s. For 1505 only San Giorgio, San Niccolo and Pinti (Virgin with saints, 1300s to 1400s).
+3. **WRONG, outer face.** One great blind round arch, about half the front wide, holds the smaller gate arch; stone shield or keystone over it; a row of small openings or brackets above [R XIV, XX, XXI; P].
+4. **WRONG, town side.** The arches take half to two thirds of the front: San Niccolo three, each about 52 per cent [P]; Pinti two, about 65 per cent, with a second and third arch stepping back inside [R XXIII]. Ours 40 to 49 per cent. Floors inside on open timber or vaults.
+5. Timber leaves, tall, in squares with big nails [R XIV, P]. Chains of Pisa's harbour hung on San Frediano, San Gallo, Prato and Romana [R XIV].
+
+| Gate | Centre | Front x depth [M] | State in April 1505 | Road |
+|---|---|---|---|---|
+| San Niccolo | (714, -958) | 16.0 x 13.0 | begun 1324 to 1327; tower as today: three open arches to the town, closed outside, battlements [P, R XX]. Height 35 m, not measured | east, Arezzo |
+| San Miniato | (452, -1038) | passage 4 m, no tower | plain arch **through the wall**; over it a row of little corbel arches with a low tile roof [P, R XIX]. About 12 m in all. Ours is a tower of 21 m: WRONG | up to San Miniato |
+| San Giorgio | (-84, -1131) | 8.1 x 6.7 | low gatehouse, about 10 m, tile roof [R XVI]; outside arch within arch, between them the square relief of Saint George on horseback, lily on the keystone [F]. Ours 19 m: WRONG | Via San Leonardo |
+| Romana (San Pier Gattolino) | (-1135, -1374) | 18.8 x 12.1 | begun January 1327 or 1328; 35 m; the chain view seems to show a pyramid roof: ESTIMATE. Outer court of the 1340s standing [F] | south, Siena and Rome |
+| Camaldoli | gap between (-1289, -632) and (-1221, -712) | not known | built 1324, later walled up, date not found [F]: small arch, ESTIMATE. MISSING | fields |
+| San Frediano | (-1274, -288) | 26.0 x 17.7 with its side parts | 1324 to 1332; tower **without battlements**: low tile roof on stone posts over an open top floor [R X, XIV]; two shields and lettering over the great arch [R X]; outer court with battlements [R X, XIV]. Height ESTIMATE, 22 to 28 m | west, Pisa |
+| Porticciuola | see above | not known | small gate tower at the mills [R X, XXX] | river bank |
+| al Prato | (-1292, 535) | 16.6 x 13.0 | 1284; 35 m; outer court [R X] | north-west, Prato |
+| Faenza | see below | not known | 1284 or later; 35 m ESTIMATE; standing until the fortress of 1534 | north |
+| San Gallo | (459, 1177) | 13.9 x 10.0 | 1284; 35 m; brackets and lions under canopies outside [R VIII, renewed later]; outer court [R X] | north, Bologna |
+| de' Servi | (736, 784) at the head of Via Capponi | small | postern of 1295 [F]; open or shut in 1505 unknown. MISSING | fields |
+| a Pinti | (904, 532) at the head of Borgo Pinti | not known | 1284; 35 m; ours 24 m: WRONG | Fiesole |
+| Massaio tower | the blunt angle between Pinti and Croce, about (1140, 110): ESTIMATE | not known | 35 m [F]. MISSING | none |
+| alla Croce | (1196, -264) | 12.4 x 10.4 | 1284; 35 m | Casentino |
+| Guelfa | (1096, -502) at the end of Via Ghibellina | not known | begun 1317; 35 m [F]; open or shut in 1505 unknown. MISSING | none |
+| Giustizia (San Francesco, Reale) | beside the Zecca tower, about (1015, -725): ESTIMATE | not known | gate with a tower of 68 braccia = 39.7 m [F]; outside a great arch, over it three small arched windows, a second row, corbels [R XXI]; open, the condemned went out here; shut 1532. MISSING | meadow of the gallows |
+
+Faenza: ours (-504, 877) is today's fortress entrance of that name. The line of Via Faenza meets the wall near (-588, 840): move it there, ESTIMATE.
+
+**LATER, must not stand:** Fortezza da Basso (1534), Belvedere (1590), the bastions (Massaio before 1529, Giustizia 1532, San Giorgio and inside Romana, mid 1500s), the pyramid at Via del Maglio (1634), all porches and toll houses, gun openings and tile roofs on the cut-down gates.
+**Must go in the city now:** today's outlines of the gates are already replaced: keep that. Guardhouses before the gates are in the city plan for all ten gates, one size. Proof: San Frediano, Prato, San Gallo [R X], Romana [F]. At San Miniato and San Giorgio none is shown [R XVI, XIX]: remove. At Croce, Pinti, San Niccolo and Faenza: ESTIMATE, may stay. One road, 4 to 5 m wide, must run clear through gate and outer court.
+
+## 25. Pictures we lack
+Wikimedia Commons was tried once and refused (too many requests). Most useful first. Straight on, whole building, no wide lens, with date.
+1. Palazzo Pitti, front: the seven middle bays from the square, and one door close up with a person beside it.
+2. Bargello: whole front on Via del Proconsolo with the tower to its tip, and the rear on Via dell'Acqua.
+3. Santa Maria Novella: east flank and the back of the choir, from the station side.
+4. San Lorenzo: from the cathedral dome or bell tower, showing choir, cross arms, Old Sacristy and cloister.
+5. Santa Croce: back with the ten chapels and the apse, and the south side with the Pazzi chapel.
+6. Innocenti: whole front including both end bays; one court with all floors.
+7. San Marco: both cloisters, and the church from the cloister side with its bell tower.
+8. San Miniato: back with the apse, and the bishops' palace.
+9. San Salvatore al Monte: front and one flank free of trees.
+10. Gate San Frediano: outer and town side, whole, with a person for scale; same for San Niccolo.
+11. Palazzo Rucellai: whole front from foot to cornice. Annunziata: round choir from outside.
+12. Two old books with measured drawings, any pages on Florence: Grandjean de Montigny, Architecture toscane; Rohault de Fleury, La Toscane au moyen age. They would settle more heights than all the photographs.
