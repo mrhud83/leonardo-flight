@@ -45,6 +45,8 @@ Terrain mesh with position + normal. World-space mapping, no uv needed. A class 
 Roads as separate ribbons use `mats.get('paving_*')` with uv in metres.
 
 In the city, class 2 is drawn as large pietraforte slabs with joints, class 11 as a sandstone quarry (ledges, joints, spoil), class 15 as kitchen plots. **Which way the paving lies.** `mats.setStreetDirection(data, w, h, box, wall)`: one byte a cell, the axis of the street as angle / 180 degrees from east towards south; `wall` = `{ data, w, h }`, metres to the nearest house x 32. The city engineer makes both (`data/florence/streets/dir.*`, `wall.*`).
+
+**Dirt of a working street** (`street()` in `ground.js`, inside the walls of 1333 only, the colours of the stone are not touched): a film of trodden dirt in patches, flattened straw, dung whole and trodden, wheel lines with mud, damp hollows. In streets up to 8 m wide a dark drain runs down the middle; all lanes of earth have it and about six of ten paved ones (estimate, by street). `mats.setSpills(list)` adds what the things in the street do to the ground: rows `[x, z, radius, kind]`, kind 0 water, 1 straw and dung, 2 refuse, 3 chips and dust, or the `inst` table of `life.json`. It may be called again, places add up. Amounts are estimates after `STREET_LIFE.md`.
 Slabs are irregular quadrilaterals, about 0.5 to 0.6 m by 0.7 to 1.1 m, in rows 46 to 60 degrees off the axis; a course of long slabs 0.46 m wide follows each wall, with a shallow gutter inside it. Joints are 9 to 20 mm, packed with earth; one slab in five has sunk at a corner by 3 to 8 mm; fewer than 1 % are missing.
 **The diagonal is an assumption.** That streets were paved with pietraforte is documented; how the slabs lay in 1505 is not, as far as we found. The pattern is taken from today's lanes. So are slab sizes and the wall course.
 Light thrown back by sunlit house fronts is added to the shaded paving, walls and roofs (`streetLight`, `roofBounce`); its strength is an estimate by eye.
@@ -97,6 +99,8 @@ The mirror picture: none at low and medium. High: at most 110 calls and 0.55 M t
 ## H. Trees: `createPlants({ engine, mats, base, quality })`
 `await ready`, add `group` to the scene, `add(rows)` with rows of [x, y, z, scale, turn, species], `update(camera, dt)`, `setWind`, `setTime`, `stats`. Width and height vary per tree by about a quarter either way, except vines, whose garlands must meet.
 Leaves reflect little (`spec` .005 to .018) and their normals lean to the eye, otherwise dark crowns turn silver against the sky. The olive is the exception: dull green and slightly waxy above (.030), silver felt below.
+
+The olive sprays (twig cards 0 to 2) are drawn leaf by leaf in `tools/art/bake_plants.py olive`: folded blades of 5 to 7 cm in pairs, one in three with the silver side up; the colours are estimates, only the bark is a photograph. The trunk is strands wound round each other with a hollow (`knot()`). Cypress and poplar are stretched sideways to fill their cell in the atlas of far trees: `sx` in `plants.json`, undone in the vertex shader.
 
 ## I. Motion
 Everything moves from the time passed in. Bench check before the last changes: the same shot twice gave identical pixels.

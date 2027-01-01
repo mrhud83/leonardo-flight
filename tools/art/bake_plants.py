@@ -1,5 +1,5 @@
 """Plants of the hills, three shapes a kind and more: sprigs of CC0 plant scans (Poly Haven) -> leaf cards -> trees grown limb by limb -> far views of the same meshes.
-Uses the scan reader and the rasteriser of tools/geo/trees_bake.py. Outputs data/plants/{twigs_c,twigs_n,far_c,far_n}.webp, plants.bin, plants.json.   usage: nice python3 tools/art/bake_plants.py [cards|meadow|mesh|all]"""
+Uses the scan reader and the rasteriser of tools/geo/trees_bake.py. Outputs data/plants/{twigs_c,twigs_n,far_c,far_n}.webp, plants.bin, plants.json.   usage: nice python3 tools/art/bake_plants.py [cards|olive|meadow|mesh|all]"""
 import json, os, sys, math, gzip
 import numpy as np
 from PIL import Image
@@ -42,7 +42,7 @@ def flower(C, x, y, r, rng, tint, petals=5):
     for k in range(petals):
         a = a0 + k * 6.283 / petals; e, w = np.array([math.cos(a), math.sin(a) * sq]), np.array([-math.sin(a), math.cos(a) * sq]); P = np.array([[x, y], *([x, y] + e * r * f + w * r * g for f, g in ((.55, .42), (1, .26), (1, -.26), (.55, -.42)))]); P = np.column_stack([P, np.full(5, .3 + rng.random() * .05)]); N = np.tile(unit(np.array([*(e * .5), .8])), (5, 1)); C.draw(P, N, np.zeros((5, 2)), np.array([(0, 1, 2), (0, 2, 3), (0, 3, 4)]), np.full((1, 1, 3), 1, np.float32), one, np.array(tint) * rng.uniform(.8, 1.1))
 
-def cards():
+def cards(only=False):
     A = np.zeros((4 * CN, 4 * CN, 3)); NN = np.zeros_like(A); AL = np.zeros((4 * CN, 4 * CN)); fir = sprig('fir_sapling', 'Cylinder.125'); luc = sprig('searsia_lucida', 'Cube.067'); luc2 = sprig('searsia_lucida', 'Cube.065'); br = [sprig('shrub_02', m) for m in ('Plane.024', 'Plane.036')]; bark = np.full((1, 1, 3), 1., np.float32)
     for S in br:                                                                       # the red-brown tips of this scan turned to leaf green, tone kept
         for m in S: l = m['c'] @ np.array([.3, .6, .1], np.float32); q = l[..., None] * np.array([.98, 1.06, .62], np.float32); m['c'] = (q * .8 + m['c'] * .2).astype(np.float32)
@@ -55,7 +55,25 @@ def cards():
             t = lo + (1 - lo) * (i + rng.random() * .6) / n; s = 1 if i % 2 else -1; a = -s * (spread * (1.15 - .75 * t) + rng.normal(0, .16)) ; C.sprig(S[rng.integers(len(S))], ax(t), a - bend * t, L * (1.1 - .35 * t) * rng.uniform(.75, 1.2), rng.random() * 6.28, rng.normal(0, tilt) - droop, np.ones(3) * max(.5, rng.normal(1, tone)), rng.normal(0, .06))
         return C.done()
     W = (.12, .10, .08)
-    put(0, spray(1, br, 19, .38, .95, W)); put(1, spray(2, br, 16, .44, .80, W)); put(2, spray(3, br, 24, .34, 1.15, W))       # olive: narrow leaves in pairs on thin shoots
+    def olive(seed, shoots, arch, gap):
+        """olive: a card is 0.6 m. Thin arching shoots, leaves in opposite pairs, 5 to 7 cm long and 1 cm wide, each drawn as a small folded blade; dull green above, silver below, as it happens to lie"""
+        rng = np.random.default_rng(seed); C = Card(); main = lambda t: np.array([arch * t * t, t * .90 - .10 * t ** 3, 0.]); C.stem([main(t) for t in np.linspace(0, 1, 9)], np.linspace(.008, .0028, 9), bark, (.16, .14, .11))
+        for k in range(shoots):
+            t0 = 0. if k == 0 else .10 + .80 * (k - 1 + rng.random() * .7) / max(1, shoots - 1); s = 1 if k % 2 else -1; a = 0. if k == 0 else -s * rng.uniform(.45, 1.0); L = .80 if k == 0 else rng.uniform(.30, .64) * (1.1 - .45 * t0); sag = rng.uniform(.10, .42); p0 = main(t0) if k else np.zeros(3); z0 = rng.normal(0, .06)
+            pt = main if k == 0 else (lambda t, p0=p0, a=a, L=L, sag=sag, z0=z0: p0 + np.array([-math.sin(a) * L * t, math.cos(a) * L * t - sag * L * t * t, z0 * t]))
+            if k: C.stem([pt(t) for t in np.linspace(0, 1, 7)], np.linspace(.0040, .0014, 7), bark, (.17, .16, .11))
+            n = int(L / gap)
+            for i in range(n):
+                t = .10 + .90 * (i + .3 * rng.random()) / n; c = pt(t); d = unit(pt(min(1, t + .03)) - pt(t - .03)); w = np.array([-d[1], d[0], 0])
+                for h in (-1, 1):
+                    if rng.random() < .16: continue
+                    an = rng.uniform(.45, 1.05) * (1 - .45 * t); ll = rng.uniform(.080, .118) * (1.05 - .35 * t * t); e = unit(d * math.cos(an) + w * h * math.sin(an) + np.array([0, -.15, rng.normal(0, .45)])); q = unit(np.cross(e, unit(np.array([rng.normal(0, .8), rng.normal(0, .5), 1.])))); m = np.cross(q, e); wd = ll * rng.uniform(.085, .115); b = c + e * .006
+                    P = np.array([b, b + e * ll * .30 + q * wd, b + e * ll * .30 - q * wd, b + e * ll * .68 + q * wd * .85 - m * .004, b + e * ll * .68 - q * wd * .85 - m * .004, b + e * ll - m * .010, b + e * ll * .30 - m * wd * .25, b + e * ll * .68 - m * (wd * .22 + .004)]); N = np.array([m, unit(m - q * .5), unit(m + q * .5), unit(m - q * .5), unit(m + q * .5), m, m, m]); I = np.array([(0, 6, 1), (0, 2, 6), (1, 6, 7), (1, 7, 3), (2, 4, 7), (2, 7, 6), (3, 7, 5), (7, 4, 5)]); below = rng.random() < .34
+                    C.draw(P, N, np.zeros((8, 2)), I, bark, one, np.array((.150, .165, .134) if below else (.056, .078, .034)) * rng.uniform(.72, 1.28) * (1 + rng.normal(0, .05, 3)))
+        return C.done()
+    if only: z = np.load(WORK); A, NN, AL = z['A'], z['N'], z['a']
+    put(0, olive(1, 13, .10, .029)); put(1, olive(2, 10, -.16, .031)); put(2, olive(3, 16, .05, .030))
+    if only: np.savez(WORK, A=A, N=NN, a=AL); T.save('twigs', A, NN, AL); return
     for k, sd in ((3, 4), (4, 5)):                                                                                                        # cypress: scale shoots packed upward
         rng = np.random.default_rng(sd); C = Card()
         for i in range(34): y = rng.random() ** 1.1 * .62; w = .34 * (1 - y * .9); x = rng.uniform(-w, w); C.sprig(fir, (x, y - .02, 0), -x * .9 + rng.normal(0, .20), rng.uniform(.22, .40), rng.random() * 6.28, rng.normal(0, .5), np.ones(3) * rng.uniform(.65, 1.2), rng.normal(0, .08))
@@ -81,10 +99,10 @@ def cards():
 B = lambda n, at, ang, ratio, up, wob=.12: dict(n=n, at=at, ang=ang, ratio=ratio, up=up, wob=wob)
 OAKY = dict(cards=(5, 6), size=1.35, var=.20)
 KIND = {
- 'olive': dict(cards=(0, 1, 2), size=.68, step=.24, col=(.092, .100, .062), var=.18, back=.22, shapes=[
-   dict(stem=(2, .30, .23, 1.5), wob=.16, o=[B(4, .55, .75, 1.15, .10, .16), B(4, .30, .75, .62, .05, .18), B(4, .15, .7, .55, -.02)]),
-   dict(stem=(1, .12, .34, 1.3), wob=.18, o=[B(5, .80, .95, 1.55, .14, .16), B(4, .30, .65, .55, .06, .18), B(4, .15, .7, .55, -.06)]),
-   dict(stem=(3, .42, .16, 2.0), wob=.14, o=[B(3, .55, .60, .85, .16, .14), B(4, .30, .7, .62, .02, .18), B(4, .15, .7, .55, -.03)])]),
+ 'olive': dict(cards=(0, 1, 2), size=.52, step=.20, col=(.078, .100, .058), var=.16, loose=1, shapes=[      # old trees, pruned open in the middle: short hollow twisted trunk, a few thick limbs, loose crown
+   dict(stem=(1, .16, .40, 1.25), wob=.20, o=[B(4, .62, .85, 1.55, .15, .17), B(4, .34, .75, .60, .04, .19), B(4, .18, .8, .55, -.05)]),
+   dict(stem=(2, .34, .30, 1.45), wob=.20, o=[B(3, .55, .80, 1.35, .14, .17), B(4, .32, .75, .60, .04, .19), B(4, .18, .8, .55, -.07)]),
+   dict(stem=(1, .24, .48, 1.05), wob=.22, o=[B(5, .66, .95, 1.75, .17, .18), B(4, .36, .70, .55, .05, .19), B(3, .18, .8, .58, -.08)])]),
  'cypress': dict(cards=(3, 4), size=1.0, col=(.036, .050, .024), var=.13, shapes=[dict(spire=(15., .92, .78, .05), n=620), dict(spire=(13., 1.45, .62, .12), n=760), dict(spire=(16., 1.10, .95, .20), n=640, split=1)]),
  'fruit_blossom': dict(cards=(14, 14, 15), size=.72, col=(.44, .39, .36), var=.12, shapes=[
    dict(stem=(1, .08, .12, 1.5), wob=.08, o=[B(5, .70, .70, 1.05, .12), B(4, .30, .7, .60, .06), B(4, .15, .7, .55, .02)]), dict(stem=(1, .2, .10, 1.2), wob=.10, o=[B(4, .60, .55, 1.4, .20), B(5, .30, .6, .50, .08), B(3, .15, .7, .6, .04)]), dict(stem=(2, .3, .08, 1.6), wob=.10, o=[B(3, .60, .75, .9, .06), B(4, .30, .7, .60, .02), B(4, .15, .7, .5, -.02)])]),
@@ -110,13 +128,25 @@ KIND = {
 }
 ORDER = list(KIND)
 
+def knot(P, r, seed, seg=24, rings=18):
+    """an old olive trunk: strands that wind round each other, a hollow along one side, a flared foot"""
+    rng = np.random.default_rng(seed); f, h1, h2, h3 = rng.random(4) * 6.28; tw = rng.choice((-1, 1)) * rng.uniform(1.6, 2.8); t = np.linspace(0, 1, rings); q = np.linspace(0, 1, len(P)); C = np.column_stack([np.interp(t, q, P[:, i]) for i in range(3)]); R = np.interp(t, q, r) * (1 + .16 * np.exp(-t / .12)) * (1 - .55 * np.clip((t - .93) / .07, 0, 1) ** 2); L = np.linalg.norm(P[-1] - P[0]); G = np.zeros((rings, seg + 1, 3)); U = np.zeros((rings, seg + 1, 2))
+    for k in range(rings):
+        d = unit(C[min(k + 1, rings - 1)] - C[max(k - 1, 0)]); a = unit(np.cross(d, (.31, .2, .93))); b = np.cross(d, a)
+        for s in range(seg + 1):
+            th = s / seg * 2 * np.pi; w = th + tw * t[k]; fade = 1 - .75 * t[k]; g = (w - f + np.pi) % (2 * np.pi) - np.pi; m = 1 + fade * (.17 * math.sin(3 * w + h1) + .13 * math.sin(5 * w + h2 + 2 * t[k]) + .07 * math.sin(8 * w + h3) + .10 * math.sin(7 * t[k] + h1)) - .58 * fade * math.exp(-(g / .36) ** 2) * (.35 + .65 * math.sin(np.pi * min(1, t[k] * 1.3 + .12))); G[k, s] = C[k] + (a * math.cos(th) + b * math.sin(th)) * R[k] * m; U[k, s] = (s / seg * 4, t[k] * L * 1.2)
+    du = np.roll(G[:, :-1], -1, 1) - np.roll(G[:, :-1], 1, 1); du = np.concatenate([du, du[:, :1]], 1); dv = np.gradient(G, axis=0); N = unit(np.cross(du, dv)); o = unit(G - C[:, None]); N *= np.where((N * o).sum(2, keepdims=True) < 0, -1, 1); I = []
+    for k in range(1, rings):
+        for s in range(seg): e = (k - 1) * (seg + 1) + s; I += [(e, e + 1, e + seg + 1), (e + 1, e + seg + 2, e + seg + 1)]
+    return G.reshape(-1, 3), N.reshape(-1, 3), U.reshape(-1, 2), np.array(I)
+
 def grow(n, shape):
     K, s = KIND[n], KIND[n]['shapes'][shape]; rng = np.random.default_rng([1505, ORDER.index(n), shape]); G, bark = [], []        # G: place, axis, centre of its bough, size
     def limb(p, d, L, r, lv, od, cen):
         m = 6 if lv < 2 else 4; P = [p]; dirs = [d]; o = od[lv - 1] if lv else None; wob = s.get('wob', .1) if lv == 0 else o['wob']; up = .05 if lv == 0 else o['up']
         for k in range(m): d = unit(d + rng.normal(0, wob, 3) + (0, up, 0)); p = p + d * L / m; P.append(p); dirs.append(d)
         P = np.array(P); last = lv == len(od); end = r * (.45 if lv == 0 else .22)
-        if r > .012: rr = np.linspace(r, end, m + 1); rr[0] *= 1.45 if lv == 0 else 1.15; bark.append(T.tube(P, rr * (1 + rng.normal(0, .10 if lv == 0 else .03, m + 1)), 9 if lv == 0 else 6 if lv == 1 else 4))
+        if r > .012: rr = np.linspace(r, end, m + 1); rr[0] *= 1.45 if lv == 0 else 1.15; bark.append(knot(P, rr, int(rng.integers(1 << 30)), *((24, 18) if lv == 0 else (9, 9))) if K.get('loose') and lv < 2 else T.tube(P, rr * (1 + rng.normal(0, .10 if lv == 0 else .03, m + 1)), 9 if lv == 0 else 6 if lv == 1 else 4))
         if last:
             q = K['size']; k = max(2, int(round(L / (q * K.get('step', .30)))))
             for i in range(k): t = .25 + .75 * (i + rng.random()) / k; e = min(m - 1, int(t * m)); c = P[e] + (P[e + 1] - P[e]) * (t * m - e); G.append((c, unit(dirs[e] + rng.normal(0, .55, 3)), cen, q * rng.uniform(.70, 1.2)))
@@ -131,7 +161,9 @@ def grow(n, shape):
     elif 'spire' in s:
         H, R, e, lump = s['spire']; ph = rng.random(9) * 6.28; bark.append(T.tube(np.array([[0, -.4, 0], [.05, H * .4, .03], [0, H * .8, 0]]), [.24, .14, .03], 7)); tops = [(0, 0, 1.)] if not s.get('split') else [(-.28, .1, 1.), (.38, -.15, .86)]
         for k in range(s['n']):
-            tx, tz, th = tops[rng.integers(len(tops))]; y = rng.random() ** .9; t = rng.random() * 6.28; lm = 1 + lump * (math.sin(t * 2 + ph[0] + y * 5) + math.sin(t * 3 + ph[1] - y * 11) + math.sin(y * 23 + ph[2] + t)) * .8; r = R * math.sin(math.pi * min(1, y * .86 + .14) ** e) * lm * (s.get('open', 0) * rng.random() ** .5 + (1 - s.get('open', 0)) * rng.uniform(.72, 1.0)); o = np.array([math.cos(t), 0, math.sin(t)]); f = y * y; c = o * r + (tx * f, .04 * H + y * H * .92 * (1 if y < .55 else .55 / y + (1 - .55 / y) * th), tz * f); G.append((c, unit(o * (.30 if n == 'cypress' else .55) + (0, 1, 0) + rng.normal(0, .12, 3)), np.array([tx * f, c[1] - .5, tz * f]), K['size'] * rng.uniform(.7, 1.2)))
+            body = k < .62 * s['n']
+            if body or k % 6 == 0: bt, by, ba, br = rng.integers(len(tops)), rng.random() ** .9, rng.random() * 6.28, .93 if body else rng.uniform(.95, 1.28)      # a tuft: six cards on one shoot, the higher the farther out
+            j = .3 if body else k % 6 / 5; tx, tz, th = tops[bt]; y = min(1., by + .055 * j + rng.normal(0, .008)); t = ba + rng.normal(0, .5 / 6); lm = br * (.90 + .16 * j) * (1 + lump * (math.sin(t * 2 + ph[0] + y * 5) + math.sin(t * 3 + ph[1] - y * 11) + math.sin(y * 23 + ph[2] + t)) * .8); r = R * math.sin(math.pi * min(1, y * .86 + .14) ** e) * lm * (s.get('open', 0) * rng.random() ** .5 + (1 - s.get('open', 0)) * rng.uniform(.72, 1.0)); o = np.array([math.cos(t), 0, math.sin(t)]); f = y * y; c = o * r + (tx * f, .04 * H + y * H * .92 * (1 if y < .55 else .55 / y + (1 - .55 / y) * th), tz * f); G.append((c, unit(o * (.30 if n == 'cypress' else .55) + (0, 1, 0) + rng.normal(0, .12, 3)), np.array([tx * f, c[1] - .5, tz * f]), (1 - .62 * y ** 5) * K['size'] * rng.uniform(.7, 1.2)))
     elif 'lobes' in s:
         n_, R, q, un = s['lobes']; L = []
         for k in range(n_ * 40):
@@ -164,6 +196,7 @@ def grow(n, shape):
     for k, (c, ax, _, q) in enumerate(G):
         out = unit(unit(C[k] - cen[k] + 1e-3) * .55 + unit(C[k] - CO) * .65 + (0, .12, 0)); 
         if K.get('hang'): ax = unit(ax * .35 + out * .25 + (0, -1.0 * K['hang'], 0))
+        elif K.get('loose'): ax = unit(ax * .55 + out * .35 + rng.normal(0, .42, 3) + (0, -.12, 0))                # sprays lie every way and hang a little, they do not stand out like feathers
         elif 'spire' not in s and 'sheaf' not in s: ax = unit(ax * .8 + out * .55)
         card = K['cards'][rng.integers(len(K['cards']))]; bl = math.sin(c[0] * 2.1 + wc[0]) + math.sin(c[2] * 2.3 + wc[1]) + math.sin(c[1] * 2.7 + wc[2]); col = np.array(K['col']) * (1 + rng.normal(0, K['var'])) * (1 + .10 * bl) * (1 + rng.normal(0, .05, 3))
         if rng.random() < K.get('back', 0): col = col * (1.40, 1.38, 1.50)
@@ -207,11 +240,11 @@ FN, VIEWS = 128, [(a, e) for e in (12, 50) for a in range(8)]
 def far(M):
     A = np.zeros((len(M) * FN, 16 * FN, 3)); NN = np.zeros_like(A); AL = np.zeros(A.shape[:2]); z = np.load(WORK); sheet, sa = z['A'].astype(np.float32), z['a'].astype(np.float32); bt = np.full((1, 1, 3), 1., np.float32); info = []
     for k, (n, sh, leaf, bark) in enumerate(M):
-        p = leaf[0]; r = (np.hypot(p[:, 0], p[:, 2]).max() if 'vine' not in KIND[n] else 5.9) * 1.02; h = p[:, 1].max() * 1.02; half = max(r, h * .5); info.append((float(half), float(h)))
+        p = leaf[0]; r = (np.hypot(p[:, 0], p[:, 2]).max() if 'vine' not in KIND[n] else 5.9) * 1.02; h = p[:, 1].max() * 1.02; half = max(r, h * .5); sx = max(.08, r / half) if r / half < .75 else 1.; info.append((float(half), float(h), float(sx)))      # sx: slender trees fill the width of their cell
         for j, (a, e) in enumerate(VIEWS):
             t = a / 8 * 2 * np.pi; el = math.radians(e); f = np.array([math.sin(t) * math.cos(el), math.sin(el), math.cos(t) * math.cos(el)]); x = np.array([math.cos(t), 0, -math.sin(t)]); y = np.cross(f, x); ss = 5; zb, col, nor, cov = T.frame(FN, ss); m = FN * ss
             for (P, N, U, I, tt), tx, al, cu in ((leaf, sheet, sa, .42),) + ((((*bark, np.tile(np.array([[.115, .095, .075]], np.float32), (len(bark[0]), 1))), bt, one, 0.),) if bark is not None else ()):
-                d = P - (0, h * .5, 0); T.raster(np.column_stack([(d @ x / (2 * half) + .5) * m, (.5 - d @ y / (2 * half)) * m, d @ f]).astype(np.float64), np.column_stack([N @ x, N @ y, N @ f]).astype(np.float32), U.astype(np.float32), I, tx, al, tt, zb, col, nor, cov, cu)
+                d = P - (0, h * .5, 0); T.raster(np.column_stack([(d @ x / (2 * half * sx) + .5) * m, (.5 - d @ y / (2 * half)) * m, d @ f]).astype(np.float64), np.column_stack([N @ x, N @ y, N @ f]).astype(np.float32), U.astype(np.float32), I, tx, al, tt, zb, col, nor, cov, cu)
             C, N_, c = T.down(col, nor / np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-4), cov, ss); Y, X = k * FN, j * FN; A[Y:Y + FN, X:X + FN] = C; NN[Y:Y + FN, X:X + FN] = N_; AL[Y:Y + FN, X:X + FN] = c
         print(n, sh, 'cards', len(leaf[0]) // 4, 'bark', 0 if bark is None else len(bark[3]), 'half %.1f high %.1f cover %.2f' % (half, h, AL[k * FN:(k + 1) * FN].mean()), flush=True)
     T.save('far', A, NN, np.clip(AL * 1.2, 0, 1)); return info
@@ -220,13 +253,13 @@ if __name__ == '__main__':
     what = sys.argv[1] if len(sys.argv) > 1 else 'all'
     if what in ('meadow', 'all'): meadow()
     if what == 'meadow': sys.exit()
-    if what != 'mesh': cards()
-    if what == 'cards': sys.exit()
+    if what != 'mesh': cards(what == 'olive')
+    if what in ('cards', 'olive'): sys.exit()
     z = np.load(WORK); MEAN = []
     for k in range(16): y, x = (k // 4) * CN, (k % 4) * CN; m = z['a'][y:y + CN, x:x + CN] > .5; MEAN.append(np.maximum(z['A'][y:y + CN, x:x + CN][m].mean(0), .012))
     M = [(n, s, *grow(n, s)) for n in ORDER for s in range(3)]; info = far(M); blob = b''; J = dict(order=ORDER, shapes=3, views=8, heights=[12, 50], cell=FN, meshes=[]); r = lambda a, t: a.astype(t).tobytes()
-    for (n, s, leaf, bark), (half, h) in zip(M, info):
-        e = dict(half=half, h=h)
+    for (n, s, leaf, bark), (half, h, sx) in zip(M, info):
+        e = dict(half=half, h=h, sx=sx)
         for nm, g in (('leaf', leaf), ('bark', bark)):
             if g is None: continue
             P, N, U, I = g[:4]; at = len(blob); assert len(P) < 65536 and np.abs(P).max() < 65; blob += r(np.round(P * 500), '<i2') + r(np.clip(unit(N) * 127, -127, 127), 'i1'); blob += b'\0' * (-len(blob) % 2) + r(np.round(U * 4096), '<i2') + r(I, '<u2')

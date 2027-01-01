@@ -16,9 +16,7 @@ float kindOf(float z){ return mod(z,32.0); }      // iDat.z = kind + 32 x shape
 vec2 own(float r, float k){ return k>6.5&&k<7.5?vec2(1.0):vec2(mix(0.72,1.24,tH(r*17.0+1.0)),mix(0.76,1.22,tH(r*17.0+1.0)*0.55+tH(r*31.0+2.0)*0.45)); }
 float tV(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); vec4 a=vec4(0.0,1.0,57.0,58.0)+dot(i,vec3(1.0,57.0,113.0)), b=a+113.0; vec4 u=fract(sin(mod(a,6283.0))*4375.85), v=fract(sin(mod(b,6283.0))*4375.85), w=mix(u,v,f.z); vec2 q=mix(w.xy,w.zw,f.y); return mix(q.x,q.y,f.x); }
 // leaves as they are out of doors: duller and browner than the scans
-vec3 calm(vec3 c, float r, float k){ float l=dot(c,vec3(0.21,0.72,0.07)); vec3 t=k==0.0?vec3(1.04,1.0,0.70):k==1.0||k==8.0||k==11.0?vec3(0.90,1.0,0.62):vec3(1.04,1.0,0.50); return mix(c,l*t,0.42)*mix(vec3(0.60,0.68,0.70),vec3(1.02,0.90,0.80),r)*mix(0.80,1.05,tH(r*53.0)); }
-// an olive leaf: dull green and a little waxy above, silver felt below; side 0 above .. 1 below
-vec3 olive(vec3 c, float side){ float l=dot(c,vec3(0.21,0.72,0.07)); return l*mix(vec3(0.72,0.98,0.42)*0.92,vec3(1.28,1.38,1.16)*1.25,side); }
+vec3 calm(vec3 c, float r, float k){ float l=dot(c,vec3(0.21,0.72,0.07)); vec3 t=k==0.0?vec3(1.04,1.0,0.70):k==5.0?vec3(0.86,1.0,0.48):k==1.0||k==8.0||k==11.0?vec3(0.90,1.0,0.62):vec3(1.04,1.0,0.50); return mix(c,l*t,0.42)*mix(vec3(0.60,0.68,0.70),vec3(1.02,0.90,0.80),r)*mix(0.80,1.05,tH(r*53.0)); }
 // share of the mesh in the cross-over: 1 near, 0 far
 float nearShare(vec3 p){ return uNear<1.0?0.0:1.0-smoothstep(uNear*0.80,uNear*0.97,distance(p,uEye)); }
 `;
@@ -48,7 +46,7 @@ void main(){ if(NIB_NOISE>=vK) discard; vec2 g=vec2(dFdx(vT.x),dFdy(vT.x)); floa
   vec3 dp1=dFdx(vP), dp2=dFdy(vP); vec2 du1=dFdx(vT), du2=dFdy(vT); float det=du1.x*du2.y-du2.x*du1.y; vec3 T=normalize((dp1*du2.y-dp2*du1.y)*(det<0.0?-1.0:1.0)+1e-9), B=normalize((dp2*du1.x-dp1*du2.x)*(det<0.0?-1.0:1.0)+1e-9);
   Surface s=nibSurface(vP,N,cameraPosition); vec3 L=normalize(F*max(q.z,0.3)+T*q.x-B*q.y); s.N=normalize(N*1.05+L*0.75); s.N=normalize(s.N+V*max(0.0,0.38-dot(s.N,V))); s.Ng=s.N;                      // crown shape first, single leaves second
   bool pet=vS==2.0; s.albedo=pet?a.rgb*vC*mix(vec3(0.42,0.36,0.30),vec3(0.80,0.73,0.70),smoothstep(0.3,1.1,vD)):calm(a.rgb*vC,vR,vS); s.trans=s.albedo*(pet?vec3(0.42,0.38,0.35):vS==1.0||vS==8.0||vS==11.0?vec3(0.30,0.36,0.14):vS==0.0?vec3(0.45,0.50,0.28):vec3(0.72,0.80,0.30)); s.rough=vS==0.0||vS==11.0?0.66:0.76; s.spec=vS==1.0?0.008:vS==0.0||vS==11.0?0.018:0.014; s.shadowSoft=0.02;
-  if(vS==0.0){ vec2 lq=vT*85.0, li=floor(lq), lf=lq-li; lf=lf*lf*(3.0-2.0*lf); float ln=mix(mix(tH(li.x+li.y*57.0),tH(li.x+1.0+li.y*57.0),lf.x),mix(tH(li.x+li.y*57.0+57.0),tH(li.x+li.y*57.0+58.0),lf.x),lf.y), side=clamp(mix(smoothstep(0.50,0.66,ln)*0.85,0.28,smoothstep(1.5,5.0,lod))+(gl_FrontFacing?0.0:0.25),0.0,1.0); s.albedo=olive(a.rgb*vC,side)*mix(vec3(0.84,0.92,0.94),vec3(1.06,0.98,0.90),vR); s.trans=s.albedo*vec3(0.34,0.44,0.16)*(1.0-0.5*side); s.rough=mix(0.50,0.88,side); s.spec=mix(0.030,0.006,side); }
+  if(vS==0.0){ float side=smoothstep(0.50,0.74,a.b/max(a.g,0.004)); s.albedo=a.rgb*vC*mix(vec3(0.84,0.92,0.94),vec3(1.06,0.98,0.90),vR); s.trans=s.albedo*vec3(0.34,0.44,0.16)*(1.0-0.5*side); s.rough=mix(0.50,0.88,side); s.spec=mix(0.030,0.006,side); }      // olive: the card says which side of a leaf lies up, waxy green or silver felt
   if(vS==1.0){ s.albedo*=0.86; s.trans*=0.40; }
   s.ao=clamp(mix(0.30,1.0,smoothstep(0.15,1.5,vD))*(0.42+0.40*dot(N,vec3(0.0,1.0,0.0))*0.5+0.30*smoothstep(0.0,1.6,vY)+0.12*dot(N,V)),0.12,1.0); outColor=litSurface(s,cameraPosition); }`;
 const BARK_FRAG = /* glsl */`
@@ -61,22 +59,23 @@ void main(){ if(NIB_NOISE>=vK) discard; vec3 N=normalize(vN); vec4 g=vec4(dFdx(v
 const FAR_VERT = /* glsl */`
 in vec4 iPos; in vec4 iDat; uniform vec4 uKind[45]; ${FACE}
 out vec3 vP; out vec2 vQ; out vec3 vF; flat out vec4 vD; flat out vec2 vH; out float vK; flat out vec3 vX; flat out vec3 vY; flat out vec3 vO; flat out float vG;
-void main(){ int k=int(kindOf(iDat.z)+0.5); vec2 oz=own(iDat.w,float(k)); vec2 kh=uKind[k*3+int(iDat.z/32.0)].xy; float hf=kh.x*iPos.w*oz.x, hh=kh.y*iPos.w*oz.y, st=oz.y/oz.x; vec3 o=iPos.xyz+vec3(0.0,hh*0.5,0.0);
+void main(){ int k=int(kindOf(iDat.z)+0.5); vec2 oz=own(iDat.w,float(k)); vec3 kh=uKind[k*3+int(iDat.z/32.0)].xyz; float hf=kh.x*iPos.w*oz.x, hh=kh.y*iPos.w*oz.y, st=oz.y/oz.x; vec3 o=iPos.xyz+vec3(0.0,hh*0.5,0.0);
 #ifdef SHADOW
   vec3 f=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
 #else
   vec3 f=normalize(cameraPosition-o);
 #endif
-  vec3 x=cross(vec3(0.0,1.0,0.0),f); float l=length(x); x=l>0.02?x/l:vec3(iDat.x,0.0,iDat.y); vec3 y=cross(f,x); vec2 q=position.xy; vec3 w=o+(x*q.x+y*q.y*st)*hf; float t=uGale.w, v=length(uGale.xy)+uGale.z, up=max(w.y-iPos.y,0.0); vec2 d=uGale.xy/max(length(uGale.xy),0.1);
+  vec3 x=cross(vec3(0.0,1.0,0.0),f); float l=length(x); x=l>0.02?x/l:vec3(iDat.x,0.0,iDat.y); vec3 y=cross(f,x); vec2 q=position.xy; vec3 w=o+(x*q.x*kh.z+y*q.y*st)*hf; float t=uGale.w, v=length(uGale.xy)+uGale.z, up=max(w.y-iPos.y,0.0); vec2 d=uGale.xy/max(length(uGale.xy),0.1);
   if(k!=10) w.xz+=d*(0.45+0.55*sin(t*(1.1-0.02*min(up,12.0))+iDat.w*6.2832+dot(iPos.xz*0.05,d)))*v*0.0011*up*up/(1.0+up*0.09)*(k==1?0.7:k==7?0.25:1.0);
-  vK=nearShare(iPos.xyz); if(k==10) vK=0.0; vP=w; vQ=q; vF=f; vD=vec4(iDat.xy,float(k),iDat.w); vG=float(k*3+int(iDat.z/32.0)); vH=vec2(hf,hh); vX=x; vY=y; vO=o; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); if(vK>=1.0) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
+  vK=nearShare(iPos.xyz); if(k==10) vK=0.0; vP=w; vQ=q; vF=f; vD=vec4(iDat.xy,float(k),iDat.w); vG=float(k*3+int(iDat.z/32.0)); vH=vec2(hf*kh.z,hh); vX=x; vY=y; vO=o; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); if(vK>=1.0) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
 const FAR_PICK = /* glsl */`
 in vec3 vP; in vec2 vQ; in vec3 vF; flat in vec4 vD; flat in vec2 vH; in float vK; flat in vec3 vX; flat in vec3 vY; flat in vec3 vO; flat in float vG; uniform sampler2D tFar; uniform sampler2D tFarN;
 float f2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); vec4 a=fract(sin(mod(vec4(0.0,1.0,57.0,58.0)+dot(i,vec2(1.0,57.0)),6283.0))*4375.85); vec2 q=mix(a.xy,a.zw,f.y); return mix(q.x,q.y,f.x); }
 // which photograph: turn 0..7 and height 0..1, the choice between neighbours made by a random number so that they melt together
 vec4 pick(float r1, float r2, out float a, out float e){ vec3 f=vF; vec2 l=vec2(f.x*vD.x+f.z*vD.y,-f.x*vD.y+f.z*vD.x); float t=atan(l.x,l.y)/0.7853982; float b=floor(t+smoothstep(0.25,0.75,r1)); float el=asin(clamp(f.y,-1.0,1.0))*57.29578; float h=step(r2,clamp((el-20.0)/22.0,0.0,1.0)); b=mod(b,8.0); a=b*0.7853982; e=h>0.5?0.8726646:0.2094395; 
   vec2 bend=vD.z==7.0||vD.z==1.0?vec2(0.0):(vec2(f2(vQ*2.6+vD.w*71.0),f2(vQ*2.6+vD.w*71.0+19.0))-0.5)*0.14*smoothstep(-0.75,-0.25,vQ.y);      // the same photograph, another outline on every tree
-  vec2 uv=clamp(vec2(vQ.x+bend.x,-vQ.y-bend.y),-0.999,0.999)*0.5+0.5; float px=max(length(dFdx(vQ)),length(dFdy(vQ)))*64.0, m=min(log2(max(px,1.0)),4.0), pad=0.5*exp2(m)/128.0; uv=clamp(uv,pad,1.0-pad); return vec4((vec2(b+h*8.0,floor(vG+0.5))+uv)/vec2(16.0,45.0),m,px); }`;
+  float sq=1.0; if(vD.z==1.0||vD.z==5.0){ float k=vD.z==1.0?1.0:0.7, sd=vQ.x<0.0?0.0:0.47; sq=1.0+k*(0.26*(fract(vQ.y*8.0+sd+vD.w*13.0+f2(vec2(vQ.x*1.7+vD.w*9.0,vQ.y*4.0))*1.3)-0.5)+0.16*(fract(vQ.y*19.0+sd*1.7+vD.w*29.0+f2(vec2(vQ.x*3.1,vQ.y*9.0+vD.w*40.0))*1.2)-0.5)); }      // cypress and poplar: the outline is made of upright tufts, each leaning out at its tip
+  vec2 uv=clamp(vec2((vQ.x+bend.x)/sq,-vQ.y-bend.y),-0.999,0.999)*0.5+0.5; float lx=length(vec2(dFdx(vQ.x),dFdy(vQ.x))), ly=length(vec2(dFdx(vQ.y),dFdy(vQ.y))), px=max(ly,sqrt(lx*ly))*64.0, m=min(log2(max(px,1.0)),4.0), pad=0.5*exp2(m)/128.0; uv=clamp(uv,pad,1.0-pad); return vec4((vec2(b+h*8.0,floor(vG+0.5))+uv)/vec2(16.0,45.0),m,px); }`;
 const FAR_FRAG = /* glsl */`
 #include <nib_pars>
 layout(location=0) out vec4 outColor; ${FAR_PICK}
@@ -85,7 +84,8 @@ void main(){ float n=NIB_NOISE; if(n<vK) discard; float a,e; vec4 q=pick(fract(n
   vec3 m=textureLod(tFarN,q.xy,q.z).xyz*2.0-1.0; float ca=cos(a), sa=sin(a), ce=cos(e), se=sin(e); vec3 f=vec3(sa*ce,se,ca*ce), x=vec3(ca,0.0,-sa), y=cross(f,x), k=normalize(x*m.x+y*m.y+f*m.z+1e-5), N=vec3(k.x*vD.x-k.z*vD.y,k.y,k.x*vD.y+k.z*vD.x);
   int sp=int(vD.z+0.5); vec3 V=normalize(cameraPosition-vP), P=vP+N*vH.x*0.30+V*vH.x*0.15; N=normalize(N+V*max(0.0,0.38-dot(N,V))); Surface s=nibSurface(vP,N,cameraPosition); s.P=P; s.Ng=N; float r=vD.w; 
   s.albedo=sp==2?c.rgb*mix(vec3(0.34,0.30,0.24),vec3(0.80,0.73,0.70),smoothstep(0.25,0.70,clmp)):calm(c.rgb,r,vD.z)*mix(0.62,1.14,smoothstep(0.25,0.75,clmp)); s.trans=s.albedo*(sp==2?vec3(0.40):sp==1||sp==8||sp==11?vec3(0.26,0.32,0.13):sp==0?vec3(0.40,0.45,0.25):vec3(0.62,0.70,0.27)); s.rough=0.85; s.spec=sp==1?0.005:0.008; s.shadowSoft=0.02; float up=clamp((vP.y-vO.y)/vH.y+0.5,0.0,1.0);
-  if(sp==0){ float side=mix(smoothstep(0.50,0.66,f2(vQ*38.0+vD.w*91.0))*0.85,0.28,smoothstep(1.2,4.0,q.w)); s.albedo=olive(c.rgb,side)*mix(vec3(0.84,0.92,0.94),vec3(1.06,0.98,0.90),r)*mix(0.66,1.12,smoothstep(0.25,0.75,clmp)); s.trans=s.albedo*vec3(0.30,0.38,0.15); }
+  if(sp==0){ s.albedo=c.rgb*mix(vec3(0.84,0.92,0.94),vec3(1.06,0.98,0.90),r)*mix(0.66,1.12,smoothstep(0.25,0.75,clmp)); s.trans=s.albedo*vec3(0.30,0.38,0.15); }
+  if(sp==1||sp==5){ float cx=vQ.x*3.6+(f2(vQ*vec2(2.0,9.0)+vD.w*17.0)-0.5)*1.2, ci=floor(cx), fx=abs(cx-ci-0.5), ph=fract(sin(ci*91.7+vD.w*57.0)*437.5), b=fract(vQ.y*7.0+ph+fx*1.1), b2=fract(vQ.y*17.0+ph*3.0+abs(fract(cx*2.3)-0.5)*1.1), fl=mix(0.42,1.22,smoothstep(0.0,0.6,b))*mix(0.75,1.10,smoothstep(0.0,0.5,b2)), see=1.0-smoothstep(1.5,5.0,q.w); fl=mix(1.0,fl,see*(sp==1?1.0:0.55)); s.albedo*=fl; s.trans*=fl; s.N=normalize(s.N+vX*((cx-ci-0.5)*0.9*see)); }      // flames of foliage with dark gaps between
   if(sp==1){ s.albedo*=0.86; s.trans*=0.35; }
   s.ao=clamp((sp==1?mix(0.50,0.80,up):mix(0.36,0.94,up))*(0.70+0.30*N.y)*mix(0.50,1.0,smoothstep(0.2,0.6,clmp)),0.12,1.0); outColor=litSurface(s,cameraPosition); }`;
 const NEAR_CAST = /* glsl */`in vec2 vT; in float vK; uniform sampler2D tTwig; layout(location=0) out vec4 o; void main(){ if(vK<0.5) discard;
@@ -109,7 +109,7 @@ export function createPlants({ engine, mats = null, base = './', quality = engin
   const tex = async (f, srgb) => { const b = await createImageBitmap(await (await need(f)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = srgb ? 4 : 2; t.needsUpdate = true; return t; };
   const need = async (f) => { const r = await fetch(url(f)); if (!r.ok) throw new Error('plants: ' + f + ' ' + r.status); return r; };
   P.ready = (async () => {
-    kinds = await (await need('plants.json')).json(); kinds.meshes.forEach((k, i) => { U.uKind.value[i].set(k.half, k.h, 0, 0); });
+    kinds = await (await need('plants.json')).json(); kinds.meshes.forEach((k, i) => { U.uKind.value[i].set(k.half, k.h, k.sx ?? 1, 0); });
     const [fc, fn] = await Promise.all([tex('far_c.webp', true), tex('far_n.webp')]); U.tFar.value = fc; U.tFarN.value = fn;
     if (R > 0) { const [tc, tn, raw] = await Promise.all([tex('twigs_c.webp', true), tex('twigs_n.webp'), need('plants.bin').then((r) => r.arrayBuffer())]); U.tTwig.value = tc; U.tTwigN.value = tn;
       const h = new Uint8Array(raw, 0, 2), b = h[0] === 31 && h[1] === 139 ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw; meshes = kinds.meshes.map((k, i) => (Math.floor(i / 3) === 10 ? null : near(b, k, i))); }                // some servers unpack .gz content on the way

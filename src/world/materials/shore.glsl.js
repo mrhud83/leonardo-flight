@@ -25,7 +25,7 @@ Tex shore(vec2 p, vec4 g, float u, float fw){
   // the strip the last waves reached is dark and shines; water stays in the hollows; lace of scum left at the edge
   float strip=1.0-smoothstep(0.01,0.12,u+(vn(p/0.53,117u)-0.5)*0.09+(vn(p/2.9,118u)-0.5)*0.09); a.c*=1.0-0.22*strip; a.r=mix(a.r,0.20,strip*step(-0.06,u)); a.n.xy*=1.0-0.45*strip*silt;
   if(u>0.0&&u<0.34&&fw<0.25){ float lo=vn(p/1.9,119u)*0.58+vn(p/0.63,120u)*0.32+vn(p/0.19,122u)*0.10, po=1.0-smoothstep(0.0,0.030,lo-0.385+u*0.42+(a.h-0.5)*0.06), rim=1.0-smoothstep(0.0,0.10,lo-0.385+u*0.42); a.c*=1.0-0.35*rim*(1.0-po); a.c=mix(a.c,mix(a.c*0.62,vec3(0.050,0.043,0.028),0.35),po); a.n=normalize(mix(a.n,vec3(0.0,0.0,1.0),po)); a.r=mix(a.r,0.05,po); a.h=mix(a.h,0.5,po);
-    float sl=(1.0-smoothstep(0.004,0.016+fw,abs(u-0.030-0.055*vn(p/1.7,123u))))*smoothstep(0.42,0.60,vn(p/0.9,124u))*smoothstep(0.42,0.60,vn(p/0.055,125u)*0.5+vn(p/0.17,126u)*0.5)*(1.0-smoothstep(0.02,0.08,fw)); a.c=mix(a.c,vec3(0.40,0.38,0.32),sl*0.5*(1.0-po)); }
+    if(fw<0.03){ float f1=vn(p/0.043,123u), f2=vn(rot2(p,0.7)/0.019,124u), f3=vn(p/0.13,125u), hole=smoothstep(0.50,0.62,f1*0.40+f2*0.30+f3*0.30), edge=max(1.0-smoothstep(0.0,0.016,abs(lo-0.385+u*0.42-0.034)),1.0-smoothstep(0.0,0.010,abs(u-0.035-0.05*vn(p/1.7,126u)))), sl=edge*hole*smoothstep(0.48,0.66,vn(p/0.9,127u))*(1.0-smoothstep(0.008,0.03,fw)); a.c=mix(a.c,vec3(0.235,0.205,0.150),sl*0.42); } }      // dried scum: a thin broken beige rim round the pools and at the edge
   return a; }
 `;
 // a wall that stands in or near the river
