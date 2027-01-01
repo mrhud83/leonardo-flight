@@ -35,7 +35,7 @@ Colour of instanced shutters: `mats.shutterTone(city, tone)`.
 
 Skins of plaster, rubble, coursed stone, brick and ashlar are whole pieces of wall, 8 x 8 m, put together from scans by `tools/art/bake_walls.py` (`tex/city/`); each house takes other pieces, turned and shifted. 4K set: `bash tools/art/fetch_walls.sh SRC`, then `python3 -I tools/art/bake_walls.py SRC OUT 4096`, result to `tex/city/cine/`, and `WALLS = { cine: ['cine', 4096] }` in `textures.js`.
 About 6 houses in 10 lose plaster, and only where water works: at the foot, under sills, below leaking eaves. One in ten is in ruin. Rough stone walls carry mixed stones, brick repairs round some windows and, on 7 in 10, remains of old plaster. These shares are choices by eye.
-Cloths on window poles: 1 window in 16; sheet over a sill: 1 in 49. Linen 80 %, madder red 7 %, woad blue 7 %, brown 6 % (estimates).
+Cloths let down before windows: about 1 window in 10; 26 % undyed linen, 58 % red, blue, green or yellow, 16 % striped ticking (estimates).
 
 ## C. Ground (`mats.ground`)
 Terrain mesh with position + normal. World-space mapping, no uv needed. A class map (`mats.ground.uniforms.uClass`, one byte per texel, nearest, covering
@@ -60,24 +60,25 @@ Standing plants near the eye (`meadow.js`): narrow pieces of photographed turf, 
 ## D. Wall palette (`aStyle.w`)
 | no. | name | finish | albedo (linear) |
 |---|---|---|---|
-| 0 | greyed white | lime plaster | .475, .430, .345 |
-| 1 | straw | lime plaster | .455, .380, .262 |
-| 2 | pale earth | lime plaster | .395, .322, .220 |
-| 3 | old grey | lime plaster | .330, .292, .226 |
-| 4 | warm grey | lime plaster | .365, .308, .226 |
-| 5 | crumbling | lime plaster | .370, .306, .212 |
-| 6 | faded rose | lime plaster | .395, .285, .190 |
+| 0 | pale cream | lime plaster | .560, .490, .360 |
+| 1 | honey | lime plaster | .477, .377, .241 |
+| 2 | warm ochre | lime plaster | .428, .304, .172 |
+| 3 | pale grey | lime plaster | .400, .375, .315 |
+| 4 | rose | lime plaster | .460, .305, .215 |
+| 5 | sooty umber | lime plaster | .285, .212, .140 |
+| 6 | brick wash | lime plaster | .400, .220, .140 |
 | 7 | pietraforte | filaretto stone | .30, .238, .160 |
-| 8 | stone below | stone below, plaster above | .410, .345, .248 |
+| 8 | stone below | stone below, plaster above | one of five, see below |
 | 9 | rubble | rubble | .285, .235, .17 |
 | 10 | rusticated | rusticated below, ashlar above | .305, .238, .155 |
 | 11 | ashlar | smooth ashlar | .315, .245, .16 |
 | 12 | brick | brick | .27, .155, .10 |
-| 13 | limewash new | lime plaster | .600, .565, .480 |
-| 14 | sgraffito | sgraffito plaster | .450, .400, .310 |
-| 15 | ochre earth | lime plaster | .415, .322, .196 |
+| 13 | limewash new | lime plaster | .620, .575, .480 |
+| 14 | sgraffito | scratched plaster | .470, .405, .300 |
+| 15 | golden ochre | lime plaster | .477, .349, .189 |
 
-Each house multiplies this by its own 0.80 to 1.14 and shifts it a little, between 1.03, 1, .94 (warm) and .98, 1, 1.06 (cool). Paler old coats, damp and losses are drawn on top. Darker and browner since January 2027 (fronts of 1505, fewer whites): the bake needs these numbers.
+`houseTint(palette, seed)` in `wall.js` (the same in the shader) gives the colour of one house: this base times 0.80 to 1.14, times a shift between 1.045, 1, .91 (warm) and .975, 1, 1.05 (cool). Palette 8 takes its plaster from five: cream .560 .490 .360, honey .477 .377 .241, ochre .428 .304 .172, rose .460 .305 .215, grey .350 .315 .250. Coats, damp and losses are drawn on top. `hueFamily(palette, seed)` sorts them into families (cream, yellow, rose, grey, brown, each kind of bare stone): next-door houses should not share one, tools/geo/buildings.py sees to that. All values are estimates by eye.
+`paintKind(wall)`: 0 none, 1 scratched through a pale coat to a dark one, 2 painted. Evidence: docs/HISTORY.md, last section.
 
 The byte also carries the house: `palette | standing << 4 | age << 6`. standing 0 poor, 1 ordinary, 2 well-off, 3 great or cut-down tower; age 0 before about 1330, 1 14th century, 2 15th century, 3 new or redone lately. Written by tools/geo/buildings.py.
 
@@ -86,7 +87,7 @@ wall = `{ L, H, floors, seed, style, palette, matrix, eave?: { over, slope }, je
 Set `aWall.w = 1` on the wall itself so that its openings are cut. `cloth: false`, `awnings: false`, `banner: false` leave those out; `banner: true` hangs the white banner with the red lily. `slope`: fall of the roof per metre, 0 where no eave hangs over this wall; parts of a jetty are kept 2.5 cm under that roof. Returns a group with `userData.triangles` and `userData.dispose()`.
 Window layout is shared by `facade.js` (JS) and the shader: change both or neither.
 Openings: `arch` is the rise of the head as a part of the width (0 straight, .17 flat arch, .5 round). `frame` 0 cut stone standing proud, 1 arch of bricks, 2 plaster or a beam, 3 arch of stone blocks, 4 timber. `fill` of a window: 0 open, 1 one inside board shut, 2 both shut, 3 linen (glass in some palaces), 4 linen torn or swung in, 5 linen with a flap propped out, 6 boards outside; then `shutter` 1 one hanging leaf, 2 flap hinged at the top, 3 shut. `sill` 0 none, 1 cut stone, 2 thin. `small`: stair light. `gallery`: open drying floor under the roof. Walled-up openings are drawn by the shader alone; the JS returns null for them. An opening never leaves its bay and its floor. Evidence and shares: docs/HISTORY.md, last section.
-`pentOf(wall)` in kit.js: the pent roof along the ground floor, `{ x0, x1, y, out, drop, tiles }` or null; `pent: false` leaves it out. Jetties stand on timber struts in 6 of 10 houses, on stone brackets in the rest.
+`pentOf(wall)` in kit.js: the pent roof along the ground floor, `{ x0, x1, y, out, drop, tiles }` or null; only above a run of shops and doors; `pent: false` leaves it out. `life: false` leaves out pots, cages, jugs and baskets at the windows. Jetties stand on timber struts in 6 of 10 houses, on stone brackets in the rest.
 
 ## F. Near tiles: `mats.buildRoofTiles(planes)`
 plane = `{ pts, uv, seed, kind, age: 0..1, hip?, edges? }`. Same lattice as the far shader. `userData.tiles`, `userData.dispose()`. Landmark roofs with plain uv in metres: `mats.roofFlat(name)`.
@@ -161,7 +162,7 @@ Photographs set the detail; the mean colour is set to the value below. Nothing h
 | cured | rock_surface | .17, .075, .045 | est |
 | interior | plastered_wall_03 | .030, .026, .022 | est |
 | room | plastered_wall_03 | a dark room drawn on one plane behind an open window or door: limewashed walls, a door, a chest, brick floor, joists, 2.6 to 4.2 m deep, different for each opening. Needs `uv` = metres from the middle of the opening, metres above the room's floor; add 20 k to u for room k | est |
-| cloth_oiled | plastered_wall_03 | .40, .33, .21 | est |
+| cloth_oiled | plastered_wall_03 | .330, .232, .110 | est |
 | cloth_canvas | plastered_wall_03 | .50, .435, .315 | est |
 | cloth_banner | plastered_wall_03 | .60, .57, .49 | est |
 | cloth_dyed | plastered_wall_03 | .50, .46, .38 | est |
@@ -187,3 +188,80 @@ Most samplers in one program (limit 16), counted on the bench: roof 13 at ultra,
 - Where traffic is high: mud splash, damp line with salt, grease by doors, soot over arches and torches, rust under rings, runs under sills; on the paving silt in the gutter, dust and straw along the walls, dung, wheel marks, stains by trade, small litter. All amounts are estimates.
 - Traces of earlier building, shares of house fronts, estimates: plaster patches 60 %, beam sockets 18 %, walled-up arch 13 %, narrowed door 20 % of doors.
 - Paving: the scan in its stone tint, times 0.70, about .155, .147, .134. Estimate, set by the coordinator from a photograph.
+
+## M. For Unreal: walls, joinery, roofs and paving
+What the browser shader decides at each point, written so that it can be built again in Unreal's own materials. All numbers come out of the code named beside them. Nothing in this section has been seen in Unreal yet. Lengths in metres, colours linear.
+
+### M1. Pictures
+`python3 tools/art/unpack.py OUT` writes every scan as `NAME_C.png` (colour, sRGB), `NAME_N.png` (normal map, green down, as Unreal expects) and `NAME_M.png` (linear: red roughness, green height with 1 = the face). Nothing else needs to read our packed `_d` sheets.
+| scan | real width | use |
+|---|---|---|
+| wall_00 to wall_07 | 8 x 8 | lime plaster; from sound to crumbling: 06, 01, 00, 05, 07, 02, 03, 04. Mean .43, .38, .29 |
+| wall_09, 10, 11, 12, 13 | 8 x 8 | small courses, rough blocks, rubble, brick, smooth ashlar. Mean .25, .20, .133; brick .223, .127, .081 |
+| wall_stain | 8 x 8 | masks, hanging from the top edge: red long runs from the eaves, green short runs under sills; blue algae from the foot |
+| plaster_a 4.0, stone_fine 2.0 | as said | fine grain close to the lens, over plaster and over stone: the 8 m pieces hold 4 mm a pixel |
+| stone_hewn 2.4, bossage 3.6, cobble 2.0, road 3.0, soil 2.0, lichen 3.0 | as said | dressed stone, palace blocks, cobble strips, bare bed of a missing slab, silt, lichen |
+| coppi | sheet of 8 x 6 tiles | cells 0 (black with lichen) to 39 (clean) cover tiles, 40 to 47 flat tiles |
+| litter (`data/plants/`) | 2.4 | straw on the paving |
+| paint/band, border, shields | see `tools/art/bake_paint.py` | masks for scratched and painted fronts |
+All widths and means: `tex/city/surfaces.json`. Never stretch a scan to fit a wall.
+
+### M2. One house: `src/world/materials/look.js`
+`houseLook(wall)` returns everything chosen once per house as plain numbers: finish, scans below and above, height of the stone ground floor, tint, ruin, plinth, trim, runs from the eaves, pent roof, paint. `wallPanels(wall, 'low' | 'high')` lists which 8 m piece lies where: panels 6.7 wide and 4.9 high (lowest 6.1), mirrored or not, shifted; neighbours meet along a ragged line about 0.3 wide, never in a soft fade. Use these instead of copying the rules. `wall = { L, H, floors, seed, style, palette }` with the WHOLE palette byte, not `& 15`: standing and age change openings and paint.
+`seed` is the number of the wall. Tint uses `seed & 0xff7f`, so that the two halves of one house agree.
+
+### M3. Order of the layers on plaster
+Each layer lies on the one before. n(s) is soft noise with features about s metres wide, 0 to 1, started from the house seed.
+1. **Body.** Colour of the scan x tint / (.470, .415, .320), at 94 %, where the plaster holds. Hold = height above .76 to .95. Where it does not, rough lime of about .285 to .36 brightness shows, never black.
+   Kept houses (9 in 10): old chips limed over, so scan relief only 1 cm deep. Ruined (1 in 10): 4 cm.
+2. **Losses.** On 45 % of houses, only where water works: below 0.35 to 1.6 m; in patches within 0.1 to 0.75 of the eaves; under about half of the sills down to 0.95. There, .70 n(2.3) + .19 n(.8) + .08 n(.17) + .03 n(.045) above .59 cuts to ashlar (wall_13) or rough blocks (wall_10), colour pulled to .265 brightness, with a pale broken rim 5 cm wide. Real depth about 2 cm.
+3. **Foot.** On 55 %: a plinth 0.38 to 1.0 high with a ragged top (n(.52) x 21 cm either way), brick 40, rough blocks 35, rubble 25 in 100, half covered with lime .27 to .36. Corners below 1.9 are knocked bare on 30 to 75 % of houses, more where streets are busy.
+4. **Coats of other years.** Paler, greyer patches of n(3.3, 2.5) over about half the wall at 62 %; deeper patches of n(2.1, 1.6) at 42 %. Above 3 to 10 m up to 34 % washed towards pale.
+5. **Paint** (M4), then weather over it.
+6. **Eaves.** The top 0.25 to 1.1 stays dry and dark: x (.90, .88, .84).
+7. **Runs.** wall_stain red, top edge at the eaves, stretched to `eavesRuns.length`; x (.46, .44, .40) at up to 80 % x strength; strength is at least .7 on blank sides (style 0) and gables, which take the rain. Under sills: green channel, length x 0.45 to 1.3, darkest at the two ends of the sill, x (.44, .415, .37).
+8. **Smoke of the street.** Below 0.9 to 4.7, in clouds of n(2.3, 1.5): x (.62, .60, .565) at 10 to 25 % on plaster, 16 to 39 % on stone.
+9. **Mud.** Solid below 0.12 to 0.55 at 36 to 75 %, drops (up to 1.5 cm) to 0.95, colour .150, .131, .104.
+10. **Damp.** Edge at 0.42 to 1.33, along about two thirds of the length: x (.64, .625, .585), roughness .74, with a broken pale line of salt .50, .475, .42, 4 to 9 cm wide, just above it.
+11. **Hands.** Grey bloom round 1.18 (x .70, .655, .585); grease beside doors at 1.22 within 20 cm (x .42, .38, .33, roughness .50).
+12. **Traces.** Patches of newer plaster on 60 %; holes of scaffold beams 9 to 12 cm wide in rows 1.15 to 1.75 apart on 62 % of houses before 1330, 30 % of the 14th century, 12 % later (bare stone 18 more); one walled-up arch on 13 %; soot fans over shop arches with a fire, colour .050, .044, .037.
+13. **Joints between houses.** A crooked black crack 1 to 3 cm wide (.030, .026, .021) with dirt to 13 cm on both sides. Side faces narrower than 0.95, where one house stands forward of the next, x .5 to .8: they are lit by the open end of the street and otherwise shine as pale lines. In Unreal they also get true shade; start with half of this.
+
+Bare stone and brick: scan x tint / (.300, .238, .160), brick / (.270, .155, .100), at 80 %; single stones .72 to 1.14; rubble and small courses: windows mended in brick, and old plaster still holding on 70 % of houses. No stone brighter than about .28. Real depth: small courses 3 cm, rough blocks and rubble 5.5, ashlar 2.2, brick 1.8. Near the lens use displacement or the relief of `NAME_M` green; the outline of corners and openings must break too.
+Strengths are estimates by eye. Roughness stays .74 to 1 but for hands and grease: plaster never shines. Occlusion: put in only what is finer than about 5 cm; leave out our factors for streets and eaves, Lumen makes those. Leave out `streetLight` and `roofBounce` altogether.
+
+### M4. Scratched and painted fronts
+About 1 in 11 on trade streets and palaces, 1 in 40 elsewhere, none in lanes (counted), `houseLook().paint`. Begins at the first floor. Masks: `tex/city/paint/`, 1 = pale, 0 = dark.
+- A band of leaves `band` high (0.34 to 0.48) at the foot of the first floor and, on some, below the top floor; `band.png` repeats every 2.7 x its height sideways. A line on each side, 2.6 cm wide.
+- False squared stone over the rest where `blocks` is above 0: courses 0.43 high, stones about `blocks` long, joints 2 cm in the dark colour.
+- A border 0.17 wide round each opening (`border.png`, 0.105 along), on 6 in 10 one shield in a wreath (`shields.png`), invented arms only.
+- Strength 42 to 90 %, worn through by n(.95, 1.3) + n(.24) + n(.06); gone where the plaster is gone; streaked by the runs.
+
+### M5. Openings and joinery, real on every house
+`facadeLayout(wall)` in `facade.js`: `kind, bay, floor, x, y, w, h, arch, frame, fill, sill, shutter, small, gallery, trim, tone, lit` (section E). x is the middle, y the lower edge. `outline(opening, t)` in `kit.js` gives the exact edge, arch included, t metres outside it: cut the wall with `t = 0`, for no other curve fits the frames. The head rises `arch x w`; it is not always a half circle.
+`buildFacades({ walls, mats })` builds reveals, frames, sills, boards, linen, pent roofs, struts, cloths, pots. Call it for EVERY house, not within 150 m. `mats` needs only `get(name)`. Each material name is one mesh. Set `aWall.w = 1` on the same walls.
+Counted over the whole plan of 1 January: 45,949 fronts, 335,621 openings, about 7,000 triangles a front with eaves (sample of 250), so some 320 million in all; 26,226 fronts lie within 900 m of the cathedral. Build block by block. If memory is short, pass `life: false` beyond 600 m: the whole stays, only small things go.
+- Vertex colour: rgb x 2 = tint (1 = .5), may exceed 1; alpha = shade in corners, finer than Lumen sees. Keep alpha for small parts, not for cloths.
+- `cloth_oiled` and hanging cloths: two-sided foliage shading, so that oiled linen glows honey when light stands behind it. Colour passed through about .50, .33, .13 (estimate).
+- `aSway` on dyed, canvas and banner cloth: how much each point may move in wind.
+- `interior` and `room` are one plane with a drawn room; a real dark box 2.6 to 4.2 deep is better in Unreal.
+- Walled-up openings exist in the browser shader only; about 1 opening in 20, and these come back as null.
+
+### M6. Roofs
+`buildRoofTiles({ planes, material: null })` in `rooftiles.js` gives real tiles as instances on the lattice of `lattice.js`: cover tiles every 0.300 across and 0.355 up the slope, 0.455 long, half barrels 18.8 cm wide at the butt and 15.4 at the head, 7 cm high; flat tiles below; ridge tiles 0.40 long. Rows wander 2 to 5 cm, boards sink up to 7, 1 in 20 flat tiles has slipped. Use them on every roof.
+Colour of a tile = its cell of `coppi` x (.92, .80, .80) x tile tint x house tint: `clay()` and `roofAge()` in `tools/film/export.mjs` do this already, `roofTone`, `tileCell`, `tileTint` in `roof.js` are the originals. Tile tints: 45 % orange (1.06, 1, .93), 21 % pink (1.05, .96, .94), 18 % straw (1.10, 1.16, 1.10), 16 % brown (.84, .82, .79), x .84 to 1.16. House x .84 to 1.16. Earth and leaves lie against the cover tiles and behind each lap; lichen and moss more on the north.
+
+### M7. Paving
+Flagstones, `pavingAt()` in `ground.js`; directions in `data/florence/streets/dir.*`, distance to walls in `wall.*`.
+- Irregular slabs about 0.56 x 0.86, rows 46 to 60 degrees off the street; a course 0.46 wide along each wall, a shallow gutter inside it, a seam where two streets meet. One in six is cut or mended; 0.8 % are missing. Built as geometry: top rounded over 4 cm at the edges, tilts up to 8 mm, joints 9 to 20 mm wide and about 1.5 cm deep.
+- Colour .155, .147, .134 on average, each slab +/-13 %, seven in a hundred 17 to 20 % off. Face: stone_fine at true size times stone_hewn at .55, turned in quarter turns per slab. Roughness .90 at the walls, down to .50 where people walk, never below.
+- Joints packed with earth .137, .130, .119. Foot of the walls, hollows and the gutter: dust, straw, silt.
+- Strips of river cobbles set on end on 55 % of stretches, 1 to 1.7 from one wall, 0.3 to 0.8 wide, mean .140, .131, .112, ragged edge.
+- Lanes of earth: `road` 3.0 with `soil`; wheel lines; a drain down the middle.
+What lies about: `strawAt`, `litter.js`, docs/STREET_LIFE.md.
+
+### M8. Checks
+- Two neighbours never of one `hueFamily`; about one front in seven pale; about a third bare stone or brick (counted).
+- Seen from above, plaster keeps its warm tone: red > green > blue.
+- No pale vertical line between houses, no blue-white wall in shade, no black window holes: a room lies behind each.
+- Cut a wall at an arched window and look for slits between wall and frame.

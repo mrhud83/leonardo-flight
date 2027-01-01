@@ -7,20 +7,22 @@ import { hash3 } from './facade.js';
 
 // palette 0..15 -> finish and tint. finish: 0 plaster, 1 small coursed pietraforte, 2 bare rubble, 3 coursed stone below plaster above, 4 rusticated below ashlar above, 5 smooth ashlar, 6 brick, 7 sgraffito
 export const FLORENCE = [
-  { id: 'pale cream',    finish: 0, tint: [.560, .490, .360], wear: .55 }, { id: 'honey',        finish: 0, tint: [.500, .375, .205], wear: .45 },
-  { id: 'warm ochre',    finish: 0, tint: [.455, .300, .135], wear: .55 }, { id: 'pale grey',    finish: 0, tint: [.400, .375, .315], wear: .80 },
+  { id: 'pale cream',    finish: 0, tint: [.560, .490, .360], wear: .55 }, { id: 'honey',        finish: 0, tint: [.477, .377, .241], wear: .45 },
+  { id: 'warm ochre',    finish: 0, tint: [.428, .304, .172], wear: .55 }, { id: 'pale grey',    finish: 0, tint: [.400, .375, .315], wear: .80 },
   { id: 'rose lime',     finish: 0, tint: [.460, .305, .215], wear: .65 }, { id: 'sooty umber',  finish: 0, tint: [.285, .212, .140], wear: 1.0 },
   { id: 'brick wash',    finish: 0, tint: [.400, .220, .140], wear: .55 }, { id: 'pietraforte',  finish: 1, tint: [.30, .238, .160], wear: .5 },
-  { id: 'stone below',   finish: 3, tint: [.465, .357, .223], wear: .50 }, { id: 'rubble',       finish: 2, tint: [.285, .235, .17], wear: .5 },
+  { id: 'stone below',   finish: 3, tint: [.455, .358, .248], wear: .50 }, { id: 'rubble',       finish: 2, tint: [.285, .235, .17], wear: .5 },
   { id: 'rusticated',    finish: 4, tint: [.305, .238, .155],wear: .4 },  { id: 'ashlar',       finish: 5, tint: [.315, .245, .16], wear: .4 },
   { id: 'brick',         finish: 6, tint: [.27, .155, .10],  wear: .5 },  { id: 'limewash new', finish: 0, tint: [.620, .575, .480], wear: .20 },
-  { id: 'sgraffito',     finish: 7, tint: [.470, .405, .300], wear: .3 }, { id: 'golden ochre', finish: 0, tint: [.505, .345, .145], wear: .50 },
+  { id: 'sgraffito',     finish: 7, tint: [.470, .405, .300], wear: .3 }, { id: 'golden ochre', finish: 0, tint: [.477, .349, .189], wear: .50 },
 ];
 // plaster over a stone ground floor comes in five colours, by house: row 8 above is only their mean
-const OVER = [[.560, .490, .360], [.500, .375, .205], [.455, .300, .135], [.460, .305, .215], [.350, .315, .250]], BRIGHT = [.80, 1.14], WARM = [1.045, 1, .91], COOL = [.975, 1, 1.05];
+const OVER = [[.560, .490, .360], [.477, .377, .241], [.428, .304, .172], [.460, .305, .215], [.350, .315, .250]], BRIGHT = [.80, 1.14], WARM = [1.045, 1, .91], COOL = [.975, 1, 1.05];
 const byte = (h, b) => ((h >>> (b * 8)) & 255) / 255, mx = (a, b, t) => a + (b - a) * t;
 // the colour of one house: [r, g, b] linear. The same in houseTint() of the shader
 export function houseTint(palette, seed) { const h = hash3((seed & 0xff7f) >>> 0, 77, 2), g = hash3((seed & 0xff7f) >>> 0, 78, 2), p = (palette ?? 0) & 15, c = p === 8 ? OVER[Math.min(4, Math.floor(byte(g, 0) * 5))] : FLORENCE[p].tint, k = mx(...BRIGHT, Math.sqrt(byte(h, 0))), w = byte(h, 1); return c.map((v, j) => v * k * mx(WARM[j], COOL[j], w)); }
+// neighbours should not share one: 0 cream and white, 1 yellow, 2 rose and brick red, 3 grey, 4 brown, 5 to 9 bare pietraforte, rubble, rusticated, ashlar, brick
+export function hueFamily(palette, seed) { const p = (palette ?? 0) & 15; return p === 8 ? [0, 1, 1, 2, 3][Math.min(4, Math.floor(byte(hash3((seed & 0xff7f) >>> 0, 78, 2), 0) * 5))] : [0, 1, 1, 3, 2, 4, 2, 5, 0, 6, 7, 8, 9, 0, 0, 1][p]; }
 const F = (x) => { const t = String(+x); return /[.e]/.test(t) ? t : t + '.0'; };
 export const WALL_VERT = /* glsl */`
 in vec4 aWall; in vec4 aStyle; out vec3 vP; out vec3 vN; out vec2 vT; flat out vec4 vWall; flat out vec4 vStyle;
@@ -125,9 +127,9 @@ void main(){
     else if(len<0.95&&high>3.5&&style==0){ float k=1.0-smoothstep(0.10,0.95,len); c*=mix(vec3(0.84,0.82,0.79),vec3(0.52,0.50,0.46),k); ao*=mix(0.80,0.34,k); } }
   // weather, each with its cause: the eaves keep a band dry and dark; where a tile leaks a run starts and fades on its way down; the middle is bleached by rain and sun;
   // smoke and hands darken the height of a man; the foot drinks from the street; masons have closed holes with newer lime
-  vec2 q=p+vec2(float(seed&63u),float(seed>>10u)); vec4 m3=mask(q,3.1); float dn2=max(high-y,0.0); vec3 rs=stainAt(q*vec2(1.0,1.0)+vec2(fByte(hs,2)*8.0,0.0),(dn2-0.05)/mix(0.7,1.7,fByte(hs,3)),g); float run=rs.r*mix(0.35,1.0,fByte(hs,1));
-  if(lime>0.5){ float z=vn(qw/vec2(3.3,2.5),121u)*0.62+vn(qw/0.95,122u)*0.27+vn(qw/0.27,123u)*0.11+0.05*smoothstep(3.0,9.0,y)-mix(0.56,0.44,fByte(hs,2)), a1=smoothstep(-0.07,0.09,z), a2=smoothstep(0.0,0.11,vn(qw/vec2(2.1,1.6),125u)*0.72+vn(qw/0.5,126u)*0.28-0.60); vec3 old=vec3(lum(c))*vec3(1.07,1.0,0.87); vec3 hue=tint/lum(tint); c=mix(c,mix(old,lum(c)*mix(vec3(1.0),hue,0.55),0.6)*1.10,a1*0.50); c=mix(c,mix(old,lum(c)*hue*vec3(1.06,0.98,0.86),0.55)*0.86,a2*0.42); }      // coats of several years: the last colour worn through to paler ones, deeper where the old one holds
-  c=mix(c,vec3(lum(c))*mix(vec3(1.10,1.0,0.80),tint/lum(tint),0.5)*1.10,lime*0.20*smoothstep(3.0,10.0,y+(vn(q/2.3,107u)-0.5)*4.0));      // rain has washed the colour out of the upper storeys
+  vec2 q=p+vec2(float(seed&63u),float(seed>>10u)); vec4 m3=mask(q,3.1); float dn2=max(high-y,0.0); vec3 rs=stainAt(q*vec2(1.0,1.0)+vec2(fByte(hs,2)*8.0,0.0),(dn2-0.05)/mix(0.7,1.7,fByte(hs,3)),g); float run=rs.r*mix(style==0?0.70:0.35,1.0,fByte(hs,1));
+  if(lime>0.5){ float z=vn(qw/vec2(3.3,2.5),121u)*0.62+vn(qw/0.95,122u)*0.27+vn(qw/0.27,123u)*0.11+0.05*smoothstep(3.0,9.0,y)-mix(0.56,0.44,fByte(hs,2)), a1=smoothstep(-0.07,0.09,z), a2=smoothstep(0.0,0.11,vn(qw/vec2(2.1,1.6),125u)*0.72+vn(qw/0.5,126u)*0.28-0.60); vec3 old=vec3(lum(c))*vec3(1.07,1.0,0.87); vec3 hue=tint/lum(tint); c=mix(c,mix(old,lum(c)*mix(vec3(1.0),hue,0.55),0.6)*1.10,a1*0.62); c=mix(c,mix(old,lum(c)*hue*vec3(1.03,0.99,0.93),0.55)*0.88,a2*0.42); }      // coats of several years: the last colour worn through to paler ones, deeper where the old one holds
+  c=mix(c,vec3(lum(c))*mix(vec3(1.10,1.0,0.80),tint/lum(tint),0.5)*1.10,lime*0.34*smoothstep(3.0,10.0,y+(vn(q/2.3,107u)-0.5)*4.0));      // rain has washed the colour out of the upper storeys
   { int pk=lime>0.5?paintKind(fin,stand,age,seed,style):0; if(pk>0){ vec4 q4=paintAt(pk,p,c,len,high,floors,seed,style,d,o.trim,fw); uint hp=fHash(seed,933u,2u); float z=vn(qw/vec2(0.95,1.3),934u)*0.55+vn(qw/0.24,935u)*0.28+vn(qw/0.06,936u)*0.17, k=q4.a*smoothstep(0.24,0.50,z+0.10)*mix(0.42,0.90,fByte(hp,0))*smoothstep(-0.020,-0.005,w.h)*(1.0-0.55*run); c=mix(c,q4.rgb*(0.86+0.28*vn(q/0.15,937u))*mix(1.0,lum(c)/max(lum(tint),0.05),0.45),k); } }      // faded by sun and rain, gone where the plaster has gone
   float dry=1.0-smoothstep(0.25,0.60+0.55*vn(vec2(q.x*0.9,7.0),66u),dn2); c=mix(c,c*vec3(1.07,1.06,1.04),(1.0-dry)*smoothstep(2.6,5.5,y)*0.8); c*=mix(vec3(1.0),vec3(0.88,0.85,0.80),dry*0.8); c*=mix(vec3(1.0),vec3(0.46,0.44,0.40),sat(run)*0.80);
   if(lime<0.5) c=damp(c,y,vn(vec2(q.x/1.9,0.0),72u)*0.6+vn(q/0.7,73u)*0.25,0.55,rough); c*=mix(0.78,1.0,smoothstep(0.0,0.35,y+(vn(q/0.31,74u)-0.5)*0.25));
