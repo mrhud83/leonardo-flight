@@ -2,7 +2,20 @@
 
 Goal: a downloadable app in which you fly Leonardo da Vinci's machine over Florence on 14 April 1505, as real as a photograph. The machine for it: Windows, NVIDIA RTX card with 16 GB (12 GB should still work for others). This file is all a new session needs to begin. The browser version and the Blender films go on in their own folders; do not change those.
 
-## First: a proof, not a rebuild
+## Decision, 1 January 2027: Unreal is the main version
+The owner has seen the proof and chosen Unreal as the main version, for the recorded films and for the app. The browser version stays as the lighter one for the web, Blender for a few hero frames. The proof section below is done; this is the order now:
+
+1. **Life that moves.** People walk, carry, bargain and turn their heads; animals and carts move; faces and dress vary. The owner's words for the streets: "Make it vibrant and busy", "Carts, markets etc". Aim on a working Monday: 25 to 40 people in view per 50 m of trade street, 250 to 400 in the Mercato Vecchio, back lanes calm. Plant-dye colours, worn, no neon.
+2. **A newer city, brought in by one command.** House fronts (hardly any outside shutters, oiled linen, brick arches), narrower streets of 1505, corrected cathedral, carts, market stalls and people are still changing here. Make the import repeatable from a given commit, so that a new copy replaces the old one without hand work. `docs/HANDOVER.md` will say which commit is ready and what is in it; until it exists, go on with the copy you have.
+3. **The flight.** The machine, its two views and the tested physics (see The flight, below). This is what the whole thing is for, so do not leave it to the end: a first glide over the roofs early, in plain materials if need be.
+4. **Film output.** Movie Render Queue, 24 fps, 2560 and 3840 wide, highest light quality, warm-up frames, fine grain added last. Time one 6 second shot and report seconds per frame; compare one frame with the Path Tracer.
+5. **The whole city** inside the walls, streamed, then river, banks and countryside.
+
+Known faults of the proof: shade at midday too dark (target 0.04 to 0.07 of a sunlit wall, but still readable, warm bounce), default clouds, older walls beyond about 115 m, 15 different people only, smoke a little too solid near by.
+Memory: under 13 GB for the main setting on the 16 GB card, a lower setting for 10 GB, unless the owner has set another limit on that PC.
+Nothing striped, painted or hung needs a guess there: `docs/STREET_LIFE.md` and `docs/HISTORY.md` mark what has a source [S] and what is an estimate [E].
+
+## The proof (done)
 One view, one street, one roofscape. Only when its frames clearly beat the present engine side by side does the rest move over.
 
 1. Look at what is installed: Unreal Engine version, graphics driver, free disk (150 GB wanted), Git, Node 20 or newer, Blender 5.x, Visual Studio with the C++ game workload. Report what is missing before installing anything; the owner decides on installs.
