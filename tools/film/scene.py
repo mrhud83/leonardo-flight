@@ -317,6 +317,9 @@ def m_person(n):
         if n == 'person_lash': b = solid(g, c, .6, None, .2); t = g.n('ShaderNodeBsdfTransparent'); m = g.n('ShaderNodeMixShader'); g.put(m.inputs[0], g.smooth(.45, .80, g.noise(g.xyz(uv.x * 150.0, 0, 0), 1.0, 1.0) - uv.y * .45) * .5); g.L.new(t.outputs[0], m.inputs[1]); g.L.new(b, m.inputs[2]); return m.outputs[0]
         if n == 'person_hair':
             s = g.noise(g.xyz(uv.x * 104.0, uv.y * 1.5, 0), 1.0, 2.0); b = solid(g, c * g.mix(.6, 1.4, s), .5, None, .4); t = g.n('ShaderNodeBsdfTransparent'); m = g.n('ShaderNodeMixShader'); g.put(m.inputs[0], g.smooth(.36, .50, s + .22 * (1.0 - uv.y))); g.L.new(t.outputs[0], m.inputs[1]); g.L.new(b, m.inputs[2]); return m.outputs[0]
+        if n == 'person_coat':      # short hair of an animal: clumps, old stains, a gloss where it lies flat
+            cl = g.noise(P, 26.0, 4.0); fine = g.noise(P, 210.0, 2.0); b = g.n('ShaderNodeBsdfPrincipled'); g.put(b.inputs['Base Color'], c * g.mix(.70, 1.18, g.noise(P, 5.0, 4.0)) * g.mix(.82, 1.14, cl) * g.mix(.78, 1.15, fine)); b.inputs['Roughness'].default_value = .62; b.inputs['Specular IOR Level'].default_value = .3; b.inputs['Sheen Weight'].default_value = .18; b.inputs['Sheen Roughness'].default_value = .4; g.put(b.inputs['Normal'], g.bump(cl * .6 + fine * .4, .004)); return b.outputs[0]
+        if n == 'person_horn': return solid(g, c * g.mix(.75, 1.2, g.noise(P, 40.0, 3.0)), .42, g.bump(g.noise(P, 90.0, 3.0), .0008), .5)
         if n == 'person_leather': return solid(g, c * g.mix(.7, 1.25, g.noise(P, 14.0, 4.0)), .55, g.bump(g.noise(P, 60.0, 3.0), .001), .4)
         big = g.noise(uv, 3.1, 4.0); mid = g.noise(uv, 17.0, 3.0); w = g.n('ShaderNodeTexWave', wave_type='BANDS', bands_direction='DIAGONAL'); g.put(w.inputs['Vector'], uv); g.put(w.inputs['Scale'], 260.0); th = X(g, 'f', w.outputs[1]); col = c * g.mix(.72, 1.18, big) * g.mix(.88, 1.10, mid) * g.mix(.88, 1.08, th); b = g.n('ShaderNodeBsdfPrincipled'); g.put(b.inputs['Base Color'], col); b.inputs['Roughness'].default_value = .92; b.inputs['Specular IOR Level'].default_value = .15; b.inputs['Sheen Weight'].default_value = .25; b.inputs['Sheen Roughness'].default_value = .5; g.put(b.inputs['Normal'], g.bump(mid * .6 + g.noise(uv, 95.0, 2.0) * .3 + th * .1, .003)); return b.outputs[0]
     return f
@@ -360,6 +363,28 @@ def named(n):
     if n not in NM and (n.startswith('person') or n == 'straw'): NM[n] = material('n_' + n, m_person(n))
     if n not in NM: NM[n] = material('n_' + n, m_net if n == 'net' else m_rubble(5) if n == 'shore:stone_pietraforte' else m_flat(n.endswith('field')) if n.startswith('tile_flat') else m_rubble(SRC['named'][n]['mixed']) if SRC['named'].get(n, {}).get('mixed') in (1, 12) else m_plain_tile(n == 'roof_embrice') if n.startswith('roof_') and n != 'roof_lead' else m_named(n))
     return NM[n]
+
+# ---- lists of things that stand more than once, as in the package (docs/HANDOVER.md): parts with their own origin, 16 numbers a thing
+def nodes_of(name):
+    b = np.memmap(os.path.join(o.scene, name), np.uint8, 'r'); n = int(b[12:16].view('<u4')[0]); j = json.loads(bytes(b[20:20 + n])); base = 28 + n; W = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4); D = {5126: 'f4', 5125: 'u4', 5123: 'u2', 5122: 'i2', 5121: 'u1'}
+    def arr(i): a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; t = np.dtype(D[a['componentType']]); w = W[a['type']]; st = v.get('byteStride', t.itemsize * w); return b[base + v['byteOffset']:base + v['byteOffset'] + v['byteLength']].view(t).reshape(-1, st // t.itemsize)[:, :w]
+    for d in j['nodes']:
+        for p in j['meshes'][d['mesh']]['primitives']: yield j['materials'][p['material']]['name'], np.array(d.get('translation', (0, 0, 0)), np.float32), {k: arr(i) for k, i in p['attributes'].items()}, arr(p['indices']).reshape(-1, 3)
+def placed():
+    from mathutils import Matrix, Quaternion
+    S = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))); B = S.inverted()
+    for L in SRC.get('lists', []):
+        R = np.fromfile(os.path.join(o.scene, L['file']), '<f4').reshape(-1, 16); assert len(R) == L['count']
+        for k in np.unique(R[:, 0]).astype(int):
+            kinds = {}
+            for n, at, a, i in nodes_of(L['parts'][k]): kinds.setdefault(n, []).append((a['POSITION'] + at, a, i))
+            for n, l in kinds.items():
+                P = zup(np.concatenate([q[0] for q in l])); N_ = zup(np.concatenate([q[1]['NORMAL'] for q in l])); uv = np.concatenate([q[1]['TEXCOORD_0'] for q in l]); c = np.concatenate([q[1]['COLOR_0'] for q in l]); base = np.cumsum([0] + [len(q[0]) for q in l]); ix = np.concatenate([q[2].astype(np.int64) + base[m] for m, q in enumerate(l)]); dyed = n in ('cloth_awning', 'cloth_dyed'); made = {}
+                for r in R[R[:, 0] == k]:
+                    key = tuple(np.round(r[11:14], 3)) if dyed else 0
+                    if key not in made: made[key] = mesh('thing ' + n, P, ix, dict(uv=uv, c=np.column_stack([c[:, :3] / 255.0 * r[11:14], c[:, 3] / 255.0]).astype(np.float32) if dyed else c), named(n), N_, False).data
+                    ob = bpy.data.objects.new('thing', made[key]); ob.matrix_world = S @ Matrix.LocRotScale(Vector(r[1:4].tolist()), Quaternion((r[7], r[4], r[5], r[6])), Vector(r[8:11].tolist())) @ B; COL.objects.link(ob)
+        log('list', L['file'], len(R), 'things')
 
 # ---- instances: one point a thing, geometry nodes put the thing there
 def scatter(name, pts, attrs, protos, matrix=True):
@@ -428,6 +453,7 @@ def trees():
             for k in range(7): V, I, C = leaves(J['meshes'][oak * 3 + k % 3], oak, 420, .3); s = H / J['meshes'][oak * 3 + k % 3]['h'] * Rn.uniform(.7, 1.05); a = k * .9 + Rn.random(); rr = 0 if k == 0 else half * .62; V = V * (s * half / 7 / max(s, 1) if False else s) + np.array([math.cos(a) * rr, math.sin(a) * rr, 0]); C = C * np.array([*(np.ones(3) * Rn.uniform(.75, 1.15)), 1]); VV.append(V); II.append(I + nv); CC.append(C); nv += len(V)
             ob = mesh('%02d_%d_2 clump' % (ci, sh), np.vstack(VV), np.vstack(II), dict(c=np.vstack(CC).astype(np.float32)), ML, None, False); protos.append(ob)
             for l in range(3): slot[(ci, sh, l)] = ob.name
+    if 'trees' not in SRC: return
     M = SRC['trees']; R = np.fromfile(os.path.join(o.scene, M['file']), np.float32).reshape(-1, M['width']).astype(np.float64); keep = np.zeros(len(R), bool); dist = np.full(len(R), 1e9)
     for c in SRC['cams']: c = np.array(c); d = R[:, :3] - c[:3]; D = np.linalg.norm(d, axis=1); aim = c[3:6] - c[:3]; aim /= np.linalg.norm(aim); half = math.atan(math.hypot(18, 9.6) / c[6]) + .05; keep |= (D < o.trees) & ((D < 120) | (np.arccos(np.clip((d @ aim) / np.maximum(D, 1), -1, 1)) < half + np.arctan(40 / np.maximum(D, 1)))); dist = np.minimum(dist, D)
     R, dist = R[keep], dist[keep]; h = lambda n: np.modf(np.abs(np.sin(n * 12.9898) * 43758.5453))[0]; r = R[:, 6]; sx = np.where(R[:, 5] == 7, 1, .72 + .52 * h(r * 17 + 1)) * R[:, 3]; sy = np.where(R[:, 5] == 7, 1, .76 + .46 * (h(r * 17 + 1) * .55 + h(r * 31 + 2) * .45)) * R[:, 3]; sp = R[:, 5].astype(int); shp_ = np.minimum((np.modf(np.modf(r * 977.13)[0] * 613.7)[0] * 3).astype(int), 2); lod = np.digitize(dist, reach); idx = {n: k for k, n in enumerate(sorted(p.name for p in protos))}; which = np.array([idx[slot[(a, b, c)]] for a, b, c in zip(sp, shp_, lod)], np.int32)
@@ -573,7 +599,7 @@ if o.check:      # the sky alone over a white ground with a post: does the sun s
     setup(); g = material('white', lambda g: solid(g, (.8, .8, .8), 1.0, None, 0.0)); g.node_tree.nodes.clear(); d = g.node_tree.nodes.new('ShaderNodeBsdfDiffuse'); d.inputs[0].default_value = (.8, .8, .8, 1); e = g.node_tree.nodes.new('ShaderNodeOutputMaterial'); g.node_tree.links.new(d.outputs[0], e.inputs[0])
     E = 4000 if o.shot else 50; mesh('floor', np.array([[-E, -E, 0], [E, -E, 0], [E, E, 0], [-E, E, 0], [-.2, -.2, 0], [.2, -.2, 0], [0, .2, 0], [0, 0, 2]], np.float32), np.array([[0, 1, 2], [0, 2, 3], [4, 5, 7], [5, 6, 7], [6, 4, 7]]), {}, g); c = SC.camera; c.data.type = 'PERSP' if o.shot else 'ORTHO'; c.data.ortho_scale = 40; c.location = (0, 0, 30); c.rotation_euler = (0, 0, 0); c.data.dof.use_dof = False
 else:
-    MAPS = ground_maps(); add_all(); tiles(); trees(); smoke(); birds(); setup(); log('triangles %.1fM corners %.1fM' % (TOTAL[0] / 1e6, TOTAL[1] / 1e6))
+    MAPS = ground_maps(); add_all(); placed(); tiles(); trees(); smoke(); birds(); setup(); log('triangles %.1fM corners %.1fM' % (TOTAL[0] / 1e6, TOTAL[1] / 1e6))
 if o.blend: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(o.blend))
 if o.shot:
     c = Craft(); c.camera(); a, b = (int(v) for v in o.frames.split(':')); os.makedirs(o.out, exist_ok=True)
