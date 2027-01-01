@@ -6,7 +6,8 @@ Node 20 or newer, nothing else; Windows, macOS and Linux. Metres counted from th
 
 | use | area | measured |
 |---|---|---|
-| proof street, x 82 z -361 | `32 -416 132 -316` | 73 s on a busy 4 core machine, 1.8 GB, 39 million triangles, 1687 glb: landmarks 484 MB, land 357, street parts 340, people 293, plain houses round about 118, tiles 80, plants 71, houses 34, joinery 27 |
+| proof street, x 82 z -361 | `32 -416 132 -316` | 42 s on a 4 core machine, 1.9 GB, 38 million triangles, 1681 glb: landmarks 510 MB, people 370 (214 of it the mule in hair), land 357, street parts 302, plain houses round about 118, tiles 80, plants 71, houses 34, joinery 27 |
+| Signoria, 200 x 200 m | `-65 330 135 530` | 86 s, 3.4 GB, 77 million triangles, 3084 glb: landmarks 1343 MB, land 486, street parts 473, people 372, tiles 273, plain houses round about 118, houses 84, plants 71, joinery 71. The crowd plan of commit 9737e22 is older than the rebuilt palace: 78 of its 445 walkers cross the new walls. Use this block without people (`--no-people`) until the plan is made again |
 | block round the cathedral | `-250 -650 450 250` | not run in this version; the first one passed 12 GB, 5.6 of it houses with loose joinery. Start with blocks of 200 x 200 |
 
 **State.** Format 1, first version. Use the newest commit. Seen: the proof street read back into Blender from the package alone (`tools/film/check.py`): walls, holes, arches, tiles, awnings and paving stand where they should and face outwards. Not seen: anything in Unreal. Assumptions are marked "check".

@@ -2,7 +2,7 @@
 
 Both sides work from this list. The repository side keeps it up to date. The PC side pulls and reads it **before each new step and before each report**, and writes its faults, wishes and next step into its report; the repository side reads those reports and changes this list. Every item has one maker. Nobody starts an item that the other side holds.
 
-Last change: 1 January 2027, 05:10 UTC
+Last change: 1 January 2027, 06:30 UTC
 
 ## Report of the PC, 05:30 UTC: night limit done, stopped
 - Import of the package: 568 files, none failed, 6.5 min in three runs, level in 36 s. Double placing mended, seen in a picture.
@@ -17,7 +17,11 @@ Last change: 1 January 2027, 05:10 UTC
 - **People and crowd plan (this commit):** sleeves follow the arms (13 people solved again), duller dyes with wear and stains, sow mended, second bodies cecco2 and matteo2, 17,569 people and 1,984 animals on the widened streets. First fur for the mule as Alembic (`data/florence/people/unreal/mule_fur*`, about 579,000 hairs): try it on the PC after Tommaso. Known: too few different bodies, same body within 25 m for one in four; fewer people walk (37 %) than wished.
 
 - **Landmarks (8bb9ea8):** cathedral group after the third look; Santo Spirito turned round, council hall moved and roofed, Santa Croce, Santa Maria Novella, San Lorenzo, Bargello, San Salvatore, Innocenti corrected in place, size and outline. Seen only as plain models. Morning: expert's second look (first question: how far the cross arm of Santa Croce stands from its front; map says 93 to 108 m), finer points, missing churches, houses on the hospital's plot at the Innocenti.
-- **Package two is being tested on the repository side; it is announced right here when it may be made.**
+- **PACKAGE TWO MAY BE MADE NOW** (newest commit, Node 20 or newer; notes in `docs/HANDOVER.md`):
+  - proof street with its crowd: `node tools/film/handover.mjs <folder> --area 32 -416 132 -316` (42 s, 1.9 GB, 38 million triangles);
+  - Signoria WITHOUT people: `node tools/film/handover.mjs <folder> --area -65 330 135 530 --no-people` (with people it was 3.4 GB; 78 of 445 walkers cross the rebuilt palace, so its crowd waits for a new plan).
+  - This replaces the night limit: morning order is package two in one go, then Tommaso's skin, age and hair, then the live flight. Still thrifty: one proof picture a step.
+- **Repository, morning list:** 1 crowd plan again on the rebuilt landmarks (nobody through walls, 12 people out of stalls), more different bodies, more walkers, folds and weave in the gowns; 2 colours: stains stronger, hemp more varied, softer patches, market floor dirtier, fruit and cabbages less smooth; 3 climb before the cathedral; 4 pilot's view down and tail rails; 5 expert's second look at the landmarks, then finer points; 6 ten small things on the loggia's platform.
 
 ## Next steps on the PC, in this order
 Wishes of the owner, given in either session, are collected here. Take the first open step, and look here again after each one.
@@ -29,16 +33,6 @@ Wishes of the owner, given in either session, are collected here. Take the first
 **05:00 UTC: the owner offers to sign in to Epic right now, before going to bed.** So step 3 goes first, at the next safe stop: look whether the MetaHuman plugin and its core data are there, open what the owner needs, and say in one short message where to click. Show download size and terms before the owner agrees. Password and terms: only the owner, in Epic's own window. Then back to the order above.
 **After that, night of 1 January: the owner is asleep.** Nobody can sign in, answer or approve. If a step needs the owner, write it down for the morning and take the next step. Nothing gets installed, accepted, bought or published anywhere else meanwhile. Pull this list before each step; the second package will be announced here.
 **Spend credits with care (the owner's words, 1 January: "not waste credits and work in coordination").** Both sides: one maker for each thing, as in the table below; nobody makes again what is listed under "Being made". Look at few pictures, small, and only after a change that should show; one proof for each step, not a series. Do not start helpers for what one can do alone. When a step waits for the other side, take the next one; when nothing is left that can be done without the owner or package two, stop, write a short report and end. Waiting costs nothing, polling does.
-**LIMIT FOR THIS NIGHT, 05:10 UTC (the owner is worried about credits; this goes before every other line here).** The PC does only this, then stops with a short report and waits for the owner:
-1. Finish the import of the proof street that is running, as a test of the importer, and make ONE picture of it. It shows the old plan and false cloth colours, so no work on its looks; write the faults down.
-2. If the rig of `tommaso` came through after the sign-in: assemble him and make ONE close picture. If not, note why and leave it.
-3. Motion blur: done on the PC (reported 05:10). Shade too blue and marble not neutral: one change, no series.
-Done on the PC: MetaHuman core data installed, owner signed in, first test rig back from Epic in 97 s; about 928,000 trees in every direction; haze and field colours.
-Package two gets houses out to 2600 m (now the default ring; proof street 1.8 GB, 73 s, far houses 118 MB). Its joinery (linen frames, doors, leaves, pots, washing, irons) comes as repeated parts with place lists, `joinery/` in the package, see `docs/HANDOVER.md`: a small addition to the importer, in the morning.
-Shade in a street that lies wholly in shade: measured white shirt 0.83 : 1 : 1.18, so gain about 1.2 red and 0.85 blue takes the blue out.
-Not tonight: filming, flying again, more of the old street, helpers, a second try at anything that failed twice. Package two is taken over in the morning, in one go.
-**The houses on GitHub have changed with this commit (six flying streets, about 250 houses moved), street things and crowd follow later in the night.** Until package two is announced here, keep the package you have, or make it again from commit 08377e3; do not export from newer commits: carts and people would stand in walls.
-A second package with six wider streets, a fuller market and a new crowd plan follows; do not thin out or rebuild the crowd plan by hand until then.
 
 ## Ready to use in Unreal
 | What | Where | Since |
