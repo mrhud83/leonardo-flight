@@ -86,7 +86,7 @@ The byte also carries the house: `palette | standing << 4 | age << 6`. standing 
 wall = `{ L, H, floors, seed, style, palette, matrix, eave?: { over, slope }, jetty?: { y, out }, slope?, cloth?, awnings?, banner? }`. Matrix: x along the wall from its left end seen from outside, y up from the ground line, z out of the wall.
 Set `aWall.w = 1` on the wall itself so that its openings are cut. `cloth: false`, `awnings: false`, `banner: false` leave those out; `banner: true` hangs the white banner with the red lily. `slope`: fall of the roof per metre, 0 where no eave hangs over this wall; parts of a jetty are kept 2.5 cm under that roof. Returns a group with `userData.triangles` and `userData.dispose()`.
 Window layout is shared by `facade.js` (JS) and the shader: change both or neither.
-Openings: `arch` is the rise of the head as a part of the width (0 straight, .17 flat arch, .5 round). `frame` 0 cut stone standing proud, 1 arch of bricks, 2 plaster or a beam, 3 arch of stone blocks, 4 timber. `fill` of a window: 0 open, 1 one inside board shut, 2 both shut, 3 linen (glass in some palaces), 4 linen torn or swung in, 5 linen with a flap propped out, 6 boards outside; then `shutter` 1 one hanging leaf, 2 flap hinged at the top, 3 shut. `sill` 0 none, 1 cut stone, 2 thin. `small`: stair light. `gallery`: open drying floor under the roof. Walled-up openings are drawn by the shader alone; the JS returns null for them. An opening never leaves its bay and its floor. Evidence and shares: docs/HISTORY.md, last section.
+Openings: `arch` is the rise of the head as a part of the width (0 straight, .17 flat arch, .5 round). `frame` 0 cut stone standing proud, 1 arch of bricks, 2 plaster or a beam, 3 arch of stone blocks, 4 timber. `fill` of a window: 0 open, 1 one inside board shut, 2 both shut, 3 linen (glass in some palaces), 4 linen torn or swung in, 5 linen with a flap propped out, 6 boards outside; then `shutter` 1 one hanging leaf, 2 flap hinged at the top, 3 shut. `sill` 0 none, 1 cut stone, 2 thin. `small`: stair light. `gallery`: open drying floor under the roof. Cloths: `dyeZone(x, z)` in `kit.js` says whether red or green may hang at a place, never both within 7 m, because green, white and red together read as the flag of today. Walled-up openings are drawn by the shader alone; the JS returns null for them. An opening never leaves its bay and its floor. Evidence and shares: docs/HISTORY.md, last section.
 `pentOf(wall)` in kit.js: the pent roof along the ground floor, `{ x0, x1, y, out, drop, tiles }` or null; only above a run of shops and doors; `pent: false` leaves it out. `life: false` leaves out pots, cages, jugs and baskets at the windows. Jetties stand on timber struts in 6 of 10 houses, on stone brackets in the rest.
 
 ## F. Near tiles: `mats.buildRoofTiles(planes)`
@@ -265,3 +265,24 @@ What lies about: `strawAt`, `litter.js`, docs/STREET_LIFE.md.
 - Seen from above, plaster keeps its warm tone: red > green > blue.
 - No pale vertical line between houses, no blue-white wall in shade, no black window holes: a room lies behind each.
 - Cut a wall at an arched window and look for slits between wall and frame.
+
+## N. Colours of 1505: dyes, paint, stains
+One table for everybody: `data/florence/dyes.json`, made by `tools/art/dyes.py` (there as sRGB, in the file **linear reflectance** of the finished surface; tint = value / `base` of the material). All values are estimates. Keys: `cloth` (clothes of people), `dyes` (stuff, new and worn, on wool and on linen, who, share), `use` (colours by use, with weights, stripes in metres), `slots` (the dye numbers of street.json), `versions`, `sign`, `wood`, `goods`, `limits`.
+
+**Rules.** No cloth outdoors reflects over .62. Purity is capped by hue (`limits.chroma`, OKLab): weld ends as straw and mustard, madder as brick and clay, woad as slate, green as olive or blue-grey, black as rusty brown. Of 100 awnings 75 are undyed hemp, 15 have a narrow woven stripe of worn blue or brown, 10 are faded madder, ochre or old sailcloth. Full colour only on cloth fresh from the vat, a few gowns, fruit, flowers, a guild banner.
+
+**Three layers**, the same in every engine:
+1. *Corner colours* (`tools/art/stain.mjs`, `stain(kind, prims)`), once, when a part is packed or exported. Every piece of cloth gets its own age and dirt; uneven dye in patches of 0.15 to 1 m; paler and duller on top and where it faces the sky; brown-grey towards the lower edge. Wares: each leaf and fruit a little off its neighbour, leaves from grey-green to olive, some yellowed. People, stone, plaster and metal are left alone. Do not run it twice on one part.
+2. *Row colour* (`rowTint(kind, dye, seed)`): the multiplier for `cloth_awning` and `cloth_dyed`, five steps of brightness a dye.
+3. *Cloth material*: `tex/city/cloth/weave.webp` and `stain.webp` (both data, sRGB off). `tools/art/cloth_nodes.py` is the version for the path tracer.
+
+**Unreal, master material for cloth** (UV in metres, V along the warp):
+- `C = VertexColor.rgb x 2 x row colour x base`. Weave: UV / 0.50; thread = lerp(R, G, 0.75 for awning and canvas, 0.15 for dyed) x 2; `C *= lerp(1, thread, 0.8)`. Normal from height B, about 0.6 mm deep.
+- Uneven dye: `C *= lerp(0.84, 1.14, smoothstep(.25, .75, noise))`, world noise about 0.45 m wide, five octaves, stretched downwards.
+- Stains: UV / 2.60, pushed by up to 5 cm of slow noise; a second look at UV.yx x 0.31 for the tide marks. `age = 0.25 + 0.75 smoothstep(.34, .66, noise 1.8 m)`, `pale = 0.35 + 0.65 smoothstep(.10, .40, brightness of C)`.
+  - R tide marks: `C = lerp(C, C x (.60, .50, .36), saturate(1.35 R age pale))`
+  - B runs: `C = lerp(C, C x (.55, .50, .42), 0.75 smoothstep(.10, .55, B) age pale)`
+  - G mildew, soot, grease: `C = lerp(C, C x .39, 0.8 smoothstep(.15, .9, G) age)`
+- Roughness .85 to .95, specular .25, two-sided foliage shading with the same C (about 28 in 100 goes through). No metallic, no clear coat, no flat colour parameter anywhere.
+- Offset the stain UV by a random number of the instance, or neighbours show the same stains. Nanite keeps vertex colours; check that they arrive as linear.
+- Not in it yet: rust round nails and mends of another cloth beyond the patches the awnings carry. The stripes drawn into the awnings are 15 to 40 cm wide; narrow ones need more columns in the mesh or a mask from UV.x with `stripe.width` and `stripe.pitch`.
