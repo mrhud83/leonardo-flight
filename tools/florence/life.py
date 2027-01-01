@@ -11,7 +11,7 @@ rep={r for e in MAN.values() for r in e['replaces']}
 solid=[p['g'] for p in P['plots'] if p.get('id') not in rep]
 ov=lambda e,pts: Polygon([(x,-n) for x,n in pts])
 import registry
-mine=[ov(0,[(-40,20),(105,30),(165,0),(100,-45),(-40,-22)]),box(-33,20,-16,36),Point(-76.3,-5.3).buffer(17),Polygon([(-24,392),(-30,445),(60,470),(66,405)]),box(-58,418,-32,452),
+mine=[ov(0,[(-40,20),(105,30),(165,0),(100,-45),(-40,-22)]),box(-33,20,-16,36),box(-72.5,30.5,-53.1,43.6),box(-14.2,55,21.2,68.5),box(26,56.2,61.8,70.2),Polygon([(137.8,-13.5),(145.4,14.3),(157,11.5),(150,-16.5)]),Point(-71.5,-31).buffer(1.6),Point(-76.3,-5.3).buffer(17),Polygon([(-24,392),(-30,445),(60,470),(66,405)]),box(-58,418,-32,452),
   Polygon([(500,465),(512,520),(620,590),(660,520),(560,460)]),Polygon([(-556,-123),(-516,-123),(-505,-230),(-566,-230)]),Polygon([(703,1503),(722,1485),(770,1535),(745,1560)]),box(725,1280,772,1325)]
 S=shapely.STRtree(solid+mine); river=P['river']
 def free(x,z,r=.6):
@@ -236,11 +236,7 @@ for i in range(34):                                                    # boats a
 for i in range(230):      # people about their business along the shore, some in pairs
     x,z,nx,nz=edge[rng.integers(len(edge))]; o=rng.uniform(1.5,15); [one(x+nx*o+j*.8*nz,z+nz*o-j*.8*nx,np.arctan2(-nz,nx)+rng.choice([0,np.pi])+rng.normal(0,.5)) for j in range(1 if rng.random()<.6 else 2)]
 for i in range(8): x,z,nx,nz=edge[rng.integers(len(edge))]; put('cart',x+nx*9,z+nz*9,np.arctan2(-nz,nx)+rng.normal(0,.3)); put('wood',x+nx*12+3,z+nz*12,rng.uniform(0,6))
-for i in range(2600):
-    x,z,nx,nz=edge[rng.integers(len(edge))]; o=abs(rng.normal(0,1))*4.2-.35
-    if vn_(x,z)<.42 and o<6: continue
-    if -1230<x<1000: continue        # inside the walls the reeds come with the shore (tools/geo/banks.py)
-    put('reed',x+nx*o+rng.normal(0,1.6)*-nz,z+nz*o+rng.normal(0,1.6)*nx,rng.uniform(0,6.28),rng.uniform(.45,1.15))
+# (reeds: src/world/materials/meadow.js)
 pass      # the banks are the city engineer's
 # several versions of each kind: which one stands where is drawn by lot, never the same twice in a row
 import linens,goods

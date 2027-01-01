@@ -80,3 +80,7 @@ python3 -I tools/craft/author_textures.py <photos> lines.json <out> 3072 cloth  
 node tools/craft/export_pilot.mjs && python3 tools/craft/sculpt.py <joints.json> tex/craft/pilot
 ```
 `sculpt.py ... part=hand high` rebuilds one part inside the files that are there. `sculpt.py` needs numpy, numba and `fast_simplification` (MIT).
+
+## Colour of the wood
+
+Old ash and poplar: warm grey brown. The shader turns the photograph's hue to red about 14 % above green and blue near 0.89 of green (sRGB, average) so that golden light does not make it olive; amber stays only where ropes, leather and hands have polished it. The pole builder marks those places with less blue in the vertex tint. Sawn plank ends show ring arcs round a heart that lies off to one side.

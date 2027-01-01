@@ -394,15 +394,29 @@ def litter(kind,v):
 # ------------------------------------------------------------------------------ above the street
 def coarse(G,near,r=5): return G if near else G[np.unique(np.linspace(0,len(G)-1,r).astype(int))][:,np.unique(np.linspace(0,G.shape[1]-1,4).astype(int))]
 turned=lambda G: np.stack([G[...,2],G[...,1],G[...,0]],-1)[:,::-1]      # along the pole that stands out from the wall
+def finer(G,r,c):
+    """the grid on r rows and c columns"""
+    def one(A,n,ax): q=np.linspace(0,A.shape[ax]-1,n); i=np.minimum(q.astype(int),A.shape[ax]-2); t=(q-i).reshape([-1 if k==ax else 1 for k in range(3)]); return np.take(A,i,ax)*(1-t)+np.take(A,i+1,ax)*t
+    return one(one(G,r,0),c,1)
+def folds(G,rng,top,w,deep=.085):
+    """gathers the cloth into hanging folds: narrow at the bar, wider and fewer below, never two alike. returns the grid and the light lost in the valleys"""
+    x=np.linspace(0,1,G.shape[1])[None,:]; s=np.maximum(0,top-G[...,1]); h=s.max()+1e-6; u=x+.05*np.sin(x*5+rng.uniform(0,6))+.035*np.sin(s*rng.uniform(.7,1.3)+rng.uniform(0,6)); n=max(2.2,w/rng.uniform(.30,.42)); q=rng.uniform(0,6.28,5)
+    a=np.sin(u*n*6.283+q[0]); b=np.sin(u*n*6.283*.53+q[1]+s*.35); c=np.sin(u*n*6.283*1.9+q[2]-s*.6); big=np.clip(s/1.6,0,1); f=(.55*a*(1-.5*big)+(.35+.65*big)*b+.22*c*(1-big)); k=deep*(.20+.80*np.clip(s/h*1.5,0,1))*(.75+.5*np.sin(x*9+q[3])**2)
+    G=G.copy(); G[...,2]+=k*f; G[...,0]+=.35*k*np.cos(u*n*6.283*.53+q[1]+s*.35); G[...,1]-=.05*np.clip(s/h,0,1)*(1+np.sin(x*6.283*rng.uniform(.8,1.7)+q[4])); return G,(1-.26*np.clip(-f,0,1.2)*(.4+.6*big))[...,None]
 def fall(v,across=False):
-    """lengths of wool hung to dry from the top floor: two upright irons at the window hold a wooden bar, the cloth falls over it. Dye from the instance"""
+    """lengths of wool hung to dry from the top floor: two upright irons at the window hold a wooden bar that bends under the wet cloth. Dye from the instance"""
     def f(m):
         rng=R_(2500+v+20*across); drop=[3.2,4.6,2.4,5.6,3.8,2.9][v%6]*rng.uniform(.95,1.05); w=([1.5,1.9,2.3,1.35,1.7,2.0] if not across else [.75,1.05,.9,1.15,.8,1.0])[v%6]; out=[.55,.75,.45,.7,.6,.5][v%6]
-        if across: m.tube(DK,[(0,.02,-.3),(0,.0,.6),(0,-.03,1.56)],[.034,.030,.024],6 if m.near else 4,tint=(1.2,1,.78)); [m.tube(FE,[(s*.05,-.20,.02),(s*.05,.12,.02)],.012,4) for s in(-1,1)]; L=flat((.02,0))
+        if across: m.tube(DK,[(0,.02,-.3),(0,.0,.6),(0,-.05,1.56)],[.034,.030,.024],6 if m.near else 4,tint=(1.2,1,.78)); [m.tube(FE,[(s*.05,-.20,.02),(s*.05,.12,.02)],.012,4) for s in(-1,1)]; L=lambda q:(.03-.05*np.clip(np.asarray(q,float)/1.56,0,1)**2,np.zeros(np.shape(q)))
         else:
             for s in(-1,1): x=s*(w/2+.10); m.tube(FE,[(x,-.10,0),(x,-.06,out),(x,.16,out)],.013,5 if m.near else 4); m.tube(FE,[(x,-.42,0),(x,-.10,out*.7)],.010,4)
-            m.tube(DK,[(-w/2-.22,.14,out),(0,.125,out),(w/2+.22,.14,out)],[.030,.028,.024],6 if m.near else 4,tint=(1.2,1,.78)); L=flat((.155,0))
-        G=over(L,.32 if across else -w/2,w*1.10,drop,drop*rng.uniform(.25,.92),rng,d=.10,gather=.90,round_=.035,ragged=.06,steps=380,wind=.25); G=turned(G) if across else np.maximum(G+[0,0,out],[-99,-99,.05]); g=coarse(G,m.near); m.grid(CL,g,tint=np.ones(g.shape)*(.90+.10*np.sin(g[...,1:2]*1.3+v))*rng.uniform(.92,1.04))
+            sag=.035+.02*w; bar=lambda q: .135-sag*(1-np.clip(np.asarray(q,float)/(w/2+.1),-1,1)**2); X=np.linspace(-w/2-.22,w/2+.22,7); m.tube(DK,np.c_[X,bar(X),np.full(7,out)],.026,6 if m.near else 4,tint=(1.2,1,.78)); L=lambda q:(bar(q)+.02,np.zeros(np.shape(q)))
+        bk=drop*rng.uniform(.25,.92); G=over(L,.32 if across else -w/2,w*1.10,drop,bk,rng,d=.10,gather=.90,round_=.035,ragged=.06,steps=380,wind=.25); i0=int(np.argmax(G[...,1].mean(1))); R=[]
+        cols=int(w*(20 if m.near else 9))+3
+        for part,hh in((G[:i0+1],bk),(G[i0:],drop)):      # behind and before the bar
+            if len(part)<2: continue
+            g,l=folds(finer(part,max(3,int(hh*(3.6 if m.near else 1.6))+2),cols),rng,part[...,1].max(),w); R.append((g,l))
+        for g,l in R: g=turned(g) if across else np.maximum(g+[0,0,out],[-99,-99,.05]); l=l[:,::-1] if across else l; m.grid(CL,g,tint=np.ones(g.shape)*l*(.93+.07*np.sin(g[...,1:2]*1.3+v))*(1-.18*(v%3==0)*np.clip((.9-(g[...,1:2]-g[...,1].min()))/.9,0,1))*rng.uniform(.95,1.04))
     return f
 def skeins(v):
     """dyed hanks on a bar before the window"""
@@ -416,7 +430,7 @@ def wash(v):
     """washing on a pole pushed out of an upper window"""
     def f(m):
         rng=R_(2600+v); tl=rng.uniform(-.02,.10); m.tube(DK,[(0,0,-.35),(.02,tl*.5,.7),(0,tl,1.58)],[.030,.026,.020],6 if m.near else 4,tint=(1.3,1.1,.85)); L=lambda q:(np.interp(q,[0,1.6],[0,tl])+.02,np.zeros(np.shape(q))); x=.12
-        while x<1.30: k=rng.random(); w=min(rng.uniform(.22,.40) if k<.35 else rng.uniform(.55,.95),1.55-x); fr=rng.uniform(.4,.7) if k<.35 else rng.uniform(.75,1.25); G=over(L,x,w,fr,fr*rng.uniform(.3,.9),rng,d=.065); put(m,thin(turned(shirt(G) if k>.6 else G),m.near),tone(rng,.14)); x+=w*.9+rng.uniform(.02,.12)
+        while x<1.30: k=rng.random(); w=min(rng.uniform(.22,.40) if k<.35 else rng.uniform(.55,.95),1.55-x); fr=rng.uniform(.4,.7) if k<.35 else rng.uniform(.75,1.25); G=over(L,x,w,fr,fr*rng.uniform(.3,.9),rng,d=.065); g,l=folds(finer(G,13 if m.near else 5,int(w*26)+4 if m.near else 6),rng,G[...,1].max(),w*1.3,.035); g=shirt(g) if k>.6 else g; m.grid(CL,turned(g),tint=np.ones(g.shape)*l[:,::-1]*tone(rng,.14)); x+=w*.9+rng.uniform(.02,.12)
     return f
 def rug(v):
     """blanket, rug or skins over a sill to air"""
@@ -454,9 +468,10 @@ def leanto(v):
         m.tube(DK,[(-W/2,-.05,d-.08),(0,-.065,d-.08),(W/2,-.05,d-.08)],.045,6 if m.near else 4)
     return f
 def canopy(v):
-    """patched cloth over the shop front, tied to the wall and to two poles leaning out (rule of 1415: no wider than the stall)"""
+    """patched cloth over the shop front, tied to the wall and to two poles leaning out (rule of 1415: no wider than the stall): roped hem, eyelets with cords, stains and patches"""
     def f(m):
-        rng=R_(2810+v); W=[2.1,2.6,2.3,1.9][v]; d=[1.35,1.25,1.5,1.2][v]; hf=-.48+rng.uniform(-.08,.08); [m.tube(GR,[(s*(W/2-.02),-1.5,.02),(s*(W/2+.03),hf+.05,d+.03)],.022,6 if m.near else 4,tint=(1.2,1.05,.82)) for s in(-1,1)]; m.tube(GR,[(-W/2-.08,hf+.02,d),(W/2+.08,hf+rng.normal(0,.03),d)],.020,5); awning(m,-W/2,W/2,d,hf,.03,.0,rng,[(1.05,.98,.84),(.92,.80,.60),(1.0,.90,.72),(.80,.72,.60)][v],sag=.14,flap=[.22,.12,.30,.18][v])
+        rng=R_(2810+v); W=[2.1,2.6,2.3,1.9][v]; d=[1.35,1.25,1.5,1.2][v]; hf=-.48+rng.uniform(-.08,.08); [m.tube(GR,[(s*(W/2-.02),-1.5,.02),(s*(W/2+.03),hf+.05,d+.03)],.022,6 if m.near else 4,tint=(1.2,1.05,.82)) for s in(-1,1)]; m.tube(GR,[(-W/2-.08,hf+.02,d),(W/2+.08,hf+rng.normal(0,.03),d)],.020,5)
+        c=np.array([(1.05,.98,.84),(.92,.80,.60),(1.0,.90,.72),(.80,.72,.60)][v]); awning(m,-W/2,W/2,d,hf,.03,.0,rng,c,sag=.14,flap=[.22,.12,.30,.18][v],worn=True)
     return f
 def chain(v):
     """street chain at a corner, hanging open from its ring"""
@@ -477,14 +492,19 @@ V={**{f't_{k}':(lambda v,k=k:trade(k,v),3) for k in TR},**{f'h_{k}':(lambda v,k=
    **{f'l_{k}':(lambda v,k=k:litter(k,v),n) for k,n in (('straw',5),('leaves',4),('chips',3),('dung',4),('rags',2))},
    'fall':(fall,6),'fallx':(lambda v:fall(v,True),6),'skeins':(skeins,4),'wash':(wash,6),'rug':(rug,4),'cage':(cage,3),'herbs':(herbs,4),'arms':(arms,6),'leanto':(leanto,3),'canopy':(canopy,4),'chain':(chain,1),'offering':(offering,2)}
 PARTS={(f'{k}.{i}'):f(i) for k,(f,n) in V.items() for i in range(n)}
-HUNG=('h_','s_','tinflag','fall','skeins','wash','rug','cage','herbs','arms','leanto','canopy','offering')
-if __name__=='__main__':
+HUNG=('h_','s_','winch','tinflag','fall','skeins','wash','rug','cage','herbs','arms','leanto','canopy','offering')
+def dim(D):
+    """rooms: light comes from the shop opening and from the yard door only"""
+    for q,a in D.items(): a=list(a); z=a[0][:,2]; a[5]=np.where(z<-2.37,1.,np.clip(a[5]*1.15,.45,1)*np.interp(z,[-2.34,-1.1],[.50,.72])); D[q]=tuple(a)
+def main():
     import time
     D0=OUT+'/street'; os.makedirs(D0,exist_ok=True); A=sys.argv[1:]; todo=[k for k in PARTS if not A or k in A or k.rsplit('.',1)[0] in A]; IX=D0+'/size.json'; J=json.load(open(IX)) if os.path.exists(IX) else {}; tot=0; t0=time.time()
     for k in todo:
         say=[k]
         for lod in(0,1):
-            m=Mesh(lod); m.plain=True; PARTS[k](m); D=merged(m); bake(D,24,ground=-50. if k.startswith(HUNG) else 0.0); fn=f'{D0}/{k}{"" if lod==0 else "_far"}.glb'; n=write_glb(fn,[(k,D)],{}); tot+=os.path.getsize(fn); say.append(n)
+            m=Mesh(lod); m.plain=True; PARTS[k](m); D=merged(m); inside=k.startswith('r_'); bake(D,24,ground=-50. if k.startswith(HUNG) else 0.0); dim(D) if inside else None; fn=f'{D0}/{k}{"" if lod==0 else "_far"}.glb'; n=write_glb(fn,[(k,D)],{}); tot+=os.path.getsize(fn); say.append(n)
             if lod==0: P=np.concatenate([q[0] for q in D.values()]); J[k]=np.round([P.min(0),P.max(0)],2).tolist()
         print(*say,J[k],f'{time.time()-t0:.0f}s',flush=True); json.dump(J,open(IX,'w'))
     print('MB',tot/1e6)
+
+if __name__=='__main__': import yard; yard.wares.main()

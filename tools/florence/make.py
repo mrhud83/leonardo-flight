@@ -17,6 +17,7 @@ def make(name,lods):
             if k!='stone__rec' and not k.endswith('__fig'): D[k]=subdivide(D[k],{0:r.get('sub',3.4),1:14,-1:r.get('csub',1.3)}[lod])
         bake(D,{0:40,1:32,-1:56}[lod],ground=r.get('ground',0.0)); weather(D,1.0); wetband(D) if r.get('water') and lod<1 and not r['fn'].startswith('weir') else None; R=D.pop('stone__rec',None)
         for k in D:
+            if lod==1 and k.startswith('tile_flat'): D[k]=tuple(D[k][:5])+(np.maximum(D[k][5],.88),)+tuple(D[k][6:])       # the great facets of a dome end under its ribs: their corners must not darken the whole face
             if k.endswith('__fig'): D[k]=tuple(D[k][:5])+(np.maximum(D[k][5],.45),)       # thin leaves and deep folds: no black
         import lib; lib.TIGHT.update(dict(p=15,n=8,c=4,uv=200) if lod>=0 else dict(p=16,n=10,c=1,uv=1000))
         sub='cine/' if l=='cine' else ''; fn=f'{sub}{name}{"" if l!="far" else "_far"}.glb'; os.makedirs(OUT+'/'+sub,exist_ok=True)

@@ -498,9 +498,17 @@ def merlons(m,mat,a,b,y,w=1.3,gap=1.0,h=1.6,t=0.6,style='guelph',tint=None,ends=
                 if m.near: m.box(mat,x-.05,base+h,-t-.05,x+w2+.05,base+h+.12,.05,tint)
             else:
                 g=Polygon([(x,base),(x+w2,base),(x+w2,base+h),(x+w2*.72,base+h*.97),(x+w2*.5,base+h*.62),(x+w2*.28,base+h*.97),(x,base+h)]); m.extrude(mat,g,-t,0,tint,back=True,smooth=False)
+def open_reveal(m,mat,g,z0,z1,tint=None):
+    """the inside of an opening without its flat foot"""
+    c=np.array(g.exterior.coords)[:-1]; c=c if area2(c)>0 else c[::-1]; y=c[:,1].min(); n=len(c); lo=lambda i: c[i%n,1]<y+1e-4; k=[i for i in range(n) if lo(i) and lo(i+1) and not lo(i+2)]
+    if not k: m.reveal(mat,c,z0,z1,tint); return
+    c=np.roll(c,-(k[0]+1),0); e=n
+    while e>1 and c[e-1,1]<y+1e-4 and c[e-2,1]<y+1e-4: e-=1
+    m.reveal(mat,c[:e],z0,z1,tint,closed=False)
 def corbel_table(m,mat,a,b,y,h,out,pitch,tint=None,arch='round',thick=0.5,ends=True,facemat=None):
     """arches on brackets carrying a wall face that stands `out` metres proud; y is the springing foot of the brackets, y+h the top of the arch band"""
     a=np.asarray(a,float); b=np.asarray(b,float); L=np.hypot(*(b-a)); n=max(1,int(round(L/pitch))); p=L/n; bw=p*.24; clear=p-bw
+    lob=arch=='trefoil'; arch='pointed' if lob else arch
     with m.push(wallframe(a,b,y)):
         m.quad(facemat or mat,(0,0,0),(L,0,0),(L,h,0),(0,h,0),tint); m.quad(facemat or mat,(0,h,out),(0,h,0),(L,h,0),(L,h,out),tint) if m.near else None
         yb=h*.52; rise=min(clear/2,h-yb-.12) if arch=='round' else min(clear*.8,h-yb-.1)
@@ -508,9 +516,10 @@ def corbel_table(m,mat,a,b,y,h,out,pitch,tint=None,arch='round',thick=0.5,ends=T
             kk=max(.5,(rise/clear)**2+.25); rr=clear*np.sqrt(kk-.25)
             holes=[round_arch((i+.5)*p,yb-.01,clear,rise+.01,8) if arch=='round' else pointed((i+.5)*p,yb-.01,clear,rr+.01,kk,4 if not m.cine else 8) for i in range(n)]
             if arch=='round' and rise<clear/2-1e-3: holes=[seg_arch((i+.5)*p,yb-.01,clear,rise+.01,rise,6) for i in range(n)]
+            if lob: holes=[unary_union([pointed((i+.5)*p,yb-.01,clear*.60,min(h-yb-.08,clear*.95),.8,5),circle((i+.5)*p-clear*.27,yb+clear*.20,clear*.23,10 if m.cine else 7),circle((i+.5)*p+clear*.27,yb+clear*.20,clear*.23,10 if m.cine else 7),sbox((i+.5)*p-clear*.49,yb-.01,(i+.5)*p+clear*.49,yb+clear*.17)]).intersection(sbox(0,yb-.01,L,h)) for i in range(n)]
             f=sbox(0,yb,L,h).difference(unary_union(holes)); m.poly(facemat or mat,f,out,tint)
             for g in holes:
-                c=np.array(g.exterior.coords)[1:-1]; c=np.array(sorted(c.tolist(),key=lambda q:-q[0])); m.reveal(mat,c[::-1],0,out,tint,closed=False) if False else m.reveal(mat,g.exterior.coords,0,out,tint)
+                c=np.array(g.exterior.coords)[1:-1]; c=np.array(sorted(c.tolist(),key=lambda q:-q[0])); open_reveal(m,mat,g,0,out,tint)
             for i in range(n+1):
                 x0=max(0,i*p-bw/2); x1=min(L,i*p+bw/2)
                 q=np.array([(0,0),(out*.3,h*.08),(out*.34,h*.2),(out*.62,h*.26),(out*.66,h*.38),(out*.97,h*.44),(out,yb),(0,yb)])

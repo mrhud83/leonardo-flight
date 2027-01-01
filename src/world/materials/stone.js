@@ -27,7 +27,7 @@ const S = {
   marble_pink:          { l: 'marble_pink', c: [.30, .185, .150], k: 1, w: .7, j: [.62, .42, .005, .007, .14], tone: .16, r: [.38, .35], slab: 3 },
   marble_aged:          { l: 'marble_white', c: [.42, .385, .32], k: .9, w: 1, j: [1.2, .6, .006, .010, .14], tone: .12, r: [.5, .35], two: ['plaster_streak', .55], stain: [.24, .20, .15], slab: 1 },
   concrete_roman:       { l: 'rubble', c: [.25, .205, .15], k: .9, w: .9, r: [.7, .28], relief: .05 },
-  wood_dark:            { l: 'wood_brown', c: [.085, .058, .038], k: 1, w: .2, r: [.5, .4] },
+  wood_dark:            { l: 'wood_brown', c: [.112, .084, .060], k: 1, w: .2, r: [.5, .4] },
   wood_grey:            { l: 'wood_grey', c: [.16, .135, .105], k: 1, w: .3, r: [.55, .4] },
   wood_shutter_brown:   { l: 'wood_brown', c: [.125, .082, .052], k: 1, w: .3, r: [.5, .4], inst: 1 },
   wood_shutter_green:   { l: 'wood_grey', c: [.10, .115, .085], k: 1, w: .3, r: [.5, .4], inst: 1 },

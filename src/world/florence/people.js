@@ -19,7 +19,7 @@ async function picture(url, scale, srgb) {
 }
 /** one model with its movements: draw(instances) puts any number of copies on the screen */
 export async function createModel({ base, name, engine, light = false }) {
-  const e = light ? '_l' : '', H = await loadPerson(base + name + e), maps = {}; [maps.tHead, maps.tHeadN, maps.tHand, maps.tHandN] = await Promise.all([...['h', 'hn', 'f', 'fn'].map((k, i) => picture(`${base}${name}_${k}${e}.webp`, 1, i % 2 === 0))]);
+  const e = light ? '_l' : '', H = await loadPerson(base + name + e), maps = {}; if (H.maps === false) for (const k of ['tHead', 'tHeadN', 'tHand', 'tHandN']) { maps[k] = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); maps[k].needsUpdate = true; } else [maps.tHead, maps.tHeadN, maps.tHand, maps.tHandN] = await Promise.all([...['h', 'hn', 'f', 'fn'].map((k, i) => picture(`${base}${name}_${k}${e}.webp`, 1, i % 2 === 0))]);
   const NB = H.bones.length, MAXK = 14, sets = []; let bytes = 0; const own = [];
   // the table of all movements, one row a frame; a loop has its first frame once more at the end, so that a place between two rows is always enough
   const W = MAXK + NB * 3, all = H.clips.reduce((s, c) => s + c.frames + 1, 0), mv = new Float32Array(W * all * 4), clip = {}; let r0 = 0;

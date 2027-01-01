@@ -6,86 +6,144 @@ import sculpt
 from duomo import WM,GM,PM,statue,put,panels
 AP=15.7; CRB=AP/np.cos(pi/8)
 def corner(i,r): a=pi/8+i*pi/4; return np.array([r*np.sin(a),r*np.cos(a)])
-def ring_arch(m,x,y,w,h,z,t=.34,d=.22,striped=True):
-    g=round_arch(x,y,w,h,18); o=round_arch(x,y,w+2*t,h+t,18).difference(g).intersection(sbox(x-9,y+h-w/2,x+9,99)); m.extrude(WM,o,z,z+d)
-    if m.near and striped:
-        n=15
-        for i in range(0,n,2):
-            a0,a1=pi*i/n,pi*(i+1)/n; r0,r1=w/2+.03,w/2+t-.05; cy=y+h-w/2; m.poly(GM,Polygon([(x+r*np.cos(a),cy+r*np.sin(a)) for r,a in((r0,a0),(r1,a0),(r1,(a0+a1)/2),(r1,a1),(r0,a1),(r0,(a0+a1)/2))]),z+d+.004)
+PORPH=(.55,.20,.22)      # dark red of the two Pisan shafts
+def rings(g,*w):
+    """nested green lines inside g: (inset, width) pairs"""
+    o=[]
+    for d,t in w: q=g.buffer(-d,join_style=2); o.append((GM,q.difference(q.buffer(-t,join_style=2)),0))
+    return o
+def bronze(m,i,w=2.9,h=5.3):
+    """bronze leaves with their reliefs (S Andrea Pisano 1330-36, N Ghiberti 1403-24: 28 quatrefoils; E Ghiberti 1425-52: ten gilt squares between borders with small figures and heads)"""
+    east=i==2; col,row=(2,5) if east else (4,7); cw=w/col; rh=h/row; TM=(1.0,.8,.5)
+    m.box('bronze_verdigris',-w/2,0,-.1,w/2,h,0,skip='k',tint=TM if not east else None); bd=.17 if east else .07
+    for a in range(col):
+        for b in range(row):
+            x0,y0=-w/2+a*cw,b*rh; g=sbox(x0+bd,y0+.075,x0+cw-bd,y0+rh-.075)
+            if east:
+                m.extrude('gold',g.buffer(.045,join_style=2).difference(g),.0,.09,smooth=False,tint=.8)
+                if m.near: sculpt.carve(m,'gold',g,.015,.15,sculpt.scene('paradise',a*7+b+1),3.0,y0+.11,N=150 if m.cine else 40,tint=1.0)
+                else: m.poly('gold',g,.03,tint=.75)
+            else:
+                q=foil(x0+cw/2,y0+rh/2,min(cw,rh)*.42,4,0,6); m.extrude('gold',q.difference(q.buffer(-.03)),0,.06,smooth=False); d=sbox(x0+.05,y0+.05,x0+cw-.05,y0+rh-.05); m.extrude('bronze_verdigris',d.difference(d.buffer(-.045,join_style=2)),0,.035,smooth=False,tint=TM)
+                if m.near:
+                    sculpt.carve(m,'gold',q,-.01,.11,sculpt.scene('quatre',a*31+b+i),2.5,y0+rh*.2,N=54 if m.cine else 18)
+                    for sx,sy in((x0+.0,y0),): 
+                        with m.push(T(sx if a else sx+.05,sy+.03,.0),RX(0) if False else T(0,0,0)): m.lathe('gold',[(0,-.045),(.045,-.01),(.04,.03),(0,.055)],6)      # lion heads and prophets' heads at the crossings
+    if east and m.near:      # the borders: prophets in small niches, heads in rounds between them
+        for x in(-w/2+.085,-.088,.088,w/2-.085):
+            for b in range(5):
+                y=b*rh; q=pointed(x,y+rh*.32,.115,rh*.36,1.,4); m.poly('gold',q,.012,tint=.45); m.extrude('gold',q.buffer(.012).difference(q),.0,.04,smooth=False)
+                with m.push(T(x,y+rh*.33,.03),S(1,1,.7)): m.lathe('gold',[(.038,0),(.045,.04),(.030,.16),(.036,.20),(.012,.235),(.024,.26),(.020,.295),(0,.31)],8 if not m.cine else 14)
+                for yy in(y+.12,y+rh-.12):
+                    m.extrude('gold',circle(x,yy,.062,12).difference(circle(x,yy,.05,12)),0,.035)
+                    with m.push(T(x,yy-.035,.02)): m.lathe('gold',[(0,0),(.030,.018),(.033,.045),(.018,.072),(0,.078)],8)
+    m.box('iron',-.012,0,.0,.012,h,.06)
+    for s in(-1,1): m.box('bronze_verdigris',s*w/2-.03,0,-.05,s*w/2+.03,h,.10,tint=TM)
+def group(m,i,s):
+    """figures over the doors in the spring of 1505: S Baptism of Christ with an angel (Tino di Camaino's shop, gone 1569-71), N the older Preaching of the Baptist, E three Virtues by Tino (Sansovino's group lay
+    unfinished in the works; that the Virtues were still up is an inference)"""
+    f=lambda x,h,ry,seed,**k: sculpt.carved(m,s/2+x,6.38,.52,h,'marble_aged',ry,cell=.026 if m.cine else .05,seed=seed,**k) if m.near else statue(m,s/2+x,6.38,.52,h,'marble_aged',seed)
+    if i==0:
+        f(0,1.85,0,3,dress='none',nude=True,beard=True,hair='long',L='pray',R='pray'); f(-1.15,1.9,.7,4,dress='tunic',beard=True,hair='long',L='rest',R='raise'); f(1.15,1.7,-.7,5,dress='robe',hair='long',L='hold',R='hold',wings=True)
+        if m.near: m.extrude('marble_aged',Polygon([(s/2-.55,6.36),(s/2+.55,6.36),(s/2+.42,6.95),(s/2+.2,7.1),(s/2-.25,7.06),(s/2-.45,6.9)]),.18,.44,smooth=False,tint=.85)      # the water heaped round him
+    elif i==4:
+        f(0,2.0,0,7,dress='mantle',beard=True,hair='long',L='point',R='raise'); f(-1.2,1.75,.6,8,dress='robe',beard=True,hair='cap',L='face',R='hold'); f(1.2,1.75,-.6,9,dress='mantle',beard=True,hair='cap',L='hold',R='rest')
+    else:
+        for q,x in enumerate((-1.2,0,1.2)): f(x,1.95 if q==1 else 1.75,-.35*(q-1),11+q,dress='mantle',hair=('veil','long','veil')[q],L=('hold','raise','pray')[q],R=('rest','hold','pray')[q],wings=q==1)
 def face(m,i,s):
-    """x 0..s, i: 0 S, 2 E, 4 N doors; 6 W scarsella"""
-    door=i in(0,2,4); H1,H2,H3=8.3,16.9,20.9; pw=s/3; ops=[]; inl=[]
+    """x 0..s, i: 0 S, 2 E, 4 N doors; 6 W scarsella. the pattern follows a photograph of the south-east side"""
+    door=i in(0,2,4); H1,H2,H3=8.3,16.9,20.9; ed=.85; bw=(s-2*ed)/3; X=[ed+k*bw for k in range(4)]
+    # storey 1: pairs of fields under rows of three, dark pilasters, a broad dark frieze
+    ops=[]; inl=[]
     if door: ops.append(dict(g=rect(s/2,.35,2.9,5.3),depth=.55,back=None,frame=(WM,.62,.3)))
-    ed=.62
     if m.lod<1:
         for k in range(3):
-            a,b=ed+k*(s-2*ed)/3+.35,ed+(k+1)*(s-2*ed)/3-.35
-            if not(door and k==1): inl+=panels(a,b,1.3,6.6,2,[1.2,1],m,.13,.1,pink=False)
-            elif door: inl+=[]
+            if door and k==1: continue
+            a,b=X[k]+.34,X[k+1]-.34; c=(b-a)/2
+            for q in range(2): inl+=rings(sbox(a+q*c-.045,1.15,a+(q+1)*c+.045,4.25),(0,.14))
+            c=(b-a)/3
+            for q in range(3): inl+=rings(sbox(a+q*c-.04,4.62,a+(q+1)*c+.04,7.0),(0,.13))
+        inl=[(mt,g.difference(unary_union([h for _,h,_ in inl[:q]])) if q else g,z) for q,(mt,g,z) in enumerate(inl)]; inl=[(mt,h,z) for mt,g,z in inl for h in getattr(g,'geoms',[g]) if h.geom_type=='Polygon' and h.area>.005]
     put(m,WM,sbox(0,0,s,H1),ops,inl)
-    # storey 1: green columns/pilasters with a straight entablature
-    for k in range(4):
-        x=ed+k*(s-2*ed)/3
-        if m.near and k in(1,2): column(m,GM,x,.22,.6,H1-.75,.27,capmat=WM)
-        else: pilaster(m,GM if k in(1,2) else WM,x,.6,H1-.75,.62,.2,capmat=WM)
+    for k in(1,2): pilaster(m,GM,X[k],.6,H1-1.0,.56,.22,capmat=WM)
+    m.box(WM,0,.5,0,s,.72,.16,skip='k'); m.box(WM,0,H1-1.06,0,s,H1-.98,.16,skip='k'); m.box(GM,0,H1-.98,0,s,H1-.34,.10,skip='kb')
     if door:
-        with m.push(T(s/2,.35,-.55)):      # gilded bronze leaves with panels in relief
-            m.box('bronze_verdigris',-1.45,0,-.1,1.45,5.3,0,skip='k',tint=(1.0,.8,.5) if i!=2 else None)
-            col,row=(2,5) if i==2 else (4,7); mt='gold' if i==2 else 'bronze_verdigris'; cw=2.9/col; rh=5.3/row
-            for a in range(col):
-                for b in range(row):
-                    x0,y0=-1.45+a*cw,b*rh; g=sbox(x0+.07,y0+.07,x0+cw-.07,y0+rh-.07)
-                    if i==2: m.poly('gold',g,.03,tint=.8); m.extrude('gold',g.buffer(.02).difference(g.buffer(-.05)),.0,.07,smooth=False)
-                    else: q=foil(x0+cw/2,y0+rh/2,min(cw,rh)*.42,4,0,6); m.extrude('gold',q.difference(q.buffer(-.03)),0,.05,smooth=False)
-                    if m.near:
-                        rng=np.random.default_rng(a*31+b)
-                        if i==2: sculpt.carve(m,'gold',g,.0,.13,sculpt.scene('paradise',a*7+b+1),3.0,y0+.11,N=150 if m.cine else 34)
-                        else: sculpt.carve(m,mt if False else 'gold',q,-.01,.10,sculpt.scene('quatre',a*31+b+i),2.5,y0+rh*.2,N=54 if m.cine else 16)
-            m.box('iron',-.012,0,.0,.012,5.3,.06)
-        for q in(-1,1): column(m,'marble_pink' if i==2 else GM,s/2+q*1.95,.75,.35,6.0,.24,capmat=WM)       # the porphyry columns stand by the east door
-        m.box(WM,s/2-2.3,6.0,0,s/2+2.3,6.35,.95); 
-        for q,x in enumerate((-1.25,0,1.25)): carved_figure(m,[('baptist_young','philip','sibyl'),('stephen','baptist','beardless'),('moses','john_old','king'),('sibyl','james','peter')][i%4][q],s/2+x,6.45,.5,1.65 if q!=1 else 1.9,'marble_aged',seed=i*3+q,ry=-.35*(q-1)) or statue(m,s/2+x,6.35,.5,1.75 if q!=1 else 2.0,'marble_aged',70+i*3+q)
-    m.box(GM,0,H1-.75,0,s,H1-.45,.2,skip='kb')
-    # storey 2: blind arcade of three round arches on octagonal piers, windows with aedicules
-    ops=[]; 
+        with m.push(T(s/2,.35,-.55)): bronze(m,i)
+        for q in(-1,1):
+            if i==2:      # the two porphyry shafts from Pisa, free of the wall, broken and hooped (Horner 1884, p. 31)
+                cx=s/2+q*(bw/2+.05); m.box(WM,cx-.42,.0,.42,cx+.42,.62,1.28); m.lathe_=None
+                with m.push(T(cx,0,.86)): m.lathe(PM,[(.335,.62),(.33,1.5),(.325,3.6),(.315,6.35)],28 if m.cine else 16,tint=PORPH); [m.lathe('iron',[(.338,y),(.352,y+.01),(.352,y+.07),(.338,y+.08)],16) for y in(2.15,3.9)]; m.lathe(WM,[(.35,6.35),(.42,6.45),(.35,6.55),(.30,6.6)],16)
+            column(m,GM if i!=2 else WM,s/2+q*1.95,.62,.35,6.0,.2,capmat=WM)
+        m.box(WM,s/2-2.3,6.0,0,s/2+2.3,6.36,.95); group(m,i,s)
+    # storey 2: three round arches on striped octagonal piers, in every bay round-headed fields, a small window under a gable, dark lines
+    sp=H1+5.05; r=bw/2-.30; inl=[]; A=[]; ops=[]
     for k in range(3):
-        x=ed+(k+.5)*(s-2*ed)/3; ops.append(dict(g=rect(x,H1+2.2,1.05,3.0) if k!=1 else round_arch(x,H1+2.2,1.15,3.2,10),depth=.6))
-    inl=[]
+        x=(X[k]+X[k+1])/2; A.append(dict(g=round_arch(x,H1+.45,2*r,sp-H1-.45+r,26),back=None,depth=.30))
     if m.lod<1:
+        ac=[circle((X[k]+X[k+1])/2,sp,1,8) for k in range(3)]
         for k in range(3):
-            a,b=ed+k*(s-2*ed)/3+.45,ed+(k+1)*(s-2*ed)/3-.45
-            for y0,y1 in((H1+.5,H1+1.6),(H1+1.75,H1+2.05)): g=sbox(a,y0,b,y1); inl.append((GM,g.difference(g.buffer(-.12,join_style=2)) if y1-y0>.5 else g,0))
-            for q in range(5): inl.append((GM,sbox(a,H1+2.3+q*.62,a+.28,H1+2.3+q*.62+.3),0)); inl.append((GM,sbox(b-.28,H1+2.3+q*.62,b,H1+2.3+q*.62+.3),0))
-    put(m,WM,sbox(0,H1,s,H2),ops,inl)
+            x=(X[k]+X[k+1])/2; R_=lambda q: round_arch(x,sp-3,2*q,3+q,26)
+            for a,b in((r+.04,r+.14),(r+.30,r+.40)):
+                g=R_(b).difference(R_(a)).intersection(sbox(0,sp+.05,s,99)).intersection(sbox(X[k]+.0,0,X[k+1],99)); inl+=[(GM,h,0) for h in getattr(g,'geoms',[g]) if h.area>.005]
+        for k in range(4):      # corners between the arches: a triangle in a dark line
+            x=X[k]; full=0<k<3; y1=sp+r+.16; w=.80
+            t=Polygon([(x-w,y1),(x+w,y1),(x,y1-1.15)]) if full else Polygon([(x+(-.55 if k==0 else -w),y1),(x+(w if k==0 else .55),y1),(x+(-.55 if k==0 else .55),y1-1.15*1.35)]) if False else Polygon([(x+w*(1 if k==0 else -1),y1),(x-.45*(1 if k==0 else -1),y1),(x-.45*(1 if k==0 else -1),y1-1.2)])
+            q=unary_union([round_arch((X[j]+X[j+1])/2,sp-3,2*(r+.46),3+r+.46,26) for j in range(3)]); t=t.difference(q)
+            for h in getattr(t,'geoms',[t]):
+                if h.area>.05: inl+=[(GM,g,0) for u in [h.difference(h.buffer(-.09,join_style=2))] for g in getattr(u,'geoms',[u])]; inl.append((GM,foil(h.centroid.x,h.centroid.y,.09,4,0,3),0)) if h.buffer(-.2).area>.02 else None
+    put(m,WM,sbox(0,H1,s,H2),A,inl)
+    m.box(GM,0,sp+r+.52,0,s,sp+r+.60,.03,skip='kb'); m.box(WM,0,sp+r+.64,0,s,sp+r+.80,.14,skip='k'); m.box(GM,0,sp+r+.80,0,s,H2-.36,.06,skip='kb')      # the broad dark frieze
     for k in range(3):
-        x=ed+(k+.5)*(s-2*ed)/3; w=(s-2*ed)/3-.62; ring_arch(m,x,H1+.4,w,7.35-.2,0.0,.3,.26)
+        x=(X[k]+X[k+1])/2; y=H1+3.05; f=A[k]['g']; a,b=x-r,x+r; W=dict(g=rect(x,y+.22,.62,1.55) if k!=1 else round_arch(x,y+.22,.66,1.75,10),depth=.45); L=[]
+        if m.lod<1:
+            c=(b-a-.20)/3; hd=[round_arch(a+.10+(q+.5)*c,H1+.95,c-.20,1.62,10) for q in range(3)]
+            g=sbox(a+.02,H1+.78,b-.02,H1+2.72).difference(unary_union([round_arch(a+.10+(q+.5)*c,H1+.95,c-.06,1.80,10) for q in range(3)])); L+=[(GM,unary_union([round_arch(a+.10+(q+.5)*c,H1+.78,c+.0,1.9,10).difference(h) for q,h in enumerate(hd)]).intersection(sbox(a+.02,0,b-.02,99)),0)]
+            lines=unary_union([sbox(a,y-.36,b,y-.20),sbox(a,y+2.18,b,y+2.30),sbox(a+.10,y-.30,a+.22,y+2.25),sbox(b-.22,y-.30,b-.10,y+2.25),sbox(a,y+3.02,b,y+3.12),sbox(x-.05,y+2.95,x+.05,99)]+[sbox(x+q*.78-.05,y+2.2,x+q*.78+.05,y+3.05) for q in(-1,1)]); L+=[(GM,lines.intersection(f.buffer(-.02)).difference(sbox(x-.80,y-.15,x+.80,y+2.72)).difference(sbox(x-.45,y,x+.45,y+2.4)),0)]
+        L=[(mt,h,z) for mt,g,z in L for h in getattr(g,'geoms',[g]) if h.geom_type=='Polygon' and h.area>.004]
+        with m.push(T(0,0,-.30)):
+            put(m,WM,f,[W],L)
+            if m.near:
+                for q in(-1,1): m.box(GM,x+q*.50-.055,y+.05,0,x+q*.50+.055,y+2.0,.10,skip='kb'); column(m,WM,x+q*.66,.15,y+.02,y+2.02,.085,seg=8)
+                m.box(WM,x-.86,y-.14,0,x+.86,y+.02,.34,skip='k'); m.box(GM,x-.74,y-.26,0,x+.74,y-.14,.16,skip='k'); m.box(GM,x-.80,y+2.02,0,x+.80,y+2.20,.26,skip='k'); m.box(WM,x-.88,y+2.20,0,x+.88,y+2.29,.36,skip='k')
+                if k!=1: t=Polygon([(x-.88,y+2.29),(x+.88,y+2.29),(x,y+2.84)]); m.extrude(WM,t,0,.14,smooth=False); m.extrude(GM,t.difference(t.buffer(-.10,join_style=2)),.14,.34,smooth=False)
+                else: t=round_arch(x,y+2.29,1.76,.88,12); m.extrude(WM,t,0,.14); m.extrude(GM,t.difference(t.buffer(-.10)).intersection(sbox(0,y+2.29,99,99)),.14,.32)
+    for k in(1,2):
+        x=X[k]; n=8
+        m.box(WM,x-.36,H1+.0,-.25,x+.36,H1+.42,.42,skip='kb'); m.box(WM,x-.30,H1+.42,-.25,x+.30,H1+.55,.36,skip='k')
+        for q in range(8):      # octagonal pier, its sides white and green by turns
+            a0,a1=[pi/8+(q+d)*pi/4 for d in(-1,0)]; mid=(a0+a1)/2
+            if np.cos(mid)<-.2: continue
+            p=[(x+.275*np.sin(t),.10+.275*np.cos(t)) for t in(a0,a1)]; m.add((WM,GM)[q%2],[(p[0][0],H1+.55,p[0][1]),(p[1][0],H1+.55,p[1][1]),(p[1][0],sp-.62,p[1][1]),(p[0][0],sp-.62,p[0][1])],[[0,1,2],[0,2,3]])
+        with m.push(T(x,0,.10)): m.lathe(GM,[(.29,sp-.66),(.33,sp-.60),(.28,sp-.54),(.30,sp-.34),(.44,sp-.12),(.40,sp-.08)],8 if not m.near else 16)
         if m.near:
-            y=H1+2.2
-            for q in(-1,1): column(m,WM,x+q*.78,.14,y,y+3.1,.1,seg=8)
-            m.box(WM,x-1.0,y-.22,0,x+1.0,y,.32); m.box(WM,x-1.0,y+3.1,0,x+1.0,y+3.35,.32)
-            if k!=1: m.extrude(WM,Polygon([(x-1.05,y+3.35),(x+1.05,y+3.35),(x,y+4.1)]),0,.3,smooth=False)
-            else: m.extrude(WM,round_arch(x,y+3.35,2.1,1.05,10),0,.3)
-    for k in range(4):
-        x=ed+k*(s-2*ed)/3
-        if 0<k<3: 
-            with m.push(T(x,0,.16)): m.lathe(GM,[(.31,H1+.4),(.29,H1+4.95)],8,smooth=False); m.box(WM,-.42,H1+4.95,-.3,.42,H1+5.45,.36); m.box(WM,-.4,H1+.05,-.3,.4,H1+.4,.34)
-    # storey 3: attic of rectangular panels with small windows
-    inl=[]; ops=[]
+            for q in range(8):
+                t=q*pi/4; d=np.array([np.sin(t),0,np.cos(t)])
+                if d[2]>-.4: m.tube(GM,[np.array([x,sp-.52,.10])+d*.28,np.array([x,sp-.30,.10])+d*.36,np.array([x,sp-.16,.10])+d*.44,np.array([x,sp-.20,.10])+d*.49],[.06,.055,.045,.025],5)
+        m.box(GM,x-.44,sp-.10,-.28,x+.44,sp+.04,.50,skip='')
+    # storey 3: fluted pilasters, three tall fields between each pair, one slit for light
+    L=s-2*ed; inl=[]; pl=[ed+.22+k*(L-.44)/3 for k in range(4)]; ops=[dict(g=round_arch((pl[1]+pl[2])/2,H2+1.05,.24,.52,6),depth=.4)]
     if m.lod<1:
         for k in range(3):
-            a,b=ed+k*(s-2*ed)/3,ed+(k+1)*(s-2*ed)/3; inl+=panels(a+.15,b-.15,H2+.55,H3-.35,3,[1],m,.13,.12,pink=False)
-    for k in range(3): x=ed+(k+.5)*(s-2*ed)/3; ops.append(dict(g=rect(x,H2+1.1,.62,1.5),depth=.6,frame=(WM,.1,.06)))
-    put(m,WM,sbox(0,H2,s,H3),ops,[t for t in inl if not any(t[1].buffer(-.2).intersects(o['g'].buffer(.12)) for o in ops)] if False else inl)
-    # striped corner piers added by Arnolfo in 1293
-    for x0 in(0,s-ed*1.25):
-        n=52 if m.near else 0; hh=(H3-.4)/max(n,1); m.box(WM,x0,0,0,x0+ed*1.25,H3,.3,skip='kb')
-        for q in range(0,n,2): m.box(GM,x0-.004,.4+q*hh,0,x0+ed*1.25+.004,.4+(q+1)*hh*1.0,.306,skip='kb')
+            a,b=pl[k]+.34,pl[k+1]-.34; o=sbox(a,H2+.55,b,H3-.32); inl+=rings(o,(0,.085)); c=(b-a-.36)/3
+            inl+=[t for q in range(3) for t in rings(sbox(a+.18+q*c+.035,H2+.75,a+.18+(q+1)*c-.035,H3-.52),(0,.075))]
+        inl=[t for t in inl if not t[1].intersects(ops[0]['g'].buffer(.05))]
+    put(m,WM,sbox(0,H2,s,H3),ops,inl)
+    for x in pl:
+        if not m.near: m.box(WM,x-.24,H2+.2,0,x+.24,H3-.25,.12,skip='kb'); continue
+        m.box(WM,x-.30,H2+.20,0,x+.30,H2+.42,.18,skip='k'); m.box(WM,x-.24,H2+.42,0,x+.24,H3-.70,.08,skip='kb')
+        for q in range(5): m.box(WM,x-.225+q*.10,H2+.48,.08,x-.175+q*.10,H3-.76,.125,skip='kb')
+        m.box(WM,x-.27,H3-.70,0,x+.27,H3-.62,.15,skip='k'); m.extrude(WM,Polygon([(x-.23,H3-.62),(x+.23,H3-.62),(x+.33,H3-.30),(x-.33,H3-.30)]),0,.17,smooth=False); m.box(WM,x-.36,H3-.30,0,x+.36,H3-.22,.24,skip='k')
+        for q in(-1,1): m.lathe  if False else m.tube(WM,[(x+q*.10,H3-.55,.17),(x+q*.22,H3-.42,.24),(x+q*.30,H3-.36,.24),(x+q*.24,H3-.44,.22)],.035,5)
+    # corner piers in green and white courses, as high as the springing of the arches (added 1293)
+    for x0,x1 in((0,ed),(s-ed,s)):
+        m.box(WM,x0,0,0,x1,sp,.30,skip='kb'); m.box(GM,x0-.0,sp-.02,0,x1,sp+.12,.38,skip='k'); n=int((sp-.5)/.33)
+        for q in range(0,n,2): m.box(GM,x0-.003,.5+q*.33,0,x1+.003,.5+(q+1)*.33,.305,skip='kb') if m.near or True else None
 def build(m):
     C=[tuple(corner(i-1,CRB)) for i in range(8)]; s=2*AP*np.tan(pi/8)
     for i in range(8):
         with m.push(wallframe(corner(i-1,CRB),corner(i,CRB),0)): face(m,i,s)
     m.prism('stone_serena',[tuple(corner(i-1,CRB+.9)) for i in range(8)],-.6,.18); m.prism('stone_serena',[tuple(corner(i-1,CRB+.55)) for i in range(8)],.18,.36)
-    for y,h,o,g in((.36,.5,.3,0),(8.3-.45,.6,.55,.3),(16.9-.35,.6,.5,.3),(20.9-.3,.95,.85,.42)): cornice(m,WM,C,y,h,o,True,dent=g)
+    for y,h,o,g in((.36,.5,.3,0),(8.3-.34,.50,.55,.3),(16.9-.36,.6,.5,.3),(20.9-.3,.95,.85,.42)): cornice(m,WM,C,y,h,o,True,dent=g)
     # roof: eight planes of white marble slabs with raised joints
     y0=21.5; ho=29.3; ro=1.75; e=CRB+.6; n=12
     for i in range(8):

@@ -1,10 +1,10 @@
-"""Aisles, tribunes, chapels and the small exedrae of Santa Maria del Fiore. Heights were read from the owner's photograph taken on the campanile (camera
-fitted to the known plan, about 1 m uncertain): ledge of the chapels 21 m, gallery rail round aisles, sacristies and tribunes 33.3 m, tribune domes 10 m high."""
+"""Aisles, tribunes, chapels and the small exedrae of Santa Maria del Fiore. Heights were read from the photographs taken on the campanile (cameras
+fitted to the plan, to the lantern platform at 90 m and the ball): gallery rail 10.3 to 11 m below the cornice of the drum, ledge of the chapels 12 m below the rail."""
 from lib import *
 import cupola
 nz_=cupola.nz
 WM,GM,PM='marble_white','marble_green','marble_pink'
-TE=20.7; YG=33.3; GH=2.55; HW=YG-GH      # chapel wall, gallery rail, height of the gallery, top of the wall under it
+TE=19.6; TK=TE/20.7; YG=31.2; GH=2.55; HW=YG-GH      # chapel wall, gallery rail, height of the gallery, top of the wall under it
 def D():
     import duomo; return duomo
 def star(x,y,r):
@@ -21,7 +21,7 @@ def gallery(m,path,y,h=GH,out=1.05,closed=False,pitch=1.12,style='star'):
     for i in range(n if closed else n-1):
         a,b=np.asarray(path[i],float),np.asarray(path[(i+1)%n],float); L=np.hypot(*(b-a))
         if L<.3: continue
-        e0,e1=mitre(i),mitre(i+1); hc=h*.47; corbel_table(m,WM,a,b,y,hc,out,pitch,arch='pointed')
+        e0,e1=mitre(i),mitre(i+1); hc=h*.47; corbel_table(m,WM,a,b,y,hc,out,pitch,arch='trefoil' if m.near else 'pointed')
         with m.push(wallframe(a,b,y+hc)):
             k=max(1,int(round(L/pitch))); p=L/k
             m.box(WM,-e0*(out+.10),0,-.3,L+e1*(out+.10),.10,out+.10); m.box(WM,-e0*out,.10,0,L+e1*out,.40,out,skip='b')
@@ -47,58 +47,83 @@ def lozenges(x0,x1,y0,y1,step):
     n=max(1,int((x1-x0)/step)); w=(x1-x0)/n; r=(y1-y0)/2*.86; yc=(y0+y1)/2; O=[]
     for j in range(n): x=x0+(j+.5)*w; q=min(r,w*.42); O.append((GM,Polygon([(x-q,yc),(x,yc-r),(x+q,yc),(x,yc+r)]).difference(circle(x,yc,r*.42,8)),0))
     return O
-def hexes(x0,x1,y0,y1,n,frame=.17):
-    """tall white fields between green strips, each with a six-sided line and a small rose in the middle"""
-    o=[]; w=(x1-x0)/n
+def hexes(x0,x1,y0,y1,n,frame=.30,bar=.20):
+    """tall white fields on a green ground: broad green strips between them and a green bar over and under, in every field a thin six-sided line and a small rose"""
+    o=[]; w=(x1-x0)/n; frame=min(frame,w*.28); o+=[(GM,sbox(x0,y0,x1,y0+bar),0),(GM,sbox(x0,y1-bar,x1,y1),0)]
+    for j in range(n+1): xc=x0+j*w; a,b=max(x0,xc-frame/2),min(x1,xc+frame/2); o.append((GM,sbox(a,y0+bar,b,y1-bar),0))
     for j in range(n):
-        a,b=x0+j*w,x0+(j+1)*w; o.append((GM,sbox(a+.01,y0,a+frame,y1),0)); xc=(a+frame+b)/2; hw=(b-a-frame)/2*.62
+        a,b=x0+j*w+frame/2,x0+(j+1)*w-frame/2; xc=(a+b)/2; hw=(b-a)/2*.70; lo,hi=y0+bar+.14,y1-bar-.14
         if hw>.12:
-            q=Polygon([(xc-hw,y0+.35+hw*.9),(xc,y0+.28),(xc+hw,y0+.35+hw*.9),(xc+hw,y1-.35-hw*.9),(xc,y1-.28),(xc-hw,y1-.35-hw*.9)])
-            o.append((GM,q.difference(q.buffer(-.055,join_style=2)),0)); o.append((PM,foil(xc,(y0+y1)/2,min(.16,hw*.6),4,0,4),0))
-    o.append((GM,sbox(x1-.01-frame*.5,y0,x1-.01,y1),0)); return o
-def squares(x0,x1,y0,y1,n):
-    w=(x1-x0)/n; Q=[sbox(x0+j*w+.14,y0,x0+(j+1)*w-.14,y1) for j in range(n)]; return [(GM,q.difference(q.buffer(-.27,join_style=2)),0) for q in Q]
-def arch_field(m,x,y,r,inl):
-    """blind round arch: raised white band, green line inside, three framed fields"""
-    a=round_arch(x,y,2*r,r,18 if m.near else 8); up=sbox(x-9,y+.02,x+9,y+9)
-    if not m.near: m.poly(GM,a.difference(a.buffer(-.3)).intersection(up),.02); return
-    m.extrude(WM,round_arch(x,y,2*r+.62,r+.31,24).difference(a),0,.13); inl.append((GM,round_arch(x,y+.02,2*r-.10,r-.05,18).difference(round_arch(x,y+.02,2*r-.46,r-.23,18)).intersection(up),0))
-    q=round_arch(x,y+.12,2*r-.86,r-.43,18); w=(2*r-.86)/3
-    for j in(-1,0,1):
-        p=q.intersection(sbox(x+j*w-w/2+.10,y,x+j*w+w/2-.10,y+9)).buffer(0)
-        if p.area>.25 and p.geom_type=='Polygon': inl.append((GM,p.difference(p.buffer(-.10,join_style=2)),0))
+            q=Polygon([(xc-hw,lo+hw*.9),(xc,lo),(xc+hw,lo+hw*.9),(xc+hw,hi-hw*.9),(xc,hi),(xc-hw,hi-hw*.9)])
+            o.append((GM,q.difference(q.buffer(-.055,join_style=2)),0)); o.append((PM,foil(xc,(lo+hi)/2,min(.16,hw*.6),4,0,4),0))
+    return o
+def squares(x0,x1,y0,y1,n,ring=.34,gap=.14):
+    w=(x1-x0)/n; Q=[sbox(x0+j*w+gap,y0,x0+(j+1)*w-gap,y1) for j in range(n)]; return [(GM,q.difference(q.buffer(-min(ring,w*.22),join_style=2)),0) for q in Q]
+def box_frame(x0,x1,y0,y1,t=.18):
+    return [(GM,g,0) for g in (sbox(x0,y0,x1,y0+t),sbox(x0,y1-t,x1,y1),sbox(x0,y0+t,x0+t,y1-t),sbox(x1-t,y0+t,x1,y1-t))]
+def arch_field(m,x,y,r,inl,foot=None):
+    """blind round arch on tall legs: raised white band, a broad green one inside it, and on green ground three white fields that follow the curve"""
+    foot=y if foot is None else foot; h=y-foot; full=lambda k: round_arch(x,foot,2*(r-k),h+r-k,20 if m.near else 8)
+    if not m.near: m.poly(GM,full(0).difference(full(.35)),.02); return
+    m.extrude(WM,round_arch(x,foot,2*r+.62,h+r+.31,24).difference(full(0)),0,.13)
+    q=full(.06).intersection(sbox(x-9,foot+.08,x+9,99)); w=(2*r-.68)/3; F=[full(.36).intersection(sbox(x+j*w-w/2+.15,foot+.26,x+j*w+w/2-.15,y+9)).buffer(0) for j in(-1,0,1)]; F=[f.buffer(-.05,join_style=2) for f in F]; F=[f for f in F if f.area>.15 and f.geom_type=='Polygon']
+    xs=[x-9]+[x+j*w for j in(-1,0,1)]+[x+9]      # green ground cut through the middle of every field, so that no piece has a hole
+    for a,b in zip(xs,xs[1:]):
+        c=q.intersection(sbox(a,0,b,99)).difference(unary_union(F)).buffer(0)
+        for g in getattr(c,'geoms',[c]):
+            if g.area>.02: inl.append((GM,g,0))
+    for f in F:
+        k=f.buffer(-.13,join_style=2)
+        if k.area>.12 and k.geom_type=='Polygon': inl.append((PM,k.difference(k.buffer(-.045,join_style=2)),0))
 def spandrels(x0,x1,y0,y1,xs,r,ys):
     """green framed triangles between the arches, pink inside"""
     f=sbox(x0,y0,x1,y1).difference(unary_union([round_arch(x,ys-6,2*r+.75,6+r+.38,24) for x in xs])); o=[]
     for g in getattr(f,'geoms',[f]):
-        g=g.buffer(-.05,join_style=2)
+        g=g.buffer(-.10,join_style=2)
         for q in getattr(g,'geoms',[g]):
             if q.area<.12: continue
-            k=q.buffer(-.17,join_style=2); o.append((GM,q.difference(k),0)); k=k.buffer(-.12,join_style=2); o+=[(PM,z,0) for z in getattr(k,'geoms',[k]) if z.area>.05]
+            k=q.buffer(-.19,join_style=2); o.append((GM,q.difference(k),0)); k=k.buffer(-.07,join_style=2); o+=[(PM,z,0) for z in getattr(k,'geoms',[k]) if z.area>.05]
     return o
-def foot(m,L):
-    m.box(WM,0,0,0,L,.55,.75,skip='kb'); m.box(WM,0,.55,0,L,1.1,.45,skip='kb'); m.box(GM,0,1.1,0,L,1.45,.24,skip='kb'); m.box(WM,0,1.45,0,L,1.61,.32,skip='kb')
+FOOT=((0,.34,1.20,WM),(.34,.34,1.02,WM),(.68,.30,.78,GM),(.98,.16,.86,WM),(1.14,.26,.62,WM),(1.40,.28,.42,GM),(1.68,.14,.46,WM),(1.82,.22,.24,PM))
+def foot(m,L,x0=0,o=0.):
+    """the deep stepped foot: two white steps, green, a moulding, white, green, a narrow red course"""
+    for y,h,z,mt in FOOT: m.box(mt,x0,y,0,L,y+h,z+o,skip='kb',tint=1.25 if mt==PM else None)
+def lancet(x,y0,y1,w): return pointed(x,y0,w,y1-y0,1.,6)
+def strings(m,L,rows,x0=0,z=0.):
+    for y,h,o,mt in rows: m.box(mt,x0,y,0 if o<.15 or not m.near else .0,L,y+h,z+o,skip='k' if mt==WM and o>.15 else 'kb',tint=1.3 if mt==PM else None)
+def strip(m,x0,x1,o,rows,bands,w=.36,top=None):
+    """a pier: white body, one tall green pointed panel in every storey, the bands of the wall carried round it"""
+    top=top or rows[-1][1]+.2; m.box(WM,x0,0,0,x1,top,o,skip='kb'); foot(m,x1+.05,x0-.05,o*.8); strings(m,x1+.03,bands,x0-.03,o)
+    if not m.near: return
+    w=min(w,(x1-x0)*.5); x=(x0+x1)/2
+    for y0,y1 in rows:
+        g=lancet(x,y0+.18,y1-.12,w); m.poly(GM,g,o+.006); m.extrude(WM,g.buffer(.09,join_style=2).difference(g).intersection(sbox(-999,y0+.1,999,99)),o-.01,o+.05,smooth=False)
+# bands of the chapels from the foot to the arches, and the storeys between them
+CB=((5.62,.30,.05,GM),(5.98,.30,.04,PM),(6.34,.30,.05,GM),(6.66,.16,.20,WM),(6.82,.20,.34,WM),(7.02,.12,.18,WM),(7.52,.40,.05,GM),(11.24,.26,.05,GM),(11.50,.26,.18,WM),(11.78,.28,.05,GM),(15.12,.30,.05,GM),(15.42,.12,.14,WM),(15.54,.16,.24,WM),(15.72,.30,.05,GM))
+CR_=((2.1,5.5),(8.0,11.2),(12.1,15.08))
 def chapel(m,L,n,win=None):
-    """outer wall of a chapel, n arch bays wide: square fields, two rows of six-sided fields, round arches, a plain ledge. win: the bay with the tall window"""
-    b=L/n; pw=.46; inl=[]; ops=[D().tall_window(m,(win+.5)*b,7.9,1.75 if b>3.6 else 1.45,8.0,2.3)] if win is not None else []; r=b/2-.62; ys=TE-1.05-r
+    with m.push(S(1,TK,1)): chapel_(m,L,n,win)
+def chapel_(m,L,n,win=None,TE=20.7):
+    """outer wall of a chapel, n arch bays wide: pairs of framed squares, two rows of tall fields on green, stilted round arches, a plain ledge; piers with green pointed panels
+    between the bays and at the corners, green and white bands round everything. win: the bay with the tall window"""
+    pw=.86 if L/n>3.4 else .6; b=(L-pw)/n; P=[j*b for j in range(n+1)]; B=[(p+pw,p+b) for p in P[:-1]]; inl=[]; r=(b-pw)/2-.36; fa=16.05; ys=max(fa+.2,TE-.98-r); r=min(r,TE-.98-ys); mid=[(x0+x1)/2 for x0,x1 in B]
+    ops=[D().tall_window(m,mid[win],7.95,1.75 if b>4 else 1.45,7.9,2.3)] if win is not None else []
     if m.lod<1:
-        for j in range(n):
-            x0,x1=j*b+pw*.7,(j+1)*b-pw*.7; inl+=squares(x0,x1,2.0,6.1,2)
-            if j!=win: inl+=hexes(x0,x1,8.0,11.5,3)+hexes(x0,x1,12.0,15.2,3)
-            if m.cine: inl+=lozenges(x0,x1,6.86,7.24,.5)
-        inl+=spandrels(.25,L-.25,ys-.02,TE-.42,[(j+.5)*b for j in range(n)],r,ys)
+        for j,(x0,x1) in enumerate(B):
+            inl+=box_frame(x0+.04,x1-.04,2.12,5.5)+squares(x0+.22,x1-.22,2.46,5.16,2,.36,.07)
+            if j!=win: k=max(1,int(round((x1-x0)/1.45))); inl+=hexes(x0+.02,x1-.02,8.0,11.2,k)+hexes(x0+.02,x1-.02,12.1,15.08,k)
+            else:
+                for a,c in((x0+.04,mid[j]-1.62),(mid[j]+1.62,x1-.04)):
+                    if c-a>.28: inl+=[(GM,sbox(a,y0,c,y1),0) for y0,y1 in((8.0,11.2),(12.1,15.08))]
+        if r>.6: inl+=spandrels(.1,L-.1,ys-.02,TE-.30,mid,r,ys)
     for j in range(n):
-        if j!=win: arch_field(m,(j+.5)*b,ys,r,inl)
+        if j!=win and r>.6: arch_field(m,mid[j],ys,r,inl,fa)
     D().put(m,WM,sbox(0,0,L,TE),ops,inl); foot(m,L)
-    strings(m,L,((6.25,.16,.16,WM),(6.41,.20,.05,GM),(7.32,.14,.14,WM),(7.46,.22,.05,GM),(11.60,.22,.05,GM),(11.82,.10,.10,WM)))
-    for j in range(n):
-        for xa,xb in (((j*b,(j+.5)*b-1.75),((j+.5)*b+1.75,(j+1)*b)) if j==win else ((j*b,(j+1)*b),)):
-            if xb>xa+.05: strings(m,xb,((15.35,.16,.16,WM),(15.51,.20,.05,GM)),xa)
-    for j in range(n+1):       # narrow piers with long green panels
-        x0,x1=max(0,j*b-pw/2),min(L,j*b+pw/2); m.box(WM,x0,1.6,0,x1,ys+.05,.20,skip='kb')
-        if m.near and x1-x0>.24:
-            for y0,y1 in((2.0,6.1),(8.0,11.4),(12.1,15.1)): m.box(GM,x0+.10,y0,.20,x1-.10,y1,.21,skip='kb')
-    m.box(GM,0,TE-.34,0,L,TE-.12,.05,skip='kb')
+    for j,(x0,x1) in enumerate(B):
+        for a,c in(((x0,mid[j]-1.72),(mid[j]+1.72,x1)) if j==win else ((x0,x1),)):
+            if c>a+.05: strings(m,c,[q for q in CB if q[0]>7.3],a)
+        strings(m,x1,[q for q in CB if q[0]<7.3],x0)
+    for p in P: strip(m,p,min(L,p+pw),.20,CR_,CB,.34,fa)
 def ledge(m,ou):
     """the wide plain slabs on the head of the chapels, black with lichen, with their moulded edge"""
     cornice(m,WM,ou,TE-.12,.42,.50)
@@ -112,7 +137,7 @@ def upper(m,L,win=True):
     ops=[bifora(m,x,yb,w,h,WM,depth=.95,frame=(GM,.14,.03))] if win else []
     if m.near:
         z0=y0+1.0
-        for a,b in ((.35,x-cw),(x+cw,L-.35)): inl+=hexes(a,b,z0,z0+2.6,max(1,int(round(b-a)))) if b-a>.6 else []
+        for a,b in ((.35,x-cw),(x+cw,L-.35)): inl+=hexes(a,b,z0,z0+2.6,max(1,int(round((b-a)/1.15)))) if b-a>.6 else []
         for a,b in ((.1,x-cw),(x+cw,L-.1)):
             if b-a>.5: inl+=[(GM,sbox(a,z0+2.85,b,z0+3.2),0),(PM,sbox(a,z0+3.5,b,z0+4.3),0),(GM,sbox(a,z0+4.6,b,z0+4.85),0)]+lozenges(a,b,z0+5.0,z0+5.55,.46)
         inl+=spandrels(.2,L-.2,ys,HW-.12,[x],r,ys); q=round_arch(x,ys+.1,2*r-.5,r-.25,24)
@@ -178,11 +203,11 @@ def tribune(m,i):
     dome. Drawn facing +z; plan from Overture"""
     with m.push(RY(i*pi/4)):
         zo=48.9; c=np.array([0,26.0]); Ro=zo-c[1]; k=np.tan(pi/8); Ri=13.4
-        ou=[(x*.81,z) for x,z in((-Ro,c[1]-2.6),(-Ro,c[1]+Ro*k),(-Ro*k,zo),(Ro*k,zo),(Ro,c[1]+Ro*k),(Ro,c[1]-2.6))]
-        iz=[(-Ri*.82,c[1]-2),(-Ri*.82,c[1]+Ri*k),(-Ri*k*.95,c[1]+Ri),(Ri*k*.95,c[1]+Ri),(Ri*.82,c[1]+Ri*k),(Ri*.82,c[1]-2)]; mix=lambda p,q,t: np.asarray(p)+(np.asarray(q)-np.asarray(p))*t
+        ou=[(-18.45,26.0),(-18.45,37.8),(-7.75,zo),(7.75,zo),(18.45,37.8),(18.45,26.0)]
+        iz=[(-10.5,c[1]-2),(-10.5,33.6),(-5.0,39.2),(5.0,39.2),(10.5,33.6),(10.5,c[1]-2)]; mix=lambda p,q,t: np.asarray(p)+(np.asarray(q)-np.asarray(p))*t
         for j in range(5):
             a,b=np.array(ou[j]),np.array(ou[j+1]); L=np.hypot(*(b-a))
-            with m.push(wallframe(a,b,0)): chapel(m,L,2 if L<13.5 else 3,win=0 if j==0 else 1)
+            with m.push(wallframe(a,b,0)): chapel(m,L,2 if j in(0,4) else 3,win=(0,1,1,1,1)[j])
         ledge(m,ou); m.poly('paving_flag',Polygon(ou).difference(Polygon(iz)),TE+.02,plane='xz',tint=(.75,.70,.62))
         for j in range(5):
             a,b=np.array(iz[j]),np.array(iz[j+1]); L=np.hypot(*(b-a))
@@ -195,31 +220,101 @@ def tribune(m,i):
             p,q=np.array(iz[j]),np.array(ou[j]); d=(q-p)/np.hypot(*(q-p)); L=np.hypot(*(q-p))-.75
             with m.push(T(p[0],0,p[1]),RY(-np.arctan2(d[1],d[0]))): fly(m,L)
         gallery(m,iz,HW); half_dome(m,iz,(0,c[1]+1.0),YG-.75,10.4,40+i); m.poly('paving_flag',Polygon(iz).buffer(.9,join_style=2),YG-1.35,plane='xz',tint=.7)
-def aisle(m,w,H=HW):
-    """one bay of the aisle wall under the gallery: square fields, two rows of tall fields, stripes, and high up the close row of narrow green strips"""
-    inl=[]
+AR=((2.1,5.6),(6.65,10.3),(11.25,14.9),(15.85,19.35))      # four storeys of tall fields
+AB=tuple(q for y in(5.66,10.36,14.96) for q in((y,.26,.05,GM),(y+.28,.12,.14,WM),(y+.40,.14,.22,WM),(y+.58,.28,.05,GM)))+((19.45,.42,.05,GM),(19.95,.16,.22,WM),(20.11,.24,.42,WM),(20.60,.55,.05,GM),(21.35,.62,.05,PM),(22.18,.38,.05,GM),(23.55,.18,.20,WM),(23.73,.34,.05,GM))
+def toothed(x0,x1,y,rng,d=.9):
+    """ragged head of a marble facing that waits for the next course: steps of one or two blocks"""
+    P=[(x0,y)]; x=x0
+    while x<x1: w=rng.uniform(.45,1.3); q=y+rng.integers(-2,3)*.31*d; P+=[(x,q),(min(x+w,x1),q)]; x+=w
+    return P
+def rough(m,pol,z,seed,tint=(.84,.79,.72),mat='stone_rubble',k=1.,ops=()):
+    """a wall never faced: rubble with brick patches, a grid of putlog holes that is none too regular, here and there the stump of a scaffold pole, stones left to tie the facing"""
+    rng=np.random.default_rng(seed); x0,y0,x1,y1=pol.bounds
+    ops=[dict(o) for o in ops]
+    if not m.near:
+        with m.push(T(0,0,z)): wall(m,mat,pol,ops,tint=tint)
+        return
+    inn=shapely.prepared.prep(pol.buffer(-.28).difference(unary_union([o['g'].buffer(.75) for o in ops])) if ops else pol.buffer(-.28)); hol=ops; T_=[]; y=y0+rng.uniform(.9,1.5)
+    while y<y1:
+        x=x0+rng.uniform(.6,2.2)
+        while x<x1:
+            w,h=rng.uniform(.15,.24),rng.uniform(.17,.28); g=sbox(x,y+rng.uniform(-.16,.16),x+w,0); b=g.bounds[3] if False else y+rng.uniform(-.14,.14); g=sbox(x,b,x+w,b+h)
+            if inn.contains(g) and rng.random()<.88:
+                hol.append(dict(g=g,depth=rng.uniform(.3,.6),back='interior'))
+                if rng.random()<.13: T_.append((x+w/2,b+h*.45,min(w,h)*.40,rng.uniform(.25,1.5)))
+            x+=rng.uniform(1.7,3.1)
+        y+=rng.uniform(1.75,2.25)
+    with m.push(T(0,0,z)):
+        wall(m,mat,pol,hol,tint=tint)
+        for x,y,r,l in T_: m.tube('wood_grey',[(x,y,-.3),(x+rng.normal(0,.02),y+rng.normal(0,.03),l)],r,7)
+        for q in range(int(pol.area*(.9 if m.cine else .22)*k)):
+            x,y=rng.uniform(x0,x1),y0+rng.integers(0,int((y1-y0)/.27)+1)*.27; w,h=rng.uniform(.16,.62),rng.uniform(.09,.23); g=sbox(x,y,x+w,y+h)
+            if inn.contains(g) and not any(o['g'].intersects(g) for o in hol): cupola.rough_block(m,('stone_pietraforte','brick_medieval','stone_rubble','stone_pietraforte')[rng.integers(4)],x,y,-.1,x+w,y+h,rng.uniform(.015,.10) if rng.random()<.86 else rng.uniform(.12,.28),rng,.014,tint=rng.uniform(.7,1.12),skip='k')
+def gapped(m,x0,x1,rows,gaps=(),top=99.,z=0.):
+    """bands of a wall, left out where doors and windows stand"""
+    for r in rows:
+        if r[0]+r[1]>top: continue
+        xs=[(x0,x1)]
+        for a,b,y0,y1 in gaps: xs=[q for p in xs for q in(((p[0],min(p[1],a)),(max(p[0],b),p[1])) if r[0]<y1 and r[0]+r[1]>y0 else (p,)) if q[1]-q[0]>.02]
+        for a,b in xs: strings(m,b,[r],a,z)
+AR=((2.1,5.6),(6.65,10.3),(11.25,14.9),(15.85,19.35))      # four storeys of tall fields
+AB=tuple(q for y in(5.66,10.36,14.96) for q in((y,.34,.05,GM),(y+.34,.10,.14,WM),(y+.44,.12,.22,WM),(y+.56,.34,.05,GM)))+((19.42,.48,.05,GM),(19.95,.16,.22,WM),(20.11,.24,.42,WM),(20.60,.55,.05,GM),(21.35,.62,.05,PM),(22.18,.42,.05,GM),(23.55,.18,.20,WM),(23.73,.38,.05,GM))
+def aisle(m,w,H=HW,ops=(),gaps=(),top=None,seed=0):
+    """one bay of the aisle wall under the gallery: four storeys of tall framed fields with bands between, broad green and red courses, a frieze, and high up the close row of narrow green
+    strips. top: height at which the marble stops with a toothed edge; over it the wall stands rough"""
+    inl=[]; rng=np.random.default_rng(seed); f=sbox(0,0,w,H); cut=99.
+    if top is not None:
+        t=toothed(0,w,top,rng); f=Polygon([(w,0),(0,0)]+t[1:]).buffer(0); cut=min(q[1] for q in t); rough(m,sbox(0,top-1.6,w,H+(1.5 if top<20 else 0)),-.30,seed); m.reveal(WM,np.array(t),-.30,0,closed=False,smooth=False,tint=.6) if m.near else None
     if m.lod<1:
-        n=max(3,int(round((w-1.9)/1.45))); a,b=1.07,w-1.07; k=int((b-a)/.74); s=(b-a)/k
-        inl+=squares(a,b,2.0,5.9,max(2,n//2))+hexes(a,b,7.1,13.0,n)+hexes(a,b,14.1,19.4,n)+[(PM,sbox(a,21.35,b,22.15),0)]+lozenges(a,b,22.75,23.45,.62)+[(GM,sbox(a+q*s+.13,24.15,a+(q+1)*s-.17,H-.35),0) for q in range(k)]
-    D().put(m,WM,sbox(0,0,w,H),(),inl); foot(m,w)
-    strings(m,w,((6.15,.16,.16,WM),(6.31,.24,.05,GM),(13.2,.16,.14,WM),(13.36,.26,.05,GM),(19.7,.30,.05,GM),(20.0,.18,.22,WM),(20.18,.30,.42,WM),(20.75,.34,.05,GM),(22.3,.24,.05,GM),(23.6,.14,.18,WM),(23.74,.22,.05,GM)))
-def pier(m,x,H=HW,hw=.95,o=.62):
-    for a,y0,y1,z in((0,0,H,0),(.12,0,1.6,.3),(.10,19.95,20.5,.24),(.08,23.55,23.75,.14)): m.box(WM,x-hw-a,y0,0,x+hw+a,y1,o+z,skip='kb')
-    if m.near:
-        for y0,y1 in((2.0,5.9),(7.1,13.0),(14.1,19.4),(24.2,H-.4)):
-            m.box(GM,x-hw*.62,y0,o,x+hw*.62,y1,o+.014,skip='kb')
-            if y1-y0>5: m.box(WM,x-hw*.36,y0+.24,o+.014,x+hw*.36,y1-.24,o+.026,skip='kb')
-        for y in(6.2,13.3,20.75,22.3): m.box(GM,x-hw,y,o,x+hw,y+.28,o+.03,skip='kb')
-        m.box(PM,x-hw*.8,21.35,o,x+hw*.8,22.1,o+.02,skip='kb')
+        n=max(3,int(round((w-1.9)/1.5))); a,b=1.0,w-1.0; k=int((b-a)/.74); s=(b-a)/k
+        for y0,y1 in AR: inl+=hexes(a,b,y0,y1,n,.34,.18)
+        inl+=lozenges(a,b,22.68,23.45,.62)+[(GM,sbox(a+q*s+.13,24.25,a+(q+1)*s-.17,H-.35),0) for q in range(k)]
+        if top is not None: inl=[(mt,h,z) for mt,g,z in inl for c in [g.intersection(f.buffer(-.01))] for h in getattr(c,'geoms',[c]) if h.geom_type=='Polygon' and h.area>.01]
+    D().put(m,WM,f,ops,inl); foot(m,w) if not any(g[2]<1 for g in gaps) else gapped(m,0,w,FOOT,gaps); gapped(m,0,w,AB,gaps,cut)
+def pier(m,x,H=HW,hw=.98,o=.66,top=None,seed=0):
+    """the buttress between two bays: one large green pointed panel in every storey, pairs of slim ones on its cheeks, all bands carried round"""
+    rng=np.random.default_rng(seed); Y=H if top is None else top
+    m.box(WM,x-hw,0,0,x+hw,Y,o,skip='kb'); foot(m,x+hw+.06,x-hw-.06,o*.9); gapped(m,x-hw-.03,x+hw+.03,AB,(),Y,o)
+    if top is not None:
+        h1=H+(1.5 if top<20 else 0); m.box('stone_rubble',x-hw+.28,Y-.5,-.3,x+hw-.28,h1,o-.30,skip='kb',tint=(.84,.79,.72))
+        if m.near:
+            y=Y
+            while y<h1-.1:      # stones left standing out to bind the marble
+                h=rng.uniform(.18,.36)
+                for a,b in((x-hw+.05,x-rng.uniform(.1,.5)),(x+rng.uniform(.0,.4),x+hw-.05)):
+                    if rng.random()<.62: cupola.rough_block(m,('stone_pietraforte','brick_medieval')[rng.random()<.35],a+rng.uniform(0,.3),y,-.2,b-rng.uniform(0,.3),min(y+h,h1),o-.30+rng.uniform(.03,.26),rng,.016,tint=rng.uniform(.7,1.1),skip='k')
+                y+=h
+            for q in range(7): a=x-hw+q*hw*2/7; cupola.rough_block(m,WM,a,Y-.02,-.1,a+hw*2/7-.01,Y+rng.integers(0,3)*.16,o-.02,rng,.006,tint=.9,skip='k')
+    if not m.near: return
+    def panels_(W,z,k=1):
+        for y0,y1 in AR+((24.25,H-.5),):
+            if y1>Y: continue
+            for q in range(k):
+                xc=(q-(k-1)/2)*W/k; w=min(.86,W/k*.56); g=lancet(xc,y0+.20,y1-.10,w) if y0<20 else sbox(xc-w/2,y0+.1,xc+w/2,y1); m.poly(GM,g,z+.006); m.extrude(WM,g.buffer(.10,join_style=2).difference(g),z-.01,z+.06,smooth=False)
+    with m.push(T(x,0,0)): panels_(2*hw,o)
+    for sg in(-1,1):
+        with m.push(T(x+sg*hw,0,o/2),RY(sg*pi/2)): panels_(o*.95,0,1)
+def console(m,x,y,o,H=2.0,out=1.5):
+    """large carved bracket under the gallery at a buttress"""
+    if not m.near: return
+    with m.push(T(x,y,0)):
+        for a,b,z,w in((0,.20,.35,.70),(.20,.62,.62,.86),(.62,.74,.80,1.0),(.74,1.25,1.02,1.1),(1.25,1.40,1.25,1.26),(1.40,1.78,1.36,1.34),(1.78,H,out,1.5)): m.box(WM,-w/2,a*H/2,0,w/2,b*H/2,o+z-.25,skip='k',tint=.9)
+        for s in(-1,1): m.tube(WM,[(s*.28,.25*H/2,o+.40),(s*.34,.6*H/2,o+.62),(s*.28,.95*H/2,o+.86),(s*.12,1.15*H/2,o+.80)],[.10,.13,.11,.05],6,tint=.8)
+        m.lathe(WM,[(0,-.2),(.14,-.05),(.10,.12),(0,.2)],6)
 def sacristy(m,L):
-    """a side of the corner blocks beside the tribunes: two storeys of round arches between narrow panels"""
-    chapel(m,L,max(1,int(round(L/6.2))),None); inl=[]; r=min(1.9,L/2-1.3); x=L/2; ys=HW-.75-r
+    """a side of the corner blocks beside the tribunes: two storeys of round arches between piers with green panels"""
+    chapel(m,L,max(1,int(round(L/6.2))),None); inl=[]; pw=.80 if L>3.5 else .5; r=min(1.95,L/2-pw-.35); x=L/2; ys=HW-.60-max(r,.0); fa=TE+6.1
+    UB=((TE-.12,.42,.42,WM),(TE+.36,.40,.05,GM),(TE+.90,.50,.05,PM),(TE+1.52,.34,.05,GM),(TE+2.56,.14,.20,WM),(TE+2.70,.30,.05,GM),(TE+5.55,.26,.05,GM),(TE+5.81,.16,.18,WM),(TE+5.97,.12,.05,GM)); UR=((TE+3.05,TE+5.5),(TE+6.15,HW-.35))
     if m.lod<1:
-        inl+=[(PM,sbox(.2,TE+.95,L-.2,TE+1.7),0)]+lozenges(.2,L-.2,TE+2.3,TE+2.95,.6)+(spandrels(x-r-.75,x+r+.75,ys,HW-.25,[x],r,ys) if r>.7 else [])
-        for a,b in((.25,x-r-.9),(x+r+.9,L-.25)): inl+=hexes(a,b,TE+3.6,HW-.45,max(1,int(round((b-a)/1.5)))) if b-a>.6 else []
-        if r>.7: inl+=hexes(x-r,x+r,TE+3.6,ys-.35,3)
-    if r>.7: arch_field(m,x,ys,r,inl)
-    D().put(m,WM,sbox(0,TE,L,HW),(),inl); strings(m,L,((TE-.12,.42,.42,WM),(TE+.45,.34,.05,GM),(TE+1.85,.24,.05,GM),(TE+3.1,.14,.18,WM),(TE+3.24,.22,.05,GM)))
+        inl+=lozenges(pw,L-pw,TE+1.9,TE+2.5,.6)
+        if L-2*pw>1.: inl+=hexes(pw+.03,L-pw-.03,TE+3.03,TE+5.5,max(1,int(round((L-2*pw)/1.35))))
+        if r>.7: inl+=spandrels(pw,L-pw,ys,HW-.2,[x],r,ys)
+    if r>.7: arch_field(m,x,ys,r,inl,min(fa,ys-.1))
+    D().put(m,WM,sbox(0,TE,L,HW),(),inl); strings(m,L,UB)
+    for a,b in((0,pw),(L-pw,L)):
+        m.box(WM,a,TE,0,b,HW,.24,skip='kb'); strings(m,b+.02,UB,a-.02,.24)
+        if m.near:
+            for y0,y1 in UR: g=sbox((a+b)/2-pw*.26,y0+.1,(a+b)/2+pw*.26,y1-.05); m.poly(GM,g,.246); m.extrude(WM,g.buffer(.08,join_style=2).difference(g),.23,.29,smooth=False)
 def exedra_roof(m,cz,R,y0,H,seed,n=10):
     """the low cone over an exedra, in flat tiles, fanning from the drum"""
     S_=np.hypot(R*.985,H); tn=np.tan(pi/n/2)

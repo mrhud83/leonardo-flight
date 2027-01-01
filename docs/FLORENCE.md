@@ -38,22 +38,62 @@ Footprints from Overture (OpenStreetMap) fix place and direction. City frame: x 
 ## How it is built and shown
 Each landmark has four levels: far (one file for the whole city), mid, near, and `cine` for films. Film models carry their stones as records (`*.stones`) and their roofs as planes (`*.roofs.json`); the page cuts every stone, lays every tile, and leans, sags and wears the building when it loads (`stones.js`, `age.js`). Church and palace glass is made of single tilted panes (`glass.js`). Statues are cut from one block, so they carry no joints. Crowd, stalls, boats and smoke are in `life.js`, flags in `flags.js`, and who notices the flying machine in `notice.js`; all of it follows the passed time only.
 
-## The cathedral against the owner's photographs
-The four aerial photographs are private references and are not in the project. The camera of the picture taken on the bell tower at noon was fitted to the plan (corners of the south tribune from Overture, position of the tower, foot of the drum set to about 42 m). Remaining error 5 to 14 pixels in 1400, so heights below are good to about 1 m [M = measured this way].
+## The cathedral, its tower, the Baptistery and the square
+Rebuilt after the expert's table (`docs/DUOMO_REVIEW.md`, 119 items, 62 wrong). Marks there and here: **[M]** measured by us in a photograph, **[S]** stated in a source, **[E]** our estimate, **[?]** open.
+
+**Gallery rail, measured twice.** Camera fitted to `aerial/dome_flank.jpg` with the lantern platform at 90.0 m. Heights above the floor of the church:
+
+| Line | Measured | Built |
+|---|---|---|
+| cornice of the nave and the drum | 40.4 +-1.3 | 41.5 |
+| head of the marble on the drum | 50.75 +-1.2 | 50.6 |
+| gallery rail round aisles and tribunes | 30.0 +-1.4 | 31.2 |
+| ledge of the tribune chapels | 18.3 +-1.4 | 19.6 |
+| centre of the round windows of the drum | 46.0 +-1.3 | 46.1 |
+
+All five lie about 1 m low together, so the distance between two lines is safer than each height: the rail is 10.3 to 11 m below the cornice. That gives 31.2, near the expert's 31.5. The 33.3 m used before is not possible. The expert puts the window centres nearer 47: a ring of 4.15 m radius then cuts the head of the marble, so 46.1 stays.
 
 | Part | Built | Source |
 |---|---|---|
-| Tiles of the great dome | flat, 0.37 m wide, 0.43 m showing, straight columns, level courses | counted in the dusk picture [M, 10 %] |
-| Tiles of the tribune domes | flat, 0.40 x 0.40 m showing, bare hips, no marble ribs, clay knob | view down from the lantern [M, 10 %] |
-| Round lights | three rows of three on each face, at 0.12, 0.39 and 0.73 of the slope | dusk picture [M] |
-| Ledge of the tribune chapels | 21 m | [M] |
-| Gallery round aisles, corner blocks and tribunes | rail at 33.3 m | [M]; it was 26 m on the aisles before |
-| Tribune domes | 10.4 m high, top at 43 m | [M]; they were 5.5 m high before |
-| Exedrae | foot 33.2 m, eave 39 m, 13.4 m wide | [M] |
-| Foot of the drum | 41.9 m | [E] |
-| Inner drawing of the marble panels | rhythm and bands after the pictures, single motifs simplified | [E] |
+| Curve of the great dome | pointed fifth: centre 13.5 m beyond the axis, radius 40.5 m to the edges, top 90.0 m | Guasti 1857 as read by the expert [S] |
+| Foot of tiles and ribs | 57.6 m | [M] |
+| Rough band under the tiles | 50.6 to 57.6 m, uneven courses, two rows of large holes on jutting stones, never faced | dome_flank.jpg [M]; gallery only from 1507 on [S] |
+| Tiles of the great dome | flat, 0.37 m wide, 0.43 m showing, one red brown, dark streaks 5 to 13 m long under the lights | counted [M, 10 %] |
+| Tiles of the tribune domes | flat, 0.40 x 0.40 m showing, clay knob, no marble ribs | [M, 10 %] |
+| Round lights | three rows of three on each face | [M] |
+| Little doors at the dome's foot | the western one is seen in a photograph; the eastern is a guess | [E] |
+| Roofs of the four exedrae | cones 4.5 m high | [M] |
+| Lantern | eight raised edges on the cone, shells turned inwards, softer gilding | photographs |
+| Head of the nave wall | frieze, cornice and gutter, **no gallery** | dome_flank.jpg |
+| North aisle wall | marble only up to 17.5 m, toothed edge, then rough stone with putlog holes and a few old timbers | Settimanni in Poggi 1909, p. LXI [S]; the height is [E] |
+| South aisle wall | marble up to 26.1 m, rough strip above | same page [S]; **the depth of the strip is [E]** |
+| Gallery on the north aisle | only over the two eastern bays | that it was unfinished [S]; **which bays is [E]** |
+| Aisle windows | six a side, the four western ones blind, with marble and a middle colonnette | photographs |
+| Marble | white panels on a green ground, green bands 0.45 m between the storeys, red between; single motifs simplified | photographs 006096, 006084 |
+| Side doors | four different ones with real openings and wooden or bronze leaves; Mandorla with Nanni di Banco's Assumption and the gold and blue mosaic of the Annunciation | Poggi 1909 [S]; the figures are our own carving [E] |
+| Old west front | coloured marbles, red arch, gables standing forward, steps along the whole front, rough stone above about 20 m | Poggi 1909 [S] |
+| Figures of the west front | four seated evangelists, ten standing figures, Boniface VIII with two deacons, four Doctors, groups over three doors | subjects [S], **places and sizes [E]** |
+| White giant | Donatello's Joshua of brick and white painted clay (1410) on the first buttress of the north tribune | Poggi 1909, pp. LXXV to LXXVII [S]; **5 m high is [E]** |
+| Giant on the south tribune | not built | [?] |
+| Gable at the north-west corner, survey width over the cross arms and the octagon, panels below the drum cornice, date of the drum's marble, older frieze of the dome | left as they were | [?] |
+| Bell tower | cornices at 12.4, 25.5, 39.0, 53.5 and 77.8 m; green ground round windows and niches; two pierced strips a side between the niches; three small figures over the east door (1431) | 25.5 [M]; figures [S] |
+| Statues of the bell tower, north | sibyl, king, older John, sibyl | expert's table; likeness [E] |
+| Pole on the tower's roof, first cornice, passage from church to tower | left as they were | [?] |
+| Baptistery | attic with fluted pilasters and one slit a face, dark frieze 0.9 m, arches with two green lines and corner triangles, three arched panels a bay | photograph 006063 |
+| Porphyry shafts | two, dark red, free of the wall beside the east door, with iron hoops | Horner 1884, p. 31 [S] |
+| Groups over the Baptistery doors | south Baptism of Christ, north Preaching of the Baptist [S]; east three Virtues [E, inference] | |
+| Outer width, roof and lantern of the Baptistery | as before | [?] |
 
-Left out because later than 1505: railings, lamps, lightning wires, scaffolding, the finished side of the drum gallery (1512 to 1515), the west front of the 1880s, and the fresh cleaning: marble here is grey and streaked. Of the little doors at the foot of the dome only the one in the picture is known; the second, opposite, is a guess.
+Left out because later than 1505: railings, lamps, lightning wires, the finished side of the drum gallery (1512 to 1515), the west front of the 1880s, the Baptistery's later groups, and the fresh cleaning: marble here is grey and streaked.
+
+**The square** (`square.py`)
+
+| Part | Built | Source |
+|---|---|---|
+| Column of San Zanobi | plain marble shaft with an iron tree and a cross, 15 m north of the Baptistery, 8.7 m high | that it stood there [S]; **place to the metre and every size [E]** |
+| Loggia of the Misericordia, later del Bigallo | one rich arch to each street, painted tabernacles, paired windows, wide eave | site from the map; Horner 1884 [S]; details [E] |
+| Row of equal house fronts | one sill line at 12 braccia (7.0 m), stone piers, arches below | Guasti 1887, p. CVII and documents 386 to 390 [S]; **that it is the south side is [E]** |
+| House of the cathedral works | seven windows and carved shields behind the choir | Guasti 1887, document 393 [S]; **place and height [E]** |
 
 ## Statues
 | Work | Place in April 1505 | State |
@@ -61,8 +101,8 @@ Left out because later than 1505: railings, lamps, lightning wires, scaffolding,
 | David | left of the palace door, in Judith's place since June 1504; sling and stump gilded, a garland of gilded leaves [S]. The garland is shown round the hips; one museum page calls it a crown [uncertain] | pose from the known statue, size 4.7 m with base [E] |
 | Marzocco (the old lion) | on the ringhiera | form estimated: the medieval lion is lost [E] |
 | Guild saints | niches of Orsanmichele | order of the niches from general knowledge [G]; tabernacles varied by hand, not copies [E] |
-| Prophets and sibyl | bell tower; Solomon and a sibyl moved from west to north in 1464 [S] | [E] |
-| Seated evangelists | old cathedral front | [E] |
+| Prophets and sibyls | bell tower; Solomon and a sibyl moved from west to north in 1464 [S] | [E] |
+| Figures of the old cathedral front | see the table above | [E] |
 | Dovizia | column in the Mercato Vecchio [S] | after descriptions; the original is lost [E] |
 
 ## Invented, in the manner of the time
@@ -82,6 +122,7 @@ Carmine, San Marco, the church of the Annunziata, Rucellai, the Mercanzia, tower
 
 ## Sources
 - Dome gallery: archiv.ub.uni-heidelberg.de/artdok/5474
+- Cathedral, doors, old front, giants: G. Poggi, Il duomo di Firenze, 1909; C. Guasti, La cupola di Santa Maria del Fiore, 1857, and Santa Maria del Fiore, 1887; S. Horner, Walks in Florence I, 1884 (all archive.org)
 - Old cathedral front: duomo.firenze.it, oajournals.fupress.net
 - Judith and David, San Miniato, Pitti, Dovizia: English Wikipedia; aviewoncities.com; uffizi.it/en/pitti-palace/history; brunelleschi.imss.fi.it; latoscanadileonardo.it (Leonardo and San Miniato)
 - Strozzi: metmuseum.org, palazzostrozzi.org

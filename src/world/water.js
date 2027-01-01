@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { hash3, h01 } from './materials/facade.js';
 import { surfGLSL } from './materials/surf.glsl.js';
-import { SHORE_GLSL } from './materials/shore.glsl.js';
+import { SHORE_GLSL, RIVER_GLSL, riverLevel } from './materials/shore.glsl.js';
 
 // one square of water, tileable: slopes in x and z, and their square for the ripples too small to see. 40 waves with whole numbers of crests per side
 function waveTexture() {
@@ -26,7 +26,9 @@ in vec3 vP; layout(location=0) out vec4 outColor;
 uniform sampler2D tWave; uniform sampler2D tMirror; uniform sampler2D tDepth; uniform vec4 uDepthBox; uniform mat4 uMirrorM; uniform float uMirrorOn; uniform float uReach; uniform vec4 uBreeze; uniform vec4 uFlow; uniform vec4 uWeir[4]; uniform vec3 uDeep; uniform vec3 uShallow; uniform float uCalm;
 #ifdef BED
 ${surfGLSL}
+${RIVER_GLSL}
 ${SHORE_GLSL}
+uniform sampler2D tShore; uniform vec4 uShoreBox;
 #endif
 uint wH(uvec2 q){ uint h=(q.x*0x9E3779B1u)^((q.y+0x7F4A7C15u)*0x85EBCA6Bu); h=(h^(h>>15))*0x2C1B3C6Du; h=(h^(h>>12))*0x297A2D39u; return h^(h>>15); }
 float wN(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*f*(f*(f*6.0-15.0)+10.0); ivec2 c=ivec2(i); vec4 h=vec4(float(wH(uvec2(c))&65535u),float(wH(uvec2(c+ivec2(1,0)))&65535u),float(wH(uvec2(c+ivec2(0,1)))&65535u),float(wH(uvec2(c+1))&65535u))/65535.0; return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
@@ -43,6 +45,10 @@ void main(){
   vec2 s=vec2(0.0); float v=0.00003; vec2 w2=normalize(wd+vec2(-wd.y,wd.x)*0.55), w3=normalize(wd-vec2(-wd.y,wd.x)*0.8);
   layer(pp,1.7,wd,0.35,A*0.75,vec2(0.0),s,v); layer(pp,4.9,w2,0.62,A*0.80,vec2(0.37,0.11),s,v); layer(pp,13.7,w3,1.05,A*0.55,vec2(0.71,0.43),s,v); layer(pp,37.0,fl,0.25,B*0.6,vec2(0.13,0.87),s,v); layer(p*vec2(1.0,1.0)-drift*1.35,9.1,vec2(-fl.y,fl.x),0.06,B*0.7,vec2(0.53,0.29),s,v);
   float depth=6.0; if(uDepthBox.z>0.0){ vec2 uv=(p-uDepthBox.xy)/uDepthBox.zw; if(all(greaterThan(uv,vec2(0.0)))&&all(lessThan(uv,vec2(1.0)))) depth=texture(tDepth,uv).r*10.0; }
+#ifdef BED
+  // near the land the ground itself, metre by metre: the edge is ragged, and what the water leaves bare is the same wet shore that ground.js draws
+  if(uShoreBox.z>0.0){ vec2 uv=(p-uShoreBox.xy)/uShoreBox.zw; if(all(greaterThan(uv,vec2(0.0)))&&all(lessThan(uv,vec2(1.0)))){ float e=texture(tShore,uv).r*2.0-0.5; if(e<1.4){ e+=clamp(vP.y-riverAt(p),-0.15,0.20); depth=mix(e,depth,smoothstep(0.9,1.4,e)); float near=1.0-smoothstep(60.0,260.0,dist); if(e+((wN(p/1.9)-0.5)*0.060+(wN(p/0.41+7.0)-0.5)*0.034+(wN(p/0.11+3.0)-0.5)*0.012)*near<0.004*near) discard; } } }
+#endif
   // weirs (pescaie): white water below the sill, foam lines carried down the river
   float foam=0.0; for(int i=0;i<4;i++){ vec4 w=uWeir[i]; vec2 a=w.zw-w.xy; float l=length(a); if(l<1.0) continue; a/=l; vec2 r=p-w.xy, nn=vec2(-a.y,a.x); if(dot(nn,fl)<0.0) nn=-nn; float al=dot(r,a), dn=dot(r,nn); if(al<-3.0||al>l+3.0||dn<-1.0||dn>140.0) continue; 
     float churn=exp(-max(dn,0.0)/7.0), lines=exp(-max(dn,0.0)/45.0); vec2 fp=p-fl*(uFlow.z*2.0)*t; float n1=wF(fp/1.1), n2=wF(vec2(dot(fp,a)+(wF(fp/7.0)-0.5)*5.0,dot(fp,nn)*0.11)/0.9)*0.62+wF(fp/0.31+4.0)*0.38; foam=max(foam,smoothstep(0.62-0.5*churn,0.80-0.35*churn,n1+0.12*churn)*churn+smoothstep(0.60,0.80,n2*0.6+n1*0.4)*lines*0.55); s+=(vec2(n1,n2)-0.5)*0.5*churn; v+=0.02*churn; }
@@ -65,14 +71,14 @@ void main(){
 #endif
   outColor=litWater(vP,N,rough,body,cameraPosition,mir,mk*(1.0-clamp(foam,0.0,1.0)));
 }`;
-const ROOF = /^city-roof/, WALLS = /^city-wall/;
+const ROOF = /^city-roof/, WALLS = /^city-wall/, FOOT = /^shore-(stone|trim|brick|wall|interior)/;      // FOOT: quay walls and the feet of the houses in the water
 const MIR = { low: 0, medium: 0, high: 3, ultra: 4, cine: 8 }, MSIZE = { high: 0.34, ultra: 0.5, cine: 1 };
 // What the reflection may cost. reach: how far from the eye the water still mirrors the town (m); things: how far a mirrored thing may be (m); calls and triangles per pass;
 // age: frames one picture may be reused while the view moves less than move (m) and turn (radians). Films have no limits and get a new picture every frame.
-const COST = { high: { reach: 700, things: 1500, calls: 80, tris: 5e5, age: 3, move: 1.2, turn: 0.015 }, ultra: { reach: 1300, things: 3000, calls: 160, tris: 1.2e6, age: 2, move: 0.6, turn: 0.008 }, cine: { reach: 1e9, things: 1e9, calls: 1e9, tris: 1e12, age: 1, move: 0, turn: 0 } };
-export function createWater({ engine, quality = engine.quality, flow = [-0.97, -0.24], speed = 0.45, level = null, calm = 1, textures = null } = {}) {
+const COST = { high: { reach: 700, things: 1500, calls: 110, tris: 5.5e5, age: 3, move: 1.2, turn: 0.015 }, ultra: { reach: 1300, things: 3000, calls: 160, tris: 1.2e6, age: 2, move: 0.6, turn: 0.008 }, cine: { reach: 1e9, things: 1e9, calls: 1e9, tris: 1e12, age: 1, move: 0, turn: 0 } };
+export function createWater({ engine, quality = engine.quality, flow = [-0.97, -0.24], speed = 0.45, level = null, calm = 1, textures = null, river = null } = {}) {
   const f = new THREE.Vector2(...flow).normalize(), taps = MIR[quality] ?? 3, blank = new THREE.DataTexture(new Uint8Array([153]), 1, 1, THREE.RedFormat); blank.needsUpdate = true;
-  const U = { tWave: { value: waveTexture() }, tMirror: { value: null }, tDepth: { value: blank }, uDepthBox: { value: new THREE.Vector4() }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uReach: { value: (COST[quality] || COST.high).reach }, uBreeze: { value: new THREE.Vector4(1.4, 0.4, 0.2, 0) }, uFlow: { value: new THREE.Vector4(f.x, f.y, speed, 0) }, uWeir: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uDeep: { value: new THREE.Color().setRGB(0.069, 0.063, 0.037) }, uShallow: { value: new THREE.Color().setRGB(0.092, 0.079, 0.049) }, uCalm: { value: calm } };
+  const U = { tWave: { value: waveTexture() }, tMirror: { value: null }, tDepth: { value: blank }, uDepthBox: { value: new THREE.Vector4() }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uReach: { value: (COST[quality] || COST.high).reach }, uBreeze: { value: new THREE.Vector4(1.4, 0.4, 0.2, 0) }, uFlow: { value: new THREE.Vector4(f.x, f.y, speed, 0) }, uWeir: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uDeep: { value: new THREE.Color().setRGB(0.069, 0.063, 0.037) }, uShallow: { value: new THREE.Color().setRGB(0.092, 0.079, 0.049) }, uCalm: { value: calm }, tShore: { value: blank }, uShoreBox: { value: new THREE.Vector4() }, uRiver: river || { value: new THREE.Vector3() } };
   const material = engine.litShader({ name: 'water', glslVersion: THREE.GLSL3, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG, uniforms: { ...(textures || {}), ...U }, defines: { ...(taps ? { MIRROR: taps } : {}), ...(textures && quality !== 'low' ? { BED: 1 } : {}), ...(quality === 'cine' ? { WALL_MARCH: 32 } : {}) } });
   const W = { material, uniforms: U, mirror: taps > 0, mirrorHeight: quality === 'cine' ? 1e9 : 160, level };
   // ---- the town in the water: the scene drawn once more from below the surface
@@ -87,11 +93,11 @@ export function createWater({ engine, quality = engine.quality, flow = [-0.97, -
     fr.setFromProjectionMatrix(m, cam.coordinateSystem, cam.reversedDepth); const L = [], all = cost.calls > 1e8, off = (o) => { o.visible = false; undo.push(o); };
     if (!all) scene.traverseVisible((o) => { if (typeof o.name === 'string' && o.name.endsWith(':near') && o.parent) { const f = o.parent.children.find((c) => c.name === o.name.slice(0, -4) + 'far'); if (f && f !== o) L.push([o, f]); } });
     const back = []; for (const [n, f] of L) { off(n); if (!f.visible) { f.visible = true; back.push(f); } } L.length = 0;
-    scene.traverseVisible((o) => { if (o.name === 'sky' || o.material === material || o.userData.noMirror || ROOF.test(o.material?.name) || (!all && o.name === 'plants')) { L.push([o, -1, 0]); return; } if (all || !o.isMesh) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); far.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); const d = far.distanceToPoint(pos), n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry && g.instanceCount < 1e9 ? g.instanceCount : 1); const many = o.isInstancedMesh || g.isInstancedBufferGeometry || o.isBatchedMesh, size = far.radius / Math.max(20, d + far.radius * 0.5); L.push([o, d > cost.things || !fr.intersectsSphere(far) ? -1 : (many ? 0.02 * Math.min(1, size) : WALLS.test(o.material?.name) ? 4 + size : size) * (chosen.has(o) ? 1.4 : 1), n]); });
+    scene.traverseVisible((o) => { if (o.name === 'sky' || o.material === material || o.userData.noMirror || ROOF.test(o.material?.name) || (!all && o.name === 'plants')) { L.push([o, -1, 0]); return; } if (all || !o.isMesh) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); far.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); const d = far.distanceToPoint(pos), n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry && g.instanceCount < 1e9 ? g.instanceCount : 1); const many = o.isInstancedMesh || g.isInstancedBufferGeometry || o.isBatchedMesh, size = far.radius / Math.max(20, d + far.radius * 0.5); L.push([o, d > cost.things || !fr.intersectsSphere(far) ? -1 : (many ? 0.02 * Math.min(1, size) : FOOT.test(o.name) ? (d < 320 ? 7 : 3) + size : WALLS.test(o.material?.name) ? 4 + size : size) * (chosen.has(o) ? 1.4 : 1), n]); });
     L.sort((a, b) => b[1] - a[1]); let calls = 0, tris = 0; const next = new Set(); for (const [o, w, n] of L) { if (w > 0 && calls < cost.calls && tris + n <= cost.tris) { calls++; tris += n; next.add(o); } else off(o); } chosen = next; if (W.debug) W.stats.list = L.map(([o, w, n]) => [o.name || o.material?.name || o.type, +w.toFixed(3), n, next.has(o) ? 1 : 0]); W.stats.calls = calls; W.stats.triangles = tris; return back;
   }
   function drawMirror(renderer, scene, camera, mesh) {
-    if (busy || !W.mirror || camera !== engine.camera || last === engine.uniforms.uFrameJit.value.z + engine.frame * 1024) return; const y = W.level ?? mesh.getWorldPosition(pos).y; pos.setFromMatrixPosition(camera.matrixWorld); if (pos.y <= y + 0.02 || pos.y - y > W.mirrorHeight) { U.uMirrorOn.value = 0; return; } const cov = cover(mesh, camera, cost.reach), on = cost.reach > 1e8 ? 1 : Math.min(1, Math.max(0, (cov - 0.012) / 0.02)); W.stats.cover = cov; U.uMirrorOn.value = on; if (!on) { eye0.x = 1e9; return; }
+    if (busy || !W.mirror || camera !== engine.camera || last === engine.uniforms.uFrameJit.value.z + engine.frame * 1024) return; pos.setFromMatrixPosition(camera.matrixWorld); const y = U.uRiver.value.x > 0 && Math.abs(pos.x) < 2000 ? riverLevel(pos.x, pos.z) : W.level ?? X.setFromMatrixPosition(mesh.matrixWorld).y; if (pos.y <= y + 0.02 || pos.y - y > W.mirrorHeight) { U.uMirrorOn.value = 0; return; } const cov = cover(mesh, camera, cost.reach), on = cost.reach > 1e8 ? 1 : Math.min(1, Math.max(0, (cov - 0.012) / 0.02)); W.stats.cover = cov; U.uMirrorOn.value = on; if (!on) { eye0.x = 1e9; return; }
     camera.getWorldDirection(dir); if (rt && ++age < cost.age && eye0.distanceTo(pos) < cost.move && dir0.angleTo(dir) < cost.turn) { last = engine.uniforms.uFrameJit.value.z + engine.frame * 1024; return; } age = 0; eye0.copy(pos); dir0.copy(dir); W.stats.drawn++;
     last = engine.uniforms.uFrameJit.value.z + engine.frame * 1024; const cur = renderer.getRenderTarget(); if (!cur) return; const k = MSIZE[quality] ?? 0.5, w = Math.max(8, Math.round(cur.width * k)), h = Math.max(8, Math.round(cur.height * k));
     if (!rt || rt.width !== w || rt.height !== h) { rt?.dispose(); age = 1e9; rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true }); }
@@ -111,8 +117,13 @@ export function createWater({ engine, quality = engine.quality, flow = [-0.97, -
   Object.defineProperty(material.userData, 'water', { value: W, enumerable: false });
   // depth of water, one byte = depth / 10 m, first row = smallest z, box = [minX, minZ, sizeX, sizeZ]
   W.setDepth = (data, w, h, box) => { const t = new THREE.DataTexture(data, w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; U.tDepth.value.dispose(); U.tDepth.value = t; U.uDepthBox.value.fromArray(box); };
+  // the last hand's breadth of water needs the ground closer than every 3 m: height of the water over the ground, -0.5 .. 1.5 m in a byte, every 1.25 m, read only along the edge
+  W.setShore = (heightAt) => { const u = U.tDepth.value.image, b = U.uDepthBox.value; if (!(U.uRiver.value.x > 0) || !(b.z > 0) || !material.defines.BED) return; const c = 1.25, x0 = -1700, z0 = -260, w = 2560, h = 1096, d = new Uint8Array(w * h), cw = b.z / u.width, ch = b.w / u.height, D = u.data;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = x0 + (i + 0.5) * c, z = z0 + (j + 0.5) * c, q = Math.floor((x - b.x) / cw), r = Math.floor((z - b.y) / ch); let lo = 255, hi = 0; if (q < 1 || r < 1 || q >= u.width - 1 || r >= u.height - 1) { lo = 0; hi = 1; } else for (let k = -1; k < 2; k++) for (let m = -1; m < 2; m++) { const v = D[(r + k) * u.width + q + m]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      d[j * w + i] = lo > 44 ? 255 : hi === 0 ? 0 : Math.max(0, Math.min(255, Math.round((riverLevel(x, z) - heightAt(x, z) + 0.5) * 127.5))); }
+    const t = new THREE.DataTexture(d, w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; if (U.tShore.value !== blank) U.tShore.value.dispose(); U.tShore.value = t; U.uShoreBox.value.set(x0, z0, w * c, h * c); };
   W.setWeirs = (L) => U.uWeir.value.forEach((v, i) => (L[i] ? v.fromArray(L[i]) : v.set(0, 0, 0, 0)));       // up to four sills [x0, z0, x1, z1]
   W.setTime = (t) => { U.uBreeze.value.w = t; }; W.update = (dt = 0) => { U.uBreeze.value.w += dt; }; W.setWind = (x, z, gust = 0) => { U.uBreeze.value.x = x; U.uBreeze.value.y = z; U.uBreeze.value.z = gust; };
-  W.dispose = () => { rt?.dispose(); U.tWave.value.dispose(); U.tDepth.value.dispose(); material.dispose(); };
+  W.dispose = () => { rt?.dispose(); U.tWave.value.dispose(); U.tDepth.value.dispose(); U.tShore.value.dispose(); material.dispose(); };
   return W;
 }

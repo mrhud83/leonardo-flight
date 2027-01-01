@@ -204,14 +204,22 @@ def mule(v):
                 with m.push(T(s*.49,.92,-.42),RX(pi/2)): cask(m,.62,.19,rng)
     return f
 # ------------------------------------------------------------------------------ market
-def awning(m,x0,x1,z0,y0,z1,y1,rng,tint,sag=.10,flap=.35):
+def awning(m,x0,x1,z0,y0,z1,y1,rng,tint,sag=.10,flap=.35,worn=False):
     """cloth tied at its corners and once or twice between, hung by the solver, its front edge falling free"""
     W=x1-x0; D=np.hypot(z1-z0,y1-y0); d=.085; nu=int(W/d)+1; nv=int((D+flap)/d)+1; U=np.linspace(0,1,nu); S=np.linspace(0,D+flap,nv); G=np.zeros((nv,nu,3)); R=np.zeros((nv,nu,3)); sl=1.045
     for i,s in enumerate(S): t=min(1,s/D); o=max(0,s-D); G[i]=np.c_[x0+U*W,np.full(nu,y1+(y0-y1)*t-o*.97)+.012*np.sin(U*W*5+rng.uniform(0,.4)),np.full(nu,z1+(z0-z1)*t+o*.15)]; R[i]=np.c_[U*W*sl,np.full(nu,s*1.03),0*U]
     hold=np.zeros((nv,nu),bool); j=np.searchsorted(S,D)-1; ties=[0,nu-1]+([nu//2] if W>2.2 else []); 
     for q in ties: hold[0,q]=hold[j,q]=True
     I=np.arange(nu*nv).reshape(nv,nu); Q=np.stack([I[:-1,:-1],I[1:,:-1],I[1:,1:],I[:-1,1:]],-1).reshape(-1,4); g=rng.normal(0,.6,2); V=Fg.drape(G.reshape(-1,3),Q,Air(),hold.reshape(-1),rest=R.reshape(-1,3),steps=300,iters=14,dt=.008,damp=.972,self=0.,bend=.05,floor=-50.,grav=(g[0],-9.8,g[1])).reshape(nv,nu,3)
-    V=thin(V,m.near); n=V.shape; c=np.ones(n)*np.asarray(tint)*(1+.10*np.sin(V[...,:1]*2.1+3)*np.sin(V[...,2:]*1.7)); m.grid(CL,V,tint=c,flip=True); return [V[0,0],V[0,-1]]
+    V=thin(V,m.near); n=V.shape; c=np.ones(n)*np.asarray(tint)*(1+.10*np.sin(V[...,:1]*2.1+3)*np.sin(V[...,2:]*1.7)); q=rng.uniform(0,6.28,6); st=np.clip(np.sin(V[...,:1]*3.1+q[0])*np.sin(V[...,2:]*4.3+q[1])+.5*np.sin(V[...,:1]*7.7+q[2]+V[...,2:]*5),0,1.5) if worn else 0; c=c*(1-.20*st*np.array([.7,1.,1.3]) if worn else 1)
+    if worn: e=np.linspace(0,1,n[0])[:,None,None]; c=c*(1-.22*np.clip((e-.72)/.28,0,1))      # grey from the street along the free edge
+    m.grid(CL,V,tint=c,flip=True)
+    if worn and m.near:
+        for E in(V[-1],V[:,0],V[:,-1]): m.tube('rope',E,.011,4,tint=(.95,.84,.66))      # the hem with its cord
+        j_=min(len(V)-1,max(1,int(round((n[0]-1)*D/(D+flap))))); 
+        for i_ in np.linspace(0,n[1]-1,max(4,int(W/.42))).astype(int): p_=V[j_,i_]; a_=np.linspace(0,2*np.pi,7); m.tube('rope',np.c_[p_[0]+.022*np.sin(a_),p_[1]+.022*np.cos(a_),np.full(7,p_[2]+.012)],.005,3,tint=(.6,.5,.38)); m.tube('rope',[p_,p_+[.01,.05,.02],p_+[0,.03,-.03]],.006,3)
+        for _ in range(3): i_=rng.integers(1,n[0]-3); k_=rng.integers(1,n[1]-5); g_=V[i_:i_+rng.integers(2,4)+1,k_:k_+rng.integers(2,5)+1]; m.grid(CL,g_+[0,.007,.004],tint=np.asarray(tint)*rng.uniform(.62,1.12)*np.array([1,rng.uniform(.9,1),rng.uniform(.75,1)]),flip=True)
+    return [V[0,0],V[0,-1]]
 def bolts(m,x0,x1,y,z,rng):
     x=x0; 
     while x<x1-.12:

@@ -17,6 +17,8 @@ vec2 own(float r, float k){ return k>6.5&&k<7.5?vec2(1.0):vec2(mix(0.72,1.24,tH(
 float tV(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); vec4 a=vec4(0.0,1.0,57.0,58.0)+dot(i,vec3(1.0,57.0,113.0)), b=a+113.0; vec4 u=fract(sin(mod(a,6283.0))*4375.85), v=fract(sin(mod(b,6283.0))*4375.85), w=mix(u,v,f.z); vec2 q=mix(w.xy,w.zw,f.y); return mix(q.x,q.y,f.x); }
 // leaves as they are out of doors: duller and browner than the scans
 vec3 calm(vec3 c, float r, float k){ float l=dot(c,vec3(0.21,0.72,0.07)); vec3 t=k==0.0?vec3(1.04,1.0,0.70):k==1.0||k==8.0||k==11.0?vec3(0.90,1.0,0.62):vec3(1.04,1.0,0.50); return mix(c,l*t,0.42)*mix(vec3(0.60,0.68,0.70),vec3(1.02,0.90,0.80),r)*mix(0.80,1.05,tH(r*53.0)); }
+// an olive leaf: dull green and a little waxy above, silver felt below; side 0 above .. 1 below
+vec3 olive(vec3 c, float side){ float l=dot(c,vec3(0.21,0.72,0.07)); return l*mix(vec3(0.72,0.98,0.42)*0.92,vec3(1.28,1.38,1.16)*1.25,side); }
 // share of the mesh in the cross-over: 1 near, 0 far
 float nearShare(vec3 p){ return uNear<1.0?0.0:1.0-smoothstep(uNear*0.80,uNear*0.97,distance(p,uEye)); }
 `;
@@ -46,6 +48,8 @@ void main(){ if(NIB_NOISE>=vK) discard; vec2 g=vec2(dFdx(vT.x),dFdy(vT.x)); floa
   vec3 dp1=dFdx(vP), dp2=dFdy(vP); vec2 du1=dFdx(vT), du2=dFdy(vT); float det=du1.x*du2.y-du2.x*du1.y; vec3 T=normalize((dp1*du2.y-dp2*du1.y)*(det<0.0?-1.0:1.0)+1e-9), B=normalize((dp2*du1.x-dp1*du2.x)*(det<0.0?-1.0:1.0)+1e-9);
   Surface s=nibSurface(vP,N,cameraPosition); vec3 L=normalize(F*max(q.z,0.3)+T*q.x-B*q.y); s.N=normalize(N*1.05+L*0.75); s.N=normalize(s.N+V*max(0.0,0.38-dot(s.N,V))); s.Ng=s.N;                      // crown shape first, single leaves second
   bool pet=vS==2.0; s.albedo=pet?a.rgb*vC*mix(vec3(0.42,0.36,0.30),vec3(0.80,0.73,0.70),smoothstep(0.3,1.1,vD)):calm(a.rgb*vC,vR,vS); s.trans=s.albedo*(pet?vec3(0.42,0.38,0.35):vS==1.0||vS==8.0||vS==11.0?vec3(0.30,0.36,0.14):vS==0.0?vec3(0.45,0.50,0.28):vec3(0.72,0.80,0.30)); s.rough=vS==0.0||vS==11.0?0.66:0.76; s.spec=vS==1.0?0.008:vS==0.0||vS==11.0?0.018:0.014; s.shadowSoft=0.02;
+  if(vS==0.0){ vec2 lq=vT*85.0, li=floor(lq), lf=lq-li; lf=lf*lf*(3.0-2.0*lf); float ln=mix(mix(tH(li.x+li.y*57.0),tH(li.x+1.0+li.y*57.0),lf.x),mix(tH(li.x+li.y*57.0+57.0),tH(li.x+li.y*57.0+58.0),lf.x),lf.y), side=clamp(mix(smoothstep(0.50,0.66,ln)*0.85,0.28,smoothstep(1.5,5.0,lod))+(gl_FrontFacing?0.0:0.25),0.0,1.0); s.albedo=olive(a.rgb*vC,side)*mix(vec3(0.84,0.92,0.94),vec3(1.06,0.98,0.90),vR); s.trans=s.albedo*vec3(0.34,0.44,0.16)*(1.0-0.5*side); s.rough=mix(0.50,0.88,side); s.spec=mix(0.030,0.006,side); }
+  if(vS==1.0){ s.albedo*=0.86; s.trans*=0.40; }
   s.ao=clamp(mix(0.30,1.0,smoothstep(0.15,1.5,vD))*(0.42+0.40*dot(N,vec3(0.0,1.0,0.0))*0.5+0.30*smoothstep(0.0,1.6,vY)+0.12*dot(N,V)),0.12,1.0); outColor=litSurface(s,cameraPosition); }`;
 const BARK_FRAG = /* glsl */`
 #include <nib_pars>
@@ -81,7 +85,9 @@ void main(){ float n=NIB_NOISE; if(n<vK) discard; float a,e; vec4 q=pick(fract(n
   vec3 m=textureLod(tFarN,q.xy,q.z).xyz*2.0-1.0; float ca=cos(a), sa=sin(a), ce=cos(e), se=sin(e); vec3 f=vec3(sa*ce,se,ca*ce), x=vec3(ca,0.0,-sa), y=cross(f,x), k=normalize(x*m.x+y*m.y+f*m.z+1e-5), N=vec3(k.x*vD.x-k.z*vD.y,k.y,k.x*vD.y+k.z*vD.x);
   int sp=int(vD.z+0.5); vec3 V=normalize(cameraPosition-vP), P=vP+N*vH.x*0.30+V*vH.x*0.15; N=normalize(N+V*max(0.0,0.38-dot(N,V))); Surface s=nibSurface(vP,N,cameraPosition); s.P=P; s.Ng=N; float r=vD.w; 
   s.albedo=sp==2?c.rgb*mix(vec3(0.34,0.30,0.24),vec3(0.80,0.73,0.70),smoothstep(0.25,0.70,clmp)):calm(c.rgb,r,vD.z)*mix(0.62,1.14,smoothstep(0.25,0.75,clmp)); s.trans=s.albedo*(sp==2?vec3(0.40):sp==1||sp==8||sp==11?vec3(0.26,0.32,0.13):sp==0?vec3(0.40,0.45,0.25):vec3(0.62,0.70,0.27)); s.rough=0.85; s.spec=sp==1?0.005:0.008; s.shadowSoft=0.02; float up=clamp((vP.y-vO.y)/vH.y+0.5,0.0,1.0);
-  s.ao=clamp(mix(0.30,1.0,up)*(0.70+0.30*N.y)*mix(0.50,1.0,smoothstep(0.2,0.6,clmp)),0.12,1.0); outColor=litSurface(s,cameraPosition); }`;
+  if(sp==0){ float side=mix(smoothstep(0.50,0.66,f2(vQ*38.0+vD.w*91.0))*0.85,0.28,smoothstep(1.2,4.0,q.w)); s.albedo=olive(c.rgb,side)*mix(vec3(0.84,0.92,0.94),vec3(1.06,0.98,0.90),r)*mix(0.66,1.12,smoothstep(0.25,0.75,clmp)); s.trans=s.albedo*vec3(0.30,0.38,0.15); }
+  if(sp==1){ s.albedo*=0.86; s.trans*=0.35; }
+  s.ao=clamp((sp==1?mix(0.50,0.80,up):mix(0.36,0.94,up))*(0.70+0.30*N.y)*mix(0.50,1.0,smoothstep(0.2,0.6,clmp)),0.12,1.0); outColor=litSurface(s,cameraPosition); }`;
 const NEAR_CAST = /* glsl */`in vec2 vT; in float vK; uniform sampler2D tTwig; layout(location=0) out vec4 o; void main(){ if(vK<0.5) discard;
 #ifdef LEAF
   if(texture(tTwig,vT).a<0.35) discard;

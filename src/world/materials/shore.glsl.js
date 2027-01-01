@@ -2,7 +2,10 @@
 // Needs surfGLSL. u = height over the water in metres (negative: under it). uRiver: water level up stream, in the town, down stream; x = 0 switches everything off
 export const RIVER_GLSL = /* glsl */`
 uniform vec3 uRiver;
-float riverY(float x){ return x>985.0?uRiver.x+max(0.0,x-900.0)*0.00105:x<-916.0?uRiver.z-max(0.0,-916.0-x)*0.00098:uRiver.y; }`;
+// fitted to the river mesh of tools/geo (within 6 cm); the two weirs run slantwise, so the step between the pools follows their lines
+float riverAt(vec2 p){ return p.x>700.0&&(p.x-985.0)*115.0+(p.y-790.0)*180.0>0.0?uRiver.x+(p.x-883.3)*0.001048:p.x<-700.0&&(p.x+958.0)*226.0-(p.y-92.0)*84.0<0.0?uRiver.z+(p.x+903.7)*0.0010863:uRiver.y+(p.x+929.0)*0.0001085; }`;
+// the same for JavaScript: height of the Arno at x, z
+export const riverLevel = (x, z) => (x > 700 && (x - 985) * 115 + (z - 790) * 180 > 0 ? 45 + (x - 883.3) * 0.001048 : x < -700 && (x + 958) * 226 - (z - 92) * 84 < 0 ? 38 + (x + 903.7) * 0.0010863 : 41.8 + (x + 929) * 0.0001085);
 export const SHORE_GLSL = /* glsl */`
 // the current sorts its load: long tongues of cobbles, of fine gravel, of silt. 0 silt .. 1 cobbles
 float shoreSort(vec2 p, float u){ vec2 q=vec2(-0.97*p.x-0.24*p.y,0.24*p.x-0.97*p.y); return vn(q/vec2(41.0,6.1),101u)*0.52+vn(rot2(p,0.6)/5.3,102u)*0.26+vn(p/1.37,103u)*0.14+vn(p/0.31,104u)*0.08-clamp(u-0.6,0.0,2.0)*0.03; }
@@ -18,12 +21,17 @@ Tex shore(vec2 p, vec4 g, float u, float fw){
   // flood drift: twigs, straw and scum left in lines at two old levels
   float l1=exp(-pow((ju-0.58)/0.075,2.0)), l2=exp(-pow((ju-1.42)/0.13,2.0)), dr=max(l1,l2)*smoothstep(0.38,0.62,vn(p/vec2(3.7,2.9),115u)); a.c=mix(a.c,vec3(0.082,0.062,0.040)*(0.6+0.8*m.h),dr*0.75*smoothstep(0.25,0.65,m.h+0.2));
   float wet=1.0-smoothstep(0.03,0.42,ju+(a.h-0.5)*0.14), film=1.0-smoothstep(-0.02,0.10,ju); a.c*=mix(vec3(1.0),vec3(0.46,0.44,0.40),wet); a.r=mix(mix(a.r,0.50,wet),0.16,film*step(0.0,u)*(0.4+0.6*silt)); 
-  float slime=wet*smoothstep(0.55,0.75,vn(p/0.9,116u))*0.5; a.c=mix(a.c,vec3(0.034,0.038,0.018),slime); return a; }
+  float slime=wet*smoothstep(0.55,0.75,vn(p/0.9,116u))*0.5; a.c=mix(a.c,vec3(0.034,0.038,0.018),slime);
+  // the strip the last waves reached is dark and shines; water stays in the hollows; lace of scum left at the edge
+  float strip=1.0-smoothstep(0.01,0.12,u+(vn(p/0.53,117u)-0.5)*0.09+(vn(p/2.9,118u)-0.5)*0.09); a.c*=1.0-0.22*strip; a.r=mix(a.r,0.20,strip*step(-0.06,u)); a.n.xy*=1.0-0.45*strip*silt;
+  if(u>0.0&&u<0.34&&fw<0.25){ float lo=vn(p/1.9,119u)*0.58+vn(p/0.63,120u)*0.32+vn(p/0.19,122u)*0.10, po=1.0-smoothstep(0.0,0.030,lo-0.385+u*0.42+(a.h-0.5)*0.06), rim=1.0-smoothstep(0.0,0.10,lo-0.385+u*0.42); a.c*=1.0-0.35*rim*(1.0-po); a.c=mix(a.c,mix(a.c*0.62,vec3(0.050,0.043,0.028),0.35),po); a.n=normalize(mix(a.n,vec3(0.0,0.0,1.0),po)); a.r=mix(a.r,0.05,po); a.h=mix(a.h,0.5,po);
+    float sl=(1.0-smoothstep(0.004,0.016+fw,abs(u-0.030-0.055*vn(p/1.7,123u))))*smoothstep(0.42,0.60,vn(p/0.9,124u))*smoothstep(0.42,0.60,vn(p/0.055,125u)*0.5+vn(p/0.17,126u)*0.5)*(1.0-smoothstep(0.02,0.08,fw)); a.c=mix(a.c,vec3(0.40,0.38,0.32),sl*0.5*(1.0-po)); }
+  return a; }
 `;
 // a wall that stands in or near the river
 export const TIDE_GLSL = /* glsl */`
 void tide(inout vec3 c, inout float r, inout float ao, inout vec2 bn, vec3 P, vec3 N, vec2 wp, float h, float fw){
-  if(uRiver.x<=0.0||abs(N.y)>0.6) return; float u=P.y-riverY(P.x); if(u>6.0) return; float x=wp.x, e=(vn(vec2(x/1.9,1.0),121u)-0.5)*0.34+(vn(wp/0.41,122u)-0.5)*0.16+(vn(wp/0.11,123u)-0.5)*0.07, far=1.0-smoothstep(0.05,0.2,fw);
+  if(uRiver.x<=0.0||abs(N.y)>0.6) return; float u=P.y-riverAt(P.xz); if(u>6.0) return; float x=wp.x, e=(vn(vec2(x/1.9,1.0),121u)-0.5)*0.34+(vn(wp/0.41,122u)-0.5)*0.16+(vn(wp/0.11,123u)-0.5)*0.07, far=1.0-smoothstep(0.05,0.2,fw);
   // silt of three floods, each with its line
   float a1=1.0-smoothstep(-0.03,0.05,u-1.25+e*0.35), a2=1.0-smoothstep(-0.05,0.10,u-2.35+e*0.5), a3=1.0-smoothstep(-0.10,0.25,u-3.6+e*0.8); vec3 silt=vec3(0.225,0.185,0.130)*(0.7+0.6*h); c=mix(c,silt,(0.16*a3+0.18*a2+0.24*a1)*mix(0.55,1.25,vn(wp/vec2(2.7,0.9),124u)));
   c*=1.0-0.35*exp(-pow((u-1.27+e*0.35)/0.035,2.0))*far-0.22*exp(-pow((u-2.38+e*0.5)/0.05,2.0))*far;
