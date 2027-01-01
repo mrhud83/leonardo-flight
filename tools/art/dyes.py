@@ -19,7 +19,7 @@ DYES=dict(
 # flat names for people (tools/people/dyes.py reads them): clothes after years of sun and washing, before stains
 def people():
     import importlib.util; s=importlib.util.spec_from_file_location('people_dyes',os.path.join(ROOT,'tools','people','dyes.py')); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); return {k:[round(float(x),4) for x in v] for k,v in m.D.items()}
-HEMP=['#a8997c','#978a70','#b3a688','#8b7f69','#9f947b','#bcb093']      # undyed awning cloth, from grey-beige to dirty cream
+HEMP=['#b5af9f','#94815f','#c6bfac','#705d44','#a7946f','#8b857a']      # undyed awning cloth: rain-grey white, tan, washed pale, nearly brown, straw tan, dull grey
 W=lambda c,w,dirt,fade,**k: dict(c=L(c) if c[0]=='#' else c,w=w,dirt=dirt,fade=fade,**k)
 S=lambda c,wide,pitch: dict(c=L(c),width=wide,pitch=pitch)
 D=lambda n,f,i: DYES[n][1+2*(f=='linen')+(i=='worn')]

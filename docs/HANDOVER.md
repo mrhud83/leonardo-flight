@@ -34,7 +34,7 @@ A node is one thing for Unreal, a primitive is one surface. Surfaces are only na
 | `.._b1.glb`, `.._b2.glb` beside a square of `city` or `around` | further houses of the same square (houses over the border of two source tiles): always load them too; `files` lists them all | as the square |
 | `around/<i>_<j>.glb`, 256 m | `house_<a>_<b>`, all houses of 64 m together | house values |
 | `ground/land_<i>_<j>_<level>.glb`, `land_far_<level>.glb` | `land_16m_..` near, `land_64m_..`, `land_512m_..` | position, normal. Colour by world place from the class pictures. Under paving the land lies 6 to 30 cm lower |
-| `ground/paving_<i>_<j>.glb` | `paving_<a>_<b>`, 16 m, each slab modelled | normal, uv in metres along the slab, colour = four random numbers of the slab |
+| `ground/paving_<i>_<j>.glb` | `paving_<a>_<b>`, 16 m, each slab modelled | normal, uv in metres along the slab, colour = r g b = three random numbers of the slab, a = metres from the joint / .40; dirt: docs/SURFACES.md section O |
 | `ground/straw_<i>_<j>.glb` | 16 m | colour. Nanite off or masks as you like: it is fine litter |
 | `ground/shore.glb`, `ground/water.glb` | quays and banks; river | normal, uv, colour; position |
 | `landmarks/<name>.glb` | blocks of 16 m (finished) or 32 m (`near` level) | normal, uv, colour. Node place = where the building stands |

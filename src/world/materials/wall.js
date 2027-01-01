@@ -20,7 +20,7 @@ export const FLORENCE = [
 const OVER = [[.560, .490, .360], [.477, .377, .241], [.428, .304, .172], [.460, .305, .215], [.350, .315, .250]], BRIGHT = [.80, 1.14], WARM = [1.045, 1, .91], COOL = [.975, 1, 1.05];
 const byte = (h, b) => ((h >>> (b * 8)) & 255) / 255, mx = (a, b, t) => a + (b - a) * t;
 // the colour of one house: [r, g, b] linear. The same in houseTint() of the shader
-export function houseTint(palette, seed) { const h = hash3((seed & 0xff7f) >>> 0, 77, 2), g = hash3((seed & 0xff7f) >>> 0, 78, 2), p = (palette ?? 0) & 15, c = p === 8 ? OVER[Math.min(4, Math.floor(byte(g, 0) * 5))] : FLORENCE[p].tint, k = mx(...BRIGHT, Math.sqrt(byte(h, 0))), w = byte(h, 1); return c.map((v, j) => v * k * mx(WARM[j], COOL[j], w)); }
+export function houseTint(palette, seed) { const h = hash3((seed & 0xff7f) >>> 0, 77, 2), g = hash3((seed & 0xff7f) >>> 0, 78, 2), p = (palette ?? 0) & 15, c = p === 8 ? OVER[Math.min(4, Math.floor(byte(g, 0) * 5))] : FLORENCE[p].tint, k = mx(...BRIGHT, Math.sqrt(byte(h, 0))), w = byte(h, 1); const t = c.map((v, j) => v * k * mx(WARM[j], COOL[j], w)), Y = .2126 * t[0] + .7152 * t[1] + .0722 * t[2], m = Y > .34 ? (.34 + .12 * (1 - Math.exp((.34 - Y) / .12))) / Y : 1; return t.map((v) => v * m); }      // old limewash is never white: the mean of a front stays under .46, its palest spots under .55
 // neighbours should not share one: 0 cream and white, 1 yellow, 2 rose and brick red, 3 grey, 4 brown, 5 to 9 bare pietraforte, rubble, rusticated, ashlar, brick
 export function hueFamily(palette, seed) { const p = (palette ?? 0) & 15; return p === 8 ? [0, 1, 1, 2, 3][Math.min(4, Math.floor(byte(hash3((seed & 0xff7f) >>> 0, 78, 2), 0) * 5))] : [0, 1, 1, 3, 2, 4, 2, 5, 0, 6, 7, 8, 9, 0, 0, 1][p]; }
 const F = (x) => { const t = String(+x); return /[.e]/.test(t) ? t : t + '.0'; };
@@ -30,7 +30,7 @@ void main(){ vec4 w=modelMatrix*vec4(position,1.0); vP=w.xyz; vN=normalize(mat3(
 export const wallGLSL = /* glsl */`
 const vec4 PAL[16]=vec4[](${FLORENCE.map(p => `vec4(${[...p.tint, p.wear].map(F)})`).join(',')});
 const vec3 OVER[5]=vec3[](${OVER.map(p => `vec3(${p.map(F)})`).join(',')});
-vec3 houseTint(int pal, uint seed){ uint h=fHash(seed&0xff7fu,77u,2u), g=fHash(seed&0xff7fu,78u,2u); return (pal==8?OVER[min(4,int(fByte(g,0)*5.0))]:PAL[pal].rgb)*mix(0.80,1.14,sqrt(fByte(h,0)))*mix(vec3(1.045,1.0,0.91),vec3(0.975,1.0,1.05),fByte(h,1)); }
+vec3 houseTint(int pal, uint seed){ uint h=fHash(seed&0xff7fu,77u,2u), g=fHash(seed&0xff7fu,78u,2u); vec3 t=(pal==8?OVER[min(4,int(fByte(g,0)*5.0))]:PAL[pal].rgb)*mix(0.80,1.14,sqrt(fByte(h,0)))*mix(vec3(1.045,1.0,0.91),vec3(0.975,1.0,1.05),fByte(h,1)); float Y=dot(t,vec3(0.2126,0.7152,0.0722)); return Y>0.34?t*(0.34+0.12*(1.0-exp((0.34-Y)/0.12)))/Y:t; }
 const int FIN[16]=int[](${FLORENCE.map(p => p.finish).join(',')});
 // signed distance to the opening (negative inside). a: rise of its head as a part of the width, 0 straight, .5 round
 float sdOpen(vec2 p, vec4 r, float a){ vec2 h=vec2(r.z*0.5,r.w*0.5), c=vec2(r.x,r.y+h.y); vec2 d=abs(p-c)-h; float b=length(max(d,0.0))+min(max(d.x,d.y),0.0);

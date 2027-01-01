@@ -77,7 +77,7 @@ Standing plants near the eye (`meadow.js`): narrow pieces of photographed turf, 
 | 14 | sgraffito | scratched plaster | .470, .405, .300 |
 | 15 | golden ochre | lime plaster | .477, .349, .189 |
 
-`houseTint(palette, seed)` in `wall.js` (the same in the shader) gives the colour of one house: this base times 0.80 to 1.14, times a shift between 1.045, 1, .91 (warm) and .975, 1, 1.05 (cool). Palette 8 takes its plaster from five: cream .560 .490 .360, honey .477 .377 .241, ochre .428 .304 .172, rose .460 .305 .215, grey .350 .315 .250. Coats, damp and losses are drawn on top. `hueFamily(palette, seed)` sorts them into families (cream, yellow, rose, grey, brown, each kind of bare stone): next-door houses should not share one, tools/geo/buildings.py sees to that. All values are estimates by eye.
+`houseTint(palette, seed)` in `wall.js` (the same in the shader) gives the colour of one house: this base times 0.80 to 1.14, times a shift between 1.045, 1, .91 (warm) and .975, 1, 1.05 (cool). Palette 8 takes its plaster from five: cream .560 .490 .360, honey .477 .377 .241, ochre .428 .304 .172, rose .460 .305 .215, grey .350 .315 .250. **Ceiling:** brightness Y over .34 is bent down, `Y' = .34 + .12 (1 - exp((.34 - Y) / .12))`, so the mean of a front never passes .46 and its palest spots stay near .55 (before: .57, spots to about .70). `fronts.json` carries the bent numbers; if an engine multiplies the scan itself, clamp the product to .55. Coats, damp and losses are drawn on top. `hueFamily(palette, seed)` sorts them into families (cream, yellow, rose, grey, brown, each kind of bare stone): next-door houses should not share one, tools/geo/buildings.py sees to that. All values are estimates by eye.
 `paintKind(wall)`: 0 none, 1 scratched through a pale coat to a dark one, 2 painted. Evidence: docs/HISTORY.md, last section.
 
 The byte also carries the house: `palette | standing << 4 | age << 6`. standing 0 poor, 1 ordinary, 2 well-off, 3 great or cut-down tower; age 0 before about 1330, 1 14th century, 2 15th century, 3 new or redone lately. Written by tools/geo/buildings.py.
@@ -273,16 +273,46 @@ One table for everybody: `data/florence/dyes.json`, made by `tools/art/dyes.py` 
 
 **Three layers**, the same in every engine:
 1. *Corner colours* (`tools/art/stain.mjs`, `stain(kind, prims)`), once, when a part is packed or exported. Every piece of cloth gets its own age and dirt; uneven dye in patches of 0.15 to 1 m; paler and duller on top and where it faces the sky; brown-grey towards the lower edge. Wares: each leaf and fruit a little off its neighbour, leaves from grey-green to olive, some yellowed. People, stone, plaster and metal are left alone. Do not run it twice on one part.
-2. *Row colour* (`rowTint(kind, dye, seed)`): the multiplier for `cloth_awning` and `cloth_dyed`, five steps of brightness a dye.
+2. *Row colour* (`rowTint(kind, dye, seed)`): the multiplier for `cloth_awning` and `cloth_dyed`, five steps of brightness a dye. Street and market awnings: seven ages of hemp, from washed grey-white through tan to nearly brown.
 3. *Cloth material*: `tex/city/cloth/weave.webp` and `stain.webp` (both data, sRGB off). `tools/art/cloth_nodes.py` is the version for the path tracer.
 
 **Unreal, master material for cloth** (UV in metres, V along the warp):
 - `C = VertexColor.rgb x 2 x row colour x base`. Weave: UV / 0.50; thread = lerp(R, G, 0.75 for awning and canvas, 0.15 for dyed) x 2; `C *= lerp(1, thread, 0.8)`. Normal from height B, about 0.6 mm deep.
 - Uneven dye: `C *= lerp(0.84, 1.14, smoothstep(.25, .75, noise))`, world noise about 0.45 m wide, five octaves, stretched downwards.
 - Stains: UV / 2.60, pushed by up to 5 cm of slow noise; a second look at UV.yx x 0.31 for the tide marks. `age = 0.25 + 0.75 smoothstep(.34, .66, noise 1.8 m)`, `pale = 0.35 + 0.65 smoothstep(.10, .40, brightness of C)`.
-  - R tide marks: `C = lerp(C, C x (.60, .50, .36), saturate(1.35 R age pale))`
-  - B runs: `C = lerp(C, C x (.55, .50, .42), 0.75 smoothstep(.10, .55, B) age pale)`
-  - G mildew, soot, grease: `C = lerp(C, C x .39, 0.8 smoothstep(.15, .9, G) age)`
+  - R tide marks: `C = lerp(C, C x (.46, .35, .22), 0.85 smoothstep(.06, .42, R) age pale)`, R the larger of the first look and .85 x the second
+  - B runs: `C = lerp(C, C x (.47, .42, .34), 0.85 smoothstep(.08, .48, B) age pale)`
+  - G mildew, soot: `C = lerp(C, C x (.27, .28, .25), 0.92 smoothstep(.12, .80, G) age)`
+  - Awnings and canvas: smoke `C x (.55, .50, .44)` at 75 % where slow noise (1.3 m) is over .52 to .74; bird droppings: a splash 1 to 2 cm wide with a run below it, chalk (.56, .55, .50) in the middle, grey (.13, .125, .10) at its rim, in a third of the cells of a 61 cm grid and a fifth of a 37 cm grid, placed by the hash of the cell, on the upper side only.
 - Roughness .85 to .95, specular .25, two-sided foliage shading with the same C (about 28 in 100 goes through). No metallic, no clear coat, no flat colour parameter anywhere.
 - Offset the stain UV by a random number of the instance, or neighbours show the same stains. Nanite keeps vertex colours; check that they arrive as linear.
 - Not in it yet: rust round nails and mends of another cloth beyond the patches the awnings carry. The stripes drawn into the awnings are 15 to 40 cm wide; narrow ones need more columns in the mesh or a mask from UV.x with `stripe.width` and `stripe.pitch`.
+
+## O. Dirt and wear on the paving; food on the stalls
+**Where the dirt lies** is baked per area by `tools/art/dirt.mjs` (`writeDirt`), called by `tools/film/export.mjs`: two RGB pictures, data (sRGB off), 12.5 cm a pixel, clamp, `dirt` in `scene.json` / `package.json` gives `a`, `b` and `box` [x0, z0, width, height]. UV = ((x - x0) / width, (z - z0) / height), row 0 = smallest z (Unreal: world X / 100 is x, world Y / 100 is z).
+
+| Picture | R | G | B |
+|---|---|---|---|
+| `ground/street_a.png` | trodden earth | wheel lines, pairs 1.36 m apart, wandering and breaking off | foot of the walls |
+| `ground/street_b.png` | wet: stalls, troughs, vats, gutters | grease and blood: butchers, cooks, smiths | dung and straw, dragged along the street |
+
+Each spot has its cause in `street.json` (stall, trough, mule, puddle); wheel lines follow `streets/dir.bin` and the middle between the walls. Amounts are estimates.
+
+**Close look:** `tex/city/street/grime.webp`, tile 2.4 m, data: R height of dried mud, G straw that covers, B light and dark of earth. `rag = (R - .5) .55 + (R2 - .5) .35 + (noise .4 m - .5) .9` breaks up every edge (R2: the same picture, turned, 3.7 m).
+
+**Slab** (`paving_slab`): TEXCOORD_0 metres; COLOR_0 r, g, b = three random numbers of the slab, **alpha = metres from the joint / 0.40** (new; was a fourth random number). In this order, `tools/art/street_nodes.py` is the version for the path tracer:
+1. Clean stone (.275, .256, .222) x scan / mean. Tone of the slab: x .36 to .95 by a hash, x (1.09, .99, .84) to (.93, 1, 1.06) by another; a third makes half of them smoother by up to .18 in roughness.
+2. Film of dust: lerp to 65 % C x (.70, .65, .57) + 35 % (.164, .134, .096), at .80 smoothstep(.18, .85, a.R + .8 rag).
+3. Foot of walls: C x (.50, .46, .40) at .80 smoothstep(.25, .95, a.B + .6 rag).
+   Then old stains: C x (.55, .51, .45) at .75 smoothstep(.47, .64, noise 1.2 m), drips C x (.42, .38, .33) at .6 smoothstep(.63, .70, noise 13 cm).
+4. Caked mud, (.100, .078, .052) wet to (.205, .168, .120) dry, x .60 to 1.40 by grime B: at .92 smoothstep(.56, .80, a.R + .55 joint + .22 a.B + rag). Wheel lines: the wet mud at .78 smoothstep(.16, .62, a.G + rag / 3).
+5. Dung (.040, .031, .017) fresh, (.105, .082, .045) dry: .90 smoothstep(.40, .58, b.B + rag / 2).
+6. Grease: C x (.34, .31, .26), blood (.060, .022, .014) only where b.G is over .62: .80 smoothstep(.22, .62, b.G + .4 noise). Wet: C x (.46, .44, .41) by smoothstep(.30, .56, b.R + .35 noise).
+7. Straw: grime G over a threshold of 1.02 falling to .50 as `.75 b.B + .28 a.B + .16 a.R` goes from .30 to .95; (.36, .285, .140) to (.17, .125, .062).
+8. Joint: (.052, .041, .028) at 72 % within 2 to 50 mm of the edge, moved by noise, so dirt creeps over some edges and leaves others bare.
+
+Roughness: mud and film .95, wheel lines .62, grease .40, wet .27. The open ground and the bed between slabs take steps 2 to 7 on C x (.72, .68, .62).
+
+**Food** (`tools/art/refit.mjs`, run inside `stainExport`, so parts arrive finished): old lumps are replaced by scans. Materials `ware_skin` (opaque) and `ware_leaf` (two-sided foliage, translucency = colour x (.52, .56, .25)). Colour = `wares/skin.webp` x VertexColor x 2, normal `wares/skin_n.webp` (OpenGL: flip green), UV as they are, clamp, no tiling. On top: bruises C x (.48, .38, .24) where 8 cm noise is over .60 to .72, half strength; dust (.235, .20, .150) up to 26 % on top; shade in folds from vertex alpha. Roughness .58 and .52, +/- .17.
+Shapes and skins: lemon, onion (yellow, white, red), loaf and the skin of cured meat are scans; cabbages are our shape with photographed leaves, eggs and oranges our shape (the orange wears the skin of the lemon, the sausage that of a sweet potato, the cabbage that of ivy: no free scan of the real thing found).
+**Mends on awnings** come from the same place: own cloth with its own weave offset, edges turned in and raised 4 to 6 mm, puckered every 12 mm, visible slanting stitches (`rope`).

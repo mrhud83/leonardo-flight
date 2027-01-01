@@ -9,6 +9,11 @@ def cloth(g,name,tint,uv,P,root):
     c=tint*BASE.get(name,BASE['cloth_dyed']); lum=g.vm('DOT_PRODUCT',c,(.25,.60,.15)); c=c*g.mix(1.0,thread,.80)
     take=g.noise(P*(1.0,1.0,.45),2.3,5.0,.62); c=c*g.mix(.84,1.14,g.smooth(.25,.75,take))      # dye and bleach never take evenly
     old=g.smooth(.34,.66,g.noise(P,.55,3.0,.5,7.0))*.75+.25; white=g.smooth(.10,.40,lum)*.65+.35      # stains show on pale cloth, hardly on black
-    tide=g.m('MAXIMUM',s.x,s2.x*.7)*old*white; c=g.mix(c,c*(.60,.50,.36),g.m('MINIMUM',tide*1.35,1.0))
-    c=g.mix(c,c*(.55,.50,.42),g.smooth(.10,.55,s.z)*old*white*.75); c=g.mix(c,c*(.40,.40,.38),g.smooth(.15,.9,s.y)*old*.80)
+    tide=g.smooth(.06,.42,g.m('MAXIMUM',s.x,s2.x*.85))*old*white; c=g.mix(c,c*(.46,.35,.22),tide*.85)      # brown rims where water stood and dried
+    c=g.mix(c,c*(.47,.42,.34),g.smooth(.08,.48,s.z)*old*white*.85); c=g.mix(c,c*(.27,.28,.25),g.smooth(.12,.80,s.y)*old*.92)      # runs; mildew and soot
+    if name in('cloth_awning','cloth_canvas'):
+        smoke=g.smooth(.52,.74,g.noise(P,.75,4.0,.6,13.0)); c=g.mix(c,c*(.55,.50,.44),smoke*.75)      # smoke of the braziers, greasy hands
+        above=g.smooth(.05,.35,g.geo('Normal').z)      # only on the side the birds see
+        for k,(wide,most) in enumerate(((.61,.62),(.37,.80))):      # birds: a white splash with a run below it, one in every second or third field
+            q=uv/wide+(k*.37,k*.61,0.0); cell=g.xyz(g.m('FLOOR',q.x),g.m('FLOOR',q.y),k+2.0); r=g.white(cell,True); r2=g.white(cell+(17.0,5.0,0.0)); dx=(g.m('FRACT',q.x)-(r.x*.6+.2))*wide; dy=(g.m('FRACT',q.y)-(r.y*.6+.2))*wide; jag=(g.noise(P,38.0,3.0,.6)-.5)*.011; far=g.vm('LENGTH',g.xyz(dx+jag,dy*g.mix(.35,.9,r.z)+jag)); on=g.smooth(.0125,.0085,far-r.z*.008)*g.m('GREATER_THAN',r2,most); ring=g.smooth(.0015,.0035,far); c=g.mix(c,g.mix((.13,.125,.10),(.56,.55,.50),ring),on*above*.88)
     return c,w.z

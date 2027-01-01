@@ -237,12 +237,14 @@ def spotted(g, P, base, rough, high, h, f):      # edges broken by noise; water 
     wet = g.smooth(.20, .52, m.x + rag * g.smooth(.0, .15, m.x)); pool = g.smooth(.42, .58, m.x + rag * g.smooth(.0, .15, m.x) * .8 - (h - .5) * .5); dung = g.smooth(.22, .60, m.y + rag * g.smooth(.0, .15, m.y)); junk = g.smooth(.28, .62, m.z + rag * g.smooth(.0, .15, m.z)); chip = g.smooth(.25, .65, (1.0 - chips) * 2.0 + rag * g.smooth(.0, .15, (1.0 - chips) * 2.0))
     base = g.mix(base, g.mix((.060, .042, .026), (.215, .160, .075), straw), dung * .85); base = g.mix(base, g.mix((.050, .044, .030), (.140, .120, .070), straw), junk * .70); base = g.mix(base, (.300, .235, .150), chip * .6); base = base * g.mix(1.0, .46, wet); rough = g.mix(g.mix(rough, .90, dung), .30, wet); rough = g.mix(rough, .035, pool); high = g.mix(high + dung * straw * .5, .5, pool)
     return base, rough, high
-def m_slab(g):
-    uv = g.attr('uv'); q, r4 = g.rgba('c'); P = g.geo('Position'); c, d, h, t = g.photo('stone_fine', g.xyz(uv.x / 1.7, uv.y / 1.7)); c2, d2, h2, t2 = g.photo('stone_hewn', g.xyz(uv.y / 1.9, uv.x / 1.9)); n = g.noise(P, .55, 4.0); f = g.noise(P, 5.0, 4.0, .65); st = g.mix(c / tuple(t['mean']), c2 / tuple(t2['mean']), g.smooth(.4, .7, q.y) * .6)
-    tone = g.mix((.255, .238, .205), (.340, .322, .285), q.x) * g.mix((1.05, 1.0, .92), (.95, 1.0, 1.05), q.z) * g.mix(.86, 1.10, r4); base = g.vm('POWER', st, (.75, .75, .75)) * tone; dust = g.smooth(.40, .72, n * .65 + f * .35); base = g.mix(base, (.29, .245, .18), dust * .50); stain = g.smooth(.54, .70, g.noise(P, .9, 5.0, .7, 3.3)); base = base * g.mix(1.0, .50, stain * .75); worn = g.noise(P, .16, 3.0, .5, 9.1); base = base * g.mix(.74, 1.04, g.smooth(.35, .62, worn)); spot = g.smooth(.66, .72, g.noise(P, 6.5, 3.0, .6, 5.7)); base = g.mix(base, (.085, .068, .048), spot * .55)
-    rough = g.mix(.50, .88, dust) + (h - .5) * .2; high = h * .5 + h2 * .5 + f * .3; deep = .009
+sys.path.insert(0, os.path.join(o.root, 'tools', 'art')); import street_nodes as street
+def dirt_maps(): d = SRC.get('dirt'); return d and (os.path.join(o.scene, d['a']), os.path.join(o.scene, d['b']), d['box'])
+def m_slab(g):      # clean stone first; dirt, wear and the tone of each slab: tools/art/street_nodes.py, docs/SURFACES.md section O
+    uv = g.attr('uv'); q, edge = g.rgba('c'); P = g.geo('Position'); c, d, h, t = g.photo('stone_fine', g.xyz(uv.x / 1.7, uv.y / 1.7)); c2, d2, h2, t2 = g.photo('stone_hewn', g.xyz(uv.y / 1.9, uv.x / 1.9)); f = g.noise(P, 5.0, 4.0, .65); st = g.mix(c / tuple(t['mean']), c2 / tuple(t2['mean']), g.smooth(.4, .7, q.y) * .6)
+    base = g.vm('POWER', st, (.85, .85, .85)) * (.275, .256, .222); rough = .66 + (h - .5) * .2; high = h * .5 + h2 * .5 + f * .3
+    base, rough, high = street.slab(g, base, rough, high, P, q, edge * .4, dirt_maps(), os.path.join(CITY, 'street', 'grime.webp'))
     if SPOTS: base, rough, high = spotted(g, P, base, rough, high, h, f)
-    return solid(g, base, rough, g.bump(high, deep), .4)
+    return solid(g, base, rough, g.bump(high, .010), .4)
 
 # ---- ground: the classes of the map as colours, the photographs give the grain
 ALBEDO = [[.12, .13, .05], [.208, .186, .156], [.225, .195, .155], [.21, .185, .15], [.21, .13, .087], [.27, .22, .155], [.150, .112, .075], [.082, .100, .042], [.118, .108, .058], [.105, .112, .052], [.30, .25, .175], [.27, .23, .18], [.23, .19, .14], [.088, .084, .044], [.155, .138, .070], [.100, .102, .050]]; GREEN = [1, 0, 0, 0, 0, 0, 0, 1, .7, .9, 0, 0, 0, .7, .8, 1]
@@ -262,6 +264,7 @@ def m_ground(g):
     grass = g.mix(near / tuple(nt['mean']), dry / tuple(dt['mean']) * (1.35, 1.12, .95), g.smooth(.45, .70, mid * .6 + big * .4) * .6) * g.mix((1.0, 1.0, 1.0), far / tuple(ft['mean']), .5); earth = g.mix(road / tuple(rt['mean']), so / tuple(st['mean']), g.smooth(.5, .65, mid) * .7); patchy = g.noise(P, .035, 6.0, .62, 4.0); c = c * g.mix(earth, grass, gr) * g.mix(.78, 1.20, big) * g.mix(.88, 1.12, mid) * g.mix(g.mix((.80, .88, .72), (1.22, 1.06, .96), g.smooth(.38, .62, patchy)), (1.0, 1.0, 1.0), g.smooth(.5, .2, gr)); far_road = g.smooth(1500.0, 2300.0, g.vm('LENGTH', g.xyz(x, y))) * g.smooth(.3, .1, gr); c = g.mix(c, c * (.72, .74, .74), far_road)
     high = g.smooth(180.0, 420.0, P.z + (big - .5) * 160.0); c = g.mix(c, g.mix((.060, .075, .034), (.125, .118, .066), g.smooth(.42, .62, g.noise(P, .0021, 6.0, .6))), high * .85)      # April woods and rough grazing above the fields
     rough, rise = .95, g.mix(rh, nh, gr) + mid * 2.0
+    if dirt_maps(): c, rough, rise = street.earth(g, c, rough, rise, P, dirt_maps(), os.path.join(CITY, 'street', 'grime.webp'))
     if SPOTS: c, rough, rise = spotted(g, P, c, rough, rise, g.mix(rh, nh, gr), g.noise(P, 5.0, 4.0, .65))
     return solid(g, c, rough, g.bump(rise, .03), .15)
 def m_water(g):      # two sets of ripples travel through each other
@@ -280,6 +283,9 @@ def m_cloth(name):
     return f
 def m_named(name):
     if woven and name in ('cloth_awning', 'cloth_dyed', 'cloth_canvas', 'cloth_banner'): return m_cloth(name)
+    if name in ('ware_skin', 'ware_leaf'):
+        def f(g): c4, ao = g.rgba('c'); uv = g.attr('uv'); c, r, n, thru = street.ware(g, name, c4, ao, uv, g.geo('Position'), os.path.join(CITY, 'wares')); return solid(g, c, r, n, .35, 0.0, thru and thru * .45)
+        return f
     s = SRC['named'].get(name) or SRC['named'].get('stone_serena'); two = s.get('two'); T = SRC['table']
     def f(g):
         uv = g.attr('uv'); c4, ao = g.rgba('c'); P = g.geo('Position'); tint = c4 * 2.0; sz = T[s['l']]['size']; k = s.get('k', 1.0); m1 = g.noise(P, .45, 4.0); m2 = g.noise(P, 1.9, 4.0); j = s.get('j'); q = uv; tone = 1.0; joint = None

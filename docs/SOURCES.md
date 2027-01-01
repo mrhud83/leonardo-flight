@@ -64,6 +64,8 @@ three.js r188 (MIT), `vendor/`.
 The people of `data/florence/people/` and the tools in `tools/people/`.
 - **Body**: base mesh, shape targets and expression targets of MakeHuman, taken from `data/mpfb2` of the package `anny` 0.6.2. Licence of these files: CC0 1.0 (licence note `data/mpfb2/LICENSE.md` in the package, read before use). Of the package only these data files were used, none of its code. No other body, scan, photograph or motion capture is in the files.
 - **Animals**: shapes, coats, harness straps on them and movements are our own work (`beast.py`), no scan or model was used. Packs and harness parts are taken from our own street models (landmark builder).
+- **Weave of the clothes** (`unreal/fab_wool_*, fab_felt_*, fab_linen_*, fab_coarse_*, fab_knit_*, fab_leather_*`, made by `tools/people/weave.py`): from photographs of real cloth by Poly Haven (polyhaven.com), all **CC0 1.0**: `denim_fabric_05` (weave of the wool), `caban` (nap of wool, felt and knit), `cotton_jersey` (knit), `rough_linen`, `hessian_380`, `brown_leather`. Colour taken out, so that only our dyes colour them; the scale is set by our own guess of threads per centimetre.
+- **Footprints of the landmarks** (`walls.py`) are cut from our own models, nothing else.
 - **Everything else is our own work**, made by the scripts: skeleton and movements, pattern pieces, cloth solver (`core.c`), hair, caps, baskets, broom, board, pictures of skin, shaders.
 - **The mule in hair** (`unreal/mule_fur_*`) is our own work too, shape and every strand.
 - **Build only, not shipped**: Blender 5.3.1 as a Python module (GPL; it thins the mule's skin and writes the Alembic files, what comes out is ours), meshoptimizer simplifier and encoder (MIT), NumPy, SciPy, Shapely, Pillow.
