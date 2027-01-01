@@ -1,6 +1,7 @@
 # Florence, mid-April 1505: what is true, what must not appear, and how the light behaves
 
 The moment: 14 April 1505 (Julian; 24 April in today's calendar). Leonardo is in Florence writing his notes on the flight of birds,
+Leonardo's own note of that evening stands in the Codex on the Flight of Birds (f. 18v, reported by the PC session from the Museo Galileo's page, brunelleschi.imss.fi.it, Leonardo, image 34812; not opened here): Lorenzo, 17 years old, came to stay with him. He writes Tuesday, while 14 April 1505 (Julian) computes to a Monday; perhaps because the Florentine day began at sunset (our guess). [V: the source page; E: the reason]
 which say the great bird will take its first flight from Monte Ceceri, above Fiesole's side of the city. **The flight starts there.**
 
 Status marks: [S] confirmed from a source read for this project. [V] from general knowledge: whoever builds it must confirm it in a source and

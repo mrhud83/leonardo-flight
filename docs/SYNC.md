@@ -4,6 +4,13 @@ Both sides work from this list. The repository side keeps it up to date. The PC 
 
 Last change: 1 January 2027, 06:30 UTC
 
+## Newest wishes of the owner (typed in the PC session, 1 January)
+- **Films, the main thing now:** "Most important is long dramatic first person shots, naturally looking around when flying by important landmarks. Not too much looking around. Should feel like a real person." Maker: the PC (camera and film in Unreal). The repository gives: calm turns of the head with a pause on each landmark, eye position that shows the arms when looking down, a flight line past the landmarks that keeps the climb before the cathedral early; landmarks nearest to that line are corrected first. The PC writes the line of its 62 s flight here, so that both work on the same buildings.
+- (About the next two the owner added: "Just asking. I want you to optimize in the best ways. You know best." So they are ideas, not orders.)
+- **People:** "Any way to smoothly switch resolution on them as you fly closer?" Unreal: Nanite where it works with the skinned meshes, otherwise overlapping levels with dithered change; maker PC. Browser: cross-fade between levels, in the browser pass.
+- **Browser version:** "only render the FOV". Draw, load and animate only what the camera sees, and what throws a shadow or a reflection into the picture. To check in the browser pass: flames, fire baskets, flags, smoke, and the instanced lists in `src/world/florence/index.js` are drawn without a test. Maker: repository, after the films.
+- PC: package two (3766b9a, large area) is fully in Unreal, 434 walking and 940 standing. If its area holds the Palazzo della Signoria, its crowd walks through the rebuilt walls there: leave people out within about 100 m of the palace until the new plan.
+
 ## Report of the PC, 05:30 UTC: night limit done, stopped
 - Import of the package: 568 files, none failed, 6.5 min in three runs, level in 36 s. Double placing mended, seen in a picture.
 - Tommaso as a MetaHuman: fitted, rigged by Epic in 27 s, assembled, our clothes sit on him unchanged. NOT good enough: skin far too dark and red, looks 25 and not 47, hair fringe wrong, picture too dark to judge. PC, morning: skin, age, hair, a brighter place.
