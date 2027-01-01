@@ -44,7 +44,7 @@ export function createFlight({ rig = RIG, heightAt = () => 0, windField, hit = n
   rig = rig || RIG; if (windField === undefined) windField = createWind({ heightAt, sun: sunDir, city });
   const edge = wantEdge && windField?.bounds ? createEdge({ bounds: windField.bounds }) : null;        // the gust that turns you back at the end of the city
   const T = { ...TUNING, ...tuning }, M = buildModel(rig, model), n = NS, N2 = 2 * n, SX = M.SX, gain = M.X.gain, f0 = M.X.glideDihedral, hy0 = M.hy;
-  const low = createLow({ heightAt, half: M.half });                                                     // close to ground and walls: the gust at the last moment
+  const low = createLow({ heightAt, half: M.half });                                                     // close to ground and walls: the air that begins to rise in time
   const H = 1 / T.hz, K8 = SX.length;
 
   // ---- state -------------------------------------------------------------
