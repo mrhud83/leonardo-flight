@@ -21,26 +21,26 @@ Until a landmark passes, no close hero picture of it counts as final.
 | no | fails |
 | est. | no source exists or none was reached; marked as estimate |
 
-"2nd" = looked at twice, state of 1 January, afternoon. "1st" = first look only, nothing rebuilt since.
+"plates" = measured plates of 1815 and 1873 compared, section 26. "2nd" = looked at twice, state of 1 January, afternoon. "1st" = first look only, nothing rebuilt since.
 
 | Landmark | Look | Footprint | Heights | Openings | Roof | State of 1505 | Materials | Verdict |
 |---|---|---|---|---|---|---|---|---|
-| 1 Palazzo della Signoria | 2nd | yes | yes | yes | part | yes | part | **nearly**, 3 jobs |
-| 2 Loggia della Signoria | 2nd | yes | yes | yes | yes | yes | part | **nearly**, 3 jobs |
+| 1 Palazzo della Signoria | 2nd, plates | **no**, front 2 m too wide | **no**, 1 to 3 m too high, my scale was wrong | yes | part | yes | part | **not yet** (was nearly) |
+| 2 Loggia della Signoria | 2nd, plates | part, outline is the cornice | yes, now sourced | yes | yes | yes | part | **nearly**, 4 jobs |
 | 3 San Pier Scheraggio, houses | 2nd | est. | est. | est. | est. | yes | yes | **passes as estimate** |
-| 4 Ponte Vecchio, south head | 1st | part | no | part | yes | yes | part | not yet |
+| 4 Ponte Vecchio, south head | 1st, plates | part | yes, now sourced | part | yes | yes | part | not yet, 3 measures |
 | 5 Santa Croce | 2nd | part | yes | part | yes | part | no | not yet |
-| 6 Palazzo Medici | 2nd | yes | yes | yes | yes | yes | yes | **nearly**, 2 small jobs |
+| 6 Palazzo Medici | 2nd, plates | yes | yes, now sourced | yes | yes | yes | yes | **nearly**, 2 small jobs |
 | 7 San Lorenzo | 2nd | no | est. | no | part | yes | no | not yet |
 | 8 Santa Maria Novella | 2nd | yes | no | no | part | no | no | not yet |
-| 9 Bargello | 2nd | yes | part | part | yes | yes | part | not yet |
+| 9 Bargello | 2nd, plates | yes | part, rear 4 m too high | part | yes | yes | part | not yet |
 | 10 Badia | 1st | no | part | no | no | yes | no | not yet |
-| 11 Orsanmichele | 1st | yes | yes | no | part | yes | part | not yet |
-| 12 Palazzo Strozzi | 1st | part | yes | part | no | est. | part | not yet |
+| 11 Orsanmichele | 1st, plates | **no** (was yes) | **no** (was yes) | no | part | yes | part | not yet |
+| 12 Palazzo Strozzi | 1st, plates | part | yes, now sourced | part | part, cornice right as built | yes | part | not yet |
 | 13 Palazzo Spini | 1st | part | yes | no | yes | part | part | not yet |
 | 14 Santa Trinita | 1st | part | est. | est. | part | part | est. | not yet |
-| 15 Santo Spirito | 2nd | yes | yes, eaves est. | yes | yes | yes | yes | **passes** |
-| 16 Palazzo Pitti | 1st | yes | est. | part | yes | part | no | not yet |
+| 15 Santo Spirito | 2nd, plates | yes | part | part, a row of round windows missing | **no**, one step missing | yes | yes | **nearly** (was passes) |
+| 16 Palazzo Pitti | 1st, plates | yes | yes, now sourced | part | yes | part | no | not yet |
 | 17 Annunziata | 1st | part | est. | part | part | yes | est. | not yet |
 | 18 Innocenti | 2nd | no | est. | part | part | yes | part | not yet |
 | 19 San Miniato | 1st | part | part | part | no | yes | part | not yet |
@@ -53,7 +53,7 @@ Until a landmark passes, no close hero picture of it counts as final.
 ## Order for the builder (after the cathedral)
 
 First what the flights show, and within that what is best known.
-1. Signoria and Loggia: the six small jobs left (section 23).
+1. Signoria and Loggia: the jobs left in section 23, with the **measures of section 26**.
 2. **Ponte Vecchio** (4): the worst fault still standing in a flight line.
 3. Santa Croce (23), 4. Santa Maria Novella front and tower (23, 8), 5. San Lorenzo (23, 7), 6. Bargello (23, 9).
 7. Badia (10), 8. Orsanmichele (11), 9. Strozzi (12), 10. Pitti (16, needs a picture), 11. Spini (13), 12. Santa Trinita (14).
@@ -61,18 +61,20 @@ First what the flights show, and within that what is best known.
 
 **Missing landmarks, order decided by the owner:** 1. walls with towers and gates (24); 2. San Marco, church and convent (22); 3. Carmine; 4. Ognissanti; 5. Palazzo Rucellai and loggia; then Santo Stefano, Santa Felicita, San Pancrazio, San Niccolo, Santa Maria Maggiore, San Remigio, Mercanzia.
 
-Sections 1 to 21 below are the **first look**, kept as the job lists; where section 23 says otherwise, section 23 counts.
+Sections 1 to 21 below are the **first look**, kept as the job lists; where section 23 says otherwise, section 23 counts; **where section 26 (measured plates) says otherwise, section 26 counts over all.** Statues: section 27. Free scans: section 28.
 
 ## How it was judged
 Each model was drawn alone from four sides square to its own walls, from straight above, and from two slanting places about 40 m up. Pictures lie outside the repository, in the review folder, one folder a landmark. Heights count from the model's own zero.
 
-Marks: **[S]** read in a source; **[F]** F. Fantozzi, Nuova guida di Firenze, 1857, measures "taken on the spot"; **[R]** C. Ricci, Cento vedute di Firenze antica, 1906, caption or plate; **[P]** seen or measured by us in a photograph of today; **[M]** today's map outline (Overture); **[X]** read only as an extract of a web search. 1 braccio = 0.584 m. Verdicts: **WRONG**, **MISSING**, **LATER** (than April 1505), **ESTIMATE**.
+Marks: **[S]** read in a source; **[F]** F. Fantozzi, Nuova guida di Firenze, 1857, measures "taken on the spot"; **[R]** C. Ricci, Cento vedute di Firenze antica, 1906, caption or plate; **[P]** seen or measured by us in a photograph of today; **[M]** today's map outline (Overture); **[X]** read only as an extract of a web search; **[RF]** G. Rohault de Fleury, La Toscane au moyen age, 1873, measured plates; **[GM]** Grandjean de Montigny and Famin, Architecture toscane, 1815, measured plates; **[V]** Giovanni Villani, IX 256 and 257, as printed in [RF]; **[L]** Luca Landucci, Diario, ed. Del Badia 1883, with its notes from Cambi and Lapini. 1 braccio = 0.584 m. Verdicts: **WRONG**, **MISSING**, **LATER** (than April 1505), **ESTIMATE**.
 
-**Not reachable from here**, so not checked: Wikipedia, Wikisource (Gotti's Storia del Palazzo Vecchio, 1889), archive.org (Rohault de Fleury, La Toscane au moyen age; Grandjean de Montigny, Architecture toscane: both hold measured drawings and would settle most heights below), the University of Florence repository, the Italian heritage catalogue. Anyone with normal web access should compare the heights marked [P] with those two books.
+**Not reachable from here**, so not checked: Wikipedia, Wikisource (Gotti, 1889), Sketchfab, MyMiniFactory, the museum site of Copenhagen, the Florence and Heidelberg repositories, the Italian heritage catalogue.
 
 ---
 
 ## 1. Palazzo della Signoria: not yet, 21 faults
+**The height table and all distances along the front below are about 4.5 per cent too large (I had scaled the photograph to 44.8 m; the wall is 42.8 m). Use section 26.**
+
 Measured in a straight-on photograph from Via Vacchereccia, fitted to a front of 44.8 m [M] and a tower of 94 m [X, several sites; the city says 95]. Error about 1 m at the battlements, 0.5 m below. A second photograph from the hill gives the same height for the battlements (44.8 m).
 
 | Level | Should be [P] | We have |
@@ -115,6 +117,8 @@ Measured in a straight-on photograph from Via Vacchereccia, fitted to a front of
 22. **ESTIMATE:** all windows of the hall. What is written: its roof was raised by 14 braccia (8.2 m) in the 1560s [F, quoting Vasari], so eaves near 21 m are sound. Three tall arched windows stand in the north gable today; they belong to the raising.
 
 ## 2. Loggia della Signoria: not yet, 9 faults
+**Measures replaced in section 26.**
+
 Measured in two photographs; scale from the bays (12.7 m) of the map outline. Heights good to 1 m.
 1. **WRONG, west side open.** It is a solid wall; only the east side towards San Pier Scheraggio has an arch [P, two photographs; R LIX].
 2. **WRONG, piers too short.** From floor to springing about 11 m (model 8.5), crown about 17.4 above the square (14.9), top of the parapet about 22.4 (20.8) [P].
@@ -226,6 +230,8 @@ Plan from the map [M] and Fantozzi, inside [F]: front door to choir window 98.3 
 7. Church inside turned round in 1627 and given a higher roof [general knowledge]: a low long nave as ours is a fair ESTIMATE. Aisle roof hangs in the air at both ends: close.
 
 ## 11. Orsanmichele: nearly, 7 faults
+**Size and heights were wrongly called right: section 26.**
+
 Plan, number and order of the niches, which statues are bronze and which marble: right for April 1505 (marble Saint Luke and marble Saint John the Evangelist still there).
 1. **WRONG, ground floor arches.** Not open glass. Three lights with cusped heads, over them round windows: one wheel and two six-leaf ones in carved tracery; **below the springing the lights are walled up** with pale plaster between thin shafts, down to the base [P]. Filled by about 1380, so right for 1505.
 2. **MISSING, doors** in the west side (two, with small gables) [P].
@@ -238,7 +244,7 @@ Plan, number and order of the niches, which statues are bronze and which marble:
 ## 12. Palazzo Strozzi: not yet, 6 faults
 Plan and number of bays (nine to the square, thirteen along the sides): right [M, P].
 1. **WRONG, south side.** Not a front: only the first 3 to 5 m carry bossed stone, then plain wall with a few small square windows at uneven heights, houses against it [P].
-2. **Cornice: doubtful.** One source gives the great cornice over the square to 1533 to 1536 [X]; others to Cronaca (head of the works to 1504). Safest for April 1505: wall top finished with the plain frieze, tiles laid on it, no cornice, a timber crane and cut blocks in the yard. ESTIMATE. HISTORY.md should carry the same doubt.
+2. **Cornice: settled, ours is right.** The half toward the Mercato Vecchio, that is the front on the present Piazza Strozzi, had its brackets and then its whole great cornice by 15 September 1500; the four iron lanterns hung at the corners from 16 November 1500; that half was finished and lived in from 16 June 1504, the other half still lacked the cornice [L with note]. My earlier advice to leave it off was wrong: keep it on the east front, leave it off to the west.
 3. **WRONG, court.** Open part 15.3 x 8.6 m in the middle [M]; five by three round arches on columns; above, cross windows with round ones, top floor open loggia [P]. Ours is a hole 31 x 17 m. What of it stood in 1505 is not known.
 4. **WRONG, windows.** In the head a round field with an emblem (crescents), no cross; frame round-arched; very wide fan of wedge stones blending into the courses [P].
 5. **WRONG, rough stones:** even courses 0.6 to 0.7 m with long rounded cushions; they grow flatter upwards on all three floors, with no change of kind at the top floor [P]. Door arch 6.5 m high, fan reaching to the string course; small windows 1.4 x 1.7 m [P].
@@ -384,7 +390,7 @@ Corners are city metres (east, north), from today's outline [M], rounded to 1 m.
 So the builder is right: 1.2 to 3.2 m too high. These numbers replace table item 8.3.
 
 **Palazzo della Signoria.** Done: 1 to 10, 12 to 20; first court and both great floors are good. Open:
-1. Spire: still a small red tiled roof. Slim grey cone, 2.2 m wide, 2.3 m high.
+1. Spire: still a small red tiled roof. *(My "cone 2.2 wide, 2.3 high" was wrong: section 26.)*
 2. Stone: blocks still about 0.5 high and up to 1.5 m long, too regular; 0.25 to 0.45 high, 0.3 to 0.9 long.
 3. Marzocco: the cut corner of the platform cannot be made out from above; check that the corner is cut at 45 degrees.
 
@@ -405,7 +411,7 @@ So the builder is right: 1.2 to 3.2 m too high. These numbers replace table item
 
 **Bargello.** Done: 1, 4, 5, 7, court size. Open: lower 25 m of the tower is a smooth slab without stones, seen from every side; upper part partly red brick (2); court without arches, stair, shields (3); side door (6); stone too large (8); lower rear part (4).
 
-**Santo Spirito.** Done: all. Outline lies on the map within 1 m. In the photograph from the hill everything above the eaves of the nave (foot of the dome, its top, tip of the lantern) agrees with ours within about 1 m [P]; the eaves' height above the square (23.5 m) is ESTIMATE. **Passes.** Estimates, to stay marked: bare front, its round window, round window in the choir end, tower stump, form of the convent, colour of the plaster.
+**Santo Spirito.** Done: all. Outline lies on the map within 1 m. In the photograph from the hill everything above the eaves of the nave (foot of the dome, its top, tip of the lantern) agrees with ours within about 1 m [P]; the eaves' height above the square (23.5 m) is ESTIMATE. **Passes.** *(Withdrawn: section 26, a step in the roofs is missing.)* Estimates, to stay marked: bare front, its round window, round window in the choir end, tower stump, form of the convent, colour of the plaster.
 
 **San Salvatore.** Done: 1. Open: body 1.3 m too wide on the south side; **stray stone blocks stand in the door and all three front windows**; front must be pale plaster (2); half gables with cornice (3); convent (4); bell tower is an estimate: drop the brackets.
 
@@ -416,7 +422,7 @@ So the builder is right: 1.2 to 3.2 m too high. These numbers replace table item
 ## 24. Building sheet: city walls, towers and gates
 Judged: plan line, the repeated parts (curtain, tower, corner tower, gate) drawn from front and back, the plan of the outer guardhouses. Not judged: the finished circuit in the city.
 
-**Sources.** [F] Fantozzi, entries on the single gates, most of them after Villani. [R] Ricci, plates X (chain view, 1470s), XIV to XXX. [M] map: 14 stretches of wall still standing, seven gates, four towers. Villani himself was not reached; curtain 20 braccia, towers 40 braccia every 200, wall 3.5 braccia thick stay "said to be in Villani".
+**Sources.** [F] Fantozzi, entries on the single gates, most of them after Villani. [R] Ricci, plates X (chain view, 1470s), XIV to XXX. [M] map: 14 stretches of wall still standing, seven gates, four towers. [V] now read, [RF] plates of San Niccolo and San Frediano measured: see "Measures after Villani" at the end of this section.
 
 **Course.** South bank: our ring lies on the standing wall within 2 m almost everywhere, 5 m at worst [M]. Keep it. North bank: pulled down in the 1800s; our line passes through the gates that stand; between them it follows the ring roads, ESTIMATE, good to about 20 m.
 - **WRONG, north-west corner.** The Torre della Serpe is the corner itself: it stood "in the angle formed by the west and the south wall" and still stands opposite Via Montebello [R XXIX]; centre (-1431, 436) [M]. From Porta al Prato the wall runs straight to it, 171 m. From it the river wall goes back **along today's Via Montebello**: (-1419, 427), (-1329, 287), (-1218, 234), (-1147, 172), (-1086, 115) [R XXIX names the street; M], then to the Porticciuola by the mills, opposite Via Curtatone [R XXX], place between (-1086, 115) and (-1144, 37): ESTIMATE. Ours runs on to (-1490, 196) and returns along today's river edge, up to 200 m too far out. Between wall and river lay open gravel, "Sardigna" in the chain view. **Take out** the three ring points (-1400, 415), (-1470, 290), (-1490, 196) and the bank line; the same ring is copied in the city plan, the ground shader and the street dirt: change all. Houses and trees on the new line or outside it must go or be checked.
@@ -426,7 +432,7 @@ Judged: plan line, the repeated parts (curtain, tower, corner tower, gate) drawn
 **Curtain.** 11.7 m to the top of the battlements, 2.04 m thick: ours right. Battlements **straight, not swallow-tailed** [F says so of these walls; R X]: ours right. Inner side with the walk on brackets: ESTIMATE. Inner face is bare and smooth: give it stone. Beside Romana and Pinti the wall **climbs to the gate tower** in a slope or in steps, about half a tower width on each side [P, R XXIII]: MISSING. On the hill the battlements go down in steps [R XVIII]. From Giustizia to Pinti the wall stood higher above the inner ground than in later pictures: earth was heaped against it only in the later 1500s [F].
 **Towers.** 23.3 m, every 117 m, standing forward, corbelled straight battlements [R X]; open to the town in arches [R X, hill side]: ours right. Some on the south side are lower and without corbels [R XVIII].
 **Corner towers.** Serpe and Santa Rosa: by far the largest, sloping foot, corbels, straight battlements [R X]. Map plan Serpe about 12 x 8, Santa Rosa 11 x 10, Zecca 10 x 9 (ours 12.6 square) [M]. Height 35 m: ESTIMATE.
-**Ditch.** ESTIMATE, north side only; none is drawn before San Frediano in the chain view.
+**Ditch.** On **both** sides [V]: 35 braccia = 20.4 m wide on the north, 30 braccia = 17.5 m on the south; at San Frediano 17.5 m measured [RF]. A road 16 braccia = 9.3 m wide inside and outside the wall [V]. MISSING. Whether water stood in it in 1505: unknown.
 **Stone.** Brown pietraforte, small courses, many put-log holes, earth-stained foot [P].
 
 **Height of the gates, checked.** Fantozzi gives 60 braccia (35.0 m) as first height for Croce, Pinti, San Gallo, Prato, Romana, Guelfa and the Massaio tower. Cut down: Croce 1526 [R; F: early 1500s, by Sangallo]; San Gallo and Prato 1526 [R] or in the siege of 1529 to 1530 [F]; Romana "later" [F]. **So in April 1505 all stood at full height.** Ours 34 m to the floor of the battlements, 36.8 to their tips: within the error.
@@ -440,31 +446,55 @@ Judged: plan line, the repeated parts (curtain, tower, corner tower, gate) drawn
 
 | Gate | Centre | Front x depth [M] | State in April 1505 | Road |
 |---|---|---|---|---|
-| San Niccolo | (714, -958) | 16.0 x 13.0 | begun 1324 to 1327; tower as today: three open arches to the town, closed outside, battlements [P, R XX]. Height 35 m, not measured | east, Arezzo |
-| San Miniato | (452, -1038) | passage 4 m, no tower | plain arch **through the wall**; over it a row of little corbel arches with a low tile roof [P, R XIX]. About 12 m in all. Ours is a tower of 21 m: WRONG | up to San Miniato |
+| San Niccolo | (714, -958) | 16.0 x 13.0 | begun 1324 to 1327; tower as today: three open arches to the town, closed outside. Front **15.0 m, tips of the battlements 46.5 m** [RF]; see below | east, Arezzo |
+| San Miniato | (452, -1038) | passage 4 m, no tower | plain arch **through the wall**; over it a row of little corbel arches with a low tile roof [P, R XIX], a battlemented box on brackets in the older state; **before it a battlemented outer court with one arched door** [RF]. About 12 m in all. Ours is a tower of 21 m: WRONG | up to San Miniato |
 | San Giorgio | (-84, -1131) | 8.1 x 6.7 | low gatehouse, about 10 m, tile roof [R XVI]; outside arch within arch, between them the square relief of Saint George on horseback, lily on the keystone [F]. Ours 19 m: WRONG | Via San Leonardo |
 | Romana (San Pier Gattolino) | (-1135, -1374) | 18.8 x 12.1 | begun January 1327 or 1328; 35 m; the chain view seems to show a pyramid roof: ESTIMATE. Outer court of the 1340s standing [F] | south, Siena and Rome |
 | Camaldoli | gap between (-1289, -632) and (-1221, -712) | not known | built 1324, later walled up, date not found [F]: small arch, ESTIMATE. MISSING | fields |
-| San Frediano | (-1274, -288) | 26.0 x 17.7 with its side parts | 1324 to 1332; tower **without battlements**: low tile roof on stone posts over an open top floor [R X, XIV]; two shields and lettering over the great arch [R X]; outer court with battlements [R X, XIV]. Height ESTIMATE, 22 to 28 m | west, Pisa |
+| San Frediano | (-1274, -288) | 26.0 x 17.7 with its side parts | 1324 to 1332; front **24.0 m, depth 17.35** [RF]; tower **without battlements**: low tile roof on stone posts over an open top floor [R X, XIV; the author of the plates draws corbels to 30.0 and nine battlements to 36.3 m, as **his restoration**: the chain view of about 1470 counts more]; two shields and lettering over the great arch [R X]; outer court with battlements [R X, XIV]. Height ESTIMATE, about 30 m | west, Pisa |
 | Porticciuola | see above | not known | small gate tower at the mills [R X, XXX] | river bank |
 | al Prato | (-1292, 535) | 16.6 x 13.0 | 1284; 35 m; outer court [R X] | north-west, Prato |
 | Faenza | see below | not known | 1284 or later; 35 m ESTIMATE; standing until the fortress of 1534 | north |
 | San Gallo | (459, 1177) | 13.9 x 10.0 | 1284; 35 m; brackets and lions under canopies outside [R VIII, renewed later]; outer court [R X] | north, Bologna |
-| de' Servi | (736, 784) at the head of Via Capponi | small | postern of 1295 [F]; open or shut in 1505 unknown. MISSING | fields |
+| de' Servi | (723, 804) [V, on our ring] | small tower and gate [V] | postern of 1295 [F]; open or shut in 1505 unknown. MISSING | fields |
 | a Pinti | (904, 532) at the head of Borgo Pinti | not known | 1284; 35 m; ours 24 m: WRONG | Fiesole |
-| Massaio tower | the blunt angle between Pinti and Croce, about (1140, 110): ESTIMATE | not known | 35 m [F]. MISSING | none |
+| Massaio tower | (1148, 82) [V, on our ring] | five-sided | 35 m [F, V]. MISSING | none |
 | alla Croce | (1196, -264) | 12.4 x 10.4 | 1284; 35 m | Casentino |
-| Guelfa | (1096, -502) at the end of Via Ghibellina | not known | begun 1317; 35 m [F]; open or shut in 1505 unknown. MISSING | none |
-| Giustizia (San Francesco, Reale) | beside the Zecca tower, about (1015, -725): ESTIMATE | not known | gate with a tower of 68 braccia = 39.7 m [F]; outside a great arch, over it three small arched windows, a second row, corbels [R XXI]; open, the condemned went out here; shut 1532. MISSING | meadow of the gallows |
+| Guelfa | (1111, -466) [V, on our ring] | 12.8 m wide [V] | begun 1317; 35 m [F]; open or shut in 1505 unknown. MISSING | none |
+| Giustizia (San Francesco, Reale) | (1021, -701), 52 m from the Zecca tower [V, on our ring] | not known | gate with a tower of 68 braccia = 39.7 m [F]; outside a great arch, over it three small arched windows, a second row, corbels [R XXI]; open, the condemned went out here; shut 1532. MISSING | meadow of the gallows |
 
-Faenza: ours (-504, 877) is today's fortress entrance of that name. The line of Via Faenza meets the wall near (-588, 840): move it there, ESTIMATE.
+Faenza: ours (-504, 877) is today's fortress entrance of that name. The line of Via Faenza meets the wall near (-588, 840): move it there; Villani's distances give (-553, 855): both agree within 40 m, take (-570, 848). **Another gate, Polverosa, is MISSING:** 320 braccia before Prato, at (-722, 780) [V, on our ring]; 35 m tower, open or shut in 1505 unknown.
 
 **LATER, must not stand:** Fortezza da Basso (1534), Belvedere (1590), the bastions (Massaio before 1529, Giustizia 1532, San Giorgio and inside Romana, mid 1500s), the pyramid at Via del Maglio (1634), all porches and toll houses, gun openings and tile roofs on the cut-down gates.
-**Must go in the city now:** today's outlines of the gates are already replaced: keep that. Guardhouses before the gates are in the city plan for all ten gates, one size. Proof: San Frediano, Prato, San Gallo [R X], Romana [F]. At San Miniato and San Giorgio none is shown [R XVI, XIX]: remove. At Croce, Pinti, San Niccolo and Faenza: ESTIMATE, may stay. One road, 4 to 5 m wide, must run clear through gate and outer court.
+**Must go in the city now:** today's outlines of the gates are already replaced: keep that. Guardhouses before the gates are in the city plan for all ten gates, one size. Proof: San Frediano, Prato, San Gallo [R X], Romana [F]. At San Miniato a small battlemented one **did** stand [RF]: keep it, my earlier "remove" was wrong. At San Giorgio none is shown [R XVI]: remove. All nine northern gates had one [V]. At Croce, Pinti, San Niccolo and Faenza: ESTIMATE, may stay. One road, 4 to 5 m wide, must run clear through gate and outer court.
+
+**Measures after Villani [V], checked on our ring.** North: towers 40 braccia high (23.3 m), 14 wide (8.2 m), every 200; wall 3.5 thick (2.04 m), 20 high with its battlements (11.7 m). South: wall 3 braccia (1.75 m), with arches on the inside that widen the walk: MISSING in ours, and ours is 0.3 m too thick there. Gates on the north 60 braccia (35 m), each with an outer court. Our curtain, tower and spacing: now sourced, right.
+
+| Stretch, north, from the river | braccia = m | towers between |
+|---|---|---|
+| Zecca tower to Reale (Giustizia) | 90 = 52 | 0 |
+| to Guelfa | 442 = 258 | 1 |
+| to Croce | 384 = 224 | 1 |
+| to the five-sided Massaio tower | 630 = 368 | 3 |
+| to Pinti | 925 = 540 | 5 |
+| to Servi | 600 = 350 | 1 |
+| to San Gallo | 842 = 491 | 4 |
+| to Faenza | 1848 = 1079 | 9 |
+| to Polverosa | 320 = 187 | 1 |
+| to Prato | 1070 = 624 | 5 |
+| to the Serpe tower | 265 = 155 | 1 |
+
+Our ring agrees within 1 to 7 per cent. South, looser: Santa Rosa to San Frediano 250 braccia, to a five-sided corner 600 with five towers, to Romana 1250 with nine and a postern near the Camaldoli, to a second five-sided corner 1500 with ten, to San Giorgio 400; then the **old** wall as far as the San Miniato postern; to San Niccolo 750. Ours here differs by up to 35 per cent between the corners, yet lies on standing walls: **the map wins, take only the number of towers.**
+
+**Gate San Niccolo [RF, plate san_niccolo], fully measured, the best model for the tall gates.** Front 14.99 m (3.88 pier, 7.20 passage, 3.91 pier); passage widens to 8.55 on the town side; depth about 11 m, the plate and the map (13.0, with overhang) do not fully agree. Country side, upward: gate arch with segment head, crown about 10.5 m; great blind round arch, crown about 14.3; two lions on brackets under small roofs beside it; two rows of three small arched windows, sills about 17.4 and 30.1, painted shields between the lower ones; foot of the corbel crown 39.4, ten small arches, string 43.6, six battlements, tips **46.5**. Town side: three great open arches one over the other; in the lunette a painted Virgin with two angels, a lily on the keystone. *Restored by the author:* crown and battlements. So ours (36.8) is 10 m too low for this gate. Today: same height, crown and battlements renewed [P].
+
+**Gate San Frediano [RF].** 8.15 + 7.74 + 8.15 = 24.04 m; depth 17.35; the stump of today ends at 18.4 m. Wall beside it: battlements of an older, lower wall (about 7.8 m) built into the later one, tips 12.2 m. Side walls of the outer court with battlements on bracket arches, a side postern, iron rings; lions once sat in the square niches beside the arch.
+Towers on all gates were cut down to the height of the walls from December 1526 [L]: none of today's low gates may be copied in height.
 
 ## 25. Pictures we lack
+After this round still without any useful picture: San Lorenzo from above, San Marco from the cloisters, back and south side of Santa Croce, one court of the Innocenti, back of San Miniato, San Salvatore.
 Wikimedia Commons was tried once and refused (too many requests). Most useful first. Straight on, whole building, no wide lens, with date.
-1. Palazzo Pitti, front: the seven middle bays from the square, and one door close up with a person beside it.
+1. Done by plates: Pitti, Bargello, Rucellai, gates San Niccolo and San Frediano (items 2, 10, 11).
 2. Bargello: whole front on Via del Proconsolo with the tower to its tip, and the rear on Via dell'Acqua.
 3. Santa Maria Novella: east flank and the back of the choir, from the station side.
 4. San Lorenzo: from the cathedral dome or bell tower, showing choir, cross arms, Old Sacristy and cloister.
@@ -475,4 +505,186 @@ Wikimedia Commons was tried once and refused (too many requests). Most useful fi
 9. San Salvatore al Monte: front and one flank free of trees.
 10. Gate San Frediano: outer and town side, whole, with a person for scale; same for San Niccolo.
 11. Palazzo Rucellai: whole front from foot to cornice. Annunziata: round choir from outside.
-12. Two old books with measured drawings, any pages on Florence: Grandjean de Montigny, Architecture toscane; Rohault de Fleury, La Toscane au moyen age. They would settle more heights than all the photographs.
+12. Done: both books with measured drawings are held (section 26).
+
+## 26. Measured plates: the numbers that count
+Both books are now read [RF, GM]. They were drawn with a measure on the building. Their printed figures were added up and compared with the map; where a figure is not printed it was taken with the scale bar, good to about 0.2 m on the small plates and 0.1 m on the large ones. Every number here is **sourced** unless marked. Cut plates lie in the review folder under `plates/`, file names in brackets. What the authors **restored** or what is **LATER** is named each time.
+
+**General lesson.** Today's map outline follows the widest edge seen from above: cornice or battlements, **not the wall**. Loggia: map 38.1, cornice 37.98, wall 37.2. Orsanmichele: map 34.6 x 24.3, top edge 34.5, wall 32.4 x 22.3. Palazzo della Signoria: map 45.0, battlements 46.1, wall 42.8. Strozzi: map 43.6, wall 39.4. So any wall set on the map line under a big cornice is 1 to 4 m too wide. Check every palace. At the Bargello map and wall agree.
+
+### Palazzo della Signoria [palazzo_signoria_front, _front_block, _front_tower, _tower_view_plans, _plans_section, _details, _site_paintings]
+RF counts from the door sill, which lies about 1.0 m above the square at mid-front (1.3 at the door, 0.7 at the north end).
+
+| Level | RF, above the sill | above the square | ours now |
+|---|---|---|---|
+| first string course | 11.5 | 12.5 | 12.4 |
+| second string course | 22.0 | 23.0 | 23.9 |
+| foot of the gallery corbels | 27.9 | 28.9 | 30.4 |
+| crown of the corbel arches | 31.7 | 32.7 | 35.2 |
+| string under the gallery windows | 33.4 | 34.4 | 36.3 |
+| window sill / crown | 34.6 / 36.8 | 35.6 / 37.8 | 37.5 / 39.6 |
+| string over them | 38.9 | 39.9 | 42.0 |
+| tips of the square battlements | 41.6 | **42.6** | 44.9 |
+| tower: foot of the corbels | 59.1 | 60.1 | 63.1 |
+| string over the corbel arches | 64.4 | 65.4 | 68.5 |
+| string over the small windows | 69.3 | 70.3 | 73.3 |
+| tips of the first swallow-tails | 72.6 | 73.6 | 76.6 |
+| top of the great capitals | 77.8 | 78.8 | 79.2 |
+| tips of the upper swallow-tails | 86.0 | **87.0** | 87.8 |
+| ball | 93.4 | **94.4** | 89.8 |
+| lion on its rod, top | 96.5 | 97.5 | about 92.5 |
+
+- Front wall **42.8 m** (4.60 + 1.21 + 6.55 + 1.29 + 18.31 + 3.02 + 7.84), over the battlements 46.1. North side about 25.5. Ours 44.8.
+- Centres from the north corner: windows **3.8, 8.8, 13.9**, narrow 18.7 and 25.1, **33.5, 38.3**; door **33.9**, opening 3.02 m, crown 5.8 above the sill; tower centre **25.2**.
+- Tower shaft **8.1 m along the front, 6.2 m deep** (ours 7.7 x 6.9); over its battlements 10.6 x 8.9.
+- 20 corbel arches, 2.15 m apart; 13 windows 1.45 wide, 3.3 apart; battlements 1.7 wide, gaps 1.6.
+- **Spire:** four-sided, 5.3 m wide at the foot, rising about 6 to 7 m from behind the upper battlements to the ball; lion standing on a rod, with the lily. My "slim grey cone 2.2 x 2.3" and "ball at 90" were wrong. Covering in 1505: ESTIMATE, lead or tiles.
+- **Speaking platform:** *restored by the author* after Ghirlandaio and a paler line on the stones: on the west **and** the north side, wall about 2.7 m above the square with flat strips and iron rings, Marzocco on a carved foot with the lily shield at the corner. Ours (1.44 m) follows the picture of 1498 [R LIX]; the two do not agree: keep ours, ESTIMATE.
+- The raised way from the palace door to the Loggia, built May 1491, was **taken down on 24 November 1495** [L]: must not stand.
+- The square was laid in new brick squares from 1507 on [L, note]: in 1505 the older, worn brick.
+
+### Loggia della Signoria [loggia_signoria_front_plan_arms, _side_section, _arch_detail, _balustrade, _view]
+Zero = its floor, about 1.4 m above the square. Front 2.05 + 9.78 + 1.88 + 9.85 + 1.88 + 9.76 + 2.03 = **37.2 m**, cornice 38.0; depth **15.2** (2.05 + 11.12 + 2.05).
+
+| | RF, above the floor | above the square | ours |
+|---|---|---|---|
+| base / shaft / capital / impost, heights | 1.57 / 5.93 / 1.54 / 0.83 | | |
+| springing | 9.87 | 11.3 | 12.1 |
+| arch crown | about 15.0 | 16.4 | |
+| string course | 16.30 | 17.7 | 18.15 |
+| foot of the cornice | 18.72 | 20.1 | 19.55 |
+| top of the parapet | 21.80 | **23.2** | 22.4 |
+
+Steps only in the middle bay: confirmed. Seven oval shields in the frieze between lion heads: papal keys, lily, LIBERTAS, cross and others, on the plate. Ours is within 1 m everywhere: heights pass. Job: walls and arches to these widths.
+
+### Ponte Vecchio [ponte_vecchio_plan_elevation, _view_details]
+Above the water: springing about **3.9** (ours 3.3), crown of the middle arch **8.0** (7.7), road 9.3 to 9.5, parapet 10.2, top of the shops about **17**. Arches from the north **25.4 / 27.6 / 25.1 m** (ours 27 / 30 / 27), piers about 7.2 m. Shop rows from the north: 41.0 m, **open square 18.8 m** (ours 15), then 41.7 m. Rows 4.7 m deep, street between them **9.8 m**, whole bridge 19.1 m. About twelve arched shop fronts to a row, 3.4 m each, arch to the street, plain wall to the river. *Restored by the author:* battlements on the shops (after a miniature of the later 1300s): leave off. Shields on the shops: eagle of the Guelf party, lilies. In late 1495 the tower officials were told to sell **48 shops** on the bridge [L]: this replaces our count of 40 to 43. A "tower of the Party" stood at the bridge in 1511 [L]. Today's outer rooms on struts: as said in section 4.
+
+### Bargello [bargello_plans, _front_proconsolo, _side, _section, _details, _stair_loggia]
+Front 5.80 (tower) + 32.17 = 38.0 m; long side 20.28 (front block) + 47.36 (rear) = 67.6.
+- Front block: string courses **9.9** and **19.15**, over the corbels 27.1, tips **29.9** (ours 30.8).
+- **Rear part 4 m lower:** parapet 24.4, tips **25.5 to 26**. Ours runs on at one height: WRONG.
+- Tower: string courses 29.3 and 36.25; tall opening from 42.4 to 51.15; over the corbels 52.7; tips **57.2**: the map's 57 is confirmed. Corbel arches five on the front, six on the side.
+- South side: one great pointed two-light window of 1346. Side door 1.84 m, rear gate 3.44 m with five shields under a gable. Court stair of 1367, gate half-way with inscription 1408, iron grille and a shield with two lions of 1502: all there in 1505. Shields under the battlements painted 1346.
+- *Restored by the author:* wooden galleries outside on brackets. Holes and brackets are real, the galleries may only have been put up in war: leave off.
+
+### Orsanmichele [orsanmichele_south_front, _section, _plans_65, _plan_window_niche]
+Wall **32.43 x 22.3 m**, ours 35 x 24: **WRONG.** South and north 3.20 + 6.68 + 2.39 + 6.69 + 2.39 + 6.69 + 4.39; west 3.20 + 6.77 + 2.38 + 6.73 + 3.20; east 3.60 + 6.40 + 2.44 + 6.40 + 3.23 (first and last piers, between them the arches).
+Heights: base 1.8; springing of the arches 7.4, crown 10.9; **string courses 14.6 and 26.8** (ours 13.6 and 24.8), the upper windows stand straight on them; their springing 19.5 and 32.3; foot of the corbels 37.2; edge 40.8; roof top **42.9**. Niches end at about 6.7 m.
+
+### Palaces
+**Medici** [medici_front, _plan, _section, _details, _court_view]. Floors **10.33 / 17.30 / 22.31, top 25.31**: our 10.5 / 17.4 / 22.4 / 25 are right and now sourced. Great arches between windows 1 and 2, 5 and 6, 9 and 10: confirmed. LATER on the plate: seven more bays to the north, kneeling windows.
+**Strozzi** [strozzi_front, _plan, _section]. Base 0.82, string courses **11.15 and 20.47**, foot of the cornice **29.80**, top **32.02** (ours 10.6, 20.4, 29.6: right). Front wall 39.4 m with nine windows, door in the fifth bay, crown about 6.8 m; one small square window to every bay but the door's; torch rings; four iron lanterns. The court on the plate was finished LATER.
+**Pitti** [pitti_plan, _front_section, _bays_detail]. Seven middle bays of **7.73 m**. Floors **12.02 / 23.54 / 35.15** (ours 13.0 / 24.6 / 36.0: within 1 m). Windows about 4.0 wide and 6.9 high, **wedge ring about 1.9 m deep** (ours 1.0). On the ground floor great arches take turns with small windows 1.8 x 2.7 m, sill 5.9. LATER: windows with gables set into the arches, balustrades (top 36.1), side wings, court, ramp in its present form. The plate is the front picture section 16 asked for.
+**Rucellai** [rucellai_front, _22], no model yet. Floors **8.57 / 14.88, top 21.01 m**; bay 3.63 m; seven bays and the start of an eighth; doors in the third and sixth; small square windows high in the ground floor; diamond pattern at the foot. The 21 m of section 22 is sourced now.
+**Gondi** [gondi_front, _plan, _section, _details, _court_view], **MISSING, next to the palace of the Signoria, on show in the flight.** Building in July 1489 [L]. Levels **9.42 / 17.46 / 25.37 m**; front on Piazza San Firenze about 27.9 m, six bays of 4.65, doors in the third and sixth; all windows round-headed; strong round-backed stones below, flat ones above, smooth on top; court with three arches to a side and a fountain (fountain LATER: general knowledge). Outline (113, -363), (95, -364), (85, -364), (84, -394), (118, -400) [M]; its south part was only finished in the 1870s on the site of an older house [L, note]: in 1505 leave about one bay less at the south and a plain old house there, ESTIMATE.
+
+### Santo Spirito [santo_spirito_plan, _front_side]: the pass is withdrawn
+| | GM | ours |
+|---|---|---|
+| eaves of the chapels | 12.5 | 13.2 |
+| **second step: wall of the aisle with a row of round windows, eaves** | **16.9** | one slope from 13.2 to 16.6, **MISSING** |
+| eaves of the nave | **25.4** | 24.0 |
+| ridge | 27.9 | |
+| top of the drum / dome / lantern with cross | 31.1 / 38.0 / 44.6 | |
+
+Width over all 57.8 m. So: chapels with their own low roof, above them a strip of wall about 2 to 3 m high with one round window to each bay, then the aisle roof up to the nave windows; nave eaves 1.4 m higher. Then it passes. The front is shown in its later state: no help for 1505.
+
+### Seen on photographs of today (looked at only)
+**Santa Maria Novella, back:** tall gabled choir between buttresses with stone pinnacles, one three-light pointed window, lower chapels with flat tops; the red brick repairs are LATER. Gates San Niccolo and San Frediano, Bargello, Gondi, Orsanmichele: photographs and plates agree in form. Stone today is cleaned and patched; in April 1505 add soot under ledges, rust under iron, lime runs at put-log holes: by eye, ESTIMATE.
+
+## 27. Statues on show on 14 April 1505
+Everything that could be seen outdoors, in an open loggia, or from above in a court. Marks as before; **GK** = general knowledge, no source reached. Cathedral group: details and states are in `DUOMO_REVIEW.md` and not repeated. "Cast scan" = section 28. Ranked by what the flights show.
+
+**Dates, settled from Landucci and his editor [L].**
+- **Judith** was *not* on the square. Set beside the palace door on 21 December 1495; taken away for the David by 8 June 1504 and "put in the palace, on the ground", then in the court; set up in the Loggia, under the arch toward Vacchereccia, on **10 May 1506**. An extract that has her in the Loggia in 1504 [X] does not fit this.
+- **Michelangelo's David** left the workshop on 14 May 1504, reached the square on the 18th, stood on the platform on 8 June, uncovered 8 September 1504.
+- **The bronze David** stood in the middle of the first court from 9 December 1495, still there when lightning struck it in 1511.
+- **The old Marzocco** stood at the corner of the platform where the Neptune fountain is today, so the north-west corner; gone in 1564.
+- **Baptistery, north door:** old marble figures taken down 5 April 1511, Rustici's bronzes shown June 1511. They stood in April 1505.
+
+### A. On the flight line
+| Work | Artist, date, material then | Place, height, direction | Pose | Exists; pictures | Ours |
+|---|---|---|---|---|---|
+| **David** | Michelangelo, 1501 to 1504. White marble, new and clean, no grey crust. Gold on sling, stump and a garland of leaves [FLORENCE.md, S] | Left of the palace door as you face it, about 30 m from the north corner, on a high plain base [R LIX for the place]; faces west to the square, looks south. 5.17 m with its rock foot [GK] | Weight on the right leg, left knee forward, hips and shoulders tilted against each other. Right arm hangs, large hand half closed at the thigh; left hand at the shoulder holds the sling; head turned sharply to his left, brow drawn | Yes, Accademia; copy on the spot. Cast scan; photographs easy from all sides | **likeness**: pose right, made from a general body, 4.7 m: 0.45 m too small |
+| **Old Marzocco** | Unknown, 1300s; stone, very worn; gilded crown put on for feasts [L]: bare head on 14 April | North-west corner of the platform, on a carved foot with the lily shield; faces the square | Lion, sitting or lying is **not known**. ESTIMATE: sitting, a paw on the shield | **Lost.** Only small pictures (Ghirlandaio, the 1498 picture), plate palazzo_signoria_site_paintings. **Estimate** | likeness; correct as estimate. Not Donatello's |
+| **Seven Virtues on the Loggia** | Design by Agnolo Gaddi, 1383 to 1391 [GK]; marble on blue glazed ground, some gold, already sooty | In the corners between the arches, four to the square, three to the east | Seated women in foils with points, wings on some, each with her sign: shield and column, cup, sword, snake and mirror; to the east Faith, Hope, Charity with a canopy | Yes, in place. Plate loggia_signoria_front_plan_arms | likeness; the end ones had a stone block in them (23) |
+| **Lions on the corbels** of palace and Loggia | 1300s, stone | Corners of the gallery and foot of the piers | Small seated lions | partly | likeness, right |
+| **Lion over the tower** | gilded copper | tip, 97.5 m | Lion upright on a rod with the lily | a later one | likeness, 5 m too low (26) |
+| **Dovizia** | Donatello, about 1430 [FLORENCE.md, S]; grey sandstone [X], weathered, chipped | Mercato Vecchio, on a tall old granite or marble column with leaf capital [X]; faces the market: direction ESTIMATE. From 1 June 1504 an iron for pillorying hung on the column [L] | Young woman in a long thin gown, walking, one foot before the other; right hand steadies a basket of fruit on her head, left arm holds the horn of plenty. Small copies add a child at her skirt [X] | **Lost** in 1721 [X]. Best witnesses: glazed copies of the Della Robbia shop (for one the Metropolitan Museum, 22.16.6) [X]. **Estimate** | likeness, fair; **add the iron** |
+| **Cathedral front, bell tower, Baptistery** | see `DUOMO_REVIEW.md` | | | many in the cathedral museum, cast scans of some | see there. New: the north door group is right, stood until 1511 [L] |
+| **Giant on the north tribune** | Donatello, clay whitened, 1410 [Poggi, GK for the year] | first north buttress, looks out to the north | Standing youth, cloak | **Lost. Estimate**, size too | right as estimate |
+
+### B. Orsanmichele, fourteen niches
+Order, artists, dates, sizes and poses in this table: general knowledge, no book on them was reached; from left to right as seen from the street. It agrees with our script. None is a later one. Plates orsanmichele_south_front, _plan_window_niche. Originals stand in the museum above the church, George and the old Luke in the Bargello; copies in the niches today [X, GK].
+
+**Surface.** Ghiberti's and Verrocchio's bronzes were 22 to 90 years old and looked after: **dark brown with gold on hems and hair**, not green. Ours use a green bronze: **WRONG in tone**. Marbles: pale, grey runs, traces of gold on hems and haloes. ESTIMATE for the degree of wear.
+
+| Side | Saint, artist, date | Size, pose | Ours |
+|---|---|---|---|
+| South | Mark, Donatello, 1411 to 1413, marble | 2.36 m; weight on the right leg, straight folds like a fluted column there, loose on the left; long beard, book at the left hip, heavy veined hands | likeness |
+| | James, Lamberti, about 1410 to 1422, marble | quiet, long hair, scroll or book; beheading in the relief below | likeness |
+| | Madonna of the Rose, 1399, marble; eyes and hair once coloured | seated, child standing or sitting on her left arm, a rose in her right hand | likeness |
+| | old John the Evangelist, 1300s, marble | bearded, book; stiff, Gothic. **Exists** in the Innocenti museum | estimate in form, right man |
+| East | John the Baptist, Ghiberti, 1412 to 1416, **bronze** | 2.55 m; long S-curve, skin shirt under a cloak in great hook-like folds, thin face, shaggy hair | likeness, tone wrong |
+| | Christ and Thomas, Verrocchio, 1467 to 1483, **bronze** | Christ 2.30 m in the niche, right arm raised over Thomas, left hand opens the wound in his robe. Thomas on the sill, **one foot outside the niche**, half turned away, hand going to the wound; deep angular folds | likeness, tone wrong |
+| | old Luke, Lamberti, 1403 to 1406, marble | quiet, cloak, book held before him. Exists, Bargello | likeness |
+| North | Peter, Brunelleschi or Donatello, about 1412, marble | short curly beard, book and keys, toga over one shoulder | likeness |
+| | Philip, Nanni di Banco, about 1410 to 1412, marble | youngish, beard, cloak drawn across | likeness |
+| | Four Crowned Saints, Nanni di Banco, about 1409 to 1417, marble | four men in Roman cloaks in a half circle, about life size; the right one speaks, the others listen; workshop relief below | likeness |
+| | George, Donatello, about 1415 to 1417, marble | 2.1 m; young, in armour, legs apart, both feet firm, long pointed shield before him on the ground; brow drawn. A metal sword or lance and helmet are likely. Relief of the dragon below | likeness |
+| West | Matthew, Ghiberti, 1419 to 1422, **bronze** | 2.70 m; like an antique speaker, right hand at the breast, open book in the left | likeness, tone wrong |
+| | Stephen, Ghiberti, 1427 to 1428, **bronze** | 2.60 m; beardless, deacon, long calm folds, book | likeness, tone wrong |
+| | Eligius, Nanni di Banco, about 1411 to 1415, marble | bishop, mitre, book, staff; horse-shoeing relief below | likeness |
+
+Glazed round fields above: Madonna of the doctors, builders, merchants' court, silk guild, by Luca della Robbia and shop [GK]. The butchers' one is LATER (1800s).
+
+### C. Courts seen from above
+| Work | Facts | State of ours |
+|---|---|---|
+| **Bronze David**, Donatello, about 1440 | Middle of the palace court, on a column over a foot with four leaves [L, Cambi]. 1.58 m, dark bronze, gold in hair and hat [GK]. Naked youth in a hat with laurel and high boots, weight on the right leg, left foot on Goliath's head; long sword in the right hand pointing down, left hand with a stone on the hip. Exists, Bargello; cast scan | **WRONG: ours is Michelangelo's David made small, green.** Needs its own figure; column with four leaves |
+| **Judith**, Donatello, before 1464 | Somewhere in the palace court, on the ground; exact spot not known [L]. 2.36 m, bronze, parts gilded [GK]. Veiled woman, sword raised behind her, holds the slumped Holofernes by the hair, his legs hang over a cushion, three-sided foot with reliefs. Exists | not shown; rightly not on the square. Put her under the court's arcade, ESTIMATE, last job |
+| Bargello court | carved shields of the magistrates, lions on the stair, iron grille of 1502 [RF] | missing with the court (23) |
+| Medici court | round stone reliefs over the arches, garlands. **No statue:** both Donatellos left in 1495 [L] | right |
+| S. Maria Novella, stair of the papal rooms | Donatello's Marzocco, 1418 to 1420, grey stone, about 1.35 m, sitting, right paw at the lily shield [GK] | not shown; deep in the convent, leave |
+
+### D. Further off
+| Work | Facts | State of ours |
+|---|---|---|
+| **Innocenti, swaddled babies** | Andrea della Robbia, **1487**; white child on a blue wheel-like ground, glazed, shining. Each differs: arms open, bands tight or falling. Ten; the four outermost of today are of the 1800s [GK]. Photographs innocenti_00 to _10 | present, all of one kind: likeness; vary them, check that there are ten |
+| **Loggia of San Paolo**, opposite S. Maria Novella | Building about 1489 to 1496; nine arches, glazed round fields and a lunette with the meeting of Francis and Dominic, by the Della Robbia shop [GK] | **no model found: MISSING** |
+| **Saint Louis**, front of Santa Croce | Donatello, 1422 to 1425, gilded bronze, 2.66 m [GK]; young bishop lost in a stiff heavy cloak, blessing, staff. In a niche over the middle door. Exists, museum there | present: likeness |
+| Bigallo | three small saints in niches and a Madonna with angels, 1300s and early 1400s [GK]; plate bigallo_front_plan | not judged |
+| Cross of the Trebbio, column of San Zanobi | 1308 and 1430s, plate columns_trebbio_zenobio with profiles. Trebbio: capital with the signs of the evangelists, stone cross. Zanobi: iron tree, cross | Zanobi judged in `DUOMO_REVIEW.md`; Trebbio: no model found, MISSING |
+| Eagle on the gable of San Miniato | copper, on a bale of cloth, 1401 [GK] | present: likeness |
+| Gate San Giorgio | relief of George on horseback outside, 1200s to 1300s [F] | missing (24) |
+| Gates San Niccolo, San Gallo, San Frediano | stone lions beside the arch, shields [RF, R] | missing (24) |
+| Strozzi | four wrought iron lanterns by Caparra at the corners since 16 November 1500 [L; name GK], torch rings | check that there are four |
+| Door of the Badia | glazed Madonna over the door of 1495: date early 1500s, whether before April 1505 is not known | leave the field plain, or ESTIMATE |
+| **Coats of arms** | palace gallery, Loggia, Bargello, Opera house, shops on the bridge, palace corners; painted ones renewed often, so clearer than the stone around | as judged. Medici balls on public buildings: off since 1494, ESTIMATE |
+| **Street shrines** | mostly painted Madonnas behind shutters with a lamp; few carved. Sites not sourced | ESTIMATE, right in kind |
+
+### E. Must NOT be there
+Signoria: Hercules and Cacus (1534), Perseus (1554), Neptune (1560s and after), Cosimo on horseback (1594), Rape of the Sabine (1583), lions and antique women in the Loggia (after 1580s), Judith on the platform or in the Loggia (before May 1506), marble with the monogram of Christ over the door (1528), fountain with the small boy in the court (1550s). Cathedral group: Rustici's bronzes (1511), Sansovino's Baptism on the east door (set up decades later), Danti's Beheading (1571), marble front with all its statues (1800s), the seated architects opposite. Orsanmichele: Montelupo's John (1515), Giambologna's Luke (about 1601), the red glazed fields of the 1800s. City: Abundance by Foggini (1721), boar fountain, Centaur, Column of Justice (1565), horseman and fountains on the Annunziata square, Dante at Santa Croce, obelisks at S. Maria Novella, statues on Ponte Santa Trinita, busts on Ponte Vecchio, Saint Peter Martyr as a statue at Santa Felicita. Years from general knowledge where not named in this file.
+One date to read rightly: a small column fell from a low window of the bell tower on 9 January "1505" [L]; the Florentine year began on 25 March, so that is 1506: **on our day it was whole.**
+
+### What to do, in order
+1. David to 5.17 m. 2. A real figure for the bronze David in the court. 3. Orsanmichele's bronzes from green to dark brown with gold edges. 4. Iron on the Dovizia column. 5. Babies of the Innocenti varied. 6. Loggia of San Paolo. 7. Trebbio cross. "Exact" can only be reached with scans (28) or by modelling after photographs from all sides; no figure of ours is exact today. Dovizia, old Marzocco and the giant can never be.
+
+## 28. Scans whose licence allows use
+Nothing was downloaded. Only the pages of Wikimedia Commons could be opened; everything marked [X] must have its licence read on the page itself before use. A cast gives the form of today's original, not its surface in 1505.
+
+| Work | Scan | Licence |
+|---|---|---|
+| **David, head** | cast KAS2232, National Gallery of Denmark; Commons, "Michelangelo Buonarroti, Hoved fra statuen af David, , KAS2232 ..., 3D model.stl", 51.7 MB; cast 1.37 m high | **CC0 1.0, read.** Free |
+| David, whole | Scan the World; Commons, "David (Michelangelo).stl" | CC BY-SA 4.0, read: **outside your rule**, changes must be passed on under the same licence |
+| Bronze David | cast KAS2036, same museum; Commons, "Scan the World - SMK17 - KAS2036 ..." | CC BY-SA 4.0 on that page, read: outside the rule. The museum's own copy may be CC0: not seen |
+| **Saint George** | cast KAS82, same museum, 2.19 x 0.79 x 0.55 m; MyMiniFactory 105612 [X] | "open source licence", kind not named [X]; the museum calls its scans free to use [X]. **Likely free, not proved** |
+| Zuccone, bust (bell tower) | cast KAS440; MyMiniFactory 102541 [X] | the same |
+| Judith | cast, Russian Academy; MyMiniFactory 32784 [X] | not known |
+| **Donatello's Marzocco** | cast in the Victoria and Albert Museum; Sketchfab, "Marzocco lion cast" [X] | CC Attribution [X]. Not the lion of the platform: of use only as a hint |
+| East doors, one panel | Sketchfab, "Ghiberti bas-relief / the gates of paradise" [X] | CC Attribution [X] |
+| Orsanmichele: Baptist, Christ and Thomas (three), Matthew, inside of the building | Sketchfab, project "Florence As It Was" [X] | not shown: **ask or leave** |
+| David, whole, finest | Stanford, Digital Michelangelo [X] | only on application, for research: **no** |
+
+No free scan was found for Mark, the Four Crowned, Philip, Peter, Eligius, James, Stephen, the babies, or Saint Louis. Not every site could be searched from here, so this does not prove that none exists.
