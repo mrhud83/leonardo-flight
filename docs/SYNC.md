@@ -5,12 +5,13 @@ Both sides work from this list. The repository side keeps it up to date. The PC 
 Last change: 1 January 2027, 04:50 UTC
 
 ## Next steps on the PC, in this order
-The owner gives wishes in one place, the repository session; they arrive here. Take the first open step, and look here again after each one.
-1. Finish the clip that is running. No more work on the old wide streets or on the coat of the mule.
-2. Check whether MetaHuman is installed and which steps need the owner's Epic sign-in. Tell the owner exactly where to click. Installing and accepting terms: only with the owner's yes.
-3. Import the proof street from the package (`docs/HANDOVER.md`) with an import that can be run again. Film it in the same view and light as before.
-4. Live flight with the repository's own flight program: carry on.
-5. MetaHuman test with `tommaso`, once his bare head, body and clothes are listed below as ready.
+Wishes of the owner, given in either session, are collected here. Take the first open step, and look here again after each one.
+1. **Running now, from the owner's words in the PC session:** "needs to not feel at all like 3d ... like it was really recorded from a gopro or a video above the flying machine"; no visible repeat on walls; "more atmosphere, more distortion"; "color needs to look extra real"; "the distance needs to look completely real". So: lens (bend, fringes, grain, glare, true motion blur), haze and smoke, land and trees out to the hills from the package. The PC makes lens, air and colour; the repository makes walls, land and plants.
+2. Import the proof street from the package (`docs/HANDOVER.md`) with an import that can be run again. The new fronts carry their own variation per house, so do not spend more on the walls of the old street than that film needs.
+3. Check whether MetaHuman is installed and which steps need the owner's Epic sign-in. Tell the owner exactly where to click. Installing and accepting terms: only with the owner's yes.
+4. MetaHuman test with `tommaso`: ready in `data/florence/people/unreal/`.
+5. Live flight with the repository's own flight program: carry on; take `low.js` and `pilot.js` together from ce2eae0 or later.
+A second package with six wider streets, a fuller market and a new crowd plan follows; do not thin out or rebuild the crowd plan by hand until then.
 
 ## Ready to use in Unreal
 | What | Where | Since |
