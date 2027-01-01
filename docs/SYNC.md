@@ -28,7 +28,13 @@ Last change: 1 January 2027, 06:30 UTC
   - proof street with its crowd: `node tools/film/handover.mjs <folder> --area 32 -416 132 -316` (42 s, 1.9 GB, 38 million triangles);
   - Signoria WITHOUT people: `node tools/film/handover.mjs <folder> --area -65 330 135 530 --no-people` (with people it was 3.4 GB; 78 of 445 walkers cross the rebuilt palace, so its crowd waits for a new plan).
   - This replaces the night limit: morning order is package two in one go, then Tommaso's skin, age and hair, then the live flight. Still thrifty: one proof picture a step.
-- **Repository, morning list:** 1 crowd plan again on the rebuilt landmarks (nobody through walls, 12 people out of stalls), more different bodies, more walkers, folds and weave in the gowns; 2 colours: stains stronger, hemp more varied, softer patches, market floor dirtier, fruit and cabbages less smooth; 3 climb before the cathedral; 4 pilot's view down and tail rails; 5 expert's second look at the landmarks, then finer points; 6 ten small things on the loggia's platform.
+- **Repository, now (14:30 UTC), in the order of the long flight** (past the dome, round the bell tower, between Baptistery and cathedral front, low along Via Larga):
+  1. People near the lens: folds, weave and wear in the gowns, more different bodies and faces, lighter levels for far people (the PC's graphics memory); then ONE new crowd plan on the rebuilt landmarks, nobody through walls or stalls, more walkers. Maker: character artist.
+  2. Cathedral group: the expert's fourth look from the flight line, then its faults. Palazzo Medici: its nine faults and the bench. Makers: cathedral expert, landmark builder.
+  3. Via Larga and the market: dirt and wear on the paving, hemp more varied, stains visible, patches soft, fruit and cabbages from real photographs. Maker: surface artist.
+  Announced here when ready; the crowd plan and people files change together, take them in one go.
+- **Stays with the PC, the repository does not touch it:** the long flight and its line, the pilot's head, exposure (sunlit walls in Via Larga burn out to white: close down a little there), levels of people in Unreal, colour of the distant green, Tommaso's skin, age and hair, the rundown of historical details (gaps go to this list). Hint for the head: with the eye at z -.535 neither hands nor machine show when looking down; at about z -.40 the board's edge comes in from 45 degrees down and the knuckles from about 60.
+- **Later:** climb before the cathedral in the steered flight, tail rails, expert's second look at the other landmarks, browser pass.
 
 ## Next steps on the PC, in this order
 Wishes of the owner, given in either session, are collected here. Take the first open step, and look here again after each one.
