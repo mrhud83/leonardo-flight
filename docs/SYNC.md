@@ -22,7 +22,7 @@ The owner gives wishes in one place, the repository session; they arrive here. T
 | Lift gust, earlier and softer: take `low.js` and `pilot.js` together (`low.update` has an optional fourth value, the pitch stick). 47 test flights in the streets: no hard touch | `src/flight/`, `docs/PHYSICS.md` | this commit |
 | Crowd plan: who stands, works and walks where, 8,345 places on the FINAL narrow streets, so it does not fit the old copy of the city; use it with the package. Denser version coming | `data/florence/people/crowd.json.gz` | new |
 | Animals with gaits, same `.bin` form, same reader: mule, mule2, mule3, horse, horse2, ox, sow, hen, dog, dog2. Play these, no stand-ins | `data/florence/people/` | this commit |
-| Not for close views yet: bono, tessa, ciuto, matteo, tommaso, ginevra, vanni, cecco; not yet seen dressed: tano, berto, bindo, maso, meo, neri | being rebuilt | |
+| Not for close views yet: bono, tessa, caterina, dog2. Not yet seen dressed: tano, neri, agnola, donkey, donkey2. New hems, not yet checked close up: tommaso, vanni, piero, matteo, ginevra, cecco, ciuto, gio, bartolo, monna, mea, nanni. Seen and good: berto, bindo, maso, meo | `data/florence/people/` | |
 | Flight model, tested | `src/flight/`, `docs/PHYSICS.md`, checks in `tools/flight/` | c95cfe6; `low.js` (the gust that lifts you) is being changed for the narrow streets, port it last |
 | City as at the proof (old fronts, wide streets): keep it until the handover | commit 4cb987d | |
 | City of 1505, final plan: narrow streets, 22,701 houses with age and standing, terrain, trees, lamps, list of streets wide enough to fly (`docs/GEO.md`). Comes into Unreal with the package, not by hand | `data/florence/{tiles,streets,terrain,trees}` | e5840b5 |
