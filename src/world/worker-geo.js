@@ -223,9 +223,9 @@ export function addBuilding(B, r, detail) {
       else plane(0, -0.8, head);
       if (f.d > 0.02) { if (!ce) cheek(t, -f.d, 0, -0.8, jt ? jy : head, 1); if (!cs) cheek(s, -f.d, 0, -0.8, jt ? jy : head, -1); }
       if (near) B.facades.push({ cx: r.cx, cz: r.cz, over: !f.eave ? 0 : jt ? Math.min(over, 0.5) : over - f.d, slope: r.pitch, kind: r.kind, vi, vn: B.wall.n - vi, x: t.x, y: y + g0, z: t.z, rx: -dx / L, rz: -dz / L, nx, nz, L: W, H: h, floors: r.F, seed, style: st, palette: r.pal, jetty: jt });
-    } else { const h0 = Math.max(a.nh - 0.6, -1), up = top - a.nh - 0.5;
+    } else { const foot = Math.min(0, a.g, b.g) - 0.8, h0 = a.nh === 0 ? foot : Math.max(a.nh - 0.6, -1), up = top - a.nh - 0.5;
       // the side towards the neighbour: a front may stand back, or a joint gape by a hand, so the wall goes down to the ground, and 0.9 m behind the corner a piece of wall closes the joint. Both lie unseen inside the neighbour where the houses touch
-      if (!far) { const low = -0.8, lid = Math.min(h0, top), piece = (p, q, mx, mz, y1, w) => wallPoly(B, [{ x: q.x, y: y + low, z: q.z, u: 0, v: low }, { x: p.x, y: y + low, z: p.z, u: w, v: low }, { x: p.x, y: y + y1, z: p.z, u: w, v: y1 }, { x: q.x, y: y + y1, z: q.z, u: 0, v: y1 }], mx, mz, w, r.H, r.F, 0, (r.seed + j * 131) & 65535, 0, r.pal);
+      if (!far) { const low = foot, lid = Math.min(h0, top), piece = (p, q, mx, mz, y1, w) => wallPoly(B, [{ x: q.x, y: y + low, z: q.z, u: 0, v: low }, { x: p.x, y: y + low, z: p.z, u: w, v: low }, { x: p.x, y: y + y1, z: p.z, u: w, v: y1 }, { x: q.x, y: y + y1, z: q.z, u: 0, v: y1 }], mx, mz, w, r.H, r.F, 0, (r.seed + j * 131) & 65535, 0, r.pal);
         if (lid > low + 0.2) piece(a, b, nx, nz, lid, L);
         const X = dx / L, Z = dz / L, hs = Math.min(top, a.nh), wide = 0.6; if (L > 1.3 && hs > 1) { if (E[(j + n - 1) % n].out) { const p = { x: a.x + X * 0.9, z: a.z + Z * 0.9 }; piece(p, { x: p.x + nx * wide, z: p.z + nz * wide }, -X, -Z, hs, wide); } if (E[(j + 1) % n].out) { const p = { x: b.x - X * 0.9, z: b.z - Z * 0.9 }; piece({ x: p.x + nx * wide, z: p.z + nz * wide }, p, X, Z, hs, wide); } } }
       if (up > 2.1 && L > 2.4 && (kind === 'house' || kind === 'palazzo') && rnd(r.seed + j, 21) < 0.78) {      // a wall that stands clear above the neighbour's roof has a few small windows

@@ -24,7 +24,7 @@ for (const [x, z, ry] of life.shrine ?? []) { const s = Math.sin(ry), c = Math.c
 const shrines = out.length;
 // 2. iron baskets of burning pine: where a guard stood or people met. [x, z, how many, reach]
 const FIRES = [[-38, -8, 1, 60], [40, 44, 1, 45], [-20, 408, 1, 45], [20, 455, 1, 55], [-238, 505, 1, 40], [-222, 632, 1, 45], [-425, 395, 1, 40], [-486, 512, 1, 40], [-662, 245, 1, 45], [-735, 388, 1, 45], [250, 690, 1, 45], [194, 846, 1, 45],
-  [-1135, 1373, 1, 60], [-1274, 288, 1, 60], [-1292, -535, 1, 70], [-504, -877, 1, 70], [459, -1177, 1, 70], [1197, 264, 1, 70], [713, 957, 1, 70]];
+  [-1135, 1373, 1, 60], [-1274, 288, 1, 60], [-1292, -535, 1, 70], [-570, -848, 1, 70], [459, -1177, 1, 70], [1197, 264, 1, 70], [713, 957, 1, 70]];
 for (const [x, z, n, reach] of FIRES) { const L = fronts.filter((f) => f.L > 2.2 && f.H > 4.4 && !f.jetty).map((f) => { const k = hash(f.seed, 3, 9), lx = f.L * (k < .5 ? .16 : .84), p = at(f, lx, 3.05, .62); return { f, lx, p, d: Math.hypot(p[0] - x, p[2] - z) }; }).filter((o) => o.d < reach && open(o.f, o.lx) && far(o.p[0], o.p[2], 25)).sort((a, b) => a.d - b.d); let k = 0;
   for (const o of L) { const box = facadeLayout(o.f).filter((q) => q.floor === 0 && q.kind !== 'door'); if (box.some((q) => Math.abs(q.x - o.lx) < q.w / 2 + .35)) continue; put(o.p, 3.4 + hash(o.f.seed, 5, 1) * .9, o.f, 1); if (++k === n) break; } if (!k) console.log('no wall for the fire at', x, z); }
 const fires = out.length - shrines;

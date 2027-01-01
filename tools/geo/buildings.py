@@ -329,7 +329,7 @@ def main(city):
         out.append(dict(p=p, rings=rings, cells=cells, pitch=0. if flat else pit, style=st, seed=int(h01(*sd, 7) * 65535), pal=7 if p['src'] == 'gate' or p.get('roofed') and k == 'tower' else palette(k, h01(*sd, 8)), flat=flat, c=cen[i], y=p['base']))
         if i % 4000 == 0: print(i, len(P), flush=True)
     pickle.dump([(Polygon(shapely.get_coordinates(o['p']['g'].exterior), [shapely.get_coordinates(h) for h in o['p']['g'].interiors]), o['y'] + o['p']['H'] + 1.) for o in out if o['p']['kind'] != 'arch'], open(f'{WORK}/{city}_heights.pkl', 'wb'))
-    sporti(out); trades(out); standing(out, mid); full(city, out, ground) if os.environ.get('FULL') else write(city, out, ground); L = np.array([o['p']['H'] for o in out])
+    sporti(out); trades(out); standing(out, mid); bare_sides(out, city); full(city, out, ground) if os.environ.get('FULL') else write(city, out, ground); L = np.array([o['p']['H'] for o in out])
     print('buildings', len(out), 'cells', cells_n, 'party wall share %.2f' % (nparty / (nparty + nfree)), 'eaves height pct', np.percentile(L, [5, 25, 50, 75, 95]).round(1))
 
 
@@ -385,6 +385,49 @@ def trades(out):
         if w < NARROW and 'n' in p or p.get('wing'): o['style'] = VICOLO; n[1] += 1
         else: n[2] += 1
     print('ground floors: trade streets', n[0], 'lanes and courts', n[1], 'ordinary', n[2])
+
+
+def dropped(out, city):
+    """which houses the landmarks replace: the same rule as src/world/world.js"""
+    import re
+    f = f'{ROOT}/data/{city}/landmarks/index.json'; ids = set(); Q = []
+    if not os.path.exists(f): return np.zeros(len(out), bool)
+    num = lambda s: int(str(s)[:8], 16)
+    for e in json.load(open(f)).values():
+        for r in e.get('replaces', []): Q.append(r) if isinstance(r, list) else ids.add(num(r))
+        Q += e.get('clear') or []
+    w = f'{ROOT}/src/world/{city}/walls.js'; m = re.search(r'REPLACES = \[([^\]]*)\]', open(w).read()) if os.path.exists(w) else None
+    if m: ids |= {num(v) for v in re.findall(r"'(\w+)'", m.group(1))}
+    Z = unary_union([Polygon(q) for q in Q]) if Q else Polygon(); mid = lambda o: (np.min([r[:, :2].min(0) for r in o['rings']], 0) + np.max([r[:, :2].max(0) for r in o['rings']], 0)) / 2
+    return np.array([bool(o['p']['id']) and num(o['p']['id']) in ids or Z.contains(Point(*mid(o))) for o in out])
+
+
+def bare_sides(out, city, step=.5):
+    """a side wall towards a neighbour that is gone, lower than thought or ends half way goes down to what really stands there. Rings: x, z, height of the neighbour (0 = free wall). Check: tools/geo/open_walls.mjs.
+    Run again whenever a landmark takes or gives back houses"""
+    gone = dropped(out, city); live = [k for k, o in enumerate(out) if not gone[k] and o['p']['kind'] != 'arch']; G = np.array([Polygon(out[k]['rings'][0][:, :2], [r[:, :2] for r in out[k]['rings'][1:]]).buffer(0) for k in live], object); top = np.array([out[k]['y'] + out[k]['p']['H'] for k in live]); own = {k: i for i, k in enumerate(live)}; T = shapely.STRtree(G); E = []; X = []; W = []
+    for k in live:
+        for ri, r in enumerate(out[k]['rings']):
+            for e in range(len(r)):
+                a, b = r[e], r[(e + 1) % len(r)]; d = b[:2] - a[:2]; L = float(np.hypot(*d))
+                if a[2] == 0 or L < .12: continue
+                n = max(1, round(L / step)); q = a[:2] + d * ((np.arange(n) + .5) / n)[:, None]; m = np.array([d[1], -d[0]]) / L; E.append((k, ri, e, n)); X.append(np.concatenate([q + m * f for f in (.15, .6, 1.1)])); W.append(np.full(3 * n, own[k]))
+    P = shapely.points(np.vstack(X)); W = np.concatenate(W); h = np.full(len(P), -1e9); i, j = T.query(P, predicate='intersects'); ok = W[i] != j; np.maximum.at(h, i[ok], top[j[ok]]); at = 0; new = {}; cut = low = 0
+    for k, ri, e, n in E:
+        v = h[at:at + 3 * n].reshape(3, n).max(0); at += 3 * n; o = out[k]; r = o['rings'][ri]; old = r[e, 2]; foot = min(old - .6, o['y'] + o['p']['H']); op = foot - np.maximum(v, o['y'] - 30) > .25
+        if not op.any(): continue
+        runs = [[bool(op[0]), 0, 1]]
+        for s in range(1, n):
+            if bool(op[s]) == runs[-1][0]: runs[-1][2] = s + 1
+            else: runs.append([bool(op[s]), s, s + 1])
+        L = float(np.hypot(*(r[(e + 1) % len(r), :2] - r[e, :2]))); keep = []
+        for q in runs:                      # short covered pieces go with the open ones beside them
+            if not q[0] and (q[2] - q[1]) * L / n < 1.2 and len(runs) > 1: q[0] = True
+            if keep and keep[-1][0] == q[0]: keep[-1][2] = q[2]
+            else: keep.append(q)
+        d = r[(e + 1) % len(r), :2] - r[e, :2]; new.setdefault((k, ri), {})[e] = [(*(r[e, :2] + d * (s0 / n)), max(float(v[s0:s1].min()), o['y'] - .2) if f else old) for f, s0, s1 in keep]; cut += len(keep) - 1; low += sum((s1 - s0) * L / n for f, s0, s1 in keep if f)
+    for (k, ri), c in new.items(): out[k]['rings'][ri] = np.array([q for e, p in enumerate(out[k]['rings'][ri]) for q in c.get(e, [tuple(p)])])
+    print('houses replaced by landmarks', int(gone.sum()), 'side walls drawn further down', round(low), 'm, edges split', cut)
 
 
 def full(city, out, ground):

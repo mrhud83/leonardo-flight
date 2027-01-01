@@ -15,7 +15,7 @@ RING = [(1005, 755), (1040, 640), (1105, 480), (1180, 296), (1197, 264), (1205, 
         (300, -1150), (60, -1105), (-200, -1035), (-360, -960), (-504, -877), (-690, -795), (-890, -700), (-1110, -610), (-1292, -535), (-1400, -415), (-1470, -290), (-1500, -165),
         (-1360, -60), (-1235, 90), (-1223, 146), (-1243, 211), (-1274, 288), (-1313, 437), (-1350, 565), (-1289, 632), (-1221, 712), (-1161, 1353), (-1135, 1373), (-1030, 1390), (-658, 1349),
         (-473, 1313), (-355, 1263), (-250, 1200), (-84, 1131), (62, 1091), (106, 1123), (182, 1120), (354, 1083), (452, 1038), (526, 1008), (543, 1023), (659, 997), (712, 957), (735, 900)]
-GATES = {'Prato': (-1292, -535), 'Faenza': (-504, -877), 'San Gallo': (459, -1177), 'Pinti': (935, -505), 'Croce': (1197, 264), 'San Niccolo': (713, 957), 'San Miniato': (452, 1038), 'San Giorgio': (-84, 1131), 'Romana': (-1135, 1373), 'San Frediano': (-1274, 288)}
+GATES = {'Prato': (-1292, -535), 'Faenza': (-570, -848), 'San Gallo': (459, -1177), 'Pinti': (904, -532), 'Croce': (1197, 264), 'San Niccolo': (713, 957), 'San Miniato': (452, 1038), 'San Giorgio': (-84, 1131), 'Romana': (-1135, 1373), 'San Frediano': (-1274, 288)}
 # continuously built town (roughly the second circuit of 1172-75 plus the borghi that had filled up by the 15th century; compare Rosselli's view and Bonsignori 1584)
 CORE_N = [(-1010, 30), (-985, -60), (-800, -150), (-640, -215), (-560, -110), (-470, -200), (-520, -330), (-430, -470), (-330, -540), (-120, -590), (60, -560), (140, -700), (235, -690), (250, -560), (300, -470), (420, -420), (520, -330), (600, -190), (700, -60), (800, 60), (850, 200), (870, 380), (840, 470), (700, 480), (690, 640), (560, 640), (420, 690), (250, 760), (0, 640), (-230, 510), (-480, 420), (-720, 290), (-1010, 130)]
 CORE_S = [(-1238, 215), (-1000, 215), (-740, 380), (-480, 510), (-230, 640), (30, 770), (260, 840), (480, 870), (690, 900), (700, 950), (560, 975), (400, 965), (260, 905), (60, 850), (-120, 800), (-270, 790), (-330, 770), (-420, 730), (-600, 760), (-680, 900), (-820, 860), (-900, 760), (-1050, 700), (-1180, 560), (-1265, 440)]
@@ -73,6 +73,23 @@ def clean(p, t=.35):
     if q is None: return None
     q = Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 5]).simplify(t)
     return q if q.is_valid and q.area > 9 else None
+
+
+NO_COURT = ('San Niccolo', 'San Giorgio')          # none guessed here: San Niccolo is built after the measured plate, at San Giorgio none is shown (docs/LANDMARK_REVIEW.md, section 24)
+NEW_WALL = [(-1292, -535), (-1431, -436), (-1419, -427), (-1329, -287), (-1218, -234), (-1147, -172), (-1086, -115), (-1112, -60)]          # north-west corner and river wall as the landmark builder draws them; the ring of this plan still has the older corner
+
+
+def forecourts(plots, ring):
+    """outer guardhouses before the gates: a square court with battlements and an arch on the axis (Chain view, 1470-82). Sizes estimated. Ordinary plots on the gates, before them and on the wall at the north-west corner give way"""
+    line = ring.exterior; wall = LineString(NEW_WALL).buffer(10); plots = [q for q in plots if q['src'] != 'gate' and not (q['kind'] in ('house', 'farm', 'villa', 'barn', 'shed', 'dovecote') and (q['g'].intersects(wall) or q['name'] == 'Torre della Serpe'))]
+    for nm, g in GATES.items():
+        g = np.array(g, float); s = line.project(Point(*g)); a, b = (np.array(line.interpolate((s + o) % line.length).coords[0]) for o in (-9, 9)); u = (b - a) / np.hypot(*(b - a)); n = np.array((-u[1], u[0])); n = -n if ring.contains(Point(*(g + n * 6))) else n
+        small = nm == 'San Miniato'; hw, d0, d1, th, H = (6.2, 5.2, 14.5, 1.3, 6.4) if small else (8.8, 5.6, 21., 1.7, 8.8); gate = 2.3 if small else 2.7; P_ = lambda x, y: g + u * x + n * y; R4 = lambda s0, s1, e0, e1: Polygon([P_(s0, e0), P_(s1, e0), P_(s1, e1), P_(s0, e1)]); at = tuple(P_(0, (d0 + d1) / 2))
+        zone = R4(-hw - 1, hw + 1, 3, d1 + 9).union(R4(-8.5, 8.5, -7, 4) if nm in ('Faenza', 'Pinti') else Polygon()); plots = [q for q in plots if q['src'] == 'gate' or not q['g'].intersects(zone)]
+        if nm in NO_COURT: continue
+        for s0, s1, e0, e1 in ((-hw, -hw + th, d0, d1), (hw - th, hw, d0, d1), (-hw + th, -gate, d1 - th, d1), (gate, hw - th, d1 - th, d1)): plots.append(dict(g=R4(s0, s1, e0, e1), kind='tower', src='gate', id='', name='Antiporto ' + nm, H0=H, foot=at))
+        plots.append(dict(g=R4(-gate, gate, d1 - th, d1), kind='arch', src='gate', id='', name='Antiporto ' + nm, dir=tuple(n), lift=3.4, H0=H - 3.4, foot=at))
+    return plots
 
 
 def main():
@@ -239,14 +256,7 @@ def main():
                 plots.append(dict(g=Polygon([a - n * hw, a - n * hw + u * dp, a + n * hw + u * dp, a + n * hw]), kind='arch', src='mercato', id='', name=None, dir=tuple(u), lift=float(rnd.uniform(2.6, 3.4)), H0=float(rnd.uniform(4.6, 7.6)))); seen.append(a); arches += 1
             d += rnd.uniform(9, 22)
     print('lane arches', arches)
-    # outer guardhouses before the gates: a square court with battlements and an arch on the axis (Chain view, 1470-82). Sizes estimated
-    line = ring.exterior
-    for nm, g in GATES.items():
-        g = np.array(g, float); s = line.project(Point(*g)); a, b = (np.array(line.interpolate((s + o) % line.length).coords[0]) for o in (-9, 9)); u = (b - a) / np.hypot(*(b - a)); n = np.array((-u[1], u[0])); n = -n if ring.contains(Point(*(g + n * 6))) else n
-        small = nm in ('San Miniato', 'San Giorgio'); hw, d0, d1, th, H = (6.2, 5.2, 14.5, 1.3, 6.4) if small else (8.8, 5.6, 21., 1.7, 8.8); gate = 2.3 if small else 2.7; P_ = lambda x, y: g + u * x + n * y; R4 = lambda s0, s1, e0, e1: Polygon([P_(s0, e0), P_(s1, e0), P_(s1, e1), P_(s0, e1)]); at = tuple(P_(0, (d0 + d1) / 2))
-        zone = R4(-hw - 1, hw + 1, 3, d1 + 9); plots = [q for q in plots if not q['g'].intersects(zone)]
-        for s0, s1, e0, e1 in ((-hw, -hw + th, d0, d1), (hw - th, hw, d0, d1), (-hw + th, -gate, d1 - th, d1), (gate, hw - th, d1 - th, d1)): plots.append(dict(g=R4(s0, s1, e0, e1), kind='tower', src='gate', id='', name='Antiporto ' + nm, H0=H, foot=at))
-        plots.append(dict(g=R4(-gate, gate, d1 - th, d1), kind='arch', src='gate', id='', name='Antiporto ' + nm, dir=tuple(n), lift=3.4, H0=H - 3.4, foot=at))
+    plots = forecourts(plots, ring)
     # houses that stand with their feet in the Arno: Borgo San Jacopo, Via de' Bardi, a few on the north side (drawings in Ricci, Cento vedute; single lots invented)
     from shore import Shore, BRIDGES
     RV = pickle.load(open(f'{WORK}/florence_river.pkl', 'rb')); SH = Shore(RV['river'], RV['line']); have = unary_union([q['g'] for q in plots]).buffer(.04); n0 = len(plots); keepoff = unary_union([Point(*b).buffer(r + 5) for b, r in BRIDGES] + [box(30, 590, 136, 660), box(118, 650, 155, 702), box(345, 788, 383, 842)])
