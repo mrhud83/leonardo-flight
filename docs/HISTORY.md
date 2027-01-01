@@ -28,6 +28,7 @@ Green louvred shutters, large glass panes, street lamps, gutters and downpipes o
 Plants from the Americas or later imports: prickly pear, agave, bougainvillea, wisteria, maize, sunflowers, tomato, robinia, eucalyptus, horse chestnut, geranium pots.
 
 ## Everyday detail to add (seen from the air and in film close-ups)
+**The full list with sources is in `STREET_LIFE.md`; it wins over this short one.**
 - Windows: oiled cloth or paper on frames, solid board shutters, small leaded panes only in rich houses; iron torch holders, rings, banner rods and poles for cloth along palace fronts; stone benches at the foot of palaces.
 - Walls: pietraforte blocks, rubble, timber jetties (sporti) on brackets, lime plaster in greyed white, straw and pale earth, sgraffito on a few palaces, painted shrines at corners with a lamp.
 - Dyed cloth hung to dry in long strips: madder red, woad blue, weld yellow, undyed cream. It is the city's trade and the best source of strong colour.
