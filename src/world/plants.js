@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { surfGLSL } from './materials/surf.glsl.js';
 import { createMeadow } from './materials/meadow.js';
+import { createLitter } from './materials/litter.js';
 
 // mesh radius in metres, most trees drawn as meshes, radius of far trees that cast shadows
 const Q = { low: [0, 0, 0], medium: [60, 110, 350], high: [110, 240, 900], ultra: [220, 900, 1800], cine: [520, 9000, 5000] };
@@ -80,8 +81,14 @@ const FAR_FRAG = /* glsl */`
 #include <nib_pars>
 layout(location=0) out vec4 outColor; ${FAR_PICK}
 ${CALM}
+uniform sampler2D tTwig; uniform float uNear; const ivec3 CARD[15]=ivec3[](ivec3(0,1,2),ivec3(3,4,3),ivec3(14,15,14),ivec3(7,8,8),ivec3(5,6,5),ivec3(7,8,7),ivec3(12),ivec3(5,7,10),ivec3(13),ivec3(8,6,10),ivec3(5,6,8),ivec3(6,8,6),ivec3(9),ivec3(10,11,10),ivec3(8,5,15));      // as KIND in bake_plants.py
+// a sprig in every cell of a slanting net over the crown, each turned its own way: colour and cover
+vec4 sprig(vec2 w, float cell, float sd, int sp, float lod){ float ca=cos(sd), sa=sin(sd); w=mat2(ca,sa,-sa,ca)*w/cell+sd*3.7; vec2 i=floor(w), f=w-i-0.5; float h=fract(sin(dot(i,vec2(12.9898,78.233))+vD.w*91.0+sd)*43758.5453), a=h*6.2832; f+=(vec2(fract(h*17.3),fract(h*41.7))-0.5)*0.30; f=mat2(cos(a),sin(a),-sin(a),cos(a))*f*0.92+0.5; if(any(lessThan(f,vec2(0.01)))||any(greaterThan(f,vec2(0.99)))) return vec4(0.0); int c=CARD[sp][int(h*2.999)]; return textureLod(tTwig,(vec2(float(c&3),float(c>>2))+f)*0.25,lod)*vec4(vec3(0.8+0.5*fract(h*7.7)),1.0); }
 void main(){ float n=NIB_NOISE; if(n<vK) discard; float a,e; vec4 q=pick(fract(n*7.13+vD.w),fract(n*13.7+vD.w*3.1),a,e); vec4 c=textureLod(tFar,q.xy,q.z); float need=mix(0.42,0.12+0.5*fract(n*3.77+0.31),smoothstep(1.0,4.0,q.w)); float gap=f2(vQ*7.5+vD.w*133.0), clmp=f2(vQ*3.4+vD.w*57.0); need+=0.34*smoothstep(0.55,0.95,gap)*smoothstep(-0.6,0.0,vQ.y); if(c.a<need) discard;
   vec3 m=textureLod(tFarN,q.xy,q.z).xyz*2.0-1.0; float ca=cos(a), sa=sin(a), ce=cos(e), se=sin(e); vec3 f=vec3(sa*ce,se,ca*ce), x=vec3(ca,0.0,-sa), y=cross(f,x), k=normalize(x*m.x+y*m.y+f*m.z+1e-5), N=vec3(k.x*vD.x-k.z*vD.y,k.y,k.x*vD.y+k.z*vD.x);
+  // the photograph has 128 points for a whole tree: seen nearer than that, single leaves stand in for it
+  int kd=int(vD.z+0.5); float leafy=uNear>1.0&&kd!=10&&c.g>c.r*0.96?1.0-smoothstep(1.1,2.2,q.w+0.5*(n-0.5)):0.0; if(leafy>0.5){ vec2 wp=vQ*vH.x/(kd==1||kd==5?0.9:1.0); float cell=kd==0?0.62:kd==1||kd==5?0.75:0.85, lod=log2(max(max(length(dFdx(vP)),length(dFdy(vP)))*512.0/cell,1.0)), cut=mix(0.42,0.22,smoothstep(1.0,3.0,lod)); wp.x+=vD.w*40.0;
+    vec4 l1=sprig(wp,cell,0.4,kd,lod), l2=sprig(wp,cell*0.93,1.7,kd,lod), l3=sprig(wp,cell*1.1,2.9,kd,lod); vec4 L=l1.a>cut?l1:l2.a>cut?l2*vec4(vec3(0.80),1.0):l3.a>cut?l3*vec4(vec3(0.62),1.0):vec4(0.0); if(L.a<=cut){ if(c.a<0.93||gap>0.50) discard; c.rgb*=0.34; } else { float lc=dot(c.rgb,vec3(0.3,0.6,0.1)), ll=dot(L.rgb,vec3(0.3,0.6,0.1)); c.rgb=mix(c.rgb*clamp(ll/0.10,0.35,1.9),L.rgb*clamp(lc/0.09,0.5,1.5),0.5); } }
   int sp=int(vD.z+0.5); vec3 V=normalize(cameraPosition-vP), P=vP+N*vH.x*0.30+V*vH.x*0.15; N=normalize(N+V*max(0.0,0.38-dot(N,V))); Surface s=nibSurface(vP,N,cameraPosition); s.P=P; s.Ng=N; float r=vD.w; 
   s.albedo=sp==2?c.rgb*mix(vec3(0.34,0.30,0.24),vec3(0.80,0.73,0.70),smoothstep(0.25,0.70,clmp)):calm(c.rgb,r,vD.z)*mix(0.62,1.14,smoothstep(0.25,0.75,clmp)); s.trans=s.albedo*(sp==2?vec3(0.40):sp==1||sp==8||sp==11?vec3(0.26,0.32,0.13):sp==0?vec3(0.40,0.45,0.25):vec3(0.62,0.70,0.27)); s.rough=0.85; s.spec=sp==1?0.005:0.008; s.shadowSoft=0.02; float up=clamp((vP.y-vO.y)/vH.y+0.5,0.0,1.0);
   if(sp==0){ s.albedo=c.rgb*mix(vec3(0.84,0.92,0.94),vec3(1.06,0.98,0.90),r)*mix(0.66,1.12,smoothstep(0.25,0.75,clmp)); s.trans=s.albedo*vec3(0.30,0.38,0.15); }
@@ -145,14 +152,14 @@ export function createPlants({ engine, mats = null, base = './', quality = engin
   }
   const eye = new THREE.Vector3();
   P.update = (camera, dt = 0) => {
-    clock += dt; U.uGale.value.w = clock; camera.getWorldPosition(eye); U.uEye.value.copy(eye); P.grass?.update(eye, quality === 'cine' || !dt); const jump = scan.distanceTo(eye) > 60; if (meshes && (dirty || scan.distanceTo(eye) > 6)) { gather(eye); scan.copy(eye); }
+    clock += dt; U.uGale.value.w = clock; camera.getWorldPosition(eye); U.uEye.value.copy(eye); P.grass?.update(eye, quality === 'cine' || !dt); P.litter?.update(eye, quality === 'cine' || !dt); const jump = scan.distanceTo(eye) > 60; if (meshes && (dirty || scan.distanceTo(eye) > 6)) { gather(eye); scan.copy(eye); }
     if (meshes) { const now = U.uNear.value; if (goal < now) U.uNear.value = Math.max(goal, jump || quality === 'cine' ? goal : now - Math.max(40 * dt, 0)); else U.uNear.value = jump || dirty || quality === 'cine' || !dt ? goal : Math.min(goal, now + 12 * dt); if (goal < now - 12) U.uNear.value = goal; P.stats.radius = U.uNear.value; }
     for (const C of blocks.values()) { if (C.stale > 0 && (--C.stale === 0 || !dt)) { C.stale = 0; pack(C); } if (!C.mesh) continue; const whole = C.box.distanceToPoint(eye) > Math.max(3500, SH); C.mesh.visible = whole;
       for (const G of C.blocks) { const d = G.box.distanceToPoint(eye), one = !whole && d > 250; G.mesh.visible = one; G.mesh.castShadow = one && SH > 0 && d < SH; for (const b of G.list) { b.mesh.visible = !whole && !one; b.mesh.castShadow = b.mesh.visible && SH > 0 && b.box.distanceToPoint(eye) < SH; } } } dirty = false;
   };
   // standing grass and herbs round the camera. groundAt: height of the ground as drawn (terraces included), classAt: class of the ground
-  P.meadow = ({ groundAt, classAt }) => { P.grass = createMeadow({ engine, uniforms: U, base, quality, heightAt: groundAt, classAt }); group.add(P.grass.group); return P.grass.ready; };
+  P.meadow = ({ groundAt, classAt }) => { P.grass = createMeadow({ engine, uniforms: U, base, quality, heightAt: groundAt, classAt }); group.add(P.grass.group); P.litter = createLitter({ engine, uniforms: U, quality, heightAt: groundAt, classAt }); group.add(P.litter.group); return P.grass.ready; };
   P.setTime = (t) => { clock = t; U.uGale.value.w = t; }; P.setWind = (x, z, gust = 0) => U.uGale.value.set(x, z, gust, clock);
-  P.dispose = () => { P.grass?.dispose(); for (const C of blocks.values()) drop(C); blocks.clear(); batches.length = 0; meshes?.forEach((M) => M?.parts.forEach((m) => m.geometry.dispose())); for (const k of ['tTwig', 'tTwigN', 'tFar', 'tFarN']) U[k].value.dispose(); [leaf, far, bark].forEach((m) => { if (m) { m.userData.depthMaterial.dispose(); m.dispose(); } }); };
+  P.dispose = () => { P.grass?.dispose(); P.litter?.dispose(); for (const C of blocks.values()) drop(C); blocks.clear(); batches.length = 0; meshes?.forEach((M) => M?.parts.forEach((m) => m.geometry.dispose())); for (const k of ['tTwig', 'tTwigN', 'tFar', 'tFarN']) U[k].value.dispose(); [leaf, far, bark].forEach((m) => { if (m) { m.userData.depthMaterial.dispose(); m.dispose(); } }); };
   return P;
 }

@@ -5,7 +5,7 @@ import { createWater } from './water.js';
 import { createTextures } from './materials/textures.js';
 import { STONE_VERT, SWAY_GLSL, stoneFrag, NAMED } from './materials/stone.js';
 import { buildQuarry } from './materials/quarry.js';
-import { GROUND_VERT, GROUND_FRAG, groundUniforms, setLand, setStreetDirection, setSpills } from './materials/ground.js';
+import { GROUND_VERT, GROUND_FRAG, groundUniforms, setLand, setStreetDirection, setSpills, loadLitter } from './materials/ground.js';
 import { TILE_VERT, TILE_FRAG, buildRoofTiles } from './materials/rooftiles.js';
 import { buildFacades, buildFacade } from './materials/kit.js';
 import { WALL_VERT, WALL_FRAG } from './materials/wall.js';
@@ -16,7 +16,7 @@ import { FLAT_NAMES, FLAT_VERT, FLAT_FRAG } from './materials/flat.js';
 const STEPS = { low: [0, 0, 0], medium: [9, 0, 0], high: [14, 8, 10], ultra: [18, 10, 14], cine: [40, 20, 32] };
 export function createCityMaterials({ engine, quality = engine.quality, city = 'florence', base, onProgress } = {}) {
   const T = createTextures({ renderer: engine.renderer, quality, base, onProgress }), [march, shade, wall] = STEPS[quality] || STEPS.high;
-  const M = { textures: T, ready: T.ready, city, quality, uniforms: { ...T.uniforms, tRoofSun: { value: roofSunTable() }, uChain: { value: new THREE.Vector4(0, 1, 0, 0) }, uChainEye: { value: new THREE.Vector3() }, uRiver: { value: new THREE.Vector3(...(city === 'florence' ? [45, 41.8, 38] : [0, 0, 0])) } } };
+  const M = { textures: T, ready: Promise.all([T.ready, loadLitter()]), city, quality, uniforms: { ...T.uniforms, tRoofSun: { value: roofSunTable() }, uChain: { value: new THREE.Vector4(0, 1, 0, 0) }, uChainEye: { value: new THREE.Vector3() }, uRiver: { value: new THREE.Vector3(...(city === 'florence' ? [45, 41.8, 38] : [0, 0, 0])) } } };
   const make = (o) => engine.litShader({ glslVersion: THREE.GLSL3, ...o, uniforms: { ...M.uniforms, ...(o.uniforms || {}) }, defines: { ...(march ? { ROOF_MARCH: march } : {}), ...(shade ? { ROOF_SHADOW: shade } : {}), ...(wall ? { WALL_MARCH: wall } : {}), ...(o.defines || {}) } });
   M.make = make; M.air = { value: new THREE.Vector4(1.2, 0.5, 0.3, 0) };      // wind x, z in m/s, gust, time
   const clothDepth = new THREE.ShaderMaterial({ name: 'cloth-depth', glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uBreeze: M.air }, vertexShader: `in vec4 aSway; uniform vec4 uBreeze;\n${SWAY_GLSL}\nvoid main(){ vec4 w=modelMatrix*vec4(position,1.0); w.xyz+=clothSway(w.xyz,aSway); gl_Position=projectionMatrix*viewMatrix*w; }`, fragmentShader: 'layout(location=0) out vec4 c; void main(){ c=vec4(1.0); }' });

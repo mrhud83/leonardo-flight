@@ -1,6 +1,7 @@
 // Terrain, streets, squares and fields. World-space mapping. A class map says what grows or lies where; far scans carry the picture from the air,
 // near scans under the feet; borders are broken up by the height of the photographs, so no straight texel edges show.
 import * as THREE from 'three';
+import { vn } from './meadow.js';
 import { surfGLSL } from './surf.glsl.js';
 import { masonryGLSL, busyGLSL } from './masonry.glsl.js';
 import { RIVER_GLSL, SHORE_GLSL } from './shore.glsl.js';
@@ -12,7 +13,7 @@ void main(){ vec4 w=modelMatrix*vec4(position,1.0); vP=w.xyz; vN=normalize(mat3(
 export const GROUND_FRAG = /* glsl */`
 #include <nib_pars>
 in vec3 vP; in vec3 vN; layout(location=0) out vec4 outColor;
-uniform sampler2D uClass; uniform vec4 uClassBox; uniform float uClassOn; uniform float uClassDefault; uniform sampler2D uHollow; uniform float uHollowOn; uniform sampler2D uSpill; uniform vec4 uSpillBox; uniform float uSpillOn;
+uniform sampler2D uClass; uniform vec4 uClassBox; uniform float uClassOn; uniform float uClassDefault; uniform sampler2D uHollow; uniform float uHollowOn; uniform sampler2D uSpill; uniform vec4 uSpillBox; uniform float uSpillOn; uniform sampler2D tLitter;
 ${surfGLSL}
 #if defined(WALL_MARCH) && WALL_MARCH>20
 #define PAVE_FAR 40.0
@@ -29,7 +30,7 @@ ${busyGLSL}
 ${RIVER_GLSL}
 ${SHORE_GLSL}
 float gUp=9.0;
-float gSun=1.0, gWet=0.0, gWall=9.0, gBusy=0.3, gStraw=0.0; vec4 gTrade=vec4(0.0);
+float gSun=1.0, gWet=0.0, gWall=9.0, gBusy=0.3; vec4 gTrade=vec4(0.0);
 struct G { vec3 c; vec3 n; float r; float h; };
 G pack(Tex t, vec3 c){ G o; o.c=c; o.n=t.n; o.r=t.r; o.h=t.h; return o; }
 // strips of land: long narrow plots, each with its own crop, turned by the lie of the land
@@ -59,6 +60,10 @@ Lay layAt(vec2 p){ Lay o; o.an=0.35; o.seam=9.0; o.wall=7.9; o.wn=vec2(0.0,1.0);
 float middleAt(vec2 p, Lay l){ if(uCourseOn<0.5||l.wall>4.2||l.wall<0.35) return 9.0; vec2 sz=vec2(textureSize(uCourse,0)), q=(p+l.wn*1.5-uCourseBox.xy)/uCourseBox.zw*sz-0.5, f=fract(q); ivec2 a=ivec2(floor(q)); float d=mix(mix(texelFetch(uCourse,a,0).g,texelFetch(uCourse,a+ivec2(1,0),0).g,f.x),mix(texelFetch(uCourse,a+ivec2(0,1),0).g,texelFetch(uCourse,a+1,0).g,f.x),f.y)*7.97, m=0.5*(1.5+d-l.wall); return m>1.42||m+l.wall>4.2?9.0:max(m,0.0); }
 // what the things in the street do to the ground round them: x water, y straw and dung of beasts, z refuse of stalls, w chips and dust
 vec4 spillAt(vec2 p){ if(uSpillOn<0.5) return vec4(0.0); vec2 t=(p-uSpillBox.xy)/uSpillBox.zw; return any(lessThan(t,vec2(0.0)))||any(greaterThan(t,vec2(1.0)))?vec4(0.0):texture(uSpill,t); }
+// loose straw: how much lies at p, 0 to 1. Drifts along stretches of wall and round carts and beasts, seldom one in the open; between them nothing. The same numbers in strawAt() below
+float strawAt(vec2 p, float wall, float beasts){ float w=exp(-max(wall-0.10,0.0)/0.40)*smoothstep(0.54,0.68,vn(p/6.1,273u)), o=0.75*smoothstep(0.80,0.90,vn(p/4.3,270u)), src=max(max(0.95*beasts,w),o); if(src<0.05) return 0.0; float r=vn(p/1.1,271u)*0.6+vn(p/0.33,272u)*0.4; return smoothstep(0.0,0.60,src-0.34-(0.5-r)*1.7)*smoothstep(0.05,0.30,src); }
+// one throw of stalks from the sheet (bake_litter.py: 2.4 m, every stalk cut from a photograph of thatch): x cover, y tone, zw slope
+vec4 stalks(vec2 p, vec4 g, float turn, vec2 off, float d){ vec2 u=rot2(p,turn)/2.4+off; vec4 k=textureGrad(tLitter,u,rot2(g.xy,turn)/2.4,rot2(g.zw,turn)/2.4); float fm=sqrt(length(g.xy)*length(g.zw)), th=(1.0-0.92*d)*mix(1.0,0.60,smoothstep(0.0012,0.0100,fm)); return vec4(smoothstep(th-0.07,th+0.07,k.r),k.g*2.1,rot2(k.ba*2.0-1.0,-turn)); }
 struct Slab { float e; vec2 r; vec2 half_; uint h; vec2 dn; vec2 c; };      // distance to the joint, place on the slab, half its size, hash, way to the nearest joint, centre
 float knot(uint sd, int n, float x){ float i=floor(x), f=x-i; return mix(fByte(fHash(uint(n),uint(int(i)),sd),0),fByte(fHash(uint(n),uint(int(i)+1),sd),0),f)-0.5; }
 float rowAt(uint sd, int n, float x, float H){ return (float(n)+0.46*(fByte(fHash(uint(n),77u,sd),1)-0.5))*H+0.26*H*knot(sd,n,x/1.7+fByte(fHash(uint(n),78u,sd),0)); }
@@ -80,7 +85,7 @@ vec2 slabTilt(uint h){ uint k=fHash(h,3u,8u); return (vec2(fByte(k,0),fByte(k,1)
 // height of the paving at p, 0 .. 1 of 3 cm
 float flagH(vec2 p, Lay l, vec4 g){ float turn; Slab b=pavingAt(p,l,turn); uint k=fHash(b.h,3u,8u); float t=surf(L_STONE_FINE,p+vec2(fByte(b.h,0),fByte(b.h,3))*9.0,g).h, dish=dot(b.r/b.half_,b.r/b.half_); float hole=step(0.992,fByte(k,3));
   float gx=(l.wall-BORDER-0.09)/0.10; return ((0.62+0.20*(fByte(k,2)-0.5)+dot(b.r,slabTilt(b.h))*14.0+0.13*(dish-0.6)+0.20*(t-0.5))*mix(1.0,0.55,hole)-0.22*exp(-gx*gx))*mix(0.42,1.0,smoothstep(-0.002,0.026+0.026*fByte(k,1),b.e-jointOf(b.h)+(t-0.5)*0.010)); }
-// straw and chaff from carts and stables, lying in drifts
+// single strokes, for the twigs the river leaves
 float straw(vec2 p, float cell, uint sd){ ivec2 q=ivec2(floor(p/cell)); float o=0.0; for(int i=0;i<2;i++) for(int j=0;j<2;j++){ ivec2 c=q+ivec2(i,j)-ivec2(fract(p.x/cell)<0.5?1:0,fract(p.y/cell)<0.5?1:0); uint h=fHash(uint(c.x),uint(c.y),sd); vec2 m=(vec2(c)+vec2(fByte(h,0),fByte(h,1)))*cell-p; float a=fByte(h,2)*6.28, l=cell*(0.16+0.24*fByte(h,3)); vec2 d=vec2(cos(a),sin(a)); float t=clamp(dot(-m,d),-l,l); vec2 e=-m-d*t+vec2(-d.y,d.x)*t*t*2.0*(fByte(h,1)-0.5)/cell; o=max(o,1.0-smoothstep(0.0008,0.0022,length(e))); } return o; }
 // Colour of open land from above, taken from photographs of real ground (15 to 25 m a print), against their mean. Laid in random patches so that no print is known again,
 // and at three sizes, so that a hill keeps the broken colour of real land at every distance: a print also stands for four and fifteen times its size
@@ -183,9 +188,7 @@ void street(inout G a, int cls, vec2 p, vec4 g, float fw, float dist, vec4 m1, v
   { float z1=vn(p/7.3,250u), z2=vn(rot2(p,0.6)/1.9,251u), z3=vn(p/0.47,252u), z4=vn(p/0.11,253u), gr=smoothstep(0.36,0.68,z1*0.42+z2*0.33+z3*0.17+z4*0.08+(0.5-a.h)*0.16+0.10*sp.z+0.08*sp.y)*(cls==2?mix(0.50,1.0,gBusy):0.45); a.c=mix(a.c,a.c*0.34+vec3(0.078,0.065,0.047)*(0.65+0.7*a.h),gr*0.52); a.r=mix(a.r,0.90,gr*0.6);
     // chips, sawdust and stone dust by the wood and the building sites
     float ch=sp.w*smoothstep(0.34,0.62,z2*0.5+z3*0.3+z4*0.2); a.c=mix(a.c,vec3(0.255,0.212,0.150)*(0.6+0.8*vn(p/0.021,254u)),ch*0.50);
-    // straw and hay from carts and stables, trodden flat: single stalks near by (main), here the mat they make
-    gStraw=smoothstep(0.56,0.76,vn(p/5.1,255u)*0.46+z2*0.22+z3*0.20+vn(p/0.17,256u)*0.12+0.26*sp.y+0.06*(gBusy-0.3)+0.07*exp(-max(gWall-0.3,0.0)/0.8)); float fl=0.5; if(fw<0.05){ float e1=vn(rot2(p,0.4)*vec2(70.0,8.0),257u), e2=vn(rot2(p,1.5)*vec2(66.0,7.0),258u), e3=vn(rot2(p,2.5)*vec2(75.0,9.0),259u); fl=mix(smoothstep(0.50,0.72,max(e1,max(e2,e3))),0.5,smoothstep(0.012,0.05,fw)); }
-    a.c=mix(a.c,mix(vec3(0.098,0.076,0.046),vec3(0.262,0.214,0.132),fl),gStraw*mix(0.45,0.80,abs(fl-0.5)*2.0)*0.85); a.r=mix(a.r,0.94,gStraw*0.7); a.h=mix(a.h,0.55+0.4*fl,gStraw*0.6); }
+  }
   // the middle of a lane is its drain: silt and slops, darkest in the line itself
   float drain=0.0; if(mid<1.5&&(cls==1||fByte(fHash(lw.piece,13u,95u),0)<0.62)){ float o=mid+(vn(p/1.6,260u)-0.5)*0.34+(vn(p/0.31,261u)-0.5)*0.12; drain=(exp(-o*o/0.018)*0.75+exp(-o*o/0.16)*0.40)*(1.0-smoothstep(0.15,0.60,fw)); a.c=mix(a.c,vec3(0.060,0.052,0.040)*(0.6+0.8*a.h),sat(drain)*0.72); a.r=mix(a.r,0.60,sat(drain)*0.8); a.h*=1.0-0.35*sat(drain); }
   // dust and chaff drifted against the walls
@@ -194,8 +197,12 @@ void street(inout G a, int cls, vec2 p, vec4 g, float fw, float dist, vec4 m1, v
   for(int i=0;i<3;i++){ float o=abs(w-float(i-1)*0.83)-0.65; rt=max(rt,exp(-o*o/0.0110)*(i==1?1.0:0.55)); } rt*=on*smoothstep(0.30,0.60,n1*0.4+vn(p/9.0,168u)*0.6); float soft=cls==1?1.0:mix(0.45,1.0,gBusy); a.c*=1.0-0.34*rt*soft; if(cls==2) a.c=mix(a.c,vec3(0.082,0.069,0.051)*(0.6+0.8*a.h),rt*soft*0.50*smoothstep(0.30,0.60,vn(p/0.8,262u)*0.7+(1.0-a.h)*0.3)); a.h=mix(a.h,a.h*0.5,rt*soft); a.r=mix(a.r,cls==1?0.80:0.52,rt*0.7);
   float lo=vn(p/2.9,169u)*0.55+vn(p/0.83,170u)*0.28+vn(p/0.23,171u)*0.09+(0.5-a.h)*0.34+0.13*rt*soft+0.34*sp.x+0.14*sat(drain), pud=smoothstep(0.725,0.860,lo)*(1.0-smoothstep(0.10,0.35,fw)), dampr=smoothstep(0.610,0.735,lo); a.c*=1.0-0.42*dampr; a.r=mix(a.r,0.50,dampr*0.7);          // last night's rain in the hollows
   a.c=mix(a.c,vec3(0.052,0.043,0.030),pud*0.70); a.n=normalize(mix(a.n,vec3(0.0,0.0,1.0),pud*0.80)); a.r=mix(a.r,0.44,pud*pud); gWet=pud; a.h=mix(a.h,0.75,pud);
-  if(fw<0.10&&dist<130.0){ float gone=1.0-smoothstep(0.05,0.10,fw); vec2 q=p/1.7, i=floor(q); for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 ce=i+vec2(x,y)-vec2(fract(q.x)<0.5?1.0:0.0,fract(q.y)<0.5?1.0:0.0); uint h=fHash(uint(int(ce.x)),uint(int(ce.y)),172u); if(fByte(h,0)>(mix(0.05,0.19,gBusy)+0.25*sp.y)*smoothstep(0.33,0.58,vn(ce/7.0,173u))+0.010) continue; vec2 d=p-(ce+vec2(fByte(h,1),fByte(h,2)))*1.7; float rr=mix(0.055,0.15,fByte(h,3)), e=length(d*vec2(1.0,mix(1.0,1.6,fByte(h,1))))-rr+(vn(p/0.055,174u)-0.5)*0.055+(vn(p/0.017,175u)-0.5)*0.014, in_=(1.0-smoothstep(-0.006,0.004+fw,e))*gone, tro=(1.0-smoothstep(0.0,0.42,e+(vn(p/0.19,263u)-0.5)*0.30))*step(0.45,fByte(fHash(h,2u,6u),1))*gone; a.c=mix(a.c,vec3(0.092,0.072,0.045)*(0.6+0.8*a.h),tro*0.42);      // trodden and dragged about
-      a.c=mix(a.c,vec3(0.118,0.092,0.056)*(0.65+0.8*vn(p/0.011,176u)),in_*0.80); a.n=normalize(mix(a.n,vec3(d/rr*0.7+(vec2(vn(p/0.02,177u),vn(p/0.02,178u))-0.5)*0.9,1.0),in_)); a.r=mix(a.r,0.72,in_); a.h=mix(a.h,0.9,in_); } } }
+  if(fw<0.28&&dist<130.0){ float gone=1.0-smoothstep(0.10,0.28,fw); vec2 q=p/1.7, i=floor(q); for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 ce=i+vec2(x,y)-vec2(fract(q.x)<0.5?1.0:0.0,fract(q.y)<0.5?1.0:0.0); uint h=fHash(uint(int(ce.x)),uint(int(ce.y)),172u); if(fByte(h,0)>(mix(0.05,0.19,gBusy)+0.25*sp.y)*smoothstep(0.33,0.58,vn(ce/7.0,173u))+0.010) continue; vec2 d=p-(ce+vec2(fByte(h,1),fByte(h,2)))*1.7; float rr=mix(0.050,0.17,fByte(h,3)*fByte(h,3)), e=length(d*vec2(1.0,mix(1.0,1.6,fByte(h,1))))-rr+(vn(p/0.055,174u)-0.5)*0.055+(vn(p/0.017,175u)-0.5)*0.014, in_=(1.0-smoothstep(-0.006-0.3*min(fw,0.05),0.004+0.7*min(fw,0.05),e))*gone, tro=(1.0-smoothstep(0.0,0.42,e+(vn(p/0.19,263u)-0.5)*0.30))*step(0.45,fByte(fHash(h,2u,6u),1))*gone; a.c=mix(a.c,vec3(0.092,0.072,0.045)*(0.6+0.8*a.h),tro*0.42);      // trodden and dragged about
+      { vec3 du=mix(vec3(0.062,0.049,0.026),vec3(0.098,0.073,0.040),fByte(fHash(h,4u,8u),2))*(0.55+0.9*vn(p/0.011,176u)); float ring=0.5+0.5*sin(length(d)/rr*14.0+vn(p/0.05,264u)*5.0); du*=mix(1.0,0.72+0.45*ring,step(0.11,rr)); a.c*=1.0-0.45*(1.0-smoothstep(0.0,0.035+fw,abs(e)))*gone; a.c=mix(a.c,du,in_*0.95); } a.n=normalize(mix(a.n,vec3(d/rr*mix(0.3,0.9,fByte(h,2))+(vec2(vn(p/0.02,177u),vn(p/0.02,178u))-0.5)*0.9,1.0),in_)); a.r=mix(a.r,0.72,in_); a.h=mix(a.h,0.9,in_); } }
+  // straw: single stalks from the sheet, two throws so that no piece of it comes twice; where many feet go they are ground into grey-brown chaff
+  if(dist<260.0){ float d=strawAt(p,gWall,sp.y); if(d>0.004){ float fm=sqrt(length(g.xy)*length(g.zw)), near=1.0-smoothstep(0.0050,0.0170,fm), fresh=smoothstep(0.50,0.72,vn(p/2.7,274u)+0.10*sp.y+0.12*exp(-max(gWall,0.0)/0.3)-0.05), cov=d*0.46, tone=1.0; vec2 sl=vec2(0.0);
+      if(near>0.0){ vec4 A=stalks(p,g,0.7,vec2(0.0),d), B=stalks(p*1.07,g*1.07,2.9,vec2(0.37,0.11),d*0.8); vec2 sun=uKeyDir.xz/max(uKeyDir.y,0.25)*0.004; float sh=max(stalks(p+sun,g,0.7,vec2(0.0),d).x,0.6*B.x); if(A.x<B.x) A=mix(A,B,smoothstep(0.0,0.2,B.x-A.x)); a.c*=1.0-0.42*sh*near; cov=mix(cov,A.x,near); tone=mix(1.0,A.y,near); sl=A.zw*near*A.x; }
+      vec3 st=mix(vec3(0.108,0.090,0.064),vec3(0.262,0.218,0.140),fresh*clamp(0.35+0.65*tone,0.0,1.3))*mix(0.30,1.0,clamp(tone,0.0,1.7)); a.c=mix(a.c,vec3(0.105,0.088,0.064)*(0.7+0.6*a.h),d*0.38*(1.0-fresh*0.5)); a.c=mix(a.c,st,cov*0.95); a.n=normalize(vec3(a.n.xy*(1.0-0.7*cov)+sl*0.9,1.0)); a.r=mix(a.r,0.78,cov); a.h=mix(a.h,1.0,cov*near); } } }
 // light that sunlit walls and paving across a street return into its shade: about a third of the view is walls, half of them lit, albedo .42 .34 .24 (estimate). shut 0 open .. 1 deep in a street
 // sky seen from the foot of a wall: the map is coarser than a wall is thick, so look from a step out in the street, or roofs shine through as a pale band
 #ifdef CITY_VIS
@@ -226,7 +233,6 @@ void main(){
     if(!soil) a.c=mix(a.c,vec3(0.205,0.168,0.104)*mix(1.0,u.r,0.5),k*0.62*smoothstep(0.10,0.75,bare+0.25*sat(N.z*2.0)+(c0==7?-0.25:0.0))); }                    // worn to the earth, first on the sunny side
   // the lie of the land: hollows keep water and stay dark and green, backs and shoulders dry out pale
   if(uHollowOn>0.5&&(c0==0||(c0==1&&!town)||c0>5)&&c0!=11&&c0!=12&&c0!=10){ float hw=(texture(uHollow,p/16384.0+0.5).r-0.5)*2.0+(m1.g-0.5)*0.35, wet=smoothstep(0.02,0.55,hw), dry=smoothstep(0.02,0.60,-hw), l=dot(a.c,vec3(0.30,0.55,0.15)); a.c=mix(a.c,l*vec3(0.70,0.73,0.40),wet*0.70); a.c=mix(a.c,l*vec3(1.38,1.16,0.80),dry*0.50); }
-  if(c0>0&&c0<5&&dist<26.0&&fw<0.006){ float dr=max(0.85*gStraw,max(smoothstep(mix(0.62,0.50,gBusy),0.74,vn(p/2.3,55u)*0.6+vn(p/0.6,56u)*0.4)*mix(0.10,1.0,exp(-max(gWall-0.7,0.0)/0.6)),0.9*exp(-max(gWall-0.1,0.0)/0.45)*smoothstep(0.42,0.62,vn(p/1.3,238u)*0.7+vn(p/0.4,239u)*0.3))), st=max(straw(p,0.13,57u),max(straw(rot2(p,0.8)+3.0,0.09,58u),straw(rot2(p,2.1)+7.0,0.07,59u)*step(0.6,dr)))*smoothstep(0.02,0.30,dr)*(1.0-smoothstep(0.003,0.006,fw))*(1.0-smoothstep(18.0,26.0,dist)); a.c=mix(a.c,vec3(0.240,0.210,0.160)*(0.7+0.6*m2.g),st*0.62); a.h=mix(a.h,1.0,st); }
   // floods leave grass on the shore only in tufts and strips; at the water everything is the same wet gravel
   if(c0<2&&gUp<3.6&&uClassOn>0.5){ float bare=(1.0-smoothstep(1.6,3.6,gUp))*smoothstep(0.30,0.58,vn(p/6.7,62u)*0.45+vn(p/2.1,63u)*0.30+vn(p/0.6,64u)*0.25+0.08+0.4*(1.0-smoothstep(0.3,1.0,gUp))); if(bare>0.01){ Tex rb=shore(p,g,gUp,fw); a.c=mix(a.c,rb.c,bare*0.95); a.n=normalize(mix(a.n,rb.n,bare)); a.h=mix(a.h,rb.h,bare); a.r=mix(a.r,rb.r,bare); } }
   float slope=1.0-N.y; if(slope>0.12&&c0!=2&&c0!=3&&c0!=4&&c0!=11){ bool ax=abs(N.x)>abs(N.z); Tex r=surf2(L_STONE_HEWN,vec2(ax?p.y:p.x,vP.y),vec4(ax?g.y:g.x,dFdx(vP.y),ax?g.w:g.z,dFdy(vP.y)),m2.r,3.1416,0.7); float k=smoothstep(0.22,0.42,slope+(m2.r-0.5)*0.16); a.c=mix(a.c,vec3(0.26,0.225,0.165)*pat(L_STONE_HEWN,r,0.9),k); a.n=normalize(mix(a.n,r.n,k));
@@ -254,8 +260,20 @@ export function setSpills(list) {
   for (const [x, z, r, c = 0] of rows) { if (!(r > 0)) continue; const R = r + m, a = (x + 1400) / m - 0.5, b = (z + 1400) / m - 0.5, k = R / m; for (let j = Math.max(0, Math.ceil(b - k)); j <= Math.min(n - 1, b + k); j++) for (let i = Math.max(0, Math.ceil(a - k)); i <= Math.min(n - 1, a + k); i++) { const o = (j * n + i) * 4 + c, v = 1 - Math.hypot(i - a, j - b) / k; d[o] = Math.min(255, Math.max(d[o], 255 * Math.min(1, v * 1.7))); } }
   if (!SPILL.map.value) { const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; SPILL.map.value = t; } SPILL.map.value.needsUpdate = true; SPILL.on.value = 1; return rows.length;
 }
+// the sheet of stalks, for the ground and for litter.js
+const LITTER = { map: { value: null }, wait: null };
+export const litterMap = () => LITTER.map;
+export function loadLitter() {
+  if (!LITTER.map.value) { const t = LITTER.map.value = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; }
+  return (LITTER.wait ??= fetch(new URL('../../../data/plants/litter.webp', import.meta.url)).then((r) => { if (!r.ok) throw new Error('litter.webp ' + r.status); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((b) => { const t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; LITTER.map.value = t; }).catch((e) => console.warn(e)));
+}
+// distance to the nearest wall and straw at a place, as the shader has them; null outside the map
+const clamp1 = (v) => Math.max(0, Math.min(1, v)), step_ = (a, b, x) => { const t = clamp1((x - a) / (b - a)); return t * t * (3 - 2 * t); }, bil = (d, w, h, k, c, x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j; if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return null; const q = (a, b) => d[((j + b) * w + i + a) * k + c]; return (q(0, 0) * (1 - f) + q(1, 0) * f) * (1 - g) + (q(0, 1) * (1 - f) + q(1, 1) * f) * g; };
+export function wallAt(x, z) { const m = COURSE.map.value; if (!m || !COURSE.on.value) return null; const b = COURSE.box.value, { data, width: w, height: h } = m.image, v = bil(data, w, h, 2, 1, (x - b.x) / b.z * w - 0.5, (z - b.y) / b.w * h - 0.5); return v === null ? null : v / 32; }
+export function beastsAt(x, z) { return SPILL.data ? (bil(SPILL.data, 2048, 2048, 4, 1, (x + 1400) / 2800 * 2048 - 0.5, (z + 1400) / 2800 * 2048 - 0.5) ?? 0) / 255 : 0; }
+export function strawAt(x, z, wall = wallAt(x, z), beasts = beastsAt(x, z)) { const w = Math.exp(-Math.max(wall - 0.1, 0) / 0.4) * step_(0.54, 0.68, vn(x / 6.1, z / 6.1, 273)), o = 0.75 * step_(0.80, 0.90, vn(x / 4.3, z / 4.3, 270)), src = Math.max(0.95 * beasts, w, o); if (src < 0.05) return 0; const r = vn(x / 1.1, z / 1.1, 271) * 0.6 + vn(x / 0.33, z / 0.33, 272) * 0.4; return step_(0, 0.60, src - 0.34 - (0.5 - r) * 1.7) * step_(0.05, 0.30, src); }
 export function setLand(heightAt) { LAND.map.value?.dispose(); LAND.map.value = hollows(heightAt); LAND.on.value = 1; }
-export function groundUniforms() { const t = new THREE.DataTexture(new Uint8Array([1]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return { uClass: { value: t }, uClassBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uClassOn: { value: 0 }, uClassDefault: { value: 1 }, uHollow: LAND.map, uHollowOn: LAND.on, uCourse: COURSE.map, uCourseBox: COURSE.box, uCourseOn: COURSE.on, uSpill: SPILL.map, uSpillBox: SPILL.box, uSpillOn: SPILL.on }; }
+export function groundUniforms() { loadLitter(); const t = new THREE.DataTexture(new Uint8Array([1]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return { uClass: { value: t }, uClassBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uClassOn: { value: 0 }, uClassDefault: { value: 1 }, uHollow: LAND.map, uHollowOn: LAND.on, uCourse: COURSE.map, uCourseBox: COURSE.box, uCourseOn: COURSE.on, uSpill: SPILL.map, uSpillBox: SPILL.box, uSpillOn: SPILL.on, tLitter: LITTER.map }; }
 // lie of the land: how far each place stands below (over .5) or above the ground 200 m around it
 export function hollows(heightAt, n = 512, span = 16384) {
   const h = new Float32Array(n * n), b = new Float32Array(n * n), c = new Float32Array(n * n), d = new Uint8Array(n * n), R = 6, at = (v) => Math.max(0, Math.min(n - 1, v)); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const y = heightAt(((i + 0.5) / n - 0.5) * span, ((j + 0.5) / n - 0.5) * span); h[j * n + i] = Number.isFinite(y) ? y : 0; }

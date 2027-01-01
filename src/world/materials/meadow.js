@@ -48,7 +48,7 @@ export function fieldAt(px, pz, plain) {
   const a = plain ? -0.3839724 + (hs3(bi, bj, 3) - 0.5) * 0.30 : (hs3(bi, bj, 4) - 0.5) * 2.6, yx = px + 4.2 * sin(pz / 71 + 1) + 2.4 * sin((px + pz) / 47 + 0.3) + 0.8 * sin(pz / 19 - px / 27), yz = pz + 4.2 * sin(px / 83 + 2) + 2.4 * sin((px - pz) / 53 + 1.7) + 0.8 * sin(px / 21 + pz / 31), ca = cos(a), sa = sin(a); return [yx * ca + yz * sa, yz * ca - yx * sa, a];
 }
 const fh = (a, b, c) => { let h = Math.imul(a, 0x9E3779B1) ^ Math.imul(b + 0x7F4A7C15, 0x85EBCA6B) ^ Math.imul(c + 0x165667B1, 0xC2B2AE35); h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D); h = Math.imul(h ^ (h >>> 12), 0x297A2D39); return ((h ^ (h >>> 15)) >>> 0) & 255; };
-const vn = (x, z, s) => { const i = floor(x), j = floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return ((fh(i, j, s) * (1 - u) + fh(i + 1, j, s) * u) * (1 - v) + (fh(i, j + 1, s) * (1 - u) + fh(i + 1, j + 1, s) * u) * v) / 255; };
+export const vn = (x, z, s) => { const i = floor(x), j = floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return ((fh(i, j, s) * (1 - u) + fh(i + 1, j, s) * u) * (1 - v) + (fh(i, j + 1, s) * (1 - u) + fh(i + 1, j + 1, s) * u) * v) / 255; };
 const ROW = { 7: 0.92, 14: 0.92 / 3 };      // metres from row to row
 
 export function createMeadow({ engine, uniforms, base = './', quality = engine.quality, heightAt, classAt }) {
