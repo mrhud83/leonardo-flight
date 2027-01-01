@@ -16,13 +16,31 @@ export const MARKETS = [
   // corn market: "where bread and corn were sold" (Landucci, 1497)
   { name: 'Piazza del Grano', box: [52, 478, 78, 508], edge: 2.2, rows: [{ a: [57.5, 484], b: [57.5, 505], face: 1, goods: W('grain grain trestle.2 grain'), roof: .6, gap: .1 }, { a: [66.5, 491], b: [67, 505], face: -1, goods: W('grain trestle.2 grain'), roof: .55, gap: .2 }] },
   // the open space that lies on our map behind the Strozzi palace; the exact old square is not known here [E]
-  { name: 'Piazza delle Cipolle', box: [-252, 131, -232, 156], edge: 1.6, rows: [{ a: [-246.6, 135], b: [-246.8, 150], face: 1, goods: W('onions'), roof: .25, gap: .2 }, { a: [-239.6, 135], b: [-239.4, 150], face: -1, goods: W('onions onions heapbaskets'), roof: .25, gap: .25 }] },
+  { name: 'Piazza delle Cipolle', box: [-294, 133, -262, 154], edge: .8, rows: [{ a: [-290, 137], b: [-288.5, 151], face: -1, goods: W('onions onions heapbaskets'), roof: .25, gap: .2 }, { a: [-283.8, 136.5], b: [-283, 145], face: 1, goods: W('onions heapbaskets'), roof: .3, gap: .2 }] },
   // stalls round the Baptistery "almost within the sacred portals" [G], and the squares of San Lorenzo and Santa Maria Novella: a few only
-  { name: 'by the Baptistery', box: [-120, 24, -62, 60], edge: 2.4, rows: [{ a: [-112, 42], b: [-88, 46], face: 1, goods: W('trestle.2 flowers fruit tray heapbaskets'), roof: .7, gap: .3 }] },
+  { name: 'by the Baptistery', box: [-124, 12, -50, 31], edge: 2.2, rows: [{ a: [-116, 23.5], b: [-60, 24.5], face: -1, goods: W('trestle.2 flowers fruit tray heapbaskets'), roof: .7, gap: .3 }] },
   { name: 'San Lorenzo', box: [-195, -268, -66, -160], edge: 3, rows: [{ a: [-176, -236], b: [-112, -232], face: 1, goods: [...GREEN, ...EARTH], roof: .7, gap: .35 }, { a: [-170, -229], b: [-120, -226], face: -1, goods: [...DRY, ...CLOTH], roof: .7, gap: .35 }] },
   { name: 'Santa Maria Novella', box: [-580, -110, -470, 30], edge: 5, rows: [{ a: [-548, -2], b: [-512, 8], face: 1, goods: [...GREEN, 'trestle.2', 'jars'], roof: .6, gap: .35 }] },
-  { name: 'Santa Croce', box: [366, 418, 576, 516], edge: 5, rows: [{ a: [392, 486], b: [430, 490], face: 1, goods: [...EARTH, ...GREEN], roof: .6, gap: .4 }] },
-  { name: 'Santo Spirito', box: [-732, 686, -620, 770], edge: 4, rows: [{ a: [-700, 722], b: [-672, 738], face: 1, goods: [...GREEN, 'trestle.2', 'basketware'], roof: .65, gap: .3 }] },
+  { name: 'Santa Croce', box: [366, 418, 576, 516], edge: 5, rows: [{ a: [392, 438], b: [470, 464], face: 1, goods: [...EARTH, ...GREEN, ...CLOTH], roof: .75, gap: .2 }, { a: [392, 464], b: [432, 492], face: -1, goods: [...DRY, ...GREEN], roof: .7, gap: .25 }] },
+  { name: 'Santo Spirito', box: [-732, 686, -620, 770], edge: 4, rows: [{ a: [-713, 742], b: [-668, 699], face: 1, goods: [...GREEN, 'trestle.2', 'basketware'], roof: .65, gap: .3 }] },
+];
+// open squares besides their stalls: groups of carts, beasts and people, at least so many metres apart
+export const SQUARES = [
+  { name: 'Santa Croce', box: [366, 418, 576, 516], edge: 4.5, n: 34, apart: 9, list: W('sq_wood sq_talk sq_hay sq_ox sq_ride sq_mules sq_rest sq_talk sq_veg sq_wood sq_ride sq_rest sq_talk sq_hay sq_ox sq_broken') },
+  { name: 'Via Larga', box: [0, -478, 108, -196], edge: 3.3, n: 24, apart: 11.5, along: 1.22, list: W('sq_ride sq_ox sq_talk sq_mules sq_rest sq_hay sq_talk sq_ride sq_wood sq_talk sq_veg sq_rest') },
+  { name: 'by the Medici palace', box: [-60, -236, 30, -186], edge: 2.6, n: 6, apart: 10, along: 1.22, list: W('sq_talk sq_ride sq_rest sq_mules sq_talk sq_rest') },
+  { name: 'Santa Maria Novella', box: [-590, -110, -466, 34], edge: 5, n: 17, apart: 12, list: W('sq_ox sq_talk sq_ride sq_mules sq_rest sq_talk sq_veg sq_hay sq_talk sq_wood') },
+  { name: 'Santo Spirito', box: [-740, 684, -612, 772], edge: 4, n: 8, apart: 12, list: W('sq_mules sq_talk sq_rest sq_ox sq_talk sq_wood sq_ride') },
+  { name: 'San Lorenzo', box: [-196, -270, -64, -160], edge: 4, n: 8, apart: 12, list: W('sq_mules sq_talk sq_veg sq_rest sq_ox sq_talk sq_hay') },
+  { name: 'Annunziata', box: [370, -430, 430, -370], edge: 5, n: 7, apart: 13, list: W('sq_talk sq_ride sq_rest sq_ox sq_talk') },
+  { name: 'San Marco', box: [165, -580, 280, -478], edge: 5, n: 8, apart: 13, list: W('sq_talk sq_ox sq_rest sq_mules sq_ride sq_hay') },
+  { name: 'Ognissanti', box: [-890, 60, -800, 145], edge: 4, n: 9, apart: 12, list: W('sq_mules sq_wood sq_talk sq_ox sq_rest sq_veg') },
+  { name: 'Carmine', box: [-1080, 404, -880, 530], edge: 4, n: 8, apart: 13, list: W('sq_talk sq_mules sq_ox sq_rest sq_hay') },
+  { name: 'Signoria', box: [-95, 340, 45, 425], edge: 5, n: 12, apart: 12, list: W('sq_talk sq_ride sq_talk sq_mules sq_talk sq_rest sq_ox sq_talk') },
+  { name: 'by the cathedral', box: [-45, 30, 150, 66], edge: 3.4, n: 10, apart: 12, list: W('sq_talk sq_rest sq_talk sq_mules sq_ride sq_ox') },
+  { name: 'Santa Trinita', box: [-400, 300, -364, 370], edge: 3.6, n: 4, apart: 12, list: W('sq_ride sq_talk sq_mules sq_rest') },
+  { name: 'San Firenze', box: [110, 318, 146, 408], edge: 3.4, n: 4, apart: 12, list: W('sq_talk sq_ride sq_mules sq_rest') },
+  { name: 'Frescobaldi', box: [-505, 404, -424, 552], edge: 3.6, n: 5, apart: 12, list: W('sq_ox sq_talk sq_mules sq_wood') },
 ];
 // country people who have just come in by a city gate and sit down with their baskets where the street is widest; pedlars with trays on squares and at the bridges [E; that duties were taken at the gates: G]
 export const GATES = [['San Frediano', -1232, 277], ['alla Croce', 1146, 260], ['San Gallo', 470, -1118], ['al Prato', -1180, -470], ['Romana', -1118, 1348], ['San Niccolo', 690, 930]];

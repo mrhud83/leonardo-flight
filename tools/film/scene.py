@@ -271,7 +271,15 @@ def m_leaf(g):
 def m_bark(g): uv = g.attr('uv'); c, d, h, t = g.photo('bark_grey', uv); return solid(g, c * .85, .9, g.bump(h, .02), .15)
 
 # ---- the named materials of landmarks, joinery and quays (src/world/materials/stone.js)
+sys.path.insert(0, os.path.join(o.root, 'tools', 'art'))
+try: from cloth_nodes import cloth as woven      # threads, uneven dye and stains of every cloth in the open (docs/SURFACES.md section N)
+except ImportError: woven = None
+def m_cloth(name):
+    def f(g):
+        uv = g.attr('uv'); c4, _ = g.rgba('c'); c, h = woven(g, name, c4 * 2.0, uv, g.geo('Position'), os.path.join(CITY, 'cloth')); return solid(g, c, .88, g.bump(h, .0006), .25, 0.0, c * .28)
+    return f
 def m_named(name):
+    if woven and name in ('cloth_awning', 'cloth_dyed', 'cloth_canvas', 'cloth_banner'): return m_cloth(name)
     s = SRC['named'].get(name) or SRC['named'].get('stone_serena'); two = s.get('two'); T = SRC['table']
     def f(g):
         uv = g.attr('uv'); c4, ao = g.rgba('c'); P = g.geo('Position'); tint = c4 * 2.0; sz = T[s['l']]['size']; k = s.get('k', 1.0); m1 = g.noise(P, .45, 4.0); m2 = g.noise(P, 1.9, 4.0); j = s.get('j'); q = uv; tone = 1.0; joint = None

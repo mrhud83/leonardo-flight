@@ -68,6 +68,30 @@ Street lines are in `GEO.md`. Where a name does not fit our map, say so and do n
 - On the ground: cabbage leaves, chestnut shells, rags, tufts of fur, leather shavings, offal [G]. Dogs everywhere.
 - People lay their loads on the steps of Santa Maria in Campidoglio and eat there at noon [G].
 
+## Markets and where they are in the model
+Marks as above; [S] is not used in this file, every source has its own letter. Counts are what `tools/florence/street.mjs` places.
+
+| Place | What is sold or done | Source |
+|---|---|---|
+| Mercato Vecchio | 78 stalls in crooked lanes round the butchers' roof; greens, fruit, flowers, cheese, hams, poultry, pots, baskets, old clothes, dyed cloth, money changers. 20 shops here belonged to the officers of the towers | [G]; which goods stand in which lane [E] |
+| Butchers' roof | burnt 13 December 1502, rebuilt by 8 February 1503; lambs and calves hang with their heads on | [L] [G] |
+| Fish | **No fish on open boards.** A rule of 1415 forbids showing it on stalls. It is sold at the loggia by the Ponte Vecchio and by licensed butchers who keep it in tanks, so we show tanks at the butchers' roof | [G] |
+| Mercato Nuovo | open square without a loggia: money tables with green cloth, cloth dealers, measuring, 29 stalls. Eels were once offered for sale here (a law case) | [G]; arrangement [E] |
+| Piazza del Grano | "where bread and corn were sold" (1497); corn in sacks and tubs, an apothecary's shop on the square | [L] |
+| Piazza delle Cipolle | onions, on stone benches | [G]; which open space on our map [E] |
+| Round the Baptistery | stalls and carts of market people "almost within the sacred portals" | [G]; number [E] |
+| San Lorenzo, Santa Maria Novella, Santo Spirito, Santa Croce | small stalls and country women with baskets | [E] |
+| City gates | rows of carts wait, because duties on corn, wine and oil are taken there; country people sit inside the gate with baskets | [L] (carts, 1512) [G] (duties); places [E] |
+| Hay and wood | the hay dealers' place by Orsanmichele is known only before 1284; I found no place for 1505. Hay and wood carts stand on Santa Croce and a few wide squares | [E] |
+
+**Rules that shape the look** [G]: the cloth over a stall is no wider than the stall and reaches no more than five yards out; hawkers may not stand in front of stalls; coal, wood and straw may not be hawked through the streets from carts or pack animals, so our wood and hay carts stand, unload or pass and nobody cries them out. Pedlars came into the market every day; salad sellers, a cabbage woman and sellers of salted lupin seeds cried their goods.
+
+## Carts and pack animals
+- Eight loads on the big two-wheeled ox cart: timber, sand, broken stone, vegetables with a hen crate, dyed cloth, brushwood, wine casks, pots; besides them hay, raw wool, a handcart and five barrows. Two-wheeled carts and laden mules are in [L] and [G]; the eight loads are [E].
+- The Ponte alla Carraia is blocked by laden carts and pack mules [G]; one jam stands there.
+- A cart with a wheel off, being mended; a cart stuck in a narrow street; carts standing on a prop while they are unloaded [E].
+- In working streets a cart or a pack animal about every 30 m, more at gates, bridges and markets [E, the owner's wish for a busy city].
+
 ## Above the street
 - **The wool city:** nearly every house in the working streets had upright iron rods at the windows holding wooden bars, with hanks of spun wool and **long lengths of cloth hung out to dry from the top floors** [G]. This is the strongest sight of all and the answer to "were there banners": on a working day the colour in the air is drying cloth. By 1505 the wool trade was past its height, so thick in dyers' and weavers' streets, thin elsewhere [E].
 - Windows of **oiled linen** on wooden frames, dirty and torn; glass only for the rich [G] [B].
