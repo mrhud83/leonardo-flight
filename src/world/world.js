@@ -7,6 +7,7 @@ import { createTerrain, createBuildings, createClose, SKY, VIS_GLSL } from './ti
 import { scatterTrees } from './scatter.js';
 import { parse, cellHeight, inCell, overhang, jetty, KINDS } from './worker-geo.js';
 import { CLASSES } from './materials/ground.js';
+import { riverLevel } from './materials/shore.glsl.js';
 import { createWind } from '../flight/wind.js';
 import { createBirds } from './birds.js';
 
@@ -31,7 +32,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
 
   W.heightAt = (x, z) => (terrain ? terrain.heightAt(x, z) : 50);
   // level of the Arno: three pools between two weirs (estimates, docs/GEO.md)
-  const [SN, , SR] = place.sills; W.waterAt = (x, z) => (x > 1000 || (x > 800 && -east(SN, x, z) > 0) ? 45 + Math.max(0, x - 900) * 0.00105 : x < -970 || (x < -860 && -east(SR, x, z) > 0) ? 38 - Math.max(0, -916 - x) * 0.00098 : 41.8);
+  W.waterAt = riverLevel;                                                   // within 3 cm of the river mesh over the middle 6 km of the river
   W.isWater = (x, z) => !!terrain && terrain.classAt(x, z) === 12 && W.heightAt(x, z) < W.waterAt(x, z) - 0.05;
   const solid = (x, z) => { const h = W.heightAt(x, z); return terrain && terrain.classAt(x, z) === 12 ? Math.max(h, W.waterAt(x, z)) : h; };
   function roofAt(x, z, pad = 0, py = 1e9) { let y = -1e9; const i = Math.floor(x / TILE), j = Math.floor(z / TILE); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const L = recs.get((i + a) + ',' + (j + b)); if (!L || x < L.box[0] - 2 || x > L.box[2] + 2 || z < L.box[1] - 2 || z > L.box[3] + 2) continue; for (const r of L) { const q = r.box; if (r.gone || (r.kind === 11 && py < r.y + 1.2) || x < q[0] - 1.7 || x > q[2] + 1.7 || z < q[1] - 1.7 || z > q[3] + 1.7) continue; const out = overhang(r), ov = py < r.y + r.H - out * r.pitch - 0.3 ? 0 : out; const jet = r.jet && py > r.y + jetty(r) ? 1 : 0; for (const C of r.cells) if (inCell(C, x, z, pad, ov, jet)) {        // below the eaves only the wall is solid

@@ -8,8 +8,8 @@ export const LOOK = {
     morning: { ev: 0.30, wb: 5600, con: 1.10 },
     midday:  { ev: 1.15, wb: 6100, blue: 1.07, con: 1.15, sat: 1.04, shade: 0.5, toe: 0.3 },
     golden:  { ev: 0.20, wb: 5200, blue: 1.10, con: 1.08, shade: 0.7, toe: 0.45 },
-    dusk:    { ev: -0.80, wb: 5900, blue: 0.90, tint: 1.04, sat: 0.95 },
-    night:   { ev: -1.80, wb: 5000, con: 0.94 },
+    dusk:    { ev: -0.60, wb: 6000, blue: 0.90, tint: 1.055, sat: 0.95, con: 0.90 },
+    night:   { ev: -1.60, wb: 4800, tint: 0.965, con: 0.94 },
   },
   // y = white * x^p / (x^p + half), p = contrast * con; above knee every further stop counts less, so sunlit walls keep their drawing; floor: the film base, never quite black
   curve: { contrast: 1.50, half: 0.41, white: 1.02, knee: 1.5, floor: 0.0025 },
@@ -20,6 +20,7 @@ export const LOOK = {
     chase: { glare: 0.8, star: 0.6, ghosts: 0.5, bloom: 0.9, grain: 0.7, vignette: 0.20, fringe: 0.3, soft: 0.4, halation: 0 },
     film:  { glare: 1.0, star: 0.8, ghosts: 0.6, bloom: 1.0, grain: 0.85, vignette: 0.18, fringe: 0.25, soft: 0.5, halation: 0.5 },      // setFilm({ glare: .4, ... }) sets any of them for a shot; flat: true starts from 0
   },
+  lamp: 0.35,      // light of one small flame at 1 m, in the units of the sky (the full moon gives about 0.06)
   meter: { up: 1.1, down: 0.9 },      // seconds the automatic exposure takes, into the dark and into the light
 };
 const Y = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };

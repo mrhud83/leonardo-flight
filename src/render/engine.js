@@ -34,7 +34,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   const gl = renderer.getContext(), reversed = !!renderer.capabilities.reversedDepthBuffer; renderer.autoClear = false; renderer.info.autoReset = false; renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.NoToneMapping; renderer.debug.checkShaderErrors = true;
   const floatLinear = !!gl.getExtension('OES_texture_float_linear'), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, FAR); camera.rotation.order = 'YXZ'; if (reversed) camera._reversedDepth = true; scene.add(camera);
-  const shared = { uFrameJit: u(new V4()), uPixelTan: u(0.001), ...LIGHT_UNIFORMS() }, uniforms = { shared, defines: {}, materials: new Set() };
+  const shared = { uFrameJit: u(new V4()), uPixelTan: u(0.001), uLamps: u(Array.from({ length: 12 }, () => new V4())), uLampC: u(new V4(1, 0.50, 0.17, 0)), uLampN: u(0), ...LIGHT_UNIFORMS() }, uniforms = { shared, defines: {}, materials: new Set() };
   let seenSky = -1, seenNom = 1;
   const E = { renderer, scene, camera, sky: null, quality, time: 0, frame: 0, jitter: true, lens: 'chase', vibration: new V2(), vibrationHz: 0, fade: 1, uniforms: shared, defines: uniforms.defines, exposure: { ev: 0 }, machine: null, shutter: 0.5, dynamic: true };
   E.stats = { gpuMs: null, cpuMs: 0, frameMs: 0, scale: 1, calls: 0, triangles: 0, shadowCalls: 0, width: 0, height: 0, bufferWidth: 0, bufferHeight: 0, passes: {}, timer: !!timer };
@@ -221,6 +221,15 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     await Promise.all(jobs); const t2 = performance.now(), n1 = count(); if (light) await light.wait(at ?? camera.getWorldPosition(new V3()), true); const t3 = performance.now(), time = E.time; E.render(1 / 24); E.render(1 / 24); E.time = clouds.time = time; E.resetHistory(); gl.finish(); lastWall = 0; told = new Set(renderer.info.programs); E.stats.late = [];
     return (E.stats.warm = { before: n0, scene: n1 - n0, rest: count() - n1, planMs: Math.round(t1 - t0), buildMs: Math.round(t2 - t1), lightMs: Math.round(t3 - t2), drawMs: Math.round(performance.now() - t3) });
   };
+  // Open flames: a list of [x, y, z, strength] (1 = an oil lamp or a small torch, 4 = an iron basket of burning pine). They burn from dusk to dawn; the nearest twelve light what stands round them.
+  // The flame itself belongs to whoever places it. Farther ones fade out before another takes their place, so nothing jumps.
+  let lamps = []; const lampU = shared.uLamps.value;
+  E.setLamps = (l) => { lamps = (l ?? []).map(([x, y, z, p = 1]) => ({ x, y, z, p, d: 0 })); };
+  function light_(at) {
+    const on = clamp((2 - (E.sky?.sunEl ?? 90)) / 4, 0, 1); if (!lamps.length || !(on > 0)) { shared.uLampN.value = 0; return; }
+    for (const l of lamps) l.d = Math.hypot(l.x - at.x, l.y - at.y, l.z - at.z); const near = lamps.filter((l) => l.d < 260).sort((a, b) => a.d - b.d), end = Math.min(260, near[12]?.d ?? 260); let n = 0;
+    for (const l of near.slice(0, 12)) lampU[n++].set(l.x, l.y, l.z, l.p * LOOK.lamp * on * clamp((end - l.d) / (end * 0.25), 0, 1)); shared.uLampN.value = n; shared.uLampC.value.w = E.time;
+  }
   E.render = (dt = 0) => {
     const wall = performance.now(); if (lastWall && !accum) { E.stats.frameMs += ((wall - lastWall) - E.stats.frameMs) * 0.1; adapt(wall - lastWall); } lastWall = wall;      // statistics and live resolution only
     lateOnes();
@@ -240,7 +249,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; camera.matrixWorldAutoUpdate = false; camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     if (!E.machine && findIn-- <= 0) { findMachine(); findIn = 90; } const mach = E.machine; if (mach) machPos.setFromMatrixPosition(mach.matrixWorld);
     viewer.position.setFromMatrixPosition(camera.matrixWorld); viewer.matrixWorld.copy(camera.matrixWorld); viewer.matrixWorldInverse.copy(camera.matrixWorldInverse);
-    const pxTan = 2 * lensB.y / bufH; shared.uPixelTan.value = Math.max(pxTan, 2 * lensO.y / outH); skyU.uSpread.value = pxTan; skyU.uRes.value.set(bufW, bufH); skyU.uInvP.value.copy(camera.projectionMatrixInverse); P.uDepthP.value.set(near, FAR, reversed ? 1 : 2, 0);
+    light_(viewer.position); const pxTan = 2 * lensB.y / bufH; shared.uPixelTan.value = Math.max(pxTan, 2 * lensO.y / outH); skyU.uSpread.value = pxTan; skyU.uRes.value.set(bufW, bufH); skyU.uInvP.value.copy(camera.projectionMatrixInverse); P.uDepthP.value.set(near, FAR, reversed ? 1 : 2, 0);
 
     timed('sky', () => { s.renderTables(renderer, viewer); if (s.version !== seenSky) { const n = E.nominalExposure(); if (seenSky >= 0 && Math.abs(Math.log2(n / seenNom)) > 0.3) { keep = false; clouds.reset(); shadows.refresh(); E.expoReset = true; } seenSky = s.version; seenNom = n; }      // a jump in time of day: start clean, or the meter and the clouds drag the old light along
       clouds.render(viewer, lensB, jitT.set((-2 * jx / bufW - shx) * lensB.x, (-2 * jy / bufH - shy) * lensB.y), bufW, bufH, dt, accum); }); skyU.uClouds.value = clouds.view.value;

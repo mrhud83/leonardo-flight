@@ -106,6 +106,7 @@ uniform vec4 uFrameJit;                   // noise offset xy, frame, time
 uniform float uNight;                     // 0 day … 1 night
 uniform vec3 uBounceAlb;                  // mean albedo of the ground round about
 uniform float uPixelTan;                  // width of a pixel at 1 m
+uniform vec4 uLamps[12]; uniform vec4 uLampC; uniform int uLampN;      // flames near the eye: place and strength; colour and clock: engine.setLamps()
 #ifdef NIB_BAKE
 uniform highp sampler3D uBake; uniform vec4 uBakeO[2]; uniform vec4 uBakeD[2]; uniform vec4 uBakeS; uniform float uBakeK;      // baked light: light.js
 #endif
@@ -304,6 +305,9 @@ vec3 nibShade(Surface s, out float ambientShare){
   if (s.sheen.r + s.sheen.g + s.sheen.b > 0.0) amb += irr / NIB_PI * s.sheen * (pow(1.0 - NdV, 3.0) * 0.9 * ao);
   if (s.coat > 0.0) { vec3 nc = normalize(mix(s.N, s.Ng, 0.6)); float fc = (0.04 + 0.96 * pow(1.0 - max(dot(nc, s.V), 0.0), 5.0)) * s.coat; amb = amb * (1.0 - fc) + nibSkyReflect(reflect(-s.V, nc), s.coatRough) * fc * so; direct *= 1.0 - fc * 0.5; }
   vec3 sum = direct + amb; ambientShare = nibLum(amb) / max(nibLum(sum), 1e-6);
+  for (int i = 0; i < uLampN; i++) { vec3 v = uLamps[i].xyz - s.P; float d2 = dot(v, v); if (d2 > 196.0) continue; v *= inversesqrt(d2 + 1e-4);      // no shadow: a flame that stands off its wall lights only what faces it
+    float w = 1.0 - d2 / 196.0, fl = 0.86 + 0.14 * sin(uLampC.w * 9.1 + float(i) * 2.4) * sin(uLampC.w * 5.3 + float(i) * 4.1), nl = nibSat(dot(s.N, v)) * smoothstep(-0.05, 0.1, dot(s.Ng, v)) * 0.9 + 0.1 * nibSat(0.5 + 0.5 * dot(s.Ng, v));
+    sum += uLampC.rgb * uLamps[i].w * fl * w * w * nl * mix(ao, 1.0, 0.3) / (d2 + 0.12) * (diff + s.trans * 0.5) / NIB_PI; }
   return sum + s.emissive + s.fill * (1.0 - known);
 }
 // THE call for every opaque surface: light, shadow, sky, bounce and air. rgb = radiance at the eye.

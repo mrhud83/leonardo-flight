@@ -47,7 +47,8 @@ void main(){
   float depth=6.0; if(uDepthBox.z>0.0){ vec2 uv=(p-uDepthBox.xy)/uDepthBox.zw; if(all(greaterThan(uv,vec2(0.0)))&&all(lessThan(uv,vec2(1.0)))) depth=texture(tDepth,uv).r*10.0; }
 #ifdef BED
   // near the land the ground itself, metre by metre: the edge is ragged, and what the water leaves bare is the same wet shore that ground.js draws
-  if(uShoreBox.z>0.0){ vec2 uv=(p-uShoreBox.xy)/uShoreBox.zw; if(all(greaterThan(uv,vec2(0.0)))&&all(lessThan(uv,vec2(1.0)))){ float e=texture(tShore,uv).r*2.0-0.5; if(e<1.4){ e+=clamp(vP.y-riverAt(p),-0.15,0.20); depth=mix(e,depth,smoothstep(0.9,1.4,e)); float near=1.0-smoothstep(60.0,260.0,dist); if(e+((wN(p/1.9)-0.5)*0.060+(wN(p/0.41+7.0)-0.5)*0.034+(wN(p/0.11+3.0)-0.5)*0.012)*near<0.004*near) discard; } } }
+  if(uShoreBox.z>0.0){ vec2 uv=(p-uShoreBox.xy)/uShoreBox.zw; if(all(greaterThan(uv,vec2(0.0)))&&all(lessThan(uv,vec2(1.0)))){ float e=texture(tShore,uv).r*2.0-0.5; if(e<1.4){ e+=clamp(vP.y-riverAt(p),-0.15,0.20); depth=mix(e,depth,smoothstep(0.9,1.4,e)); float near=1.0-smoothstep(60.0,260.0,dist); if(e+((wN(p/1.9)-0.5)*0.060+(wN(p/0.41+7.0)-0.5)*0.034+(wN(p/0.11+3.0)-0.5)*0.012)*near<0.004*near){ vec2 o=vec2(1.6,0.0)/uShoreBox.zw; if(max(max(texture(tShore,uv+o.xy).r,texture(tShore,uv-o.xy).r),max(texture(tShore,uv+vec2(0.0,1.6/uShoreBox.w)).r,texture(tShore,uv-vec2(0.0,1.6/uShoreBox.w)).r))<0.70) discard; } }      // steep banks and quay walls cut the water themselves
+     } }
 #endif
   // weirs (pescaie): white water below the sill, foam lines carried down the river
   float foam=0.0; for(int i=0;i<4;i++){ vec4 w=uWeir[i]; vec2 a=w.zw-w.xy; float l=length(a); if(l<1.0) continue; a/=l; vec2 r=p-w.xy, nn=vec2(-a.y,a.x); if(dot(nn,fl)<0.0) nn=-nn; float al=dot(r,a), dn=dot(r,nn); if(al<-3.0||al>l+3.0||dn<-1.0||dn>140.0) continue; 

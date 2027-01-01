@@ -24,24 +24,25 @@ vec3 stars(vec3 d){
   vec3 c = vec3(0.0);
   for (int k = 0; k < 2; k++) {
     float n = k == 0 ? 46.0 : 120.0; vec2 q = p * n, i = floor(q), o = vec2(nibHash(i + f * 17.0), nibHash(i.yx + f * 31.0 + 5.0)) * 0.8 + 0.1; float h = nibHash(i * 1.7 + f * 7.0 + float(k) * 3.0);
-    float r = length((q - i - o) / n), m = pow(h, k == 0 ? 90.0 : 30.0) * (k == 0 ? 1.6 : 0.07), tw = 0.8 + 0.2 * sin(uFrameJit.w * (3.0 + 5.0 * o.x) + h * 50.0);
+    float r = length((q - i - o) / n), m = pow(h, k == 0 ? 70.0 : 16.0) * (k == 0 ? 1.6 : 0.09), tw = 0.8 + 0.2 * sin(uFrameJit.w * (3.0 + 5.0 * o.x) + h * 50.0);
     c += mix(vec3(1.0, 0.80, 0.62), vec3(0.72, 0.83, 1.0), o.y) * m * tw * exp(-r * r / (uSpread * uSpread * 0.6));
   }
-  return c * 0.034;
+  return c * 0.060;
 }
 void main(){
   vec3 d = normalize(vD); vec4 sv = texture(uSkyView, nibSkyUV(d, uL)); vec3 c = sv.rgb + uGroundRad * sv.a;       // where the world ends the hazy land goes on
   // the painter's sky: gold gathers towards a low sun, blue deepens overhead and away from it, a breath of rose opposite
   { float m = dot(d, uL), up = smoothstep(0.0, 0.42, d.y), to = pow(nibSat(m * 0.5 + 0.5), 4.0), off = nibSat(-m) * (1.0 - smoothstep(0.02, 0.22, d.y));
     c *= mix(vec3(1.0), vec3(1.10, 0.99, 0.76), uSkyLook.x * to * (1.0 - 0.75 * up)); c *= mix(vec3(1.0), vec3(0.72, 0.87, 1.08), uSkyLook.y * up * (1.0 - 0.7 * to)); c *= mix(vec3(1.0), vec3(1.06, 0.97, 1.01), uSkyLook.x * off); c *= mix(vec3(1.0), vec3(1.085, 0.955, 0.975), uSkyLook.x * (1.0 - smoothstep(0.0, 0.20, d.y)) * (1.0 - 0.6 * to));
-    c = max(mix(vec3(nibLum(c)), c, 1.0 + uSkyLook.z), vec3(0.0)); }
+    c = max(mix(vec3(nibLum(c)), c, 1.0 + uSkyLook.z), vec3(0.0));
+    c = mix(c, mix(vec3(nibLum(c)), c, 0.62) * mix(0.50, 0.20, smoothstep(0.0, 0.55, d.y)), uStars); }      // moonlight: the eye sees little colour, and far less light overhead than a camera left open would
   if (d.y > -0.02) {
     vec3 ext = exp(-vec3(0.05, 0.10, 0.22) / max(d.y + 0.03, 0.03)); if (uStars > 0.0) c += stars(d) * uStars * ext;
     float mu = dot(d, uSunDir), r = acos(clamp(mu, -1.0, 1.0)); if (r < 0.02) { float x = nibSat(r / 0.00465), limb = 1.0 - 0.6 * (1.0 - sqrt(max(0.0, 1.0 - x * x))); c += min(uSunDisc, vec3(14000.0)) * limb * (1.0 - smoothstep(0.00465 - uSpread * 0.6, 0.00465 + uSpread * 0.6, r)); }
     float m = dot(d, uMoonDir); if (m > 0.99995) { vec3 u = normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0))), w = cross(u, uMoonDir); vec2 q = vec2(dot(d, u), dot(d, w)) / 0.0046; float r2 = dot(q, q);
       if (r2 < 1.0) { float z = sqrt(1.0 - r2); vec3 n = vec3(q, z); float pa = (1.0 - uMoonPhase) * 3.14159; float lit = smoothstep(-0.05, 0.35, dot(n, vec3(sin(pa), 0.0, cos(pa)))); float mare = 0.62 + 0.38 * smoothstep(0.35, 0.62, vn(q * 1.9 + 3.0) * 0.65 + vn(q * 5.0) * 0.35); c = mix(c, uMoonE * lit * mare * 0.55 + c * 0.3, 1.0 - smoothstep(0.90, 1.0, sqrt(r2))); } }
   }
-  vec4 cl = texture(uClouds, gl_FragCoord.xy / uRes); c = c * cl.a + cl.rgb;
+  vec4 cl = texture(uClouds, gl_FragCoord.xy / uRes); c = c * cl.a + cl.rgb * mix(1.0, 0.35, uStars);
   float l = 90000.0; c = nibLowAir(c + uNightSky, cameraPosition.y, max(cameraPosition.y + d.y * l, 0.0), d.y < 0.0 ? min(l, cameraPosition.y / max(-d.y, 1e-4)) : l, d, vec2(170.0, 60.0));
   gl_FragColor = vec4(min(c, vec3(14000.0)), 0.0);
 }`;

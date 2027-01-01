@@ -123,7 +123,7 @@ export const SOLID_SURFACE = /* glsl */`
   #else
   A = texture(uTexA, vec3(vCU, L)); M = texture(uTexN, vec3(vCU, L));
   #endif
-  if (L == 0.0) A.rgb *= vec3(1.12, 1.08, 1.25); else if (L == 4.0) A.rgb *= vec3(0.84, 0.90, 1.18);          // dry, grey: the low sun brings the yellow
+  if (L == 0.0) A.rgb *= vec3(1.12, 1.08, 1.25); else if (L == 4.0) A.rgb *= vec3(1.12, 1.13, 1.38);          // dry, grey: the low sun brings the yellow
   if (L == 3.0) { float l = dot(A.rgb, vec3(0.3, 0.55, 0.15)); A.rgb = mix(vec3(l), A.rgb, 0.55) * 0.92; }           // straps and iron have gone brown-grey
   vec3 B = normalize(vCT.xyz - s.N * dot(vCT.xyz, s.N)), T = cross(B, s.N); vec2 q = (M.xy * 2.0 - 1.0) * uCraftK.x * (L == 2.0 ? 0.90 : L == 1.0 ? 0.7 : 1.0);
   #ifdef CRAFT_NEAR
@@ -133,7 +133,7 @@ export const SOLID_SURFACE = /* glsl */`
   #endif
   vec3 vt = vCC.rgb; if (L == 2.0) vt.b = min(vt.b, vt.g);
   s.albedo = A.rgb * vt * 2.0;
-  if (L == 0.0) { float l = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), am = 1.0 - smoothstep(0.50, 0.72, vt.b / max(vt.r, 1e-3)); s.albedo = mix(s.albedo, l * mix(vec3(1.267, 0.945, 0.756), vec3(1.480, 0.905, 0.520), am), 0.80) * 1.30; }      // old ash and poplar: warm grey brown, never olive; amber only where hands, ropes and leather have polished it (told by the blue missing from the vertex tint)
+  if (L == 0.0) { float l = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), am = 1.0 - smoothstep(0.50, 0.72, vt.b / max(vt.r, 1e-3)); s.albedo = mix(s.albedo, l * mix(vec3(1.285, 0.943, 0.725), vec3(1.480, 0.905, 0.520), am), 0.80) * 1.70; }      // old ash and poplar: warm grey brown, never olive; amber only where hands, ropes and leather have polished it (told by the blue missing from the vertex tint)
   float cav = M.a; s.rough = clamp(L == 1.0 ? CRAFT_PILOT_ROUGH : M.b, 0.2, 1.0); s.ao = vCC.a * mix(1.0, cav, 0.6); s.albedo *= mix(1.0, cav, 0.35) * mix(0.72, 1.0, vCC.a);
   #ifdef CRAFT_LOBES
   if (L == 4.0) { float a = 3.14159265 * 3.0 * vCU.x, c = cos(a), k = abs(c); float fw = 1.0 - smoothstep(0.15, 0.6, fwidth(vCU.x)); q.x += sin(a) * sign(c) * 0.75 * (0.35 + 0.65 * sqrt(k)) * fw; float d = mix(0.78, 0.46 + 0.54 * sqrt(k), fw); s.albedo *= mix(1.0, d, 0.75); s.ao *= d; q *= min(1.0, 0.92 / max(length(q), 1e-4)); }

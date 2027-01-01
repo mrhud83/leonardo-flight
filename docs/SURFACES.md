@@ -1,6 +1,6 @@
 # Surfaces: how to use them (surface artist)
 
-How to use the materials, the near parts, the water and the trees, and where every colour comes from. All of it was looked at in still frames from a software renderer, not on a graphics chip.
+How to use the materials, the near parts, the water and the trees, and where every colour comes from. Looked at in still frames from a software renderer and, since January 2027, in pictures the coordinator takes on a graphics chip. What has not been seen yet says so.
 
 ```js
 import { createCityMaterials } from './materials.js';
@@ -50,6 +50,9 @@ Slabs are irregular quadrilaterals, about 0.5 to 0.6 m by 0.7 to 1.1 m, in rows 
 Light thrown back by sunlit house fronts is added to the shaded paving, walls and roofs (`streetLight`, `roofBounce`); its strength is an estimate by eye.
 Use `mats.setGroundClasses(data, w, h, box)`, or `groundUniforms()` for a material of your own.
 
+Town paving and street dirt are drawn only inside the city wall (`RING` in `ground.js`, a reduced copy of the ring in `florence/walls.js`: change both). Within 5 m above the river, gravel (5) and sand (10) are drawn as river bank (12): silt, sand, pebbles, thin weeds, then turf. Banks in the town too steep for earth are drawn as coursed stone with algae and silt. The height of the river is `riverAt(p)` in `shore.glsl.js`, for JavaScript `riverLevel(x, z)`: fitted to the river mesh, within about 6 cm except at a few vertices.
+Standing plants near the eye (`meadow.js`): narrow pieces of photographed turf, strewn on grass, in the drawn furrows on green corn (7) and stubble (14), in single clumps on the river bank. Not seen yet: the clumps, the pebbles, the pools and the scum line (January 2027).
+
 ## D. Wall palette (`aStyle.w`)
 | no. | name | finish | albedo (linear) |
 |---|---|---|---|
@@ -73,8 +76,8 @@ Use `mats.setGroundClasses(data, w, h, box)`, or `groundUniforms()` for a materi
 Each house multiplies this by its own 0.80 to 1.14 and shifts it a little, between 1.03, 1, .94 (warm) and .98, 1, 1.06 (cool). Paler old coats, damp and losses are drawn on top. Final since commit fd11f64: the bake uses these numbers.
 
 ## E. Near joinery: `mats.buildFacades(walls)`
-wall = `{ L, H, floors, seed, style, palette, matrix, eave?: { over, slope }, jetty?: { y, out }, cloth?, awnings?, banner? }`. Matrix: x along the wall from its left end seen from outside, y up from the ground line, z out of the wall.
-Set `aWall.w = 1` on the wall itself so that its openings are cut. `cloth: false`, `awnings: false`, `banner: false` leave those out; `banner: true` hangs the white banner with the red lily. Returns a group with `userData.triangles` and `userData.dispose()`.
+wall = `{ L, H, floors, seed, style, palette, matrix, eave?: { over, slope }, jetty?: { y, out }, slope?, cloth?, awnings?, banner? }`. Matrix: x along the wall from its left end seen from outside, y up from the ground line, z out of the wall.
+Set `aWall.w = 1` on the wall itself so that its openings are cut. `cloth: false`, `awnings: false`, `banner: false` leave those out; `banner: true` hangs the white banner with the red lily. `slope`: fall of the roof per metre, 0 where no eave hangs over this wall; parts of a jetty are kept 2.5 cm under that roof. Returns a group with `userData.triangles` and `userData.dispose()`.
 Window layout is shared by `facade.js` (JS) and the shader: change both or neither.
 
 ## F. Near tiles: `mats.buildRoofTiles(planes)`
@@ -88,11 +91,12 @@ One line of steps chosen by the size of a tile on the screen: full tiles, middle
 A far roof for other shaders: `FAR_ROOF_GLSL` in `src/world/materials/roof.js`, function `farRoof`.
 
 ## G. Water: `mats.river`
-`track(mesh)`, `setDepth(data, w, h, box)` (byte = depth / 10 m), `setWeirs([[x0,z0,x1,z1], ...])` (up to 4), `setWind`, `setTime`, `level`, `stats`.
-The mirror picture: none at low and medium. High: at most 60 calls and 0.4 M triangles, 0.34 of the frame size, kept for up to 3 frames while the view moves under 1.2 m and 0.015 rad, water within 700 m, skipped when water covers under about 1 % of the picture. It draws `name:far` landmarks in place of `name:near` and leaves out plants. Film: everything, every frame. `userData.noMirror` leaves an object out.
+`track(mesh)`, `setDepth(data, w, h, box)` (byte = depth / 10 m), `setWeirs([[x0,z0,x1,z1], ...])` (up to 4), `setShore(heightAt)` (after `setDepth`; `mats.setLand` calls it: a finer depth for the last 1.5 m, which gives the ragged edge), `setWind`, `setTime`, `level`, `stats`.
+The mirror picture: none at low and medium. High: at most 110 calls and 0.55 M triangles, quay walls and house feet first, then house walls, then the largest things, and last what is strewn over the town; no roofs, 0.34 of the frame size, kept for up to 3 frames while the view moves under 1.2 m and 0.015 rad, water within 700 m, skipped when water covers under about 1 % of the picture. It draws `name:far` landmarks in place of `name:near` and leaves out plants. Film: everything, every frame. `userData.noMirror` leaves an object out.
 
 ## H. Trees: `createPlants({ engine, mats, base, quality })`
 `await ready`, add `group` to the scene, `add(rows)` with rows of [x, y, z, scale, turn, species], `update(camera, dt)`, `setWind`, `setTime`, `stats`. Width and height vary per tree by about a quarter either way, except vines, whose garlands must meet.
+Leaves reflect little (`spec` .005 to .018) and their normals lean to the eye, otherwise dark crowns turn silver against the sky. The olive is the exception: dull green and slightly waxy above (.030), silver felt below.
 
 ## I. Motion
 Everything moves from the time passed in. Bench check before the last changes: the same shot twice gave identical pixels.
@@ -120,7 +124,7 @@ Photographs set the detail; the mean colour is set to the value below. Nothing h
 | marble_pink | ambientCG Marble020 | .31, .185, .150 | est |
 | marble_aged | ambientCG Marble012 | .43, .39, .32 | pub |
 | concrete_roman | castle_wall_slates | .25, .205, .15 | est |
-| wood_dark | wood_shutter | .085, .058, .038 | est |
+| wood_dark | wood_shutter | .112, .084, .060 | est |
 | wood_grey | wood_planks_grey | .16, .135, .105 | est |
 | wood_shutter_brown | wood_shutter | .125, .082, .052 | est |
 | wood_shutter_green | wood_planks_grey | .10, .115, .085 | est |
