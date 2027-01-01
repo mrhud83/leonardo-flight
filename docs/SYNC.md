@@ -58,6 +58,21 @@ EV100 and whether clouds were on; the same frame from the Path Tracer; lux on a 
 - **"The major landmarks need to be 100 percent accurate from all sides."** A second expert checks all landmarks besides the cathedral: `docs/LANDMARK_REVIEW.md`. Until a landmark passes there, no close hero picture of it counts as final.
 - **"A few wider streets (not too wide)"** for flying down: 5 to 7 streets get about 9.5 to 11 m clear width in the next tiles, marked in `docs/GEO.md`; all others stay narrow.
 
+## Who makes what (one maker each, checked 1 January 04:45 UTC)
+| Maker | Only they make |
+|---|---|
+| City engineer | plan, houses, streets, ground tiles |
+| Landmark builder | landmarks; stalls, carts, goods |
+| Landmark expert (the cathedral expert has finished) | checks, builds nothing |
+| Surface artist | materials and pictures of walls, ground, roofs |
+| Character artist | people, clothes, movements, animals and their fur, crowd plan |
+| Machine builder | flying machine and pilot |
+| Flight physicist | flight rules in `src/flight` |
+| Film helper | package for Unreal, reference frames in Blender |
+| PC session | everything inside Unreal: import, light, MetaHuman, films, and the live link that plays `src/flight` in the game window |
+
+The PC makes no new city, people, animals or flight rules; faults in them go back to their maker. Nobody here touches the Unreal project.
+
 ## Seen in the newest frames from the PC
 - **Flight over the cathedral, golden hour (second 5 of the take):** sun, haze, roofs and the lit wings are right. To do: the land beyond the city wall is flat and empty (the package brings hills, trees and vines); the pilot is lost in the dark against the airframe, check his material and the sky light on him; large brown clouds in the linen are gone in the newest `tex/craft`, load it again together with the colour lines at the end of `src/craft/shader.js` once its maker publishes them; the streets are the old wide plan.
 - **Street at midday, people walking:** sun and shade are much better than in the first proof. To do: walls are one muddy brown (the new fronts and house tints in the package answer this); the two men in front are the same man twice; mud covers too much of the slabs, keep it to edges, low spots and wheel lines; heads in sun turn too dark against the clothes.
