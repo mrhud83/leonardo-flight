@@ -1,0 +1,29 @@
+"""A stand for judging animals and people with real hair: Blender's Cycles on the processor, sun and sky, a 70 mm view. Only for looking, and for writing the Alembic grooms. Arrays y up, as everywhere here; the stage turns them to Blender's z up."""
+import bpy, numpy as np, math
+UPZ = lambda a: np.stack([a[..., 0], -a[..., 2], a[..., 1]], -1)
+def clear(): bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.use_denoising = False; s.view_settings.view_transform = 'AgX'; return s
+def mat(name, rough=.5, spec=.5, col=None, hair=False, coat=0., sss=0.):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); out = nt.nodes.new('ShaderNodeOutputMaterial')
+    at = nt.nodes.new('ShaderNodeAttribute'); at.attribute_name = 'col'
+    if hair: b = nt.nodes.new('ShaderNodeBsdfHairPrincipled'); b.parametrization = 'COLOR'; b.inputs['Roughness'].default_value = rough; b.inputs['Radial Roughness'].default_value = .35; nt.links.new(at.outputs['Color'], b.inputs['Color']); b.inputs['Coat'].default_value = coat if 'Coat' in b.inputs else 0
+    else: b = nt.nodes.new('ShaderNodeBsdfPrincipled'); nt.links.new(at.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = rough; b.inputs['Specular IOR Level'].default_value = spec; b.inputs['Coat Weight'].default_value = coat; b.inputs['Coat Roughness'].default_value = .03
+    nt.links.new(b.outputs[0], out.inputs['Surface']); return m
+def mesh(name, V, T, col, N=None, **k):
+    me = bpy.data.meshes.new(name); me.vertices.add(len(V)); me.vertices.foreach_set('co', UPZ(np.asarray(V, float)).astype('f').ravel()); me.loops.add(len(T) * 3); me.loops.foreach_set('vertex_index', np.asarray(T, 'i').ravel()); me.polygons.add(len(T)); me.polygons.foreach_set('loop_start', np.arange(0, len(T) * 3, 3, dtype='i')); me.polygons.foreach_set('use_smooth', np.ones(len(T), bool)); me.update(calc_edges=True); a = me.attributes.new('col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[np.broadcast_to(col, (len(V), 3)), np.ones(len(V))].astype('f').ravel())
+    if N is not None: me.normals_split_custom_set_from_vertices(UPZ(np.asarray(N, float)).tolist())
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); me.materials.append(mat(name, **k)); return o
+def strands(name, P, w0, w1, col, extra=None, turn=True, **k):
+    """P (n, points, 3); w0, w1 width at root and tip in metres; col (n, 3)"""
+    n, m, _ = P.shape; c = bpy.data.hair_curves.new(name); c.add_curves([m] * n); c.attributes['position'].data.foreach_set('vector', (UPZ(P) if turn else P).astype('f').ravel()); t = np.linspace(0, 1, m); w = (np.broadcast_to(w0, n)[:, None] * (1 - t ** 1.5) + np.broadcast_to(w1, n)[:, None] * t ** 1.5) / 2; a = c.attributes.new('radius', 'FLOAT', 'POINT'); a.data.foreach_set('value', w.astype('f').ravel()); a = c.attributes.new('col', 'FLOAT_COLOR', 'CURVE'); a.data.foreach_set('color', np.c_[np.broadcast_to(col, (n, 3)), np.ones(n)].astype('f').ravel())
+    for q, v in (extra or {}).items(): v = np.asarray(v); ty = 'INT' if v.ndim == 1 and v.dtype.kind in 'iub' else 'FLOAT' if v.ndim == 1 else 'FLOAT2' if v.shape[1] == 2 else 'FLOAT_VECTOR'; a = c.attributes.new(q, ty, 'CURVE'); a.data.foreach_set('value' if v.ndim == 1 else 'vector', v.astype('i' if ty == 'INT' else 'f').ravel())
+    o = bpy.data.objects.new(name, c); bpy.context.scene.collection.objects.link(o); c.materials.append(mat(name, hair=True, **{'rough': .42, **k})); return o
+def light(sun=(-.5, .75, .6), power=4.5, sky=.9):
+    from mathutils import Vector; s = bpy.context.scene; d = Vector(UPZ(np.array(sun, float)).tolist()); l = bpy.data.lights.new('sun', 'SUN'); l.energy = power; l.angle = math.radians(.53); l.color = (1, .93, .82); o = bpy.data.objects.new('sun', l); o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); s.collection.objects.link(o)
+    w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.52, .66, .95, 1); w.node_tree.nodes['Background'].inputs[1].default_value = sky; g = bpy.data.meshes.new('ground'); g.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)]); a = g.attributes.new('col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', [.23, .20, .165, 1] * 4); o = bpy.data.objects.new('ground', g); s.collection.objects.link(o); g.materials.append(mat('ground', rough=.95))
+def shoot(path, at, yaw, dist, lens=70, pitch=4., size=(900, 700), samples=48, threads=4, fstop=None, ev=0.):
+    """yaw: 0 from the front, 90 from the animal's left; at: the point looked at"""
+    from mathutils import Vector; s = bpy.context.scene; y, p = math.radians(yaw), math.radians(pitch); d = np.array([math.sin(y) * math.cos(p), math.sin(p), math.cos(y) * math.cos(p)]); e = np.asarray(at, float) + d * dist; c = bpy.data.cameras.new('c'); c.lens = lens; o = bpy.data.objects.new('c', c); o.location = UPZ(e).tolist(); o.rotation_euler = Vector(UPZ(d).tolist()).to_track_quat('Z', 'Y').to_euler(); s.collection.objects.link(o); s.camera = o
+    if fstop: c.dof.use_dof = True; c.dof.focus_distance = dist; c.dof.aperture_fstop = fstop
+    s.view_settings.exposure = ev; s.render.resolution_x, s.render.resolution_y = size; s.cycles.samples = samples; s.render.threads_mode = 'FIXED'; s.render.threads = threads; s.render.filepath = path; s.render.image_settings.file_format = 'PNG'; bpy.ops.render.render(write_still=True)
+def paste(paths, out, cols):
+    from PIL import Image; I = [np.asarray(Image.open(p).convert('RGB')) for p in paths]; h = max(i.shape[0] for i in I); I = [np.pad(i, ((0, h - i.shape[0]), (0, 0), (0, 0))) for i in I]; I += [np.zeros_like(I[0])] * (-len(I) % cols); Image.fromarray(np.concatenate([np.concatenate(I[i:i + cols], 1) for i in range(0, len(I), cols)])).save(out)
