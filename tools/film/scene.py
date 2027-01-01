@@ -163,6 +163,7 @@ def m_rubble(kind):      # quays, garden walls, towers: rubble as it came, stret
         big, mid = g.noise(P, .22, 4.0), g.noise(P, 1.3, 4.0); col = col * (c4 * .7 + (.65, .65, .65)) * g.mix(.80, 1.14, big); run = g.smooth(.46, .70, g.noise(P * (2.8, 2.8, .16), 1.0, 5.0, .65)); col = g.mix(col, col * (.50, .47, .40), run * .6); col = g.mix(col, (.085, .08, .045), g.smooth(.52, .68, mid) * g.smooth(.8, .3, ao) * .6)
         wet = g.smooth(42.9, 41.9, P.z + (mid - .5) * 1.1); col = g.mix(col, col * (.45, .47, .36), wet); return solid(g, col, rg * .3 + .62, g.bump(hgt, .03), .25)
     return f
+sys.path.insert(0, os.path.join(o.root, 'tools', 'art')); import wall_nodes as walls      # limewash, repairs, rain and damp: docs/SURFACES.md section M3
 def m_wall(name):
     plaster = name <= 'wall_07'
     def f(g):
@@ -172,7 +173,7 @@ def m_wall(name):
         big = g.noise(P, .22, 3.0); mid = g.noise(P, 1.1, 4.0); fine = g.noise(P, 7.0, 3.0)
         if plaster:
             k = g.smooth(.74, .93, h); base = g.mix(c, c / tuple(t['top']) * tint, k); base = base * g.mix(1.0, .80, g.smooth(.50, .60, big + (fine - .5) * .06) * .55); rough = d.z * .25 + .72
-            c2, d2, h2, t2 = g.photo('plaster_a', g.xyz(u / 1.37 + s2 * 7.0, v / 1.37)); base = base * g.mix((1.0, 1.0, 1.0), c2 / tuple(t2['mean']), .55)
+            c2, d2, h2, t2 = g.photo('plaster_a', g.xyz(u / 1.37 + s2 * 7.0, v / 1.37)); base = base * g.mix((1.0, 1.0, 1.0), c2 / tuple(t2['mean']), .55); base = walls.limewash(g, base, u, v, H, s1, s2, P)
         elif name == 'wall_12': l = g.vm('DOT_PRODUCT', c, (.2126, .7152, .0722)); c = g.mix(g.xyz(l * 1.30, l, l * .80), c, .52); lime = g.smooth(.52, .66, g.noise(g.xyz(u, v, s1 * 50), .5, 7.0, .66)) * g.smooth(.45, .85, h); c = g.mix(c, (.36, .315, .245), lime * .55); base = washed(g, c, h, (.27, .155, .10)) * g.mix((1.0, 1.0, 1.0), tint / (.27, .155, .10), .8) * g.mix((.88, .90, .92), (1.16, 1.10, 1.02), s1) * g.mix(.86, 1.12, big); rough = d.z * .3 + .62
         else:
             base = washed(g, c, h, (.30, .238, .16)) * g.mix((1.0, 1.0, 1.0), tint / (.30, .238, .16), .8) * g.mix((.94, .95, .96), (1.08, 1.05, 1.0), s1) * g.mix(.84, 1.10, big); l = g.vm('DOT_PRODUCT', base, (.2126, .7152, .0722)); base = base * g.m('MINIMUM', (l * .12 + .245) / (l + .001), 1.0); rough = d.z * .3 + .62

@@ -7,17 +7,17 @@ import { hash3 } from './facade.js';
 
 // palette 0..15 -> finish and tint. finish: 0 plaster, 1 small coursed pietraforte, 2 bare rubble, 3 coursed stone below plaster above, 4 rusticated below ashlar above, 5 smooth ashlar, 6 brick, 7 sgraffito
 export const FLORENCE = [
-  { id: 'pale cream',    finish: 0, tint: [.560, .490, .360], wear: .55 }, { id: 'honey',        finish: 0, tint: [.477, .377, .241], wear: .45 },
-  { id: 'warm ochre',    finish: 0, tint: [.428, .304, .172], wear: .55 }, { id: 'pale grey',    finish: 0, tint: [.400, .375, .315], wear: .80 },
+  { id: 'pale cream',    finish: 0, tint: [.560, .490, .360], wear: .55 }, { id: 'honey',        finish: 0, tint: [.440, .365, .262], wear: .45 },
+  { id: 'warm ochre',    finish: 0, tint: [.402, .305, .200], wear: .55 }, { id: 'pale grey',    finish: 0, tint: [.400, .375, .315], wear: .80 },
   { id: 'rose lime',     finish: 0, tint: [.460, .305, .215], wear: .65 }, { id: 'sooty umber',  finish: 0, tint: [.285, .212, .140], wear: 1.0 },
   { id: 'brick wash',    finish: 0, tint: [.400, .220, .140], wear: .55 }, { id: 'pietraforte',  finish: 1, tint: [.30, .238, .160], wear: .5 },
   { id: 'stone below',   finish: 3, tint: [.455, .358, .248], wear: .50 }, { id: 'rubble',       finish: 2, tint: [.285, .235, .17], wear: .5 },
   { id: 'rusticated',    finish: 4, tint: [.305, .238, .155],wear: .4 },  { id: 'ashlar',       finish: 5, tint: [.315, .245, .16], wear: .4 },
   { id: 'brick',         finish: 6, tint: [.27, .155, .10],  wear: .5 },  { id: 'limewash new', finish: 0, tint: [.620, .575, .480], wear: .20 },
-  { id: 'sgraffito',     finish: 7, tint: [.470, .405, .300], wear: .3 }, { id: 'golden ochre', finish: 0, tint: [.477, .349, .189], wear: .50 },
+  { id: 'sgraffito',     finish: 7, tint: [.470, .405, .300], wear: .3 }, { id: 'golden ochre', finish: 0, tint: [.440, .340, .215], wear: .50 },
 ];
 // plaster over a stone ground floor comes in five colours, by house: row 8 above is only their mean
-const OVER = [[.560, .490, .360], [.477, .377, .241], [.428, .304, .172], [.460, .305, .215], [.350, .315, .250]], BRIGHT = [.80, 1.14], WARM = [1.045, 1, .91], COOL = [.975, 1, 1.05];
+const OVER = [[.560, .490, .360], [.440, .365, .262], [.402, .305, .200], [.460, .305, .215], [.350, .315, .250]], BRIGHT = [.80, 1.14], WARM = [1.045, 1, .91], COOL = [.975, 1, 1.05];
 const byte = (h, b) => ((h >>> (b * 8)) & 255) / 255, mx = (a, b, t) => a + (b - a) * t;
 // the colour of one house: [r, g, b] linear. The same in houseTint() of the shader
 export function houseTint(palette, seed) { const h = hash3((seed & 0xff7f) >>> 0, 77, 2), g = hash3((seed & 0xff7f) >>> 0, 78, 2), p = (palette ?? 0) & 15, c = p === 8 ? OVER[Math.min(4, Math.floor(byte(g, 0) * 5))] : FLORENCE[p].tint, k = mx(...BRIGHT, Math.sqrt(byte(h, 0))), w = byte(h, 1); const t = c.map((v, j) => v * k * mx(WARM[j], COOL[j], w)), Y = .2126 * t[0] + .7152 * t[1] + .0722 * t[2], m = Y > .34 ? (.34 + .12 * (1 - Math.exp((.34 - Y) / .12))) / Y : 1; return t.map((v) => v * m); }      // old limewash is never white: the mean of a front stays under .46, its palest spots under .55

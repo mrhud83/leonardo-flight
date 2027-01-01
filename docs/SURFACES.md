@@ -61,8 +61,8 @@ Standing plants near the eye (`meadow.js`): narrow pieces of photographed turf, 
 | no. | name | finish | albedo (linear) |
 |---|---|---|---|
 | 0 | pale cream | lime plaster | .560, .490, .360 |
-| 1 | honey | lime plaster | .477, .377, .241 |
-| 2 | warm ochre | lime plaster | .428, .304, .172 |
+| 1 | honey | lime plaster | .440, .365, .262 |
+| 2 | warm ochre | lime plaster | .402, .305, .200 |
 | 3 | pale grey | lime plaster | .400, .375, .315 |
 | 4 | rose | lime plaster | .460, .305, .215 |
 | 5 | sooty umber | lime plaster | .285, .212, .140 |
@@ -75,9 +75,9 @@ Standing plants near the eye (`meadow.js`): narrow pieces of photographed turf, 
 | 12 | brick | brick | .27, .155, .10 |
 | 13 | limewash new | lime plaster | .620, .575, .480 |
 | 14 | sgraffito | scratched plaster | .470, .405, .300 |
-| 15 | golden ochre | lime plaster | .477, .349, .189 |
+| 15 | golden ochre | lime plaster | .440, .340, .215 |
 
-`houseTint(palette, seed)` in `wall.js` (the same in the shader) gives the colour of one house: this base times 0.80 to 1.14, times a shift between 1.045, 1, .91 (warm) and .975, 1, 1.05 (cool). Palette 8 takes its plaster from five: cream .560 .490 .360, honey .477 .377 .241, ochre .428 .304 .172, rose .460 .305 .215, grey .350 .315 .250. **Ceiling:** brightness Y over .34 is bent down, `Y' = .34 + .12 (1 - exp((.34 - Y) / .12))`, so the mean of a front never passes .46 and its palest spots stay near .55 (before: .57, spots to about .70). `fronts.json` carries the bent numbers; if an engine multiplies the scan itself, clamp the product to .55. Coats, damp and losses are drawn on top. `hueFamily(palette, seed)` sorts them into families (cream, yellow, rose, grey, brown, each kind of bare stone): next-door houses should not share one, tools/geo/buildings.py sees to that. All values are estimates by eye.
+`houseTint(palette, seed)` in `wall.js` (the same in the shader) gives the colour of one house: this base times 0.80 to 1.14, times a shift between 1.045, 1, .91 (warm) and .975, 1, 1.05 (cool). Palette 8 takes its plaster from five: cream .560 .490 .360, honey .440 .365 .262, ochre .402 .305 .200, rose .460 .305 .215, grey .350 .315 .250. **Ceiling:** brightness Y over .34 is bent down, `Y' = .34 + .12 (1 - exp((.34 - Y) / .12))`, so the mean of a front never passes .46 and its palest spots stay near .55 (before: .57, spots to about .70). `fronts.json` carries the bent numbers; if an engine multiplies the scan itself, clamp the product to .55. Coats, damp and losses are drawn on top. `hueFamily(palette, seed)` sorts them into families (cream, yellow, rose, grey, brown, each kind of bare stone): next-door houses should not share one, tools/geo/buildings.py sees to that. All values are estimates by eye.
 `paintKind(wall)`: 0 none, 1 scratched through a pale coat to a dark one, 2 painted. Evidence: docs/HISTORY.md, last section.
 
 The byte also carries the house: `palette | standing << 4 | age << 6`. standing 0 poor, 1 ordinary, 2 well-off, 3 great or cut-down tower; age 0 before about 1330, 1 14th century, 2 15th century, 3 new or redone lately. Written by tools/geo/buildings.py.
@@ -227,6 +227,13 @@ Each layer lies on the one before. n(s) is soft noise with features about s metr
 12. **Traces.** Patches of newer plaster on 60 %; holes of scaffold beams 9 to 12 cm wide in rows 1.15 to 1.75 apart on 62 % of houses before 1330, 30 % of the 14th century, 12 % later (bare stone 18 more); one walled-up arch on 13 %; soot fans over shop arches with a fire, colour .050, .044, .037.
 13. **Joints between houses.** A crooked black crack 1 to 3 cm wide (.030, .026, .021) with dirt to 13 cm on both sides. Side faces narrower than 0.95, where one house stands forward of the next, x .5 to .8: they are lit by the open end of the street and otherwise shine as pale lines. In Unreal they also get true shade; start with half of this.
 
+**Limewash, worn** (`tools/art/wall_nodes.py`; path tracer, and in Unreal straight after layer 1, in place of layer 4). No coat is even. `lime` = (1.13, 1.02, .80) x (1.06 Y + .012), Y the brightness of the body; u, v, H metres, `drop` = H - v; wide, mid, fine, brush = noise 3 m, 80 cm, 17 cm and flat strokes:
+- Ochre worn thin: lerp to lime by .62 smoothstep(.30, .74, .50 wide + .34 mid + .10 brush + .06 fine + .13 up) + .16 up, up = smoothstep(.25, 1, v / H).
+- Three sorts of old repairs with sharp edges, where noise of 3.7, 2.3 and 1.6 m is over .585, .610, .640: 80 % of (45 % body + 55 % lime) x (.84, .87, .92), (1.07, .97, .84), (.70, .68, .66); a broken rim x .80.
+- Rinsed under the eaves, in tongues: lerp to lime x (.96, .98, 1.02) by .80 exp(-.62 drop) smoothstep(.34, .60, run), run = noise stretched 24 times downwards; soot beside them, x (.60, .56, .50) at 42 % in the upper 5.5 m.
+- Foot: x (.52, .47, .40) at 80 % below about 1.5 m, its edge ragged by 2 m; a broken pale line of salt along it.
+- Last: Y not over .52.
+
 Bare stone and brick: scan x tint / (.300, .238, .160), brick / (.270, .155, .100), at 80 %; single stones .72 to 1.14; rubble and small courses: windows mended in brick, and old plaster still holding on 70 % of houses. No stone brighter than about .28. Real depth: small courses 3 cm, rough blocks and rubble 5.5, ashlar 2.2, brick 1.8. Near the lens use displacement or the relief of `NAME_M` green; the outline of corners and openings must break too.
 Strengths are estimates by eye. Roughness stays .74 to 1 but for hands and grease: plaster never shines. Occlusion: put in only what is finer than about 5 cm; leave out our factors for streets and eaves, Lumen makes those. Leave out `streetLight` and `roofBounce` altogether.
 
@@ -273,7 +280,7 @@ One table for everybody: `data/florence/dyes.json`, made by `tools/art/dyes.py` 
 
 **Three layers**, the same in every engine:
 1. *Corner colours* (`tools/art/stain.mjs`, `stain(kind, prims)`), once, when a part is packed or exported. Every piece of cloth gets its own age and dirt; uneven dye in patches of 0.15 to 1 m; paler and duller on top and where it faces the sky; brown-grey towards the lower edge. Wares: each leaf and fruit a little off its neighbour, leaves from grey-green to olive, some yellowed. People, stone, plaster and metal are left alone. Do not run it twice on one part.
-2. *Row colour* (`rowTint(kind, dye, seed)`): the multiplier for `cloth_awning` and `cloth_dyed`, five steps of brightness a dye. Street and market awnings: seven ages of hemp, from washed grey-white through tan to nearly brown.
+2. *Row colour* (`rowTint(kind, dye, seed)`): the multiplier for `cloth_awning` and `cloth_dyed`, five steps of brightness a dye. Street and market awnings: seven ages, four of them washed grey-white, the others tan, smoked and nearly brown. Six of the 23 awning shapes carry a faded stripe of blue, brown, madder or ochre.
 3. *Cloth material*: `tex/city/cloth/weave.webp` and `stain.webp` (both data, sRGB off). `tools/art/cloth_nodes.py` is the version for the path tracer.
 
 **Unreal, master material for cloth** (UV in metres, V along the warp):
@@ -283,6 +290,7 @@ One table for everybody: `data/florence/dyes.json`, made by `tools/art/dyes.py` 
   - R tide marks: `C = lerp(C, C x (.46, .35, .22), 0.85 smoothstep(.06, .42, R) age pale)`, R the larger of the first look and .85 x the second
   - B runs: `C = lerp(C, C x (.47, .42, .34), 0.85 smoothstep(.08, .48, B) age pale)`
   - G mildew, soot: `C = lerp(C, C x (.27, .28, .25), 0.92 smoothstep(.12, .80, G) age)`
+  - Awnings and canvas, to be read from 15 m: pools where noise of 1.6 m is over .535 to .56, C x (.80, .73, .62) at 75 %; along their edge (.55 +/- .034) a brown rim x (.56, .45, .31) at up to 62 %, broken; grey mildew x (.60, .60, .56) at 70 % where noise of 1 m is over .57 to .66.
   - Awnings and canvas: smoke `C x (.55, .50, .44)` at 75 % where slow noise (1.3 m) is over .52 to .74; bird droppings: a splash 1 to 2 cm wide with a run below it, chalk (.56, .55, .50) in the middle, grey (.13, .125, .10) at its rim, in a third of the cells of a 61 cm grid and a fifth of a 37 cm grid, placed by the hash of the cell, on the upper side only.
 - Roughness .85 to .95, specular .25, two-sided foliage shading with the same C (about 28 in 100 goes through). No metallic, no clear coat, no flat colour parameter anywhere.
 - Offset the stain UV by a random number of the instance, or neighbours show the same stains. Nanite keeps vertex colours; check that they arrive as linear.
@@ -315,4 +323,4 @@ Roughness: mud and film .95, wheel lines .62, grease .40, wet .27. The open grou
 
 **Food** (`tools/art/refit.mjs`, run inside `stainExport`, so parts arrive finished): old lumps are replaced by scans. Materials `ware_skin` (opaque) and `ware_leaf` (two-sided foliage, translucency = colour x (.52, .56, .25)). Colour = `wares/skin.webp` x VertexColor x 2, normal `wares/skin_n.webp` (OpenGL: flip green), UV as they are, clamp, no tiling. On top: bruises C x (.48, .38, .24) where 8 cm noise is over .60 to .72, half strength; dust (.235, .20, .150) up to 26 % on top; shade in folds from vertex alpha. Roughness .58 and .52, +/- .17.
 Shapes and skins: lemon, onion (yellow, white, red), loaf and the skin of cured meat are scans; cabbages are our shape with photographed leaves, eggs and oranges our shape (the orange wears the skin of the lemon, the sausage that of a sweet potato, the cabbage that of ivy: no free scan of the real thing found).
-**Mends on awnings** come from the same place: own cloth with its own weave offset, edges turned in and raised 4 to 6 mm, puckered every 12 mm, visible slanting stitches (`rope`).
+**Mends on awnings** come from the same place: cloth within 12 % of the tone round it, no side straight, edges turned in, stitches on both sides (`rope`), the awning puckered 5 cm round it. Under the mend the awning is cut out (1 cm of overlap), so light comes through as beside it; do not add a second layer.
