@@ -294,7 +294,7 @@ vec3 nibShade(Surface s, out float ambientShare){
 #ifdef NIB_MACHINE
   opp *= 0.15;                                                                                       // up in the air no wall stands opposite; the light from below is in the sky's own map
 #endif
-  amb += sunHere * uBounceAlb * (diff + s.trans) * (opp * (0.18 + 0.82 * (1.0 - ao)) * 0.95 / NIB_PI);
+  amb += sunHere * uBounceAlb * (diff + s.trans) * (opp * (0.18 + 0.82 * (1.0 - clamp(s.open, 0.0, 1.0))) * clamp(s.ao, 0.0, 1.0) * 0.95 / NIB_PI);      // a shut lane catches more of it, a crack or a reveal less
   vec3 R = reflect(-s.V, s.N); float hor = nibSat(1.0 + dot(R, s.Ng)); hor *= hor;
   float so = nibSat(pow(NdV + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao) * hor;
   vec3 mir = nibSkyReflect(R, rough);

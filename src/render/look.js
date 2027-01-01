@@ -6,9 +6,9 @@ export const LOOK = {
   hours: {
     dawn:    { ev: -0.10, wb: 5000, blue: 1.10, con: 1.04, shade: 0.50, toe: 0.6 },
     morning: { ev: 0.30, wb: 5600, con: 1.10 },
-    midday:  { ev: 1.15, wb: 6100, blue: 1.07, con: 1.15, sat: 1.04, shade: 0.5, toe: 0.3 },
-    golden:  { ev: 0.20, wb: 5200, blue: 1.10, con: 1.08, shade: 0.7, toe: 0.45 },
-    dusk:    { ev: -0.60, wb: 6000, blue: 0.90, tint: 1.055, sat: 0.95, con: 0.90 },
+    midday:  { ev: 1.15, wb: 6100, blue: 1.07, con: 1.15, sat: 1.04, shade: 0.9, toe: 0.3 },
+    golden:  { ev: 0.20, wb: 5200, blue: 1.10, con: 1.08, shade: 0.95, toe: 0.4 },
+    dusk:    { ev: -0.60, wb: 5700, blue: 0.90, tint: 1.10, sat: 0.95, con: 0.95 },
     night:   { ev: -1.60, wb: 4800, tint: 0.965, con: 0.94 },
   },
   // y = white * x^p / (x^p + half), p = contrast * con; above knee every further stop counts less, so sunlit walls keep their drawing; floor: the film base, never quite black

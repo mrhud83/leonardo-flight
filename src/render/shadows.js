@@ -12,9 +12,9 @@ export const SHADOW_LAYER = 1;
 const SETS = {
   low:    { size: 1024, radii: [9, 420], age: [1, 60], forward: [0, 0.55] },
   medium: { size: 2048, radii: [12, 600], age: [1, 45], forward: [0, 0.55] },
-  high:   { size: 2048, radii: [9, 130, 1500], age: [1, 20, 240], forward: [0, 0.5, 0.5] },
-  ultra:  { size: 2048, radii: [8, 70, 420, 2800], age: [1, 12, 40, 240], forward: [0, 0.45, 0.5, 0.45] },
-  max:    { size: 4096, cols: 3, radii: [7, 24, 80, 260, 1000, 4500], age: [1, 6, 16, 40, 120, 360], forward: [0, 0.45, 0.45, 0.5, 0.5, 0.4] },
+  high:   { size: 2048, radii: [9, 130, 1500], age: [1, 20, 240], forward: [0, 0.5, 0.5], street: 26 },      // street: radius of the first map when the machine flies low among people: everybody near casts a shadow that walks with him
+  ultra:  { size: 2048, radii: [8, 70, 420, 2800], age: [1, 12, 40, 240], forward: [0, 0.45, 0.5, 0.45], street: 24 },
+  max:    { size: 4096, cols: 3, street: 20, radii: [7, 24, 80, 260, 1000, 4500], age: [1, 6, 16, 40, 120, 360], forward: [0, 0.45, 0.45, 0.5, 0.5, 0.4] },
   cine:   { size: 4096, cols: 3, radii: [7, 1, 1, 1, 1, 1], ends: [0, 9, 42, 195, 900, 4200], age: [1, 1, 1, 1, 1, 1], forward: [0, 0, 0, 0, 0, 0] },      // fitted to the lens: each tile holds one slice of what the camera sees
 };
 const SLICE = 56;
@@ -47,7 +47,7 @@ export function createShadows({ renderer, quality, reversed, sky }) {
   S.setQuality(quality);
 
   function centre(i, view, machine) {
-    c.copy(i === 0 && machine ? machine : view.position); if (set.ends && i > 0) { view.getWorldDirection(fwd); return c.addScaledVector(fwd, mid[i]); } if (i > 0) { view.getWorldDirection(fwd); fwd.y *= 0.3; c.addScaledVector(fwd, set.radii[i] * set.forward[i]); } return c;
+    c.copy(i === 0 && machine ? machine : view.position); if (i === 0 && low) { view.getWorldDirection(fwd); fwd.y = 0; return c.addScaledVector(fwd, set.radii[0] * 0.5); } if (set.ends && i > 0) { view.getWorldDirection(fwd); return c.addScaledVector(fwd, mid[i]); } if (i > 0) { view.getWorldDirection(fwd); fwd.y *= 0.3; c.addScaledVector(fwd, set.radii[i] * set.forward[i]); } return c;
   }
   // sphere round the slice of the view between two distances; its size moves in steps so that a slow zoom does not make the edges swim
   function fit(view) { const p = view.projectionMatrix.elements, k2 = 1 / (p[0] * p[0]) + 1 / (p[5] * p[5]); for (let i = 1; i < set.radii.length; i++) { const a = set.ends[i - 1], b = set.ends[i], m = Math.min(b, (a + b) / 2 * (1 + k2)), r = Math.sqrt((b - m) ** 2 + b * b * k2) * 1.06; mid[i] = m; set.radii[i] = 2 ** (Math.ceil(Math.log2(r) * 6) / 6); } }
@@ -56,7 +56,7 @@ export function createShadows({ renderer, quality, reversed, sky }) {
   function place(i, view, machine, cam = cams[i], m = U.uShadowM.value[i], info = U.uShadowInfo.value[i]) {
     const r = set.radii[i], dir = sky.keyDir, n = set.size, texel = 2 * r / n; at[i].copy(centre(i, view, machine)); age[i] = 0;
     up.set(0, 1, 0); if (Math.abs(dir.y) > 0.98) up.set(0, 0, -1); right.crossVectors(up, dir).normalize(); up.crossVectors(dir, right).normalize();
-    const back = i === 0 ? 60 : Math.min(2600, r + 700 / Math.max(0.12, dir.y)), far = back + (i === 0 ? clamp(c.y / Math.max(0.08, dir.y), 40, 900) + 24 : r * 1.3 + 250);
+    const back = i === 0 ? (low ? Math.min(700, 30 + 40 / Math.max(0.06, dir.y)) : 60) : Math.min(2600, r + 700 / Math.max(0.12, dir.y)), far = back + (i === 0 ? clamp(c.y / Math.max(0.08, dir.y), 40, 900) + 24 : r * 1.3 + 250);
     const x = Math.round(c.dot(right) / texel) * texel, y = Math.round(c.dot(up) / texel) * texel, z = Math.round(c.dot(dir) / 8) * 8;
     q.set(0, 0, 0).addScaledVector(right, x).addScaledVector(up, y).addScaledVector(dir, z + back);
     cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 0; cam.far = far; cam.position.copy(q); cam.up.copy(up); cam.lookAt(q.x - dir.x, q.y - dir.y, q.z - dir.z); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
@@ -67,7 +67,7 @@ export function createShadows({ renderer, quality, reversed, sky }) {
   S.add = (o) => o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.layers.enable(SHADOW_LAYER); } });
 
   // scene matrices must be up to date. machine: the flying machine's group, or null; it casts into cascade 0 only
-  const list = []; let machineIn = null;
+  const list = []; let machineIn = null, low = false;
   function wants(o, i) {
     const h = o.userData.shadowCascades; if (h && (i < h[0] || i > h[1])) return false; if (o.isInstancedMesh && o.count === 0) return false; const mine = machineIn && o.userData.nibInMachine === machineIn;
     if (mine) return i === 0; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const R = (g.boundingSphere ? g.boundingSphere.radius : 0) * o.matrixWorld.getMaxScaleOnAxis();
@@ -82,6 +82,10 @@ export function createShadows({ renderer, quality, reversed, sky }) {
     if (i === 0) { c0.t = S.tick; c0.n = o.count; c0.hit = hit; } return hit;
   }
   S.render = (scene, view, machine, uniforms, fresh, hold = false) => {      // fresh: redraw all; hold: later moments of one film frame, only the machine has moved
+    if (set.street) {                                                                  // the first map widens near the ground, a few percent a picture
+      const g = S.groundAt?.(view.position.x, view.position.z), h = Number.isFinite(g) ? view.position.y - g : 1e9; set.wide ??= set.radii[0]; if (fresh) low = h < 42; else if (low ? h > 48 : h < 36) low = !low;
+      const to = low ? set.street : set.wide, r0 = set.radii[0], k = to / r0; if (k !== 1) set.radii[0] = fresh || frame === 0 || Math.abs(k - 1) < 0.05 ? to : r0 * (k > 1 ? 1.05 : 0.95);
+    }
     const active = S.enabled && sky.keyColor.y > 1e-4, count = set.radii.length; for (let i = 0; i < 6; i++) U.uShadowInfo.value[i].w = active && i < count ? 1 : 0;
     S.calls = 0; if (!cleared) { cleared = true; const a = renderer.autoClear; renderer.autoClear = false; rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height); renderer.setRenderTarget(rt); renderer.clear(true, true, false); if (dist) { dist.scissorTest = false; dist.viewport.set(0, 0, dist.width, dist.height); renderer.setRenderTarget(dist); renderer.clear(true, false, false); } renderer.autoClear = a; }      // materials sample the atlas even when no sun is up
     if (!active) return;

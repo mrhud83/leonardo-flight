@@ -49,7 +49,7 @@ void gilt(inout Surface s, vec3 P, vec3 N, mat3 M, vec2 uv, vec4 g, vec4 tint){
 void porphyry(inout Surface s, vec3 P, vec3 N, mat3 M, vec2 uv, vec4 g, vec4 tint){
   float px=max(max(length(g.xz),length(g.yw)),1e-5), fine=1.0-smoothstep(0.002,0.006,px), big=nibVN(uv*2.1)*0.6+nibVN(uv*7.3)*0.4; vec2 q=uv/0.0085, i=floor(q); float gr=0.0;
   for(int b=-1;b<=1;b++) for(int a=-1;a<=1;a++){ vec2 k=i+vec2(float(a),float(b)); float h=nibHash(k+3.1); if(h>0.62) continue; vec2 d=k+vec2(nibHash(k+11.0),nibHash(k+23.0))-q; float t=h*10.1; d=vec2(d.x*cos(t)+d.y*sin(t),(d.y*cos(t)-d.x*sin(t))*1.8); gr=max(gr,1.0-smoothstep(0.16+0.45*h,0.26+0.45*h,length(d))); }
-  gr=mix(0.17,gr,fine); vec3 c=mix(vec3(0.092,0.036,0.042),vec3(0.135,0.060,0.060),big); c=mix(c,vec3(0.42,0.30,0.27),gr*0.75); float dull=smoothstep(0.45,0.8,nibVN(vec2(uv.x*4.0,uv.y*0.6))*0.6+big*0.4);
+  gr=mix(0.17,gr,fine); vec3 c=mix(vec3(0.058,0.027,0.030),vec3(0.088,0.042,0.042),big); c=mix(c,vec3(0.30,0.20,0.18),gr*0.50); float dull=smoothstep(0.45,0.8,nibVN(vec2(uv.x*4.0,uv.y*0.6))*0.6+big*0.4);
   c=mix(c,vec3(dot(c,vec3(0.3333)))*1.25+0.012,dull*0.45); s.albedo=max(c*tint.rgb,vec3(0.003)); s.rough=mix(0.28,0.62,dull); s.spec=0.045; s.N=N; s.Ng=N; s.ao=tint.a; }
 `;
 const VERT = /* glsl */`

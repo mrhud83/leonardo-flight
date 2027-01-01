@@ -90,6 +90,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   // ---- materials
   E.patchMaterial = (mat, opts) => patchMaterial(mat, opts, uniforms);
   E.litShader = (params) => litShader(params, uniforms);
+  E.groundAt = null;      // (x, z) => height of the ground; the world sets it, so that shadows near the eye follow the crowd when the machine flies low
   E.addShadowCaster = (o) => shadows.add(o); E.SHADOW_LAYER = SHADOW_LAYER;
   E.setMachine = (o) => { E.machine = o; };
   // other things with a movement of their own (birds). Their meshes stand in the space of the object given here (no places of their own below it); their materials are patched with machine: true. A pose held in a float DataTexture is kept from frame to frame like the machine's
@@ -211,10 +212,22 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   }
   // E.standIns, set by the world: () => [materials] that come into view only later (things in the street, windows, grass). Each is built here on a mesh that is never drawn.
   E.standIns = null;
+  // Looking for stops: E.probe(150) notes in stats.spikes every picture that came more than 150 ms after the last one, with what was sent to the card since: megabytes and milliseconds of buffers and textures,
+  // new meshes, textures and shaders, and how long render() itself took. E.probe(0) ends it. Costs nothing when off.
+  let stops = null;
+  E.probe = (ms = 150) => {
+    if (stops) { for (const k in stops.was) delete gl[k]; stops = null; } if (!(ms > 0)) return; const c = { ms, was: {}, buf: 0, bufMs: 0, tex: 0, texMs: 0, sub: 0, subMs: 0, link: 0, geo: 0, img: 0, prog: 0, last: 0, cpu: 0 }; stops = c; E.stats.spikes = [];
+    const size = (a) => { for (let i = a.length; i--;) { const v = a[i]; if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return v.byteLength; if (v && v.width) return v.width * v.height * 4; } return 0; }, wrap = (k, n) => { const f = gl[k]; c.was[k] = f; gl[k] = function (...a) { const t = performance.now(), o = f.apply(gl, a); c[n] += size(a) / 1e6; c[n + 'Ms'] += performance.now() - t; return o; }; };
+    for (const [k, n] of [['bufferData', 'buf'], ['bufferSubData', 'buf'], ['texImage2D', 'tex'], ['texImage3D', 'tex'], ['texSubImage2D', 'sub'], ['texSubImage3D', 'sub'], ['compressedTexSubImage2D', 'sub'], ['compressedTexSubImage3D', 'sub'], ['getProgramParameter', 'link']]) wrap(k, n); c.linkMs = 0;
+  };
+  function probed(now) {
+    const c = stops, i = renderer.info, one = (x) => +x.toFixed(1); if (c.last && now - c.last > c.ms) E.stats.spikes.push({ clock: +E.time.toFixed(2), ms: Math.round(now - c.last), render: Math.round(c.cpu), buffersMB: one(c.buf), buffersMs: one(c.bufMs), texturesMB: one(c.tex + c.sub), texturesMs: one(c.texMs + c.subMs), shadersMs: one(c.linkMs), meshes: i.memory.geometries - c.geo, textures: i.memory.textures - c.img, shaders: i.programs.length - c.prog, shadowCalls: E.stats.shadowCalls });
+    c.last = now; for (const k of ['buf', 'bufMs', 'tex', 'texMs', 'sub', 'subMs', 'link', 'linkMs', 'cpu']) c[k] = 0; c.geo = i.memory.geometries; c.img = i.memory.textures; c.prog = i.programs.length;
+  }
   const spare = () => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 4], ['aSway', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n)); return g; };
   E.warm = async (at = null) => {
     const t0 = performance.now(), count = () => renderer.info.programs.length, n0 = count(); if (lightOpens) { await lightOpens; await new Promise((k) => setTimeout(k)); } if (!outW) E.resize(); scene.updateMatrixWorld(); const t1 = performance.now(), back = renderer.getRenderTarget();
-    const g = spare(), extra = new THREE.Group(); for (const m of new Set(E.standIns?.() ?? [])) { if (!m?.isMaterial || renderer.properties.get(m).programs?.size) continue; const o = new THREE.Mesh(g, m); o.castShadow = true; extra.add(o); } extra.visible = false; scene.add(extra);
+    const g = spare(), extra = new THREE.Group(); for (const m of new Set(E.standIns?.() ?? [])) { if (!m?.isMaterial) continue; const o = new THREE.Mesh(g, m); o.castShadow = true; extra.add(o); } extra.visible = false; scene.add(extra);
     const build = () => { renderer.setRenderTarget(T.hdr); const p = renderer.compileAsync(scene, camera); renderer.setRenderTarget(back); return p; }, own = [], jobs = [build()];
     scene.traverse((o) => { if (o.isMesh && o.castShadow) own.push(o, o.material, o.customDepthMaterial || (Array.isArray(o.material) ? o.material.map((m) => depthMaterialFor(m, uniforms)) : depthMaterialFor(o.material, uniforms))); });
     for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 2]; try { jobs.push(build()); } finally { for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 1]; scene.remove(extra); }
@@ -232,7 +245,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   }
   E.render = (dt = 0) => {
     const wall = performance.now(); if (lastWall && !accum) { E.stats.frameMs += ((wall - lastWall) - E.stats.frameMs) * 0.1; adapt(wall - lastWall); } lastWall = wall;      // statistics and live resolution only
-    lateOnes();
+    lateOnes(); if (stops) probed(wall);
     if (!outW) E.resize(); renderer.info.reset(); if (timer && !still) collect();
     E.time += dt; E.frame++; const s = E.sky, sub = accum ? accum.n : seq++, taa = q.taa && !accum;
     // where the shutter opens: sub-pixel shift, and when filming a point on the lens
@@ -253,7 +266,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
 
     timed('sky', () => { s.renderTables(renderer, viewer); if (s.version !== seenSky) { const n = E.nominalExposure(); if (seenSky >= 0 && Math.abs(Math.log2(n / seenNom)) > 0.3) { keep = false; clouds.reset(); shadows.refresh(); E.expoReset = true; } seenSky = s.version; seenNom = n; }      // a jump in time of day: start clean, or the meter and the clouds drag the old light along
       clouds.render(viewer, lensB, jitT.set((-2 * jx / bufW - shx) * lensB.x, (-2 * jy / bufH - shy) * lensB.y), bufW, bufH, dt, accum); }); skyU.uClouds.value = clouds.view.value;
-    timed('shadows', () => shadows.render(scene, camera, mach, uniforms, !!accum || !!film, !!accum && accum.n > 0)); E.stats.shadowCalls = shadows.calls;
+    timed('shadows', () => { shadows.groundAt = E.groundAt; shadows.render(scene, camera, mach, uniforms, !!accum || !!film, !!accum && accum.n > 0); }); E.stats.shadowCalls = shadows.calls;
     if (light) { light.setTime(s.time); light.update(viewer.position, accum && accum.n > 0 ? 0 : dt); }
     if (gi && !light?.active && (accum ? accum.n === 0 : !gi.ready || E.frame % 24 === 0)) timed('grids', () => gi.update(scene, camera, mach, uniforms, shadows, clamp((F?.focalMm ?? 35) / 50 * 330, 330, 900)));
     timed('scene', () => { renderer.setOpaqueSort(q.order === false ? null : nearFirst); renderer.setRenderTarget(T.hdr); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false); renderer.render(scene, camera); renderer.setOpaqueSort(null); });
@@ -280,7 +293,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
 
     camera.position.copy(keepPos); camera.projectionMatrix.copy(baseP); camera.projectionMatrixInverse.copy(baseP).invert(); scene.matrixWorldAutoUpdate = true; camera.matrixWorldAutoUpdate = true;
     if (!accum) develop(out, dt, null);
-    endFrame(); renderer.setRenderTarget(null); E.stats.calls = renderer.info.render.calls; E.stats.triangles = renderer.info.render.triangles; E.stats.cpuMs += ((performance.now() - wall) - E.stats.cpuMs) * 0.1;
+    endFrame(); renderer.setRenderTarget(null); E.stats.calls = renderer.info.render.calls; E.stats.triangles = renderer.info.render.triangles; E.stats.cpuMs += ((performance.now() - wall) - E.stats.cpuMs) * 0.1; if (stops) stops.cpu = performance.now() - wall;
   };
 
   // ---- from linear light to a picture. target null = the canvas

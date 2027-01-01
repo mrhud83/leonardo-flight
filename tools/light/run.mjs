@@ -1,5 +1,5 @@
 // Bakes the bounced light and the shade of the sky for a whole city, or for a part of it, at every time of day, and writes what src/render/light.js reads.
-//   PLAYWRIGHT=... node tools/light/run.mjs <city> [--box x0,z0,x1,z1] [--cell 4] [--rays 128] [--threads 2] [--part 512] [--fresh] [--join]
+//   PLAYWRIGHT=... node tools/light/run.mjs <city> [--box x0,z0,x1,z1] [--cell 4] [--rays 128] [--threads 2] [--part 512] [--last x,z,r [--hold]] [--fresh] [--join]
 // Needs: g++ with C++20, Embree 4 (apt install libembree-dev, brew install embree), and once a browser for the sky (PLAYWRIGHT=path of the playwright package).
 // The city is done in square parts so that memory stays the same however large it is. Finished parts are kept in data/<city>/light/parts: a stopped run goes on where it was,
 // and after a change in one street only the parts that hold it need to be deleted. --fresh starts again. --box bakes only the parts it touches and joins them with those that are there.
@@ -18,11 +18,13 @@ const size = new Map(), id = (i, j) => i + '_' + j; for (const t of BI.tiles) { 
 const J = new Map(), boxed = box.length === 4; if (boxed) { for (let j = Math.floor(box[1] / part); j * part < box[3]; j++) for (let i = Math.floor(box[0] / part); i * part < box[2]; i++) J.set(id(i, j), size.has(id(i, j)) ? 'near' : 'air'); }
 else for (const [k, v] of size) if (v > 10000 * (part / 512) ** 2) { const [i, j] = k.split('_').map(Number); J.set(k, 'near'); for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (!J.has(id(i + a, j + b))) J.set(id(i + a, j + b), 'air'); }
 say(`${J.size} parts of ${part} m, ${[...J.values()].filter((v) => v === 'near').length} of them with close probes`); let n = 0;
-const mid = ([k]) => Math.hypot(...k.split('_').map((v) => (+v + .5) * part)), order = [...J].sort((a, b) => mid(a) - mid(b));      // the middle of the town first
+const mid = ([k]) => Math.hypot(...k.split('_').map((v) => (+v + .5) * part)), L0 = opt('last', '').split(',').map(Number), late = ([k]) => { if (L0.length !== 3) return 0; const [i, j] = k.split('_').map((v) => +v * part), d = Math.hypot(Math.max(i - L0[0], 0, L0[0] - i - part), Math.max(j - L0[1], 0, L0[1] - j - part)); return d < L0[2] ? 1 : 0; }, order = [...J].sort((a, b) => late(a) - late(b) || mid(a) - mid(b));      // the middle of the town first; --last x,z,r: what lies round a building that is still being worked on comes at the end
+if (A.includes('--hold')) { const o = order.filter((e) => !late(e)); say(`held back: ${order.filter(late).map((e) => e[0]).join(' ')}`); order.length = 0; order.push(...o); }      // with --last: leave those out for now and write no files; a later run without --hold and --fresh does the rest
 for (const [k, kind] of joinOnly ? [] : order) { const [i, j] = k.split('_').map(Number); n++; const d = path.join(parts, k); if (fs.existsSync(path.join(d, 'done'))) continue; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d); const b = [i * part, j * part, (i + 1) * part, (j + 1) * part], geo = path.join(tmp, 'geo'); fs.mkdirSync(geo, { recursive: true }); fs.copyFileSync(skyFile, path.join(geo, 'sky.bin'));
   run('node', [path.join(here, 'export.mjs'), city, geo, ...b.map(String), '600']); const grow = (s) => [b[0] - s + .01, b[1] - s + .01, b[2] + s - .01, b[3] + s - .01].map(String); let L = '';      // one brick more on every side: its probes agree with those of the next part
   if (kind === 'near') L = run(bin, [geo, d, String(cell), ...grow(B * cell), rays, threads]).trim().split('\n').pop(); L += ' | ' + run(bin, [geo, d, String(wide), ...grow(B * wide), rays, threads, '1']).trim().split('\n').pop(); fs.writeFileSync(path.join(d, 'done'), ''); say(`part ${n} of ${J.size} (${k}): ${L}`); }
 fs.rmSync(tmp, { recursive: true, force: true });
+if (A.includes('--hold')) { say('the rest is done'); process.exit(); }
 // ---- join
 const P = fs.readdirSync(parts).filter((f) => fs.existsSync(path.join(parts, f, 'done')));
 const SQUARE = 256, plan = { square: SQUARE };      // metres of one file of close probes
