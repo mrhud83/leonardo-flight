@@ -31,6 +31,7 @@ A node is one thing for Unreal, a primitive is one surface. Surfaces are only na
 | file | nodes | corners carry |
 |---|---|---|
 | `city/<i>_<j>.glb`, squares of 64 m, i = floor(x / 64), j = floor(z / 64) | `house_<n>` walls with real holes, and the bed under the tiles; `joinery_<n>` what is single about the house: stone frames, sills, beams, rafters. n = line in `city/houses.json`, from 0 | house: house values; joinery: normal, uv, colour, TEXCOORD_1.x = how far a cloth may swing |
+| `.._b1.glb`, `.._b2.glb` beside a square of `city` or `around` | further houses of the same square (houses over the border of two source tiles): always load them too; `files` lists them all | as the square |
 | `around/<i>_<j>.glb`, 256 m | `house_<a>_<b>`, all houses of 64 m together | house values |
 | `ground/land_<i>_<j>_<level>.glb`, `land_far_<level>.glb` | `land_16m_..` near, `land_64m_..`, `land_512m_..` | position, normal. Colour by world place from the class pictures. Under paving the land lies 6 to 30 cm lower |
 | `ground/paving_<i>_<j>.glb` | `paving_<a>_<b>`, 16 m, each slab modelled | normal, uv in metres along the slab, colour = four random numbers of the slab |
