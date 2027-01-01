@@ -2,12 +2,14 @@
 
 Both sides work from this list. The repository side keeps it up to date. The PC side pulls and reads it **before each new step and before each report**, and writes its faults, wishes and next step into its report; the repository side reads those reports and changes this list. Every item has one maker. Nobody starts an item that the other side holds.
 
-Last change: 1 January 2027, 02:40 UTC
+Last change: 1 January 2027, 02:45 UTC
 
 ## Ready to use in Unreal
 | What | Where | Since |
 |---|---|---|
-| People with simulated clothes and all their movements (those in `ready.json`) | `data/florence/people/`, reader `src/world/florence/people.js` | ccd4222, 21 people |
+| People with simulated clothes and all their movements (those in `ready.json`, now 35) | `data/florence/people/`, reader `src/world/florence/people.js` | this commit |
+| Animals with gaits, same `.bin` form, same reader: mule, mule2, mule3, horse, horse2, ox, sow, hen, dog, dog2. Play these, no stand-ins | `data/florence/people/` | this commit |
+| Not for close views yet: bono, tessa, ciuto, matteo, tommaso, ginevra, vanni, cecco; not yet seen dressed: tano, berto, bindo, maso, meo, neri | being rebuilt | |
 | Flight model, tested | `src/flight/`, `docs/PHYSICS.md`, checks in `tools/flight/` | c95cfe6 |
 | City as at the proof (old fronts, wide streets): keep it until the handover | commit 4cb987d | |
 | What was in the streets, with sources | `docs/STREET_LIFE.md`, `docs/HISTORY.md` | c95cfe6 |
@@ -19,16 +21,16 @@ Last change: 1 January 2027, 02:40 UTC
 | House fronts: linen, arches, more windows, colour from house to house | first version e466158, second round running |
 | Cathedral, bell tower, Baptistery after the expert's check | first fixes building, not yet seen in pictures |
 | Dyers' street, then Mercato Vecchio, then the other trade streets; carts of eight kinds | first street building |
-| 20 more people and animals (mules, horses, oxen, dogs, hens, sow) with movements | built, last check; comes next, so do not model animals, play these |
+| Full-detail people as glb (mannequin bone names, face shapes, several heads per body): replaces the `.bin` people in Unreal once the first man is proven there; until then play the `.bin`. Busy crowd plan by trade, donkey | first man next, then all |
 | Flying machine with moving parts in full detail | running |
 | Light and camera numbers for every time of day | being written, goes into `UNREAL.md` |
-| The package with all of this and `docs/HANDOVER.md` | begins when tiles and fronts are final |
+| Package command `node tools/film/handover.mjs <out dir> --area x0 z0 x1 z1` and `docs/HANDOVER.md` | running; a first version with the fronts of e466158 comes before the new tiles are final, so that the import can be written against the real layout |
 
 ## Being made in Unreal on the PC
 | Order | What |
 |---|---|
 | 1 | Save video memory |
-| 2 | People play their movements; animals and carts move (stand-ins) |
+| 2 | People play their movements; our animals walk; carts move (stand-ins) |
 | 3 | First glide over the roofs, from the tested flight model |
 | 4 | Import that can be repeated for each new package |
 | 5 | Flight in C++, two views, film output |
