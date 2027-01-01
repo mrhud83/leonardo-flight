@@ -2,6 +2,8 @@
 
 First look: 119 items, 40 right, 62 wrong, 17 unknown.
 
+**Fourth look, 1 January 2027 (models of git 8bb9ea8): much better, does not pass yet.** Of the 10 jobs of the third look 4 are done, 5 partly, 1 I cannot check. The layout of the west front now follows Poggi. What fails along the film line: heads hidden behind the door arches, the crown and bell storey of the tower, the figures on the Baptistery, and the north side doors, which are built mirror-wise. Details and the new list are at the end.
+
 **Third look, 1 January 2027 (build run31): does not pass yet.** Of the 15 jobs of the second look 5 are right (one of them only where I could see it), 3 are better, 7 are still open, and there are 4 new faults. One is my own miss: the figures of the west front do not stand where Poggi puts them. The bare north wall is right. Details and the new list of work are at the end.
 
 **Second look, 1 January 2027: does not pass yet.** Of the 62 wrong items 45 are now right, 16 are better but not right, 1 is still wrong. Shape, heights and proportions of the cathedral and the tower are now right within my measuring error. What is left is mostly ornament, sculpture and the row of houses. The list of work is at the end.
@@ -309,3 +311,60 @@ Doc. 387 asks for 27 br = 15.8 m from the piers to the church wall. Built are 20
 10. Send pictures from open places of the Canonici door, the Mandorla, the Opera house and the east door of the tower. Cameras that should stand in the open (x, height, z; calculated, not tried): Canonici door from 37.7, 51, 32 to 37.7, 56, 17; Mandorla from 40, 51, -40 to 40, 56, -25; Opera house from 131, 52, 14 to 141, 56, -1; tower door from -10, 50.5, 28 to -18.7, 52.5, 28; north row from -5, 50, -30 to 30, 54, -46.
 
 **Verdict of the third look: does not pass yet.** The outline, the dome, the drum, the north wall and the north row now hold from the air. What fails is the sculpture and inlay seen from the square, and the open houses on the south. "Completely accurate" still cannot be claimed: the old front, the row, the column, the Bigallo and the Opera house rest partly on estimates.
+
+## Fourth look, 1 January 2027, models of git 8bb9ea8
+
+**What was judged.** The fine (cine) models of cathedral, tower, Baptistery, Opera house, north row and square, with their marble plates, drawn in the container with a simple ray caster of my own: 23 useful pictures. My colours are plain test colours and the roof tiles of nave and tower are left out, so I say nothing about tone, wall texture or nave tiles. The film itself and the Unreal scene were not seen. "Script" means read in the code. "By eye" means no measure was taken. Heights marked h are counted from the door lintel.
+
+### The ten jobs of the third look
+
+| Job | State | What I see |
+|---|---|---|
+| 1 Houses south of the cathedral hang in the air | **open, not checked** | not part of these models; I found no note that it is solved |
+| 2 West front after Poggi pp. LV-LVI | **partly** | the layout is now right: evangelists alone in the lowest order, four saints with eight angels under a straight entablature, double niches at the side doors filled only on the north, four figures on the piers, two large statues on the southern piers. Faults 1, 5, 6 and 9 below remain |
+| 3 Baptistery: grid, inner arch line, capitals, porphyry | **done** | grid, arch line and pale capitals seen; porphyry: dark red is set, tone not judged |
+| 4 Foot of the tower | **done** | shields on the faces of the corner buttresses, white figures on blue in the upper lozenges |
+| 5 Nave panels and ring, drum windows | **done** | three panels a side, smaller ring, broad band of green and pink diamonds |
+| 6 Tower: bell storey, corners, David, east door | **partly** | bell storey open, no relief behind the east door figures, two crowned kings on the north (script). The holes at the corners are closed, but the crown has the wrong form, fault 2 |
+| 7 Feathered wings, curled leaves | **partly** | wings good on the front and the Mandorla; on the Baptistery they fall into loose lumps, fault 3. The gable leaves are open loops of ribbon, fault 10 |
+| 8 Opera house: seven shields, two round stones | **partly** | number and place right; only two patterns take turns (lamb, green form). Guasti 1887 doc. 393 asks for seven different arms |
+| 9 Top edge of the front, ring on the column of San Zanobi | **partly** | ring now round and close to the shaft; the edge is fault 9 |
+| 10 Open views of Canonici door, Mandorla, Opera house, tower door | **done** | I made them myself |
+
+### Faults, ranked by what the film shows
+
+| No. | Fault | Should be, with measure | Source | Seen from |
+|---|---|---|---|---|
+| 1 | **Heads hidden behind the door arches.** The inner arch orders stand in front of the lunettes and cut the groups. Main door: the saints beside the Madonna are headless. Their heads reach h +1.69 m, the innermost order opens only to h +0.49 m there, the next to h +0.97. The Madonna reaches h +2.19, the opening h +1.33. Curtain angels h +1.39, opening below h. South door: outer apostles h +1.64, opening h +0.09. Canonici door: Madonna h +1.82, opening h +1.33; angels about h +1.27, opening h +0.61. Mandorla: heads of the mosaic h +1.55, opening h +0.75 | every figure whole inside the opening. Let the inner orders stop beside the lunette, or make the lunette as wide as the outer order and scale the groups to the opening | script, calculated with the arch function; pictures. That the groups filled the lunettes: Poggi 1909 pp. XXVIII ff. | 40 m, main door on the film line |
+| 2 | **Crown and bell storey of the tower.** Ours: straight chamfer, round arches, two arches with ragged ends at each corner, a blank white wall above them, one plain white panel with a thin green line on each buttress, square window posts, a plate with a single four-leaf hole | (a) the crown follows the corner buttress: it stands forward round it and steps back to the side; (b) tall stepped brackets with pointed little arches, close and even round the corner, 3 to 4 on the front of a corner; (c) above them a pink course and a band of white squares with dark stars, then the pierced parapet; (d) under the brackets a patterned band that also runs round the buttresses; (e) in the bell storey several strings round each buttress, and in every field two upright pink strips to a face; (f) round slender posts with capitals and open tracery of linked arches with several small holes. I had not raised this before; my miss | photograph 006099 (top), 006084 (windows below); by eye | 80 m |
+| 3 | **Baptistery, groups over the east and south doors.** Wing tips hang as separate lumps beside the wing; faces are blank, hands are stumps; Christ on the south wears what looks like tight trousers | closed wings and carved faces, as the builder's own figures on the west front have. Use those instead of sculpt.carved() with wings=True | pictures; subjects as in section on the Baptistery | 15 m, on the film line |
+| 4 | **North side doors are mirror-wise.** portal() is given flip=sgn and never uses it, so what is meant for the left stands on the right. Mandorla gable: Thomas kneels at the viewer's right, the bear at the left | Thomas at the bottom left, the bear at the oak at the bottom right. The mosaic turns with it: the script means the angel to be at the left and it stands at the right; for the mosaic itself I found no text that names the sides | web search, extracts only (the pages were not read): Bluffton University page on the cathedral, and others; script duomo.py lines 340, 393, 472 | 40 m |
+| 5 | **Four of the eight small angels are headless**: those left of the main door run into the shelf of Boniface VIII | angel heads end at 12.75 m, the underside of the shelf is at 12.65 m and stands 0.65 m further out. Angels 0.70 m high instead of 0.92, or lower the niches | script; picture | 30 m, on the film line |
+| 6 | **Boniface VIII, his two deacons and the four Doctors** are smooth dolls with knob heads, next to well carved evangelists. **The shelves of the double niches** run as white beams across the gables of both side doors | carved figures as elsewhere. End the shelf at the gable: it begins 1.1 m from the middle of the door, the gable is still 2.0 m wide to each side at that height, so 0.9 m too long on each side | pictures, script | 25 m, on the film line |
+| 7 | **Dome, the 72 round openings are shut.** The mortar bed runs through behind them at 8 cm, so they look like pale dishes. The same bed shows pale in the small holes of lost tiles | dark holes: cut the bed where the opening is, so that the reveal of 0.75 m shows; make the small holes dark too | rays shot into the mesh; photograph dome_day | 60 m |
+| 8 | **Dome ribs too broken.** Bites up to 11 cm along nearly every block, they look like crumpled cloth from close by | straight clean edges with a joint now and then, damage rare | photograph dome_day; by eye; depth from cupola.py rib() | 30 m |
+| 9 | **Top edge of the front reads as battlements**: square steps 0.7 to 1 m high, 2 to 3 m wide | the true edge is unknown; take steps of one course, 0.2 to 0.4 m, of uneven length | measured in the picture; estimate | 80 m |
+| 10 | **Mandorla, the rest.** On the side pinnacles stand an angel and a crowned saint with a cross. Two trumpet angels at the top. The bear is a lump beside a stick. Gable leaves are open loops, also on the other doors | two prophets (Donatello, 1406 to 1408); three angels making music at the top; a bear one can recognise; the Virgin reaches out to Thomas with the girdle, of copper since 1435; filled flower-like leaves | Poggi 1909 pp. LXX-LXXII, docs 362, 366, 392, 398; three angels: search extract only; leaves: photograph 006084 | 40 m |
+| 11 | Opera house: two patterns take turns on the seven shields | Church, King, People, Commune, Guelf party, the halved arms, Liberty | Guasti 1887 doc. 393 (21 November 1390) | 25 m, away from the film line |
+
+Faults 1, 3, 5 and 6 lie between the Baptistery and the front, 2 on the turn round the tower, 7 and 8 on the pass of the dome. They come first. 4 and 10 show only if the camera looks at the north side.
+
+### What now holds
+
+Outline and proportions, the bare north wall with two bays of gallery, the drum with its raw band, the nave, the foot of the tower, the grid of the Baptistery, the order of the figures on the front, the column of San Zanobi as far as it is known.
+
+### What can never be known
+
+Unless a new drawing or document turns up:
+
+- **Old west front:** exact places, sizes and faces of most figures. There is the drawing made before the front was pulled down in 1587, a fresco, Poggi's documents and scattered statues. Our heights are estimates.
+- **Edge of the unfinished marble** on the front and the north side: where it ran and how it looked.
+- **North row:** what filled its arches, its upper floors, and its distance from the church (15.8 m in doc. 387 against 20 to 21 m built).
+- **Column of San Zanobi** in detail, and the iron tree on it.
+- **The giant on the north tribune:** his height; 5 m is a guess.
+- **Tower:** what stood over the east door, when the arch to the church went, which bells hung there on that day and how.
+- **Baptistery, east door:** whether Tino's Virtues were still up in April 1505.
+- **Bigallo:** first form of the upper storey. **Canons' wall:** its height.
+- **Colour and gilding** left on the sculpture in 1505, and how dirty each wall was.
+
+**Verdict of the fourth look: does not pass yet, and it is close.** From 60 m and more the group now holds, except for the crown of the tower. From 5 to 40 m faults 1 to 8 still catch the eye. "Completely accurate" can never be claimed; the fair words are: true to the sources where there are sources, and a marked estimate elsewhere.
