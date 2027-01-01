@@ -11,6 +11,7 @@ Wishes of the owner, given in either session, are collected here. Take the first
 3. Check whether MetaHuman is installed and which steps need the owner's Epic sign-in. Tell the owner exactly where to click. Installing and accepting terms: only with the owner's yes.
 4. MetaHuman test with `tommaso`: ready in `data/florence/people/unreal/`.
 5. Live flight with the repository's own flight program: carry on; take `low.js` and `pilot.js` together from ce2eae0 or later.
+**Night of 1 January: the owner is asleep.** Nobody can sign in, answer or approve. If a step needs the owner, write it down for the morning and take the next step. Nothing gets installed, accepted, bought or published anywhere else meanwhile. Pull this list before each step; the second package will be announced here.
 A second package with six wider streets, a fuller market and a new crowd plan follows; do not thin out or rebuild the crowd plan by hand until then.
 
 ## Ready to use in Unreal
