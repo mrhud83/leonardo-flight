@@ -36,6 +36,7 @@ three.js r188 (MIT), `vendor/`.
 - `vendor/addons/loaders/GLTFLoader.js`, `utils/SkeletonUtils.js`, `utils/BufferGeometryUtils.js`, `controls/OrbitControls.js`: three.js r188, MIT. Compression with gltfpack (meshoptimizer, MIT).
 - Landmark review (`docs/LANDMARK_REVIEW.md`), old books, all out of copyright, measured by us; no page or plate is in the repository: G. Rohault de Fleury, *La Toscane au moyen age*, vols. 1 and 2, Paris 1873 (Getty copies on archive.org, gri_33125015064799, gri_33125015064732), with the text of Giovanni Villani IX 256-257; A. Grandjean de Montigny and A. Famin, *Architecture toscane*, Paris 1815 and later (gri_33125012245235); L. Landucci, *Diario fiorentino*, ed. I. Del Badia, Florence 1883 (archive.org, diariofiorentin00landgoog); F. Fantozzi, *Nuova guida di Firenze*, 1857; C. Ricci, *Cento vedute di Firenze antica*, 1906.
 - Photographs of today (Flickr, Library of Congress and others) were looked at only. None is in the repository or in a texture.
+- `civic.py` (bronze David, six Virtues of the Loggia) and `gates.py` (Porta San Niccolo with its lions and the painted Virgin): our own work by the same means; the bodies start from MakeHuman, CC0.
 - Scans of statues: none used. What was found and under which licence: `docs/LANDMARK_REVIEW.md`, section 28.
 
 ## surface artist

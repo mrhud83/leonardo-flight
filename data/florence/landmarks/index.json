@@ -163,24 +163,24 @@
 "cine": "cine/palazzo_signoria.glb"
 },
 "tris": {
-"near": 1192622,
-"far": 56399,
-"cine": 4320704
+"near": 1148927,
+"far": 59202,
+"cine": 4279905
 },
 "bytes": {
-"near": 12139604,
-"far": 696852,
-"cine": 34066436
+"near": 11755144,
+"far": 722540,
+"cine": 34020652
 },
 "box": [
 [
--7.9,
+-6.6,
 -1.5,
--28.0
+-26.7
 ],
 [
 71.0,
-93.1,
+97.5,
 48.5
 ]
 ],
@@ -188,7 +188,7 @@
 0.03,
 0.05
 ],
-"stones": 101224,
+"stones": 98617,
 "planes": 22
 },
 "loggia_signoria": {
@@ -212,25 +212,25 @@
 "cine": "cine/loggia_signoria.glb"
 },
 "tris": {
-"near": 320346,
-"far": 7093,
-"cine": 1232476
+"near": 418435,
+"far": 9628,
+"cine": 1835569
 },
 "bytes": {
-"near": 3216360,
-"far": 93024,
-"cine": 8889828
+"near": 4035532,
+"far": 111636,
+"cine": 12583960
 },
 "box": [
 [
--60.4,
+-62.8,
 -1.5,
--1.2
+-1.7
 ],
 [
--12.1,
-22.6,
-30.3
+-12.3,
+23.2,
+32.6
 ]
 ],
 "age": [
@@ -238,7 +238,7 @@
 0.03
 ],
 "planes": 6,
-"stones": 15904
+"stones": 16171
 },
 "signoria_quarter": {
 "origin": [
@@ -1886,5 +1886,76 @@
 ],
 "stones": 1365,
 "planes": 50
+},
+"porta_san_niccolo": {
+"origin": [
+713.02,
+50.25,
+957.54
+],
+"replaces": [
+"19ecb145-38c4-4b8d-836e-8011a4240eb1"
+],
+"clear": [
+[
+[
+709,
+962
+],
+[
+716,
+957
+],
+[
+722,
+951
+],
+[
+737,
+951
+],
+[
+737,
+979
+],
+[
+709,
+979
+]
+]
+],
+"radius": 44,
+"near": 260,
+"hero": false,
+"samples": [],
+"files": {
+"near": "porta_san_niccolo.glb",
+"far": "porta_san_niccolo_far.glb",
+"cine": "cine/porta_san_niccolo.glb"
+},
+"tris": {
+"near": 582131,
+"far": 13270,
+"cine": 693516
+},
+"bytes": {
+"near": 6033480,
+"far": 168876,
+"cine": 4433936
+},
+"box": [
+[
+-37.6,
+-4.5,
+-58.2
+],
+[
+22.8,
+46.6,
+27.3
+]
+],
+"stones": 81282,
+"planes": 0
 }
 }

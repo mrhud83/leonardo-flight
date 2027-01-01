@@ -19,8 +19,11 @@ export async function createWalls(ctx) {
   // the two places where the river goes through are left open: between San Niccolo's bank and the Zecca, and at Santa Rosa
   const open = (i) => i === RING.length - 1 || i === 24, GP = Object.entries(GATES);
   let run = 40;
+  // gates that stand as landmarks of their own bring a piece of wall on each side with them, so many metres of the ring before and behind (tools/florence/gates.py)
+  const OWN = { 'san niccolo': { p: [712, 957], wall: [45, 62] } }, cut = (a, b) => { for (const { p, wall } of Object.values(OWN)) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = (k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; if (a[0] === p[0] && a[1] === p[1]) return wall[1] >= L ? null : [m(wall[1] / L), b]; if (b[0] === p[0] && b[1] === p[1]) return wall[0] >= L ? null : [a, m(1 - wall[0] / L)]; } return [a, b]; };
   const SEG = [...RING.map((a, i) => [a, RING[(i + 1) % RING.length], i]).filter((s) => !open(s[2])), ...BANK.slice(1).map((b, i) => [BANK[i], b, 100 + i])];
-  for (const [a, b, i] of SEG) {
+  for (const [a0, b0, i] of SEG) {
+    const kept = cut(a0, b0); if (!kept) continue; const [a, b] = kept;
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
     // the ring runs with the town on its left when seen from above with north up: outside is (-dz, dx) turned to face away from the middle
     let nx = -dz, nz = dx; const cx = (a[0] + b[0]) / 2 + 80, cz = (a[1] + b[1]) / 2 - 60; if (i >= 100 ? nz < 0 : nx * cx + nz * cz < 0) { nx = -nx; nz = -nz; } const ry = Math.atan2(nx, nz), n = Math.max(1, Math.round(L / PANEL)), w = L / n;
@@ -37,6 +40,7 @@ export async function createWalls(ctx) {
     let best = null; for (let i = 0; i < RING.length; i++) { const a = RING[i], b = RING[(i + 1) % RING.length]; if (open(i)) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.min(1, Math.max(0, ((g[0] - a[0]) * (b[0] - a[0]) + (g[1] - a[1]) * (b[1] - a[1])) / (L * L))), d = Math.hypot(a[0] + (b[0] - a[0]) * t - g[0], a[1] + (b[1] - a[1]) * t - g[1]); if (!best || d < best.d) best = { d, i }; }
     // at a corner of the ring the gate faces along the mean of its two sides
     const out = [0, 0]; for (const i of [best.i, (best.i + RING.length - 1) % RING.length, (best.i + 1) % RING.length]) { const a = RING[i], b = RING[(i + 1) % RING.length]; if (Math.min(Math.hypot(a[0] - g[0], a[1] - g[1]), Math.hypot(b[0] - g[0], b[1] - g[1])) > 12 && i !== best.i) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); let nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L; if (nx * ((a[0] + b[0]) / 2 + 80) + nz * ((a[1] + b[1]) / 2 - 60) < 0) { nx = -nx; nz = -nz; } out[0] += nx; out[1] += nz; }
+    if (OWN[name]) { colliders.push({ a: g, b: g, r: 7, y0: at(...g) - 3, y1: at(...g) + 46.5 }); continue; }
     const ry = Math.atan2(out[0], out[1]); gates.push({ m: mtx(g[0], at(g[0], g[1]), g[1], ry, 1, LOW[name] ?? 1) }); colliders.push({ a: g, b: g, r: 7, y0: at(...g) - 3, y1: at(...g) + 37 * (LOW[name] ?? 1) });
   }
   const corners = CORNER.map(([x, z, r, k]) => { const y = at(x, z); colliders.push({ a: [x, z], b: [x, z], r: 7, y0: y - 6, y1: y + 38 * k }); return { m: mtx(x, y, z, r, k < 1 ? 0.9 : 1, k) }; });

@@ -7,13 +7,14 @@ from duomo import WM,GM,PM,statue
 SKIN=(1.05,.86,.72); CL='cloth_awning'
 # ------------------------------------------------------------------------------ walls
 CUR=12.0
+WARM=np.array([1.09,.95,.90])      # the browner stone of the third circuit, as on the San Niccolo gate (gates.py)
 def curtain(m):
     """third circuit, 1284-1333. Height and thickness after Villani (20 braccia with the battlements, 3.5 thick; 1 braccio = 0.583 m)"""
-    L=CUR; H=10.0; t=2.04; rng=np.random.default_rng(3)
+    m.tint=WARM; L=CUR; H=10.0; t=2.04; rng=np.random.default_rng(3)
     holes=[dict(g=rect(x,y,.16,.18),depth=.35,back=GD) for y in(2.6,5.0,7.4) for x in np.arange(1.2,L,2.4)] if m.near else []
     slit=[dict(g=rect(6.0,4.2,.22,1.3),depth=.7,back=GD)]
     with m.push(T(-L/2,0,t/2)):
-        wall(m,PF,sbox(0,-4,L,H),holes+slit); blocks(m,PF,sbox(0,-.5,L,H),[h['g'].buffer(.03) for h in holes+slit],ch=(.24,.42),bl=(.35,1.0),proud=(.01,.06),seed=5)
+        wall(m,PF,sbox(0,-4,L,H),holes+slit); blocks(m,PF,sbox(0,-.5,L,H),[h['g'].buffer(.03) for h in holes+slit],ch=(.20,.36),bl=(.28,.9),proud=(.008,.05),seed=5)
         m.box(PF,0,-4,0,L,.7,.32,skip='kb'); 
         m.box(PF,0,H-.05,0,L,H+.12,.14,skip='k')
     m.quad(PF,(L/2,-4,-t/2),(-L/2,-4,-t/2),(-L/2,H-.9,-t/2),(L/2,H-.9,-t/2)); m.quad('paving_flag',(-L/2,H-.9,t/2-.6),(L/2,H-.9,t/2-.6),(L/2,H-.9,-t/2),(-L/2,H-.9,-t/2)); m.quad(PF,(L/2,H-.9,t/2-.6),(-L/2,H-.9,t/2-.6),(-L/2,H+.1,t/2-.6),(L/2,H+.1,t/2-.6))
@@ -21,7 +22,7 @@ def curtain(m):
     merlons(m,PF,(-L/2,t/2),(L/2,t/2),H+.1,w=1.35,gap=1.05,h=1.55,t=.6)
 def wtower(m,H=23.3,W=8.2,D=6.4):
     """wall tower: 40 braccia high, 14 wide, standing out of the curtain, open towards the town with timber floors"""
-    z0,z1=-2.2,D-2.2; P=[(-W/2,z1),(W/2,z1),(W/2,z0),(-W/2,z0)]
+    m.tint=WARM; z0,z1=-2.2,D-2.2; P=[(-W/2,z1),(W/2,z1),(W/2,z0),(-W/2,z0)]
     for i in range(4):
         a,b=P[i],P[(i+1)%4]; L=W if i%2==0 else D
         with m.push(wallframe(a,b,0)):
@@ -33,7 +34,7 @@ def wtower(m,H=23.3,W=8.2,D=6.4):
     m.poly('paving_brick',sbox(-W/2,-z1,W/2,-z0),H+.05,plane='xz') if False else m.quad('paving_brick',(-W/2,H+.05,z1),(W/2,H+.05,z1),(W/2,H+.05,z0),(-W/2,H+.05,z0))
 def wcorner(m):
     """the great corner towers where the wall meets the river (Torre della Serpe, Santa Rosa, Zecca): far broader and higher than the others in the Chain view of 1471-82; closed on all sides, corbelled battlements"""
-    H,W,D=35.0,12.6,12.6; P=[(-W/2,D/2),(W/2,D/2),(W/2,-D/2),(-W/2,-D/2)]
+    m.tint=WARM; H,W,D=35.0,12.6,12.6; P=[(-W/2,D/2),(W/2,D/2),(W/2,-D/2),(-W/2,-D/2)]
     for i in range(4):
         a,b=P[i],P[(i+1)%4]
         with m.push(wallframe(a,b,0)):
