@@ -4,6 +4,11 @@ Both sides work from this list. The repository side keeps it up to date. The PC 
 
 Last change: 1 January 2027, 06:30 UTC
 
+## PRIORITY NOW (owner, 1 January, 19:05 UTC): "running low on credits - please prioritize. need the various videos rendered"
+- **Films first, on the PC, with what is there.** The city package being imported at 19:00 UTC is the last one before the films. Do not wait for anything from the repository; no new imports, surfaces or experiments between the films unless a picture is broken.
+- **Order:** 1. the long flight "grand" past the cathedral in final quality, 2. the other two long flights, 3. the view from behind and above, if the line exists already. Before each: one still at the worst place, then the whole film. 24 frames a second, sky and sun as set. Let long renders run as one job; no watching in short steps, no commentary in between: looking costs credits, rendering does not.
+- **Repository side is paused:** people (new cloth) and further landmarks stop at a clean state. New walls, gates and the ditch are published when handed back, but are NOT needed for the films unless one flies along the wall.
+
 ## Newest wishes of the owner (typed in the PC session, 1 January)
 - **Films, the main thing now:** "Most important is long dramatic first person shots, naturally looking around when flying by important landmarks. Not too much looking around. Should feel like a real person." Maker: the PC (camera and film in Unreal). The repository gives: calm turns of the head with a pause on each landmark, eye position that shows the arms when looking down, a flight line past the landmarks that keeps the climb before the cathedral early; landmarks nearest to that line are corrected first. The PC writes the line of its 62 s flight here, so that both work on the same buildings.
 - (About the next two the owner added: "Just asking. I want you to optimize in the best ways. You know best." So they are ideas, not orders.)
