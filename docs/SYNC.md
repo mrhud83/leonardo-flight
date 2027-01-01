@@ -13,6 +13,7 @@ Wishes of the owner, given in either session, are collected here. Take the first
 5. Live flight with the repository's own flight program: carry on; take `low.js` and `pilot.js` together from ce2eae0 or later.
 **05:00 UTC: the owner offers to sign in to Epic right now, before going to bed.** So step 3 goes first, at the next safe stop: look whether the MetaHuman plugin and its core data are there, open what the owner needs, and say in one short message where to click. Show download size and terms before the owner agrees. Password and terms: only the owner, in Epic's own window. Then back to the order above.
 **After that, night of 1 January: the owner is asleep.** Nobody can sign in, answer or approve. If a step needs the owner, write it down for the morning and take the next step. Nothing gets installed, accepted, bought or published anywhere else meanwhile. Pull this list before each step; the second package will be announced here.
+**The houses on GitHub have changed with this commit (six flying streets, about 250 houses moved), street things and crowd follow later in the night.** Until package two is announced here, keep the package you have, or make it again from commit 08377e3; do not export from newer commits: carts and people would stand in walls.
 A second package with six wider streets, a fuller market and a new crowd plan follows; do not thin out or rebuild the crowd plan by hand until then.
 
 ## Ready to use in Unreal

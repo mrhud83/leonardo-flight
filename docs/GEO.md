@@ -45,7 +45,7 @@ Bare ground, no buildings, from about 300 m above the Duomo: `docs/img/terrain_s
 LiDAR was not used. The national survey lists 20 tiles over the old centre without a flight date, so surveyed coverage there is 0 %. 255 flown tiles (January and February 2009) lie around it, the nearest about 1.8 km from the centre's edge.
 
 ## Houses
-22,701 buildings, 15,034 of them houses inside the walls, wings and back houses counted singly (tax and census figures of the 1400s and 1500s suggest roughly 9,000 to 10,000 houses; that figure is from memory, not checked). The ground they cover comes from today's footprints (Overture / OpenStreetMap):
+22,663 buildings, 15,034 of them houses inside the walls, wings and back houses counted singly (tax and census figures of the 1400s and 1500s suggest roughly 9,000 to 10,000 houses; that figure is from memory, not checked). The ground they cover comes from today's footprints (Overture / OpenStreetMap):
 | Area | How | Standing |
 |---|---|---|
 | Blocks inside the walls | the ground covered today, without anything mapped as modern; then laid out again as closed blocks by `massing.py` | street lines documented; **plot lines, depths, courts and wings are estimates** |
@@ -82,7 +82,9 @@ LiDAR was not used. The national survey lists 20 tiles over the old centre witho
 
 **Ground floors** (`trades()` in `buildings.py`): style 8 in the trade streets of `docs/STREET_LIFE.md` (four of five bays are shops), 1 in ordinary streets (a little over half), 9 on lanes under 3.6 m and in courts (one in eight). **Shares are estimates.**
 
-**Age and standing** of each house, upper half of the palette byte: `palette | standing << 4 | age << 6`. Standing 0 poor, 1 ordinary, 2 well off, 3 great house or cut-down tower; age 0 before about 1330, 1 14th century, 2 15th century, 3 redone lately. Fronts (`facade.js`), colours and eaves follow it. 35 of 100 houses inside the walls show bare stone or brick, 34 are cut-down towers of 15 to 25 m. **Drawn by lot for each house; no source says which house was which.**
+**Age and standing** of each house, upper half of the palette byte: `palette | standing << 4 | age << 6`. Standing 0 poor, 1 ordinary, 2 well off, 3 great house or cut-down tower; age 0 before about 1330, 1 14th century, 2 15th century, 3 redone lately. Fronts (`facade.js`), colours and eaves follow it. 33 of 100 houses inside the walls show bare stone or brick, 34 are cut-down towers of 15 to 25 m. **Drawn by lot for each house; no source says which house was which.**
+
+**Neighbours and joints.** Next-door houses do not share a colour family: `buildings.py` moves 2,351 of 12,969 fronts to another plaster and keeps seed, age and standing; bare stone stays unless three in a row match (566 of 17,569 pairs are still alike, most of them stone). Every side wall towards a neighbour goes down to the ground, and a short wall 0.9 m behind the corner stops the joint (`worker-geo.js`): before, 9 of 100 joints gaped by 1 to 60 cm. A gable takes seed, style and wall coordinates from the wall under it. A landmark that replaces an id drops every house cut from that block: `replaces` may only name blocks the model really covers.
 
 **Heights: none is a measured height.** All are estimates by type, street and distance from the old market: 2 to 5 storeys, 2.95 to 3.9 m each, higher in the old core. Neighbours differ: half of them by about a storey or more, and hardly any two share one line. For 73 larger buildings (0.3 %) today's number of floors was mixed in. The map data does carry a height for 927 footprints in the centre, but these describe today's raised houses and were not used. Eaves come out at 4.5 / 7.5 / 11.7 / 15.3 / 18.9 m (5th, 25th, 50th, 75th and 95th percentile of all buildings).
 
@@ -114,9 +116,22 @@ LiDAR was not used. The national survey lists 20 tiles over the old centre witho
 **Not compared:** Buonsignori's plan of 1584.
 
 ## Flames at dusk
-`lamps.mjs` writes `streets/lamps.json`; `src/world/flames.js` draws the flames and hands their light to the engine from dusk to dawn. There was no street lighting in 1505 [S]: lamps burned before street Madonnas [S], torches stood in iron holders on great houses [S], and fires burned in iron baskets where a guard stood or people met [S]. **Which of them burn this evening, and where the baskets hang, is invented [E].** 81 flames: 34 shrine lamps, 18 baskets (cathedral square, Signoria, bridge heads, gates; none at Porta a Faenza, where no wall is near enough), 29 torches on 23 of 138 palaces; the next flame is 79 m away in the middle case, so most streets stay dark. Run `node tools/geo/lamps.mjs` again after every change of houses or of `life.json`.
+`lamps.mjs` writes `streets/lamps.json`; `src/world/flames.js` draws the flames and hands their light to the engine from dusk to dawn. There was no street lighting in 1505 [S]: lamps burned before street Madonnas [S], torches stood in iron holders on great houses [S], and fires burned in iron baskets where a guard stood or people met [S]. **Which of them burn this evening, and where the baskets hang, is invented [E].** 81 flames: 34 shrine lamps, 18 baskets (cathedral square, Signoria, bridge heads, gates; none at Porta a Faenza, where no wall is near enough), 29 torches on 23 of 138 palaces; the next flame is 78 m away in the middle case, so most streets stay dark. Run `node tools/geo/lamps.mjs` again after every change of houses or of `life.json`.
 
-## Streets one can glide through
+## Streets widened for the flight (not 1505)
+Wish of the owner: a few streets wide enough to fly down. **Their width is made for the film, not for 1505**; the narrow width of the table above is the historical estimate and stays in the plan (`plots_1505`). `flightways.py` (last step of `plan_florence.py`) lays a softly bending axis and cuts back ordinary houses only, each by a slightly different amount. Palaces, churches, towers, the row of 1388 and all blocks a landmark stands on stay. One exception: Palazzo Tornabuoni, which `old_streets.py` had carried out into the street, goes back to its real front of today. No jettied floors here; three arches over the market lane are left out. Centre lines: `streets/flightways.json` (`ways[].line`, x and z; `clear` width; `free` heights above ground in which nothing may hang).
+| Street | From x, z | To x, z | Length | Least width, middle width | Remark |
+|---|---|---|---|---|---|
+| Via Larga, Via degli Spadai | 170, -520 | -57, -50 | 529 | 10.5, 14.2 | ends at the cathedral square |
+| Corso degli Adimari (Calzaiuoli) | -45, 36 | -56, 390 | 357 | 10.4, 11.0 | cathedral to Signoria |
+| Old Market, Calimala, Por Santa Maria | -121, 29 | -200, 511 | 504 | 10.3, 11.4 | to the Ponte Vecchio; bend of 23 degrees in 20 m at -131, 378 |
+| Via de' Tornabuoni | -372, 62 | -436, 416 | 375 | 8.5, 12.7 | 8.5 to 9.6 from z 244 to 270 between real palaces; bend of 23 degrees at -374, 297 |
+| Via del Proconsolo | 144, 50 | 137, 338 | 291 | 8.2, 11.0 | 8.2 to 9.6 from z 291 to 301 between Badia and Bargello |
+| Borgo de' Greci | 125, 402 | 376, 457 | 265 | 9.5, 11.0 | to Santa Croce; bend of 20 degrees at 156, 417 |
+
+Widths are front to front in the plan. Shop awnings reach in below about 3 m.
+
+## Other streets one can glide through
 Clear width of at least 7.8 m between the walls (the machine spans 6.56 m); measured on `wall.bin`. Heading 0 is north, clockwise; the other way works too.
 | Street | From x, z | To x, z | Length | Heading | Tightest |
 |---|---|---|---|---|---|
@@ -124,14 +139,12 @@ Clear width of at least 7.8 m between the walls (the machine spans 6.56 m); meas
 | Borgo Ognissanti, east | -660, 220 | -842, 61 | 244 | 311 | 7.9 |
 | Borgo Ognissanti, west | -852, 53 | -1052, -133 | 270 | 313 | 7.8 |
 | Via de' Ginori, Via San Gallo | 49, -510 | 173, -731 | 254 | 29 | 8.0 |
-| Via de' Tornabuoni, south | -433, 399 | -379, 174 | 242 | 14 | 8.1 |
 | Via della Scala | -611, -50 | -769, -205 | 222 | 315 | 8.5 |
 | Via dell'Agnolo | 484, 264 | 691, 319 | 214 | 105 | 8.9 |
 | Piazza Santa Croce | 386, 432 | 574, 496 | 210 | 109 | 9.9 |
 | Quay Soderini | -487, 512 | -1204, 159 | 804 | 296 | open |
 | Quay delle Grazie | 244, 695 | 483, 719 | 240 | 96 | open |
 | Quay Acciaioli | -97, 582 | -308, 474 | 240 | 297 | 9.6 |
-| Via del Proconsolo | 154, 182 | 146, 58 | 124 | 356 | 7.8 |
 | Via de' Fossi | -603, 136 | -655, 224 | 108 | 211 | 7.8 |
 
 ## Full precision, for Unreal and the films

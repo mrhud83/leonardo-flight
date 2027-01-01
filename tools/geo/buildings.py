@@ -108,6 +108,27 @@ def standing(out, mid):
             if st == 0 and i in (14, 13, 0): i = 5
             o['pal'] = i; tot += 1; stone += i in (7, 9, 12)
         n[st, ag] += 1; o['pal'] = o['pal'] & 15 | int(st) << 4 | int(ag) << 6
+    # no two houses side by side in one colour: the next one takes another plaster. Families as hueFamily() in src/world/materials/wall.js
+    FAM = [0, 1, 1, 3, 2, 4, 2, 5, 0, 6, 7, 8, 9, 0, 0, 1]; HS = [o for o in out if o['p']['kind'] == 'house' and 'n' in o['p'] and not o['p'].get('wing')]; G = np.array([o['p']['g'] for o in HS], object); T = shapely.STRtree(G); moved = 0; M = 0xffffffff
+    def hash3(a, b, c):
+        h = ((a * 0x9E3779B1) ^ ((b + 0x7F4A7C15) * 0x85EBCA6B) ^ ((c + 0x165667B1) * 0xC2B2AE35)) & M; h = (h ^ h >> 15) * 0x2C1B3C6D & M; h = (h ^ h >> 12) * 0x297A2D39 & M; return h ^ h >> 15
+    def seed_(o):                                                                                   # seed of the front wall: wallSeed() in worker-geo.js
+        R = o['rings'][0]; d = np.roll(R[:, :2], -1, 0) - R[:, :2]; m = -np.array(o['p']['n'], float); s = np.where(R[:, 2] == 0, d[:, 1] * m[0] - d[:, 0] * m[1], -9.); return (o['seed'] + int(np.argmax(s)) * 131) & 65535
+    fam = lambda o, pal: [0, 1, 1, 2, 3][min(4, int((hash3(o['sf'] & 0xff7f, 78, 2) & 255) / 255 * 5))] if pal == 8 else FAM[pal]
+    for o in HS: o['sf'] = seed_(o); o['fam'] = fam(o, o['pal'] & 15)
+    N_ = [[HS[j] for j in T.query(g, predicate='dwithin', distance=.4) if j != i] for i, g in enumerate(G)]
+    for _ in range(3):
+        for o, N in zip(HS, N_):
+            bad = sum(q['fam'] == o['fam'] for q in N)
+            if bad < (2 if o['fam'] > 4 else 1): continue
+            c = o['p']['g'].centroid; near = {q['fam'] for q in N}; L = [(i, w) for i, w in HOUSE[o['pal'] >> 6 & 3] if i in (0, 1, 2, 3, 4, 5, 6, 15) and FAM[i] not in near] or [(i, 1) for i in (1, 2, 3, 4, 5, 6, 15) if FAM[i] not in near]
+            if not L: continue
+            t = h01(round(c.x * 4), round(c.y * 4), 34) * sum(w for _, w in L)
+            for i, w in L:
+                t -= w
+                if t <= 0: break
+            o['pal'] = o['pal'] & 0xf0 | i; o['fam'] = FAM[i]; moved += 1
+    pairs = sum(len(N) for N in N_) / 2; same = sum(q['fam'] == o['fam'] for o, N in zip(HS, N_) for q in N) / 2; print('house fronts', len(HS), 'recoloured', moved, 'next-door pairs', int(pairs), 'of one colour', int(same)); stone = sum(o['pal'] & 15 in (7, 9, 12) for o in out if o['p']['kind'] == 'house' and o['p']['src'] not in ('hill', 'podere', 'borgo'))
     print('standing x age', n.tolist(), 'bare stone or brick %.2f of houses' % (stone / max(tot, 1)))
 
 
@@ -319,6 +340,7 @@ def sporti(out, share=1 / 7):
     """upper floors carried out over the lane. That Florence had them is on record (the cathedral works had some taken down, 1429 to 1431). Which houses, how many and how deep is estimated here.
     Marked on the eaves edge in steps of 5 cm; the plan of the house does not change."""
     G = np.array([o['p']['g'] for o in out], object); T = shapely.STRtree(G); lanes = n = 0
+    ways = flight()
     for k, o in enumerate(out):
         p = o['p']; o['jet'] = {}
         if p['kind'] != 'house' or 'u' not in p or p['F'] < 3 or o['flat'] or not OLD.contains(G[k].centroid): continue
@@ -331,6 +353,7 @@ def sporti(out, share=1 / 7):
                 for s in (.06, .28, .5, .72, .94):
                     q = a + (b - a) * s; ray = shapely.LineString([q + m * .15, q + m * 9]); J = [j for j in T.query(ray, predicate='intersects') if j != k]
                     if J: w = min(w, .15 + float(shapely.distance(shapely.Point(*(q + m * .15)), shapely.intersection(ray, shapely.union_all(G[J])))))
+                if ways.distance(shapely.Point(*((a + b) / 2))) < 8: continue                  # nothing may reach into the streets widened for the flight
                 if not 2.5 < w < 5.6: continue                                               # a lane; the main streets had been cleared
                 cen = G[k].centroid; lanes += 1
                 if h01(round(cen.x * 4), round(cen.y * 4), e, 71) > share: continue
@@ -343,14 +366,19 @@ def sporti(out, share=1 / 7):
 BOTTEGA, VICOLO, NARROW = 8, 9, 3.6                   # rows of STYLES in src/world/materials/facade.js: nearly every bay a shop, hardly any
 
 
+def flight():
+    """centre lines of the streets widened for the flight"""
+    return shapely.MultiLineString(list(pickle.load(open(os.environ.get('PLAN_OUT', f'{WORK}/florence_plan.pkl'), 'rb')).get('flightways', {}).values()))
+
+
 def trades(out):
     """ground floors: shops in the streets of the trades, few on lanes and courts, the ordinary share elsewhere"""
     from old_streets import TRADES
-    lines = shapely.union_all(TRADES); shapely.prepare(lines); G = np.array([o['p']['g'] for o in out], object); T = shapely.STRtree(G); n = [0, 0, 0]
+    lines = shapely.union_all(TRADES); shapely.prepare(lines); ways = flight(); G = np.array([o['p']['g'] for o in out], object); T = shapely.STRtree(G); n = [0, 0, 0]
     for k, o in enumerate(out):
         p = o['p']
         if o['style'] != 1 or p['kind'] != 'house' or p['src'] in ('hill', 'podere', 'borgo'): continue
-        if shapely.distance(G[k], lines) < 3.6 and not p.get('wing'): o['style'] = BOTTEGA; n[0] += 1; continue
+        if shapely.distance(G[k], lines) < (8 if shapely.distance(G[k], ways) < 6.3 else 3.6) and not p.get('wing'): o['style'] = BOTTEGA; n[0] += 1; continue
         w = 0.
         if 'n' in p and not p.get('wing'):
             m = -np.array(p['n'], float); c = shapely.get_coordinates(G[k].exterior); t = c @ np.array(p['u']); d = c @ m; f = np.array(p['u']) * (t.min() + t.max()) / 2 + m * (d.max() + .1); ray = shapely.LineString([f, f + m * 9]); w = min([float(shapely.distance(shapely.Point(*f), shapely.intersection(ray, G[j]))) for j in T.query(ray, predicate='intersects') if j != k], default=9.)

@@ -27,3 +27,5 @@ W = [p['g'] for p in D['plots'] if p['kind'] not in ('arch', 'loggia') and D['ri
 for a in range(0, m, 128):
     j, i = np.meshgrid(np.arange(a, a + 128), np.arange(m), indexing='ij'); p = shapely.points(x0 + i.ravel() + .5, z0 + j.ravel() + .5); (q, _), d_ = T.query_nearest(p, max_distance=8., return_distance=True, all_matches=False); out[a * m + q] = np.minimum(np.round(d_ * 32), 255)
 z = gzip.compress(out.tobytes(), 9, mtime=0); open(d + '/wall.bin', 'wb').write(z); json.dump(dict(w=m, h=m, box=[x0, z0, m, m], bytes=len(z)), open(d + '/wall.json', 'w')); print('wall.bin', len(z), 'inside %.3f' % (out == 0).mean(), 'within 8 m %.3f' % (out < 255).mean())
+# centre lines of the streets widened for the flight: nothing may hang or stand in the air there between 3 and 9 m. Read by whoever places carts, cloths and signs, and by the test flights
+if D.get('flightways'): import flightways; json.dump(dict(clear=flightways.W, free=[3, 9], ways=[dict(name=k, line=[[round(float(v), 1) for v in q] for q in shapely.get_coordinates(a.simplify(.25))]) for k, a in D['flightways'].items()]), open(d + '/flightways.json', 'w'), separators=(',', ':'))

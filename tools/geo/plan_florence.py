@@ -273,7 +273,8 @@ def main():
     import old_streets; grid = unary_union([lane_g, uf_lane, market] + [g.buffer(3.0 if MAINS.search(n) else 1.5 if re.match(r'vicolo|chiasso|volta|corte', n, re.I) else 2.0).difference(MV.buffer(-4)) for n, gs in by.items() for g in gs if ring.intersects(g)])
     plots, courts, fills, changed, zone = old_streets.apply(plots, courts, before, ring, grid, mains, Point(-155, 150), lots, inner=MV.buffer(-4)); areas['old_fill'] = fills; areas['old_zone'] = zone
     for t in changed: print('old street  %-46s %s  from %.1f to %.1f m  ground %.0f m2' % t)
-    pickle.dump(dict(plots=plots, ring=ring, gates=GATES, core=core, areas=areas, courts=courts, lined=lined, river=river, MV=MV, lanes=lanes, UF=UF), open(os.environ.get('PLAN_OUT', f'{WORK}/florence_plan.pkl'), 'wb'))
+    import flightways; plots_1505 = plots; plots, ways = flightways.apply(plots)          # the owner's wish, not history
+    pickle.dump(dict(plots=plots, plots_1505=plots_1505, flightways=ways, ring=ring, gates=GATES, core=core, areas=areas, courts=courts, lined=lined, river=river, MV=MV, lanes=lanes, UF=UF), open(os.environ.get('PLAN_OUT', f'{WORK}/florence_plan.pkl'), 'wb'))
     for k, v in sorted(log.items()): print(k, v)
     print('plots', len(plots), 'removed inside the ring', len(gone), 'dropped overlaps', len(drop))
 

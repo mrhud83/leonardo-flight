@@ -155,14 +155,16 @@ function roofCell(B, r, C, detail, over, verge) {
   }
 }
 // upright triangles and strips between the eaves level and the roof along gable, party and cut edges
-function gables(B, r, C, detail) {
+// walls: what stands below (from the plan edges), so that a gable carries on with the same tint, courses and plaster
+function gables(B, r, C, detail, walls) {
   if (r.pitch === 0) return; const n = C.length, pl = C.filter((e) => e.t === EAVE || e.t === GUTTER);
   for (let j = 0; j < n; j++) {
     const e = C[j]; if (e.t === EAVE || e.t === GUTTER || e.L < 0.4) continue; const at = (t) => { let h = 1e9; for (const q of pl) h = Math.min(h, r.pitch * dist(q, e.x + e.dx * t, e.z + e.dz * t)); return Math.max(0, h); };
     const T = [0, e.L]; for (let a = 0; a < pl.length; a++) for (let b = a + 1; b < pl.length; b++) { const f = (t) => dist(pl[a], e.x + e.dx * t, e.z + e.dz * t) - dist(pl[b], e.x + e.dx * t, e.z + e.dz * t), f0 = f(0), f1 = f(e.L); if (f0 * f1 < 0) T.push(e.L * f0 / (f0 - f1)); }
     T.sort((a, b) => b - a); const S = T.map((t) => [t, at(t)]); let mx = 0; for (const s of S) mx = Math.max(mx, s[1]); if (mx < (detail > 1 ? 0.7 : 0.12)) continue;
     const P = (t, h) => ({ x: e.x + e.dx * t, y: r.y + r.H + h, z: e.z + e.dz * t, u: e.L - t, v: r.H + h }), pts = [P(e.L, 0), P(0, 0)]; for (let i = S.length - 1; i >= 0; i--) if (S[i][1] > 0.01) pts.push(P(S[i][0], S[i][1])); if (pts.length < 3) continue;
-    wallPoly(B, pts, -e.mx, -e.mz, e.L, r.H, r.F, 0, (r.seed + 977) & 65535, e.t === GABLE ? r.style : 0, r.pal);
+    const cx = e.x + e.dx * e.L / 2, cz = e.z + e.dz * e.L / 2, w = walls?.find((w) => w.dx * e.dx + w.dz * e.dz > 0.98 && Math.abs((cx - w.x) * e.mx + (cz - w.z) * e.mz) < 0.2 && ((u) => u > -0.2 && u < w.L + 0.2)((w.x - cx) * w.dx + (w.z - cz) * w.dz));
+    if (w) { for (const p of pts) { p.u = (w.x - p.x) * w.dx + (w.z - p.z) * w.dz; p.v -= w.v0; } wallPoly(B, pts, -e.mx, -e.mz, w.L, w.H, w.F, 0, w.seed, w.st, r.pal); } else wallPoly(B, pts, -e.mx, -e.mz, e.L, r.H, r.F, 0, r.seed, e.t === GABLE ? r.style : 0, r.pal);
   }
 }
 const mini = (r, cx, cz, ax, az, hx, hz, H, pitch, t = EAVE) => ({ ...r, cx, cz, H, pitch, flat: false, cells: [prep([[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([a, b]) => ({ x: cx + ax * a - az * b, z: cz + az * a + ax * b, t })))] });
@@ -206,12 +208,13 @@ export function addBuilding(B, r, detail) {
   const kind = KINDS[r.kind], y = r.y, far = detail > 1, over = overhang(r), verge = 0.22;
   if (kind === 'arch') { archRoom(B, r, detail, over, verge); return; }
   const par = r.flat ? 1.1 : 0;                                                        // parapet of a flat tower
-  if (kind !== 'loggia') r.rings.forEach((R, k) => { const n = R.length, own = far ? 0 : front(r);
+  const walls = []; if (kind !== 'loggia') r.rings.forEach((R, k) => { const n = R.length, own = far ? 0 : front(r);
     const E = R.map((a, j) => { const b = R[(j + 1) % n], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz); if (L < 0.12 || a.nh !== null) return { out: false, d: 0, j: 0 }; const nx = dz / L, nz = -dx / L, e = far ? null : eaveOf(r, a, b, nx, nz); return { nx, nz, L, eave: !!e, out: true, d: e ? own : 0, j: e && r.F > 1 ? e.j || 0 : 0 }; });
     const corner = (p, A, B) => { if (!A.out || !B.out || A.L < 0.4 || B.L < 0.4) return null; const c = A.nx * B.nz - A.nz * B.nx; if (Math.abs(c) < 0.3) return A.d === B.d ? { x: p.x + B.nx * B.d, z: p.z + B.nz * B.d } : null; return { x: p.x + (A.d * B.nz - B.d * A.nz) / c, z: p.z + (A.nx * B.d - B.nx * A.d) / c }; };       // where the moved walls of one house meet
     for (let j = 0; j < n; j++) {
     const a = R[j], b = R[(j + 1) % n], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz); if (L < 0.12) continue; const nx = dz / L, nz = -dx / L, top = r.H + par;
     if (a.nh === null) { const f = E[j], cs = corner(a, E[(j + n - 1) % n], f), ce = corner(b, f, E[(j + 1) % n]), s = cs || { x: a.x + nx * f.d, z: a.z + nz * f.d }, t = ce || { x: b.x + nx * f.d, z: b.z + nz * f.d }, W = Math.hypot(t.x - s.x, t.z - s.z), g0 = Math.min(a.g, b.g), h = r.H - r.pitch * f.d - g0, st = L > 1.7 ? r.style : 0, seed = wallSeed(r, k, j), near = detail === 0 && B.wantFacades && st ? 1 : 0, vi = B.wall.n;
+      if (!f.eave) walls.push({ x: t.x, z: t.z, dx: dx / L, dz: dz / L, L: W, H: h, v0: g0, F: r.F, seed, st });
       const plane = (o, v0, v1) => wallPoly(B, [{ x: t.x + nx * o, y: y + g0 + v0, z: t.z + nz * o, u: 0, v: v0 }, { x: s.x + nx * o, y: y + g0 + v0, z: s.z + nz * o, u: W, v: v0 }, { x: s.x + nx * o, y: y + g0 + v1, z: s.z + nz * o, u: W, v: v1 }, { x: t.x + nx * o, y: y + g0 + v1, z: t.z + nz * o, u: 0, v: v1 }], nx, nz, W, h, r.F, 0, seed, st, r.pal);
       const cheek = (p, i, o, v0, v1, m, vb = v1) => { const q = [{ x: p.x + nx * i, z: p.z + nz * i, v: vb }, { x: p.x + nx * o, z: p.z + nz * o, v: v1 }]; if (m < 0) q.reverse(); wallPoly(B, [[0, v0], [1, v0], [1, q[1].v], [0, q[0].v]].map(([w, v]) => ({ x: q[w].x, y: y + g0 + v, z: q[w].z, u: w * (o - i), v })), m * dx / L, m * dz / L, o - i, v1 - v0, 1, 0, seed, 0, r.pal); };        // m: 1 at the end of the ring edge, -1 at its start
       const jy = f.j ? floorSpan(h, r.F, 1, r.style, seed)[0] : 0, jo = f.j - f.d, head = h + par - (f.eave && !par ? 0.08 : 0); let jt = null;
@@ -220,15 +223,20 @@ export function addBuilding(B, r, detail) {
       else plane(0, -0.8, head);
       if (f.d > 0.02) { if (!ce) cheek(t, -f.d, 0, -0.8, jt ? jy : head, 1); if (!cs) cheek(s, -f.d, 0, -0.8, jt ? jy : head, -1); }
       if (near) B.facades.push({ cx: r.cx, cz: r.cz, over: !f.eave ? 0 : jt ? Math.min(over, 0.5) : over - f.d, slope: r.pitch, kind: r.kind, vi, vn: B.wall.n - vi, x: t.x, y: y + g0, z: t.z, rx: -dx / L, rz: -dz / L, nx, nz, L: W, H: h, floors: r.F, seed, style: st, palette: r.pal, jetty: jt });
-    } else { const h0 = Math.max(a.nh - 0.6, -1), up = top - a.nh - 0.5; if (up > 2.1 && L > 2.4 && (kind === 'house' || kind === 'palazzo') && rnd(r.seed + j, 21) < 0.78) {      // a wall that stands clear above the neighbour's roof has a few small windows
-      const s0 = h0, o = a.nh + 0.5; wallPoly(B, [{ x: b.x, y: y + s0, z: b.z, u: 0, v: s0 - o }, { x: a.x, y: y + s0, z: a.z, u: L, v: s0 - o }, { x: a.x, y: y + top, z: a.z, u: L, v: top - o }, { x: b.x, y: y + top, z: b.z, u: 0, v: top - o }], nx, nz, L, top - o, Math.max(1, Math.round((top - o) / 3.3)), 0, (r.seed + j * 131) & 65535, 6, r.pal);
-    } else if (h0 < top - (far ? 1.6 : 0.15)) wallPoly(B, [{ x: b.x, y: y + h0, z: b.z, u: 0, v: h0 }, { x: a.x, y: y + h0, z: a.z, u: L, v: h0 }, { x: a.x, y: y + top, z: a.z, u: L, v: top }, { x: b.x, y: y + top, z: b.z, u: 0, v: top }], nx, nz, L, r.H, r.F, 0, (r.seed + j * 131) & 65535, 0, r.pal); }
+    } else { const h0 = Math.max(a.nh - 0.6, -1), up = top - a.nh - 0.5;
+      // the side towards the neighbour: a front may stand back, or a joint gape by a hand, so the wall goes down to the ground, and 0.9 m behind the corner a piece of wall closes the joint. Both lie unseen inside the neighbour where the houses touch
+      if (!far) { const low = -0.8, lid = Math.min(h0, top), piece = (p, q, mx, mz, y1, w) => wallPoly(B, [{ x: q.x, y: y + low, z: q.z, u: 0, v: low }, { x: p.x, y: y + low, z: p.z, u: w, v: low }, { x: p.x, y: y + y1, z: p.z, u: w, v: y1 }, { x: q.x, y: y + y1, z: q.z, u: 0, v: y1 }], mx, mz, w, r.H, r.F, 0, (r.seed + j * 131) & 65535, 0, r.pal);
+        if (lid > low + 0.2) piece(a, b, nx, nz, lid, L);
+        const X = dx / L, Z = dz / L, hs = Math.min(top, a.nh), wide = 0.6; if (L > 1.3 && hs > 1) { if (E[(j + n - 1) % n].out) { const p = { x: a.x + X * 0.9, z: a.z + Z * 0.9 }; piece(p, { x: p.x + nx * wide, z: p.z + nz * wide }, -X, -Z, hs, wide); } if (E[(j + 1) % n].out) { const p = { x: b.x - X * 0.9, z: b.z - Z * 0.9 }; piece({ x: p.x + nx * wide, z: p.z + nz * wide }, p, X, Z, hs, wide); } } }
+      if (up > 2.1 && L > 2.4 && (kind === 'house' || kind === 'palazzo') && rnd(r.seed + j, 21) < 0.78) {      // a wall that stands clear above the neighbour's roof has a few small windows
+      const s0 = h0, o = a.nh + 0.5; walls.push({ x: b.x, z: b.z, dx: dx / L, dz: dz / L, L, H: top - o, v0: o, F: Math.max(1, Math.round((top - o) / 3.3)), seed: (r.seed + j * 131) & 65535, st: 6 }); wallPoly(B, [{ x: b.x, y: y + s0, z: b.z, u: 0, v: s0 - o }, { x: a.x, y: y + s0, z: a.z, u: L, v: s0 - o }, { x: a.x, y: y + top, z: a.z, u: L, v: top - o }, { x: b.x, y: y + top, z: b.z, u: 0, v: top - o }], nx, nz, L, top - o, Math.max(1, Math.round((top - o) / 3.3)), 0, (r.seed + j * 131) & 65535, 6, r.pal);
+    } else { walls.push({ x: b.x, z: b.z, dx: dx / L, dz: dz / L, L, H: r.H, v0: 0, F: r.F, seed: (r.seed + j * 131) & 65535, st: 0 }); if (h0 < top - (far ? 1.6 : 0.15)) wallPoly(B, [{ x: b.x, y: y + h0, z: b.z, u: 0, v: h0 }, { x: a.x, y: y + h0, z: a.z, u: L, v: h0 }, { x: a.x, y: y + top, z: a.z, u: L, v: top }, { x: b.x, y: y + top, z: b.z, u: 0, v: top }], nx, nz, L, r.H, r.F, 0, (r.seed + j * 131) & 65535, 0, r.pal); } }
     if (par && !far) { const s = (p) => { const vx = r.cx - p.x, vz = r.cz - p.z, l = Math.hypot(vx, vz) || 1, w = 0.62 / l; return { x: p.x + vx * w, z: p.z + vz * w }; }, ia = s(a), ib = s(b);      // parapet with a real thickness: inner face and coping
       wallPoly(B, [{ x: ia.x, y: y + r.H - 0.1, z: ia.z, u: 0, v: 0 }, { x: ib.x, y: y + r.H - 0.1, z: ib.z, u: L, v: 0 }, { x: ib.x, y: y + top, z: ib.z, u: L, v: par }, { x: ia.x, y: y + top, z: ia.z, u: 0, v: par }], -nx, -nz, L, par, 1, 0, r.seed, 0, r.pal);
       wallPoly(B, [{ x: b.x, y: y + top, z: b.z, u: 0, v: 0, ny: 1 }, { x: a.x, y: y + top, z: a.z, u: L, v: 0, ny: 1 }, { x: ia.x, y: y + top, z: ia.z, u: L, v: 0.45, ny: 1 }, { x: ib.x, y: y + top, z: ib.z, u: 0, v: 0.45, ny: 1 }], 0, 0, L, 1, 1, 0, r.seed, 0, r.pal); }
   } });
   if (r.src === 9) for (const R of r.rings) for (let j = 0; j < R.length; j++) merlons(B, r, R[j], R[(j + 1) % R.length], y + r.H + par, far);
-  for (const C of r.cells) { roofCell(B, r, C, detail, over, verge); gables(B, r, C, detail); }
+  for (const C of r.cells) { roofCell(B, r, C, detail, over, verge); gables(B, r, C, detail, walls); }
   let best = null, ba = 0; for (const C of r.cells) { let s = 0; for (let j = 1; j < C.length - 1; j++) s += Math.abs((C[j].x - C[0].x) * (C[j + 1].z - C[0].z) - (C[j + 1].x - C[0].x) * (C[j].z - C[0].z)); if (s > ba) { ba = s; best = C; } } ba /= 2;
   if (!best) return; let mx = 0, mz = 0; for (const p of best) { mx += p.x; mz += p.z; } mx /= best.length; mz /= best.length; let ax = 1, az = 0, al = 0; for (const e of best) if (e.L > al) { al = e.L; ax = e.dx; az = e.dz; }
   if (kind === 'loggia') { const c = r.cells[0]; for (const p of c) box(B, p.x + (mx - p.x) * 0.05, p.z + (mz - p.z) * 0.05, ax, az, 0.35, 0.35, y - 0.5, y + r.H, r.seed, 7, false); return; }

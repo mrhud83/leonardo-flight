@@ -1,11 +1,10 @@
 // Open flames from dusk to dawn: oil lamps of street shrines, torches, iron baskets of burning pine. createFlames({ engine, rows, mats }) -> { group, update(camera), dispose }
 // rows: data/florence/streets/lamps.json, made by tools/geo/lamps.mjs: [x, y, z, strength, nx, nz, holder]. The light they throw is the engine's (setLamps); here are only the flame itself and the arm and basket of the larger ones.
 import * as THREE from 'three';
-const VERT = /* glsl */`in vec4 aLamp; in float aSeed; out vec2 vT; flat out float vS; flat out float vK; flat out float vF; out vec3 vP; uniform vec4 uAir;
-#include <nib_pars>
+const VERT = /* glsl */`in vec4 aLamp; in float aSeed; out vec2 vT; flat out float vS; flat out float vK; flat out float vF; out vec3 vP; uniform vec4 uBreeze; uniform float uPixelTan;
 void main(){ float k=clamp((aLamp.w-0.8)/2.6,0.0,1.0), h=mix(0.085,0.62,k), w=mix(0.045,0.40,k); vT=position.xy; vS=aSeed; vK=k;
   vec3 to=cameraPosition-aLamp.xyz; float d=length(to); vec3 R=normalize(cross(vec3(0.0,1.0,0.0),to)+vec3(1e-5,0.0,0.0)); float fat=max(1.0,uPixelTan*d*1.6/w);      // never thinner than a pixel and a half; dimmed for it below
-  vP=aLamp.xyz+R*(position.x*w*fat)+vec3(0.0,1.0,0.0)*((position.y*1.25-0.15)*h*max(1.0,fat*0.7)); vP+=vec3(uAir.x,0.0,uAir.y)*0.05*k*max(position.y,0.0)*h; vP+=to/d*0.05*k; vF=1.0/(fat*max(1.0,fat*0.7)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0); }`;
+  vP=aLamp.xyz+R*(position.x*w*fat)+vec3(0.0,1.0,0.0)*((position.y*1.25-0.15)*h*max(1.0,fat*0.7)); vP+=vec3(uBreeze.x,0.0,uBreeze.y)*0.05*k*max(position.y,0.0)*h; vP+=to/d*0.05*k; vF=1.0/(fat*max(1.0,fat*0.7)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0); }`;
 const FRAG = /* glsl */`in vec2 vT; flat in float vS; flat in float vK; flat in float vF; in vec3 vP; layout(location=0) out vec4 outColor;
 #include <nib_pars>
 void main(){ float t=uFrameJit.w*mix(5.0,7.5,vK), y=vT.y, id=vS*57.0;
@@ -17,7 +16,7 @@ void main(){ float t=uFrameJit.w*mix(5.0,7.5,vK), y=vT.y, id=vS*57.0;
 export function createFlames({ engine, rows, mats }) {
   const group = new THREE.Group(); group.name = 'flames'; const n = rows.length, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const a = new Float32Array(n * 4), s = new Float32Array(n); rows.forEach((r, i) => { a.set(r.slice(0, 4), i * 4); s[i] = (i * 0.61803) % 1; }); g.setAttribute('aLamp', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(s, 1)); g.instanceCount = n;
-  const mat = engine.litShader({ glslVersion: THREE.GLSL3, name: 'flames', vertexShader: VERT, fragmentShader: FRAG, defines: { FLAME: '0.9' }, uniforms: { uAir: mats.air ?? { value: new THREE.Vector4(1, 0.5, 0.3, 0) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const mat = engine.litShader({ glslVersion: THREE.GLSL3, name: 'flames', vertexShader: VERT, fragmentShader: FRAG, defines: { FLAME: '0.9' }, uniforms: { uBreeze: mats.air ?? { value: new THREE.Vector4(1, 0.5, 0.3, 0) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const fire = new THREE.Mesh(g, mat); fire.name = 'flames'; fire.frustumCulled = false; fire.castShadow = false; fire.renderOrder = 5; group.add(fire);
   // arm, ring and bars of an iron basket, with charred wood in it; origin at the flame, z away from the wall, 0.62 m out
   const held = rows.filter((r) => r[6]); let iron = null; if (held.length) {
