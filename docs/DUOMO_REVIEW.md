@@ -2,6 +2,8 @@
 
 First look: 119 items, 40 right, 62 wrong, 17 unknown.
 
+**Third look, 1 January 2027 (build run31): does not pass yet.** Of the 15 jobs of the second look 5 are right (one of them only where I could see it), 3 are better, 7 are still open, and there are 4 new faults. One is my own miss: the figures of the west front do not stand where Poggi puts them. The bare north wall is right. Details and the new list of work are at the end.
+
 **Second look, 1 January 2027: does not pass yet.** Of the 62 wrong items 45 are now right, 16 are better but not right, 1 is still wrong. Shape, heights and proportions of the cathedral and the tower are now right within my measuring error. What is left is mostly ornament, sculpture and the row of houses. The list of work is at the end.
 
 **What was judged.** The build run27 on the Mac, with about 45 pictures, most of them mine, and the near .glb files as they stood at 01:40 UTC. The builder was already changing scripts while I looked, so some points may be done.
@@ -124,7 +126,7 @@ First look: 119 items, 40 right, 62 wrong, 17 unknown.
 | Height of the marble | "quasi al mezzo" or "il terzo, o in circa" | Poggi 1909 pp. LXI-LXIV | 18.0 m stepped, about 40 % | inside the range | right | all | none | - |
 | Round windows | main one 10 to 10 1/2 br = 5.8 to 6.1 m, two smaller | Guasti 1887 docs 424-427; Follini II 1790 | 5.8 m and 3.8 m | none | right | all | none | my first figure was too small: new measure from the photograph gives ring about 8.1 m, glass about 4.5 m. Built 8.3 and 4.7: right |
 | Colour | varied marbles, porphyry, red arch at the main door (1359), twisted and plain columns | Poggi 1909 pp. XXVIII-XLVII | nearly plain white in every picture; the near model has only a few panels | colour and ornament missing | wrong | all | inlay as on the tower, red arch, pink and green columns | **now right**: red arch, pink and green columns |
-| Number of figures | about twenty large ones visible in the drawing | Poggi 1909 pp. LXI-LXIV | ten, and nine small ones in the doors | half | wrong | 100 m | four orders as listed by Poggi | **now right**: four evangelists, ten standing, four Doctors, the pope and two deacons by the builder's list; I counted the same rows in the pictures |
+| Number of figures | about twenty large ones visible in the drawing | Poggi 1909 pp. LXI-LXIV | ten, and nine small ones in the doors | half | wrong | 100 m | four orders as listed by Poggi | **corrected at the third look: the count is right, the places are wrong.** See new fault 1 of the third look |
 | Evangelists | four, seated, low, two each side of the main door | Poggi 1909 pp. XXVIII ff. | four, at the right sides; shapes like bottles | unreadable | wrong | 60 m | use carved figures | **now right**: four, seated |
 | Main door group | Madonna enthroned, saints Zenobius and Reparata, two angels drawing a curtain | Poggi 1909 pp. XXVIII ff. | three small standing figures | wrong group | wrong | 60 m | own group | **better, not right**: figures project over the door without a ledge; the curtain cannot be made out; faces are blank |
 | Side door groups | Nativity at the north door, Dormition at the south door | Poggi 1909 pp. XXVIII ff. | three standing figures | wrong | wrong | 50 m | two lying groups | **better, not right**: the Dormition is a smooth box with two heads on it; make a lying Virgin and apostles behind. I did not get a clear view of the Nativity |
@@ -181,7 +183,7 @@ First look: 119 items, 40 right, 62 wrong, 17 unknown.
 |---|---|---|---|---|---|---|---|---|
 | Column of San Zanobi | marble column with cross just north of the Baptistery, 14th century | en.wikipedia.org [search extract only] | none | missing | wrong | 150 m | add; its height is not sourced | **now right**: size and place are guesses; the shaft should be one piece [general knowledge] |
 | Loggia of the Bigallo | oratory at the corner of Via Calzaiuoli, built for the Misericordia | Horner I 1884 ch. V | ordinary house (no name in any script) | missing | wrong | 100 m | small marble loggia | **now right**: form is an estimate; its shade triangles are already known |
-| Uniform house fronts | row along the **north and north-east** side: one sill line at 12 br (7.0 m), rusticated piers 1 1/2 br wide with arches, 1389-90 | Guasti 1887 docs 379, 385-390 | mixed ordinary houses | missing | wrong | 100 m | move to the north side, see the correction below | **still wrong**: built on the south side; it belongs on the north and north-east side, see the correction below |
+| Uniform house fronts | row along the **north and north-east** side: one sill line at 12 br (7.0 m), rusticated piers 1 1/2 br wide with arches, 1389-90 | Guasti 1887 docs 379, 385-390 | mixed ordinary houses | missing | wrong | 100 m | move to the north side, see the correction below | **still wrong** at the second look; **third look: now right** in side and form, the distance to the church stays unknown |
 | Opera house | seven windows, carved shields | Guasti 1887 doc. 393 | not in any script | missing | wrong | 60 m | add; place to be checked | **better, not right**: the document puts seven shields over the arches of the windows and one round lamb stone at each end; built are six shields between the windows and no round stones |
 | Paving | square paved 1339, lanes 1388 to 1397 | Guasti 1887 docs 54, 391, 408 | stone slabs | none | right | all | none | - |
 | Modern things | no railings, lamps, drum gallery or 1880s front | - | none seen | none | right | all | none | - |
@@ -240,3 +242,70 @@ The canons' houses are a different thing and stood on the south side: their door
 15. Opera house: seven shields over the window arches, a round lamb stone at each end. Close the slits of light at the Canonici door.
 
 **Verdict: does not pass.** From the hills it is close: shape, heights and colours hold, and items 1 and 5 are what I would still notice. In the square, items 2 to 11 are plain to an informed eye. "Completely accurate" cannot be claimed in any case: the old west front, its figures, the Bigallo, the column and the Opera house rest partly on estimates, and the unknown items above stay unknown.
+
+## Third look, 1 January 2027, build run31
+
+**What was judged.** The pictures in duomo/v31d and v31, the near .glb files (the Baptistery, tower and row files have the same checksum as in run31), and the scripts. Form, place and material only, not browser shading. I made no pictures of my own this time: the permission check on the Mac refused the run. The cameras 2_west, 4_trib, 5_doors, 10_square_w, t2_porta and t3_tower stand wholly or partly inside or behind something. So nobody has shown me from close by the Opera house, the east door of the tower, the Canonici door or the Mandorla. "Script" means I read it in the code and did not see it.
+
+### The 15 jobs of the second look
+
+| Job | Verdict | What I see |
+|---|---|---|
+| 1 Rough band of the drum | **right** | brown stone at the corners too, holes and courses; also reads as rough stone from far |
+| 2 Row of equal houses | **right** in side and form | north and north-east; sill 7.0 m, piers 0.88 m, stone to 8.75 m, arches deeper at the crown. Distance unknown, see below. Ordinary houses behind a wall on the south |
+| 3 Edge of the marble, west front | **better** | uneven lengths and heights, no battlements from 100 m. From the square the top blocks are still clean, white and square; they need broken corners and dirt |
+| 4 Black strings on aisles and tribunes | **right** | green at noon |
+| 5 Single black tiles | **right** | soft streaks, no black tiles |
+| 6 Shade triangles | **right where seen** | gone on the west front and the Bigallo; Opera house and east door of the tower not shown |
+| 7 Foot of the tower | **still wrong** | script unchanged. Shields still cover the six-sided reliefs at the inner corners. The upper lozenges show a small white block on white; they should have a blue glazed ground with a white figure [general knowledge] |
+| 8 Baptistery, middle storey | **still wrong** | green grid and inner arch line are in the script (line 114 and the pair r+.04) but not in the model. Cause: put() drops every inlay whose filled outline touches an opening, and the grid goes round the window. Cut the grid into single bars that stop before the window, and start the inner line at r+.07. Capitals are still dark green |
+| 9 Porphyry shafts | **better** | one piece each now; the colour is pink-violet, it should be dark purple-brown |
+| 10 Groups over the doors | **better** | ledges, lying Virgin with four men behind her. Standing Madonna and bronze wings at the Canonici door and the new faces in the mosaic: script only |
+| 11 Wings | **still wrong** | still seven thin sticks a side (sculpt.py, line 64) |
+| 12 Nave panels | **still wrong** | step is still 1.46 m, ring still 5.9 m. Should be three a side, about 1.9 m apart, ring about 5.7 m |
+| 13 Splay of the drum windows | **open, unchanged** | still one thin green ring with small diamonds; should fill about half of the splay, diamonds about 0.35 m |
+| 14 Tower: David, east door, open bell storey | **still wrong** | script unchanged; the bell openings still hold dark glass |
+| 15 Opera house | **still wrong** | script still has six shields between the windows and no round stones |
+
+Counted: five right (1, 2, 4, 5 and, where seen, 6), three better (3, 9, 10), seven open (7, 8, 11, 12, 13, 14, 15).
+
+Other open points: the gilded ball is **now right**. The leaves on the gables are still smooth turnips.
+
+### The bare wall on the north side
+
+Yes, it was bare in April 1505. Poggi 1909 (appendix to part I, pp. LXI ff.) prints Settimanni's diary for 22 January 1586 in the Florentine year, that is 1587. It says that Uguccioni, head of the works, had just had the marble finished on both flanks, "which had not been carried up to the roof, and most of all the flank towards the north, where the facing was done to little more than half". Poggi p. XXI, note 2, adds that the gallery on the north was finished under the same Uguccioni.
+
+- **Height:** the wall ends at the gallery, about 29 to 31 m. Little more than half is about 16 to 18 m. We have rough stone from 15.4 to 17.1 m upwards: this fits.
+- **Only there:** the bare field belongs to the aisle wall. The nave wall above it and the chapels keep their marble, as built.
+- **Not known:** the exact line, whether it was level, and the look of the stone. Rough brown stone with holes is an estimate after the bare band of the drum. No text I have speaks of plaster, so do not plaster it.
+- **Advice:** keep it. If it looks empty, give it what belongs to an unfinished wall: bands of slightly different stone from year to year, stones left sticking out for the marble, rain marks. No windows and no invented patterns.
+
+A web search brought only an extract of a state catalogue entry that links Uguccioni with a band of plain panels on the cathedral; I could not read the entry itself.
+
+### Distance of the north row: unknown
+
+Doc. 387 asks for 27 br = 15.8 m from the piers to the church wall. Built are 20 to 21 m along the nave (mesh), because the row stands on the house fronts of today. Guasti wrote in 1887 that the piers could still be seen there, which speaks for today's line. The two do not agree and I found nothing that settles it. Leave it, and mark it as an estimate.
+
+### New faults
+
+| No. | Fault | Should be | Seen from |
+|---|---|---|---|
+| 1 | West front: places of the figures. I passed this at the second look by counting only; that was my mistake | Poggi 1909, pp. LV-LVI, after the drawing. **Lowest order:** only the four evangelists; on the four piers and beside the side doors false windows without figures. We have a figure at x -18.8 and one at +18.8. **Second order:** beside the main door Stephen, Lawrence, Victor and Barnabas in four large niches under a straight entablature, each with two angels. We have four single figures under pointed gables, no angels. Each side door stands between two double niches with triangular gables: four figures at the north door, none at the door towards the tower. We have one niche a side at both doors. Four standing figures on the piers: missing. **Third order:** only the four Doctors and Boniface with his deacons; our two figures right of the main door at 13 m are not in the text. **Fourth order, just begun:** two large statues on the piers beside the small round window on the right: missing | 80 m |
+| 2 | Tower: open square holes under the parapet at the corners | the projecting top runs round the corner without a gap | 60 m |
+| 3 | Column of San Zanobi: the iron ring is made of straight bars that stick out past the shaft | a round ring close to the shaft | 20 m |
+| 4 | Houses south of the cathedral, seen from the south and above (3_south, cs): roofs and strips of wall hang in the air, lower walls are missing. In 7_canons the sky shows through upper windows | closed houses on all sides. This may belong to the city model, not to the cathedral | 150 m |
+
+### What to do now, most visible first
+
+1. Close the houses south of the cathedral.
+2. West front: put the figures where Poggi has them (new fault 1).
+3. Baptistery: grid and inner arch line (fix put()), pale capitals, darker porphyry.
+4. Foot of the tower: shields, blue lozenges with figures.
+5. Nave: three panels a side, 1.9 m apart, ring 5.7 m. Drum windows: broad diamond band.
+6. Tower: open bell storey, closed corners under the parapet, David, no relief behind the east door figures.
+7. Feathered wings, curled leaves on the gables.
+8. Opera house: seven shields over the arches, a round lamb stone at each end.
+9. Dirt and broken corners on the top edge of the front; round ring on the column of San Zanobi.
+10. Send pictures from open places of the Canonici door, the Mandorla, the Opera house and the east door of the tower. Cameras that should stand in the open (x, height, z; calculated, not tried): Canonici door from 37.7, 51, 32 to 37.7, 56, 17; Mandorla from 40, 51, -40 to 40, 56, -25; Opera house from 131, 52, 14 to 141, 56, -1; tower door from -10, 50.5, 28 to -18.7, 52.5, 28; north row from -5, 50, -30 to 30, 54, -46.
+
+**Verdict of the third look: does not pass yet.** The outline, the dome, the drum, the north wall and the north row now hold from the air. What fails is the sculpture and inlay seen from the square, and the open houses on the south. "Completely accurate" still cannot be claimed: the old front, the row, the column, the Bigallo and the Opera house rest partly on estimates.
