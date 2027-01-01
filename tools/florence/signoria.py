@@ -243,7 +243,7 @@ def pier_scheraggio(m):
 def houses(m):
     # behind the council hall towards Via dei Leoni: the Captain's and Executor's old quarters, prison and lion house
     for a,b,s in((P(118,-410),P(62,-402),11),(P(77,-483),P(117,-411),12),(P(47,-461),P(76,-484),13)): row(m,a,b,s,depth=14,hr=(12,19))
-    row(m,P(64,-446),P(82,-440),14,depth=16,hr=(10,15))
+    # the court inside is left open: the yard of the lions stands there (mercato.lions, placed in life.json)
 def build(m): palazzo(m); salone(m); ringhiera(m)
 def build_loggia(m): loggia(m)
 def build_quarter(m): pier_scheraggio(m); houses(m)

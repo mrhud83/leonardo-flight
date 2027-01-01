@@ -78,7 +78,7 @@ def stalls(area,n,rot,kinds=('stall','stall_big')):
         r=rot+rng.integers(4)*np.pi/2+rng.normal(0,.08); pl.append((x,z)); c=np.array([(.80,.75,.64),(.76,.70,.56),(.70,.60,.42),(.62,.34,.22),(.55,.56,.60)][rng.choice(5,p=[.35,.27,.2,.1,.08])])*1.35; put(kinds[rng.integers(len(kinds))],x,z,r,rng.uniform(.95,1.08),c); k+=1
         put('p_sit' if rng.random()<.5 else 'p_woman',x-1.5*np.sin(r),z-1.5*np.cos(r),r,1,np.clip(np.array(DRESS[rng.integers(12)])*.72,0,2))
     return pl
-me=P['areas']['mercato'].buffer(-1.5).difference(box(-172,135,-148,154)); stalls(me,34,.03); put('beccherie',-160,144.5,.035); put('dovizia',-139,126,.4); put('well',-181,165,.2)
+me=P['areas']['mercato'].buffer(-1.5).difference(box(-172,135,-148,154)); stalls(me,34,.03); put('beccherie',-160,144.5,.035); put('dovizia',-139,126,.4); put('lions',74,437,.32); put('well',-181,165,.2)
 stalls(box(-110,395,-62,440),5,.1); stalls(box(-118,36,-60,58),5,0); stalls(box(-190,-190,-125,-110),7,.3); stalls(box(-560,-60,-500,-20),4,0)
 for x,z,r in((-135,160,1.2),(-184,122,.3),(-150,168,2)): put('barrels',x,z,r) if free(x,z,.6) else None
 def at_wall(k,x,z,r):       # a fixed thing whose place was built over goes to the nearest house front

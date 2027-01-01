@@ -7,6 +7,10 @@ rep = {r for e in MAN.values() for r in e['replaces']}; solid = [p['g'] for p in
 mine = [Polygon([(-40, -20), (105, -30), (165, 0), (100, 45), (-40, 22)]), box(-33, 20, -16, 36), Point(-76.3, -5.3).buffer(17), Polygon([(-24, 392), (-30, 445), (60, 470), (66, 405)]), box(-58, 418, -32, 452), Polygon([(500, 465), (512, 520), (620, 590), (660, 520), (560, 460)]), Polygon([(-556, -123), (-516, -123), (-505, -230), (-566, -230)]), Polygon([(703, 1503), (722, 1485), (770, 1535), (745, 1560)]), box(725, 1280, 772, 1325)]
 SIZE = dict(stall=1.7, stall_big=2.6, cart=1.9, mule=1.2, barrels=.8, wood=1.6, well=1.6, dovizia=1.6, scaffold=3.2, crane=3, rack=1.2, vat=1.2, tenter=0, hang=0, shrine=.3)
 things = [Point(r[0], r[1]).buffer(SIZE[k]) for k, v in LIFE.items() if SIZE.get(k) for r in v]
+# what the landmark builder has put into the streets (data/florence/landmarks/street.json): things to keep clear of, and places kept free for somebody with something to do
+import os; _f = ROOT + 'landmarks/street.json'; STR = json.load(open(_f)) if os.path.exists(_f) else dict(things=[], places=[])
+def slab(x, z, a, w, d, m=0.): u, v = np.array([np.cos(a), -np.sin(a)]) * (w + m), np.array([np.sin(a), np.cos(a)]) * (d + m); c = np.array([x, z]); return Polygon([c + u + v, c - u + v, c - u - v, c + u - v])
+things += [slab(*t[1:6]) for t in STR['things']]
 S = shapely.STRtree(solid + mine + things); W = shapely.STRtree(solid + mine); river = P['river']; shapely.prepare(river)
 def clear(X, Z):
     """distance to the nearest wall or thing, 0 inside; many points at once"""
@@ -65,8 +69,8 @@ def aside(x, z, room=.32):
     """a street, but not at its wall: the way to the nearest wall, or nothing"""
     d, v = towall(x, z); return (d, v) if d > room and breadth(x, z)[0] < STREET else (d, None)
 HAVE = json.load(open(ROOT + 'people/cast.json')); CL = {k: v['clips'] for k, v in HAVE.items()}; SP = {k: v['speed'] for k, v in HAVE.items()}
-RICH = 'bono lorenzo piero lucrezia caterina tommaso sandra'.split(); WORK = 'matteo cecco nanni vanni nello gio nannina mea monna ginevra tommaso'.split(); MIX = 'tommaso vanni piero nanni gio lorenzo bartolo nello cecco ginevra sandra monna mea caterina lucrezia nannina tessa bono matteo'.split()
-KIND = dict(p_tunic='tommaso vanni nanni piero cecco nello gio matteo'.split(), p_tunic2='vanni tommaso piero nanni nello gio cecco'.split(), p_gown='bono lorenzo bartolo tommaso piero'.split(), p_woman='ginevra sandra monna caterina lucrezia mea nannina tessa'.split(), p_basket='lapa mea nannina ginevra'.split(), p_friar='domenico antonio'.split(), p_porter=['beppe', 'matteo', 'nello'], p_worker='matteo cecco nanni'.split(), p_sit=['duccio', 'nora'])
+RICH = 'bono lorenzo piero lucrezia caterina tommaso sandra'.split(); WORK = 'matteo cecco ciuto vanni gio nannina mea monna ginevra tommaso'.split(); MIX = 'tommaso vanni piero gio lorenzo bartolo cecco ginevra sandra monna mea caterina lucrezia nannina tessa bono matteo'.split()
+KIND = dict(p_tunic='tommaso vanni nanni piero cecco nello gio matteo'.split(), p_tunic2='vanni tommaso piero nanni nello gio cecco'.split(), p_gown='bono lorenzo bartolo tommaso piero'.split(), p_woman='ginevra sandra monna caterina lucrezia mea nannina tessa'.split(), p_basket='lapa mea nannina ginevra'.split(), p_friar='domenico antonio'.split(), p_porter=['beppe', 'matteo', 'nello'], p_worker='matteo cecco nanni ciuto'.split(), p_sit=['duccio', 'nora'])
 for k in KIND: KIND[k] = [w for w in KIND[k] if w in CL] or [w for w in CL if 'walk' in CL[w]]
 placed = []; from collections import defaultdict; cell = defaultdict(list)
 def pick(opts, x, z, need=None, gap=16.):
@@ -78,7 +82,7 @@ def pick(opts, x, z, need=None, gap=16.):
         if best is None or d > best[1]: best = (w, d) if not isinstance(best, str) else best
     w = best if isinstance(best, str) else best[0]
     if not isinstance(best, str) and best[1] < gap * .5:
-        o2 = [w for w in CL if w not in opts and (need is None or need in CL[w]) and w not in ('beppe', 'lapa', 'domenico', 'antonio', 'duccio', 'nora')]
+        o2 = [w for w in CL if w not in opts and (need is None or need in CL[w]) and w not in ('beppe', 'lapa', 'nanni', 'nello', 'domenico', 'antonio', 'duccio', 'nora')]
         return pick(o2, x, z, need, gap) if o2 and len(opts) != len(o2) and gap > 5 and not getattr(pick, 'deep', False) and setattr(pick, 'deep', True) is None else w
     return w
 def note(x, z, w): cell[(int(x // 30), int(z // 30))].append((x, z, w))
@@ -87,10 +91,22 @@ def add(x, z, a, w, clip, y=None): stand.append([round(float(x), 2), round(float
 rows = [(k, r) for k, v in LIFE.items() if k.startswith('p_') for r in v]; more, alone = fill(); alone = {i + len(rows) for i in alone}; rows += more; X = np.array([r[:2] for _, r in rows]); used = np.zeros(len(rows), bool); from scipy.spatial import cKDTree; T = cKDTree(X)
 stalls = np.array([r[:3] for k in ('stall', 'stall_big') for r in LIFE.get(k, [])]); TS = cKDTree(stalls[:, :2]); singles = []
 st = lambda w, seq: next((c for c in seq if c in CL[w]), [c for c in CL[w] if c != 'walk'][0] if any(c != 'walk' for c in CL[w]) else 'walk')
+# those with something to do come first; nobody else is put in their places
+ROLE = dict(work=('ciuto cecco vanni matteo'.split(), ('counter', 'bend', 'rest', 'talk', 'listen')), seller=('gio nannina mea lorenzo monna vanni tommaso tessa cecco bartolo ginevra ciuto'.split(), ('counter', 'talk', 'listen')), buyer=(MIX, ('counter', 'listen', 'talk')), sit=('gio tessa bartolo matteo'.split(), ('sit',)), lean=('tommaso piero gio vanni cecco'.split(), ('lean', 'listen')), sweep=(['nello'], ('sweep', 'listen')), barber=(['gio'], ('shave',)), window=('ginevra sandra lucrezia caterina mea nannina bartolo tessa'.split(), ('counter', 'listen', 'look')))
+did = defaultdict(int); WORKS = set()
+for role, x, z, a, h in STR['places']:
+    if role not in ROLE: did['not for people: ' + role] += 1; continue
+    who, how = ROLE[role]; who = [w for w in who if w in CL]; ok = [w for w in who if how[0] in CL[w]] or ([] if role in ('sit', 'barber') else [w for w in who if any(c in CL[w] for c in how)])
+    if role == 'buyer' and ok and rng.random() < .5: ok = [w for w in who if 'listen' in CL[w] or 'talk' in CL[w]]; how = how[1:] if rng.random() < .5 else how[:0:-1]
+    if not ok: did['nobody yet: ' + role] += 1; continue
+    pick.deep = True; w = pick(ok, x, z, gap=12.); add(x, z, a, w, st(w, how), round(h - 41.8, 2) if role == 'window' else None); WORKS.add((stand[-1][0], stand[-1][1])); did[role] += 1
+    if role == 'barber' and 'duccio' in CL: add(x + .50 * np.sin(a) + .02 * np.cos(a), z + .50 * np.cos(a) - .02 * np.sin(a), a + 1.45, 'duccio', 'sit', None); WORKS.add((stand[-1][0], stand[-1][1]))          # his customer, on a stool of his own
+if STR['places']: print('with something to do:', dict(did))
+PL = cKDTree(np.array([p[1:3] for p in STR['places']] or [[9e9, 9e9]])); used |= PL.query(X)[0] < .75; busy = lambda s: (s[0], s[1]) in WORKS
 for i in rng.permutation(len(rows)):
     if used[i]: continue
     k, r = rows[i]; pick.deep = False
-    if len(r) > 7 or k == 'p_sit': used[i] = True; w = pick(KIND[k], r[0], r[1], 'sit' if k == 'p_sit' else None); add(r[0], r[1], r[2], w, 'sit' if k == 'p_sit' and 'sit' in CL[w] else st(w, ('bend', 'talk', 'listen', 'look')), r[7] if len(r) > 7 else None); continue
+    if len(r) > 7 or k == 'p_sit': used[i] = True; pick.deep = k == 'p_sit'; w = pick(KIND[k], r[0], r[1], 'sit' if k == 'p_sit' else None); add(r[0], r[1], r[2], w, 'sit' if k == 'p_sit' and 'sit' in CL[w] else st(w, ('bend', 'talk', 'listen', 'look')), r[7] if len(r) > 7 else None); continue
     g = [j for j in T.query_ball_point(X[i], 1.55) if not used[j] and len(rows[j][1]) <= 7 and rows[j][0] != 'p_sit'][:5]
     if len(g) == 1: used[i] = True; singles.append(i); continue
     used[g] = True; c = X[g].mean(0); n = len(g); R = .40 + .13 * n + rng.uniform(0, .10); a0 = rng.uniform(0, 6.28); talker = rng.integers(n); opts = MIX if rng.random() < .55 else RICH if rng.random() < .5 else WORK; got = 0
@@ -152,7 +168,7 @@ for rnd_ in range(5):
         else: walk[b][3] = round(float(rng.random()), 4); Tk[b] = tracks(walk[b])
 walk = [w for i, w in enumerate(walk) if i not in dropped]
 # pairs side by side: a man and a woman, or two friends; the first may steady the second (tools/people/anim.py, 'hold')
-PAIRS = [('tommaso', 'ginevra'), ('tommaso', 'caterina'), ('vanni', 'nanni'), ('vanni', 'piero'), ('lucrezia', 'caterina'), ('vanni', 'mea'), ('tommaso', 'sandra')]; XS = np.array([s[:2] for s in stand]); TS2 = cKDTree(XS); made = 0; lone = [i for i in rng.permutation(len(stand)) if stand[i][7] is None and stand[i][4] != 'sit' and len(TS2.query_ball_point(XS[i], 1.9)) == 1]
+PAIRS = [('tommaso', 'ginevra'), ('tommaso', 'caterina'), ('vanni', 'nanni'), ('vanni', 'piero'), ('lucrezia', 'caterina'), ('vanni', 'mea'), ('tommaso', 'sandra')]; XS = np.array([s[:2] for s in stand]); TS2 = cKDTree(XS); made = 0; lone = [i for i in rng.permutation(len(stand)) if stand[i][7] is None and stand[i][4] != 'sit' and not busy(stand[i]) and len(TS2.query_ball_point(XS[i], 1.9)) == 1]
 for i in lone[:]:
     if made >= 70: break
     s = stand[i]; a = s[2]; side = 1 if rng.random() < .5 else -1; q = np.array([s[0] + np.cos(a) * .60 * side, s[1] - np.sin(a) * .60 * side])
@@ -164,7 +180,7 @@ for i in lone[:]:
 runs = 0
 for i in range(len(stand)):
     s = stand[i]
-    if s[3] not in ('piero', 'vanni', 'mea', 'caterina') or s[7] is not None or len(s) > 8: continue
+    if s[3] not in ('piero', 'vanni', 'mea', 'caterina') or s[7] is not None or len(s) > 8 or busy(s): continue
     d = np.arange(.6, 7.6, .4); best = None
     for a in s[2] + np.radians([0, 25, -25, 50, -50, 80, -80, 110, -110]):
         px, pz = s[0] + np.sin(a) * d, s[1] + np.cos(a) * d
@@ -172,8 +188,8 @@ for i in range(len(stand)):
     if best is not None: s += [round(float(best) % 6.2832, 3)]; runs += 1
 X = np.array([s[:2] for s in stand]); tight = np.zeros(len(stand), bool); mates = {s[9] for s in stand if len(s) > 9} | {i for i, s in enumerate(stand) if len(s) > 9}
 for a, b in sorted(cKDTree(X).query_pairs(.50)):          # nobody stands in somebody else
-    if not tight[a] and not tight[b]: tight[a if b in mates else b] = True
-keep = ~tight & ( (wall(X[:, 0], X[:, 1]) > .22) | np.array([s[7] is not None for s in stand])); gone = int((~keep).sum()); nw = np.cumsum(keep) - 1
+    if not tight[a] and not tight[b]: tight[a if b in mates or busy(stand[b]) else b] = True
+keep = ~tight & ( (wall(X[:, 0], X[:, 1]) > .22) | np.array([s[7] is not None or busy(s) for s in stand])); gone = int((~keep).sum()); nw = np.cumsum(keep) - 1
 for s in stand:
     if len(s) > 9: s[9] = int(nw[s[9]]) if keep[s[9]] else None
 stand = [s for s, k in zip(stand, keep) if k]
@@ -181,22 +197,24 @@ for _ in range(4):          # twins that ended up near each other: one of them b
     XS = np.array([s[:2] for s in stand]); T3 = cKDTree(XS); tw = [(a, b) for a, b in T3.query_pairs(12.) if stand[a][3] == stand[b][3]]
     if not tw: break
     for a, b in tw:
-        k = next((q for q in (b, a) if len(stand[q]) <= 9), b); near = {stand[j][3] for j in T3.query_ball_point(XS[k], 14)}; o = [w for w in CL if w not in near and stand[k][4] in CL[w]] or [w for w in MIX if w in CL and w not in near]
+        k = next((q for q in (b, a) if len(stand[q]) <= 9 and not busy(stand[q])), b)
+        if busy(stand[k]): continue
+        near = {stand[j][3] for j in T3.query_ball_point(XS[k], 14)}; o = [w for w in CL if w not in near and stand[k][4] in CL[w]] or [w for w in MIX if w in CL and w not in near]
         if o: w = str(o[rng.integers(len(o))]); stand[k][3] = w; stand[k][4] = stand[k][4] if stand[k][4] in CL[w] else st(w, ('listen', 'talk', 'look')); stand[k][:] = stand[k][:8]
 # standing is not all alike: many stand in their second way, and who is alone or at the end of a knot near a wall leans on it
 X = np.array([s[:2] for s in stand]); T5 = cKDTree(X); lean = rest = 0
 for i in rng.permutation(len(stand)):
     s = stand[i]; c = CL[s[3]]
-    if s[7] is not None or len(s) > 8 and s[8] is None or s[4] == 'sit': continue
+    if s[7] is not None or len(s) > 8 and s[8] is None or s[4] == 'sit' or busy(s): continue
     d, v = towall(s[0], s[1])
     if 'lean' in c and d < 2.1 and rng.random() < .55:
         q = np.array(s[:2]) + v * (d - .285); d2, v2 = towall(*q)
-        if abs(d2 - .285) < .05 and dot(DT, *q + 0) > .1 and T5.query(q, k=2)[0][1] > .62 and not (len(walk) and any(abs(w[4][0][0] - q[0]) < 110 and abs(w[4][0][1] - q[1]) < 110 and np.hypot(*(np.asarray(w[4]) - q).T).min() < .5 for w in walk)):
+        if abs(d2 - .285) < .05 and dot(DT, [q[0]], [q[1]])[0] > .1 and T5.query(q, k=2)[0][1] > .62 and not (len(walk) and any(abs(w[4][0][0] - q[0]) < 110 and abs(w[4][0][1] - q[1]) < 110 and np.hypot(*(np.asarray(w[4]) - q).T).min() < .5 for w in walk)):
             s[0], s[1] = round(float(q[0]), 2), round(float(q[1]), 2); s[2] = round(float(np.arctan2(-v2[0], -v2[1])) % 6.2832, 3); s[4] = 'lean'; s[:] = s[:8]; X[i] = q; T5 = cKDTree(X); lean += 1; continue
     if 'rest' in c and s[4] in ('listen', 'talk', 'look') and rng.random() < (.55 if s[4] == 'listen' else .22): s[4] = 'rest'; rest += 1
 print(f'lean on a wall {lean}, stand in their second way {rest}; of all', {k: sum(s[4] == k for s in stand) for k in ('talk', 'listen', 'look', 'rest', 'lean', 'bend', 'sit')})
 # nobody in the line of flight: who still stands in the middle of a street goes to its wall, or goes away; people at a stall stay with it
-X = np.array([s[:2] for s in stand]); br = breadth(X[:, 0], X[:, 1]); dw = wall(X[:, 0], X[:, 1]); ds = TS.query(X)[0]; mid = (br < STREET) & (dw > EDGE) & np.array([s[7] is None and s[4] not in ('sit', 'lean') for s in stand]); stall_ = mid & (ds < 2.6); moved = lost = 0; kill = set()
+X = np.array([s[:2] for s in stand]); br = breadth(X[:, 0], X[:, 1]); dw = wall(X[:, 0], X[:, 1]); ds = TS.query(X)[0]; mid = (br < STREET) & (dw > EDGE) & np.array([s[7] is None and s[4] not in ('sit', 'lean') and not busy(s) for s in stand]); stall_ = mid & (ds < 2.6); moved = lost = 0; kill = set()
 for i in np.where(mid & ~stall_)[0]:
     if i in kill: continue
     s = stand[i]; two = [i] + ([s[9]] if len(s) > 9 and s[9] is not None else []) + [j for j, q in enumerate(stand) if len(q) > 9 and q[9] == i]; d, v = towall(s[0], s[1]); ok = False
@@ -219,7 +237,7 @@ def side(x, z, a):
     return o
 X = np.array([s[:2] for s in stand]); sd = side(X[:, 0], X[:, 1], np.array([s[2] for s in stand])); T3 = cKDTree(X); steps = 0
 for i, s in enumerate(stand):
-    if not sd[i] or s[7] is not None or s[4] in ('sit', 'lean') or (len(s) > 9): continue
+    if not sd[i] or s[7] is not None or s[4] in ('sit', 'lean', 'counter', 'sweep') or busy(s) or (len(s) > 9): continue
     q = X[i] + np.array([np.cos(s[2]), -np.sin(s[2])]) * .85 * sd[i]
     if T3.query(q, k=2)[0][0] < .5 or (len(s) == 9 and sd[i] < 0): continue
     s += [None] * (11 - len(s)) + [int(sd[i])]; steps += 1

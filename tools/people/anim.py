@@ -120,9 +120,38 @@ def talk(s, t, seed=1, right=1., left=.0, load=False, **k):
     act = bump(t, a0, a0 + .09, .52, .64) ; act2 = bump(t, .72, .80, .88, .97) * .7; g = max(act, act2); bt = np.sin(2 * np.pi * (t * 11)) * act * .022 + np.sin(2 * np.pi * (t * 7)) * .014 * act2; L_ = lambda a, b: np.asarray(a, float) * (1 - g) + np.asarray(b, float) * g; sw = wave(t, seed + 5, (3, 5, 7), .4)
     q['handR'] = reach(s, 'R', L_((.07, -.50, .10), (-.05 + .05 * sw, -.20 + bt, .34 + .03 * sw)), L_((.6, -.2, -1), (.8, -.7, -.3)), L_((-.1, -1, .25), (-.15 + .25 * sw, .35 + bt * 6, 1.)), L_((-1, 0, -.4), (-.75, .75, .05)), curl=[.25, *(np.array([.30, .38, .46, .52]) * (1 - .55 * g))], spread=-6 + 5 * g); q['clavR'] = (3 * g, 3 * g)
     j = left * bump(t, .30, .38, .55, .66); K = lambda a, b: np.asarray(a, float) * (1 - j) + np.asarray(b, float) * j; q['handL'] = reach(s, 'L', K((-.045, -.33, .155), (-.05, -.24, .33)), K((1, -.35, -.35), (.8, -.7, -.3)), K((-.95, -.15, .35), (-.2, .3, 1)), K((-.1, .25, -1), (-.8, .7, 0)), curl=[.3, .45, .55, .62, .66]); q['hd'] = (q['hd'][0] + 3.5 * np.sin(2 * np.pi * t * 5) * g, q['hd'][1], q['hd'][2] + 3 * g); hipload(s, q) if load else None; return q
+def plankload(s, q):
+    """left hand up, steadying what lies on the left shoulder"""
+    q['handL'] = reach(s, 'L', (.020, .030, .265), (.95, -.8, .2), (-.30, .85, .10), (-.35, .10, -1), curl=[.35, .5, .6, .65, .7]); q['clavL'] = (5, 4); q['nk'] = (q['nk'][0], q['nk'][1], q['nk'][2] - 4); q['hd'] = (q['hd'][0], q['hd'][1] * .6, q['hd'][2] - 5); return q
 def hipload(s, q):
     """a basket held against the left hip, the body leaning a little away from it"""
     q['handL'] = reach(s, 'L', (.175, -.335, .135), (1, .1, -.6), (-.15, -.35, .92), (-.90, -.35, -.1), curl=[.3, .5, .6, .6, .6]); q['clavL'] = (2, 0); q['sp1'] = (q['sp1'][0], q['sp1'][1], q['sp1'][2] - 3); q['sp2'] = (q['sp2'][0], q['sp2'][1], q['sp2'][2] - 3); return q
+GRIP = [.5, .75, .8, .85, .9]
+def chestof(q): E = lambda k: eul(*q.get(k, (0, 0, 0))); return E('pel') @ E('sp1') @ E('sp2') @ E('sp3')
+def grasp(s, q, d, G, T, f, pole):
+    """the hand d holds a stick at the place G (world); T: way of the stick towards the thumb, f: roughly where the fingers point"""
+    T = nrm(T); f = np.asarray(f, float); f = nrm(f - T * np.dot(f, T)); p = np.cross(T, f) if d == 'R' else np.cross(f, T); C = chestof(q); q['hand' + d] = dict(pos=np.asarray(G) - f * .085 - p * .025, pole=pole, fing=C.T @ f, palm=C.T @ p, curl=GRIP, spread=-8)
+def broomlen(s): return .66 * s.tall          # from the hand to the tips of the twigs
+def broomstand(s, t, seed=1, **k):
+    """the broom stands on the ground beside him, one hand round the stick"""
+    q = listen(s, t, seed, arms='one', **k); L = broomlen(s); w = wave(t, seed + 3, (1, 2)); T = nrm([.05 + .010 * w, 1., -.10]); B = np.array([-.33, .02, .20]); grasp(s, q, 'R', B + T * L, T, (.35, 0, 1), (-1, -.5, -.6)); return q
+def broomwalk(s, t, **k):
+    """carried in the hand like a staff, its twigs behind and just off the ground"""
+    q = walk(s, t, **k); L = broomlen(s); T = nrm([.06, 1., .52 + .05 * np.sin(4 * np.pi * t)]); G = np.array([-.285, L * .88 + .10 + .012 * np.sin(8 * np.pi * t), .16 + .06 * np.sin(4 * np.pi * t + 2)]) + np.asarray(q['root'], float) * [1, 0, 1]; grasp(s, q, 'R', G, T, (.25, 0, 1), (-1, -.4, -.8)); return q
+def sweep(s, t, seed=1, n=5, **k):
+    """short strokes from right to left, each a little different; now and then he knocks the twigs on the ground"""
+    q = stand(s, t, seed, width=.24, ahead=.16, lively=.4, **k); u = t * n; i = int(u) % n; f = u - int(u); r = np.random.default_rng(int(seed) * 11 + i); r2 = np.random.default_rng(int(seed) * 11 + (i + 1) % n); a = float(sm(.02, .46, f)); b = float(sm(.52, .98, f)); x0, x1, x2 = -.34 + r.uniform(-.05, .05), .26 + r.uniform(-.06, .08), -.34 + r2.uniform(-.05, .05) if False else -.34 + np.random.default_rng(int(seed) * 11 + (i + 1) % n).uniform(-.05, .05)
+    x = x0 + (x1 - x0) * a + (x2 - x1) * b; z = .74 + .07 * np.sin(np.pi * a) * (1 - b) + .02 * np.sin(2 * np.pi * t); y = .040 + .085 * np.sin(np.pi * b) * (b < 1); m = (x + .04) / .3; L = broomlen(s); T = nrm([-.20 * m - .10, .90, -.46]); G = np.array([x, y, z]) + T * L
+    q['root'] = np.asarray(q['root'], float) + np.array([.030 * m, -.035, .015]); addq(q, 'pel', (6, 3 * m, 0)); addq(q, 'sp1', (6, 4 * m, 0)); addq(q, 'sp2', (6, 5 * m, 0)); addq(q, 'sp3', (4, 5 * m, 0)); addq(q, 'nk', (6, -4 * m, 0)); addq(q, 'hd', (6, -2 * m, 0)); grasp(s, q, 'R', G, T, (.55, 0, .85), (-1, -.5, -.5)); grasp(s, q, 'L', G + T * .24, T, (-.75, .0, .65), (1, -.75, -.1)); return q
+def counter(s, t, seed=1, top=.90, **k):
+    """both hands on a counter or sill, the weight on them now and then, a look down at the goods and up again"""
+    q = stand(s, t, seed, lively=.9, ahead=.02, **k); w = lambda n, a: a * wave(t, seed * 47 + n, (1, 2)); g = .5 + .5 * np.tanh(2 * wave(t, seed * 47 + 9, (1, 2), .8)); q['root'] = np.asarray(q['root'], float) + np.array([0, -.006, .030 + .025 * g]); addq(q, 'pel', (5 + 3 * g, 0, 0)); addq(q, 'sp1', (4 + 2 * g, 0, 0)); addq(q, 'sp2', (3 + 3 * g, 0, 0)); dn = bump(t, .12, .2, .38, .46) + bump(t, .66, .72, .80, .88); addq(q, 'nk', (8 * dn, 0, 0)); addq(q, 'hd', (14 * dn - 4, 0, 0)); C = chestof(q)
+    for d in 'LR': e = 1 if d == 'L' else -1; q['hand' + d] = dict(pos=np.array([e * (.20 + (.05 if d == 'L' else .0)) + w(1, .004), top + .045, .335 + (.03 if d == 'R' else 0)]), pole=(e, -.1, -.6), fing=C.T @ nrm([-.45 * e, -.10, .9]), palm=C.T @ np.array([0, -1., -.1]), curl=[.12, .10, .14, .18, .24], spread=6)
+    return q
+def shave(s, t, seed=1, **k):
+    """barber: bent over somebody who sits before him, one hand steadies the head, the other draws the blade down in short strokes and wipes it"""
+    q = stand(s, t, seed, lively=.4, width=.22, ahead=.10, **k); n = 6; u = t * n; f = u - int(u); st = float(sm(.15, .7, f) * (1 - sm(.78, .98, f))); wp = bump(t, .44, .50, .54, .60); addq(q, 'pel', (7, 0, 0)); addq(q, 'sp1', (7, 0, 0)); addq(q, 'sp2', (7, -3, 0)); addq(q, 'sp3', (5, 0, 0)); addq(q, 'nk', (10 - 3 * wp, 3, 0)); addq(q, 'hd', (12 - 5 * wp, 4, 5)); q['root'] = np.asarray(q['root'], float) + np.array([0, -.02, -.03]); C = chestof(q); A = np.array([-.09 + .012 * np.sin(6.283 * t * 2), 1.20 - .075 * st, .50]); B = np.array([.02, 1.02, .34]); A = A * (1 - wp) + B * wp
+    q['handR'] = dict(pos=A, pole=(-1, -.3, -.5), fing=C.T @ nrm([.55, .10 - .5 * st, .80]), palm=C.T @ nrm([.7, -.45, -.5]), curl=[.35, .30, .42, .6, .7], spread=-4); q['handL'] = dict(pos=np.array([.115, 1.315 - .2 * wp, .47 - .06 * wp]), pole=(1, -.2, -.5), fing=C.T @ nrm([-.45, .25, .85]), palm=C.T @ nrm([-.55, -.75, .1]), curl=[.15, .18, .22, .28, .35], spread=4); return q
 def leanon(s, t, seed=1, arms='cross', up=True, **k):
     """back against a wall that stands .30 m behind the middle of the person, one foot up against it"""
     q = listen(s, t, seed, arms=arms, look=5., **k); w = lambda n, a: a * wave(t, seed * 43 + n, (1, 2)); rt = q['root']; e = -1 if seed % 2 else 1; d = 'L' if e > 0 else 'R'; o = 'R' if e > 0 else 'L'; hip = s.H['thighL'][1]
@@ -157,6 +186,7 @@ def carry(s, t, how='shoulder', **k):
     q = walk(s, t, **k)
     if how == 'shoulder': q['handR'] = reach(s, 'R', (-.02, .13, .17), (.9, -.7, .4), (-.1, .75, -.65), (.0, -.6, -.8), curl=[.4, .6, .65, .7, .7]); q['clavR'] = (4, 6); q['hd'] = (q['hd'][0], q['hd'][1] + 6, q['hd'][2] - 7); q['nk'] = (6, 0, -5)
     elif how == 'head': q['handR'] = reach(s, 'R', (-.03, .46, .05), (1, .1, .1), (-.35, .85, -.1), (-.9, -.2, .1), curl=[.2, .35, .4, .45, .5]); q['clavR'] = (6, 12); q['hd'] = (-2, 0, 0); q['nk'] = (0, 0, 0)
+    elif how == 'plank': plankload(s, q)
     elif how == 'hip': hipload(s, q)
     return q
 def sit(s, t, seed=1, seat=.44, hands='lap', **k):

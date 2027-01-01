@@ -41,6 +41,7 @@ async function build(keep) {
   engine.scene.add(world.group, machine.group); if (S.quality !== 'low') engine.loadLight?.(`data/${S.city}/light/`);      // baked bounce light, when the city has it; it comes in while one is already flying
   const flight = createFlight({ rig: rig.RIG ?? rig, heightAt: world.surfaceAt ?? world.heightAt, windField: world.windField, hit: world.hit, sunDir: sky.sunDir, city: S.city, edge: true, tuning: S.quality === 'low' ? { hz: 120 } : {} });
   flight.reset(from ?? world.spawn); const cams = createCameras({ engine, machine, flight, surfaceAt: world.surfaceAt }); cams.setView(S.view);
+  cams.update(0.001, {}); world.update(engine.camera, 0.001, flight.state); await engine.warm?.();      // every shader and the light near the start are ready before the first picture, so flight does not begin with a freeze
   if (flight.setAssist) flight.setAssist($('optAssist').checked);
   G = { city: S.city, engine, sky, world, machine, flight, cams };
 }

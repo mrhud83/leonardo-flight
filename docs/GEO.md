@@ -63,6 +63,15 @@ Widths are those of today. Streets widened later are therefore too wide for 1505
 
 **Roofs**: slope 17 to 20 degrees on street houses, 15 to 19 on wings. Near and middle detail has a 13 cm board edge and raised ridge and hip rows; rafter ends are built in `ultra` and `cine`. About one larger house in eight carries a covered terrace (altana); others a raised room or an open loft. Party walls get no eave. All vertices pass through `bend()`, so nothing is quite straight.
 
+**Sporti** (upper floors standing out over the lane): 137 fronts, drawn 0.5, 0.75 or 0.9 m out, about one in six of the 873 fronts on lanes 2.5 to 5.6 m wide in the old core (x -335 to 175, z -25 to 520). That such rooms existed is documented: the cathedral works' records of 1429 to 1431 (duomo.mpiwg-berlin.mpg.de) deal with sporti on houses; we saw these only as search extracts. That by 1505 they stood in side lanes rather than main streets is **our reading, not a finding**. Number, place and depth are **estimates**. Their floor begins at the line between ground floor and first floor, so the wing passes below and is stopped above.
+
+**Fronts** of houses and palaces stand 0 to 12 cm before the plan line, each by its own amount, so that neighbours never make one flat wall. An estimate, for the look.
+
+## Cost of a picture
+- **Roof tiles**: real tiles near, a stepped relief farther out, a flat shaded plane far away (`materials/roofchain.js`, surface artist). `tiles.js` hands each loaded roof plane over.
+- **Hidden ground** (`horizon.js`): when the eye is less than 26 m above the ground inside the town, blocks wholly behind nearer house eaves are not drawn. Meshes that throw shadows are kept. `?hide=0` switches it off.
+- Measured on the coordinator's Mac, high, midday, x 195, z -391, 5 m up, all passes: 69.2 million triangles and 81 ms before; 7.9 million and 47 ms with the roof chain; 6.0 million and 43 ms with hiding too. `ultra` and `cine` have not been measured.
+
 ## River banks
 `shore.py` lists stretches of both banks as open ground, low wall, river wall or houses; `banks.py` builds walls, stairs, slipways, drains, buttresses, jetties and the stone feet of the houses. On open stretches the water line is where the sloping ground meets the water. Old drawings show this mixture; **the exact stretches and every single piece are estimates.**
 
@@ -80,10 +89,10 @@ Widths are those of today. Streets widened later are therefore too wide for 1505
 **Not compared:** Buonsignori's plan of 1584.
 
 ## Files
-- `tiles/`: one compact record per building, 256 m tiles. The browser worker (`src/world/worker*.js`) makes walls and roofs at three levels of detail; the main thread uses the same record for collisions.
+- `tiles/`: one compact record per building, 256 m tiles. The browser worker (`src/world/worker*.js`) makes walls and roofs at three levels of detail; the main thread uses the same record for collisions. Each plan edge has one byte: bits 0 and 1 its type (eaves, gable, party wall, gutter), bits 2 to 7 the depth of a sporto in steps of 5 cm.
 - `terrain/*.bin`: `river`, `core`, `ceceri`, `mid`, `far`: 16-bit steps, plane predictor, low bytes then high bytes, gzip. `shore.bin` likewise. `water.bin`: mesh. `quay.bin`: river walls, stairs and feet of the houses, grouped by 192 m cell and material. `lines.bin`: walls and rows of the slopes and gardens.
-- `streets/class_*.bin`: what covers the ground (row order of `src/world/materials/ground.js`), 1 m, 4 m and 30 m. `skyvis.bin`: share of open sky over each 2 m of ground, so narrow streets are dark. `roofh.bin`: roof height near by. `dir.bin` (`streetdir.py`): direction of the paving courses, 2 m.
-- `trees/*.bin`: 665,905 trees and 359,880 patches of distant wood. Column order in `tools/geo/ground.py`. `data/common/trees`: the plants, baked from CC0 scans by `tools/geo/trees_bake.py`.
+- `streets/class_*.bin`: what covers the ground (row order of `src/world/materials/ground.js`), 1 m, 4 m and 30 m. `skyvis.bin`: share of open sky over each 2 m of ground, so narrow streets are dark. `roofh.bin`: roof height near by. `dir.bin` (`streetdir.py`): direction of the paving courses, 2 m. `wall.bin` (`streetdir.py`): distance to the nearest wall at ground level, 1 m grid, metres x 32, 0 inside a building.
+- `trees/*.bin`: 696,772 trees and 359,750 patches of distant wood. Column order in `tools/geo/ground.py`. `data/common/trees`: the plants, baked from CC0 scans by `tools/geo/trees_bake.py`.
 
 ## Checks to run again
 `python3 tools/geo/check_terrain.py florence` (heights), `python3 tools/geo/check_streets.py` (main streets: axis free, width, closed fronts), `node tools/flight/low.mjs street enter` (flight inside streets), `node tools/geo/check_takes.mjs` (recorded flights against roofs), `dev-city.html` (look).

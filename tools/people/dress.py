@@ -106,7 +106,7 @@ def rigid(s, X, T, uv, bone, name, mat, fab, tint=0, col=1., ctr=None, **k):
     p_ = Part(name, T, uv, MAT[mat], fab=FAB[fab], tint=tint, col=col, W=W, bind=X, N=N, **k); s.parts.append(p_); return p_
 def cuffia(s, col, fab='linen', tint=0, out=.0085, bag=.030, line=0., seed=0, show=0.):
     """close cap of linen: coif of workmen, cap of servants and wives; a little full at the back. show: so far back that this much of the parted hair is seen (dm)"""
-    if show: hair(s, s.spec['hair'], .15, style='back', cards=620, width=.012, puff=.002, grey=max(0., (s.spec['skin']['age'] - 38) / 60)); out += .0035
+    if show: ear = s.sk.H['head'][1] + .060; hair(s, s.spec['hair'], .15, style='back', cards=700, width=.012, puff=.002, grey=max(0., (s.spec['skin']['age'] - 38) / 60), keep=lambda p_: p_[0][1] > ear, name='caphair'); out += .0045
     P = canon(); z, y, x = P[:, 2], P[:, 1], np.abs(P[:, 0]); lo = np.interp(z, [-.9, -.2, .15, .45, .72, .95, 1.15, 1.5], [6.45, 6.55, 6.68, 7.30, 7.52, 7.72, 7.90 + line, 7.98 + line]) + show * np.interp(z, [-.1, .30, .60, 1.0], [0, .35, .85, 1.]); F = np.minimum((y - lo) * .1, np.where(WB[:, BI['head']] > .3, 1, -1)); Q = SK.faces()[0]; n = noise(P, 2.2, 3, seed=s.seed + seed); r = noise(P * [1, .35, 1], 6, 2, seed=s.seed + seed + 1); o = out + bag * np.exp(-(((z + .55) / .55) ** 2 + ((y - 7.35) / .5) ** 2)) * (1 + .4 * n) + .0035 * r + .003 * n; return s.region(F[Q].max(1) > 0, o, 'cap', MAT['cloth'], smooth=4, F=F, fab=FAB[fab], tint=tint, col=col, trans=.1, uvs=1.3)
 def wimple(s, col, out=.005):
     """linen under the chin and round the neck, as widows and older wives wore it"""
@@ -133,6 +133,24 @@ def basket(s, at, bone, r=.20, h=.15, col=(.23, .145, .06), fill='bread', name='
     if fill:
         for i in range(9 if fill != 'cloth' else 3):
             a = rng.uniform(0, 6.28); d = r * .55 * np.sqrt(rng.random()); q = np.array([np.cos(a) * d * oval, h * .80 + .02 * rng.random() + (.03 if d < r * .3 else 0), np.sin(a) * d]); sz = np.array([.15, .085, .12]) * rng.uniform(.8, 1.15) if fill == 'bread' else np.array([.075, .07, .075]) * rng.uniform(.8, 1.2) if fill == 'fruit' else np.array([.26, .10, .22]) * oval; c_ = (.33, .19, .075) if fill == 'bread' else (.20, .22, .045) if fill == 'fruit' else (.45, .41, .33); blob(s, R_ @ q + at, sz, bone, c_, 'fill%d' % i, seed=i, mat='cloth', fab='leather' if fill != 'cloth' else 'linen', rough=.10 if fill != 'cloth' else .35)
+def broom(s, L, col=(.19, .13, .075)):
+    """birch twigs bound to a stick, held by the right hand: built where that hand is in the rest pose"""
+    f, p = s.sk.hf['R']; T0 = nz(np.cross(f, p)[None])[0]; G = s.sk.H['handR'] + f * .085 + p * .025; a = f; b = np.cross(T0, a); n = 12; t = np.linspace(0, 2 * np.pi, n, endpoint=False); rng = np.random.default_rng(s.seed + 91); X = []; u = np.linspace(-L + .30, .62, 22)
+    for i, v in enumerate(u): r = .0125 * (1 + .10 * np.sin(v * 23) + .05 * rng.normal()) * (.3 if i in (0, 21) else 1); X.append(G + T0 * v + a * (.004 * np.sin(v * 5)) + np.cos(t)[:, None] * a * r + np.sin(t)[:, None] * b * r)
+    rigid(s, np.concatenate(X), grid(22, n), np.stack([np.tile(t * .0125, 22), np.repeat(u, n)], 1), 'handR', 'stick', 'leather', 'leather', 0, col)
+    X, TT, U = [], [], []; k = 0; m = 5
+    for j in range(150):          # twigs: thin, splayed, no two of a length
+        h = rng.uniform(0, 6.283); r0 = .024 * np.sqrt(rng.random()); r1 = .012 + .085 * np.sqrt(rng.random()); le = .46 * rng.uniform(.84, 1.03); w0 = .0030; q0 = a * np.cos(h) + b * np.sin(h); sd = np.cross(T0, q0)
+        for i in range(m): v = i / (m - 1); c = G + T0 * (-L + .46 - le * v + .0) + q0 * (r0 + (r1 - r0) * v ** 1.4) + sd * .012 * np.sin(h * 5 + 3 * v) * v; ww = w0 * (1 - .55 * v); X += [c - sd * ww, c + q0 * ww, c + sd * ww]; U += [[j * .01, v * le], [j * .01 + .004, v * le], [j * .01 + .008, v * le]]
+        for i in range(m - 1): o = k + i * 3; TT += [[o, o + 1, o + 4], [o, o + 4, o + 3], [o + 1, o + 2, o + 5], [o + 1, o + 5, o + 4], [o + 2, o, o + 3], [o + 2, o + 3, o + 5]]
+        k += m * 3
+    rigid(s, np.array(X), np.array(TT), np.array(U), 'handR', 'twigs', 'straw', 'leather', 0, np.array([.15, .088, .045]) * rng.uniform(.6, 1.35, (150, 1)).repeat(m * 3, 0), ctr=G - T0 * (L - .2))
+    for v in (.40, .33): X = []; tt = np.linspace(0, 2 * np.pi, 20, endpoint=False); [X.append(G + T0 * (-L + v + .008 * np.sin(c)) + (np.cos(tt)[:, None] * a + np.sin(tt)[:, None] * b) * (.031 + .006 * np.cos(c) + (.006 if v < .36 else 0))) for c in np.linspace(0, 6.283, 7)]; rigid(s, np.concatenate(X), grid(7, 20), np.stack([np.tile(tt * .03, 7), np.repeat(np.linspace(0, .04, 7), 20)], 1), 'handR', 'binding', 'leather', 'coarse', 0, (.24, .17, .09))
+def plank(s, L=2.3, w=.215, h=.032, col=(.27, .185, .105)):
+    """a sawn board on the left shoulder, a pad of cloth under it"""
+    H = s.sk.H; sh = H['uarmL']; bn = dict(spine3=.75, clavL=.25); sec = np.array([(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)], float) * [w / 2, h / 2]; top = s.VB[:13380]; m = (np.abs(top[:, 0] - sh[0] * .72) < .05) & (top[:, 1] > sh[1] - .1) & (top[:, 1] < sh[1] + .11) & (np.abs(top[:, 2] - sh[2]) < .10); y = top[m, 1].max() + .034; u = np.linspace(-L * .56, L * .44, 26); X = []
+    for i, v in enumerate(u): k = .2 if i in (0, 25) else 1.; X.append(np.stack([sh[0] * .88 + sec[:, 0] * k + .05 * v, y + h / 2 + sec[:, 1] * k - .10 * v - .010 * v * v, np.full(8, v)], 1))
+    q = np.concatenate(X); uv = np.stack([np.tile([0, .1, .215, .23, .25, .35, .465, .48], 26), np.repeat(u, 8)], 1); g = noise(np.stack([q[:, 0] * 90, q[:, 1] * 90, q[:, 2] * 2.2], 1), 1., 3, seed=s.seed + 4); rigid(s, q, grid(26, 8), uv, bn, 'plank', 'leather', 'leather', 0, np.asarray(col) * (1 + .22 * g)[:, None], ctr=np.array([sh[0] * .88, y + h / 2, 0])); blob(s, np.array([sh[0] * .88, y - .010, -.01]), (.17, .045, .24), bn, (.33, .28, .20), 'pad', seed=6, rough=.12)
 def blob(s, at, size, bone, col, name, seed=0, mat='cloth', fab='coarse', tint=0, rough=.10, sq=.8, R=np.eye(3), nu=30, nv=20):
     a, b = np.meshgrid(np.linspace(0, 2 * np.pi, nu, endpoint=False), np.linspace(0, np.pi, nv)); q = np.stack([np.sin(b) * np.cos(a), np.cos(b), np.sin(b) * np.sin(a)], -1).reshape(-1, 3); q = np.sign(q) * np.abs(q) ** sq; q = q * (1 + rough * noise(q, 1.8, 3, seed=s.seed + seed))[:, None]; X = (q * np.asarray(size) / 2) @ np.asarray(R).T + at; return rigid(s, X, grid(nv, nu), np.stack([a.ravel() * size[0] / 2, b.ravel() * size[1] / 2], 1), bone, name, mat, fab, tint, col, ctr=np.asarray(at))
 def static(p_):

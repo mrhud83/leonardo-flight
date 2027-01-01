@@ -1,6 +1,6 @@
 // node tools/florence/lod.mjs [name ...]  : middle and far levels of the landmarks and the light set of the small parts.
 // Reads the GLBs written by make.py and kit.py; every level comes out as ONE mesh (surface number per vertex), see src/world/florence/one.js.
-import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const NPM = '/home/user/data/florence/npm/node_modules/meshoptimizer/', ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), DIR = ROOT + '/data/florence/landmarks/';
 const { MeshoptDecoder: D } = await import(NPM + 'meshopt_decoder.mjs'), { MeshoptSimplifier: S } = await import(NPM + 'meshopt_simplifier.js'), { MeshoptEncoder: E } = await import(NPM + 'meshopt_encoder.js');
 await Promise.all([D.ready, S.ready, E.ready]);
@@ -73,8 +73,8 @@ function dot(kind, names) {
   if (kind === 'p_porter') lathe(wd, [[0, 1.66], [.31, 1.88], [0, 2.12]], [.62, .55, .42], 0, 0, .8); if (kind === 'p_basket') lathe(wd, [[0, 1.76], [.28, 1.95], [0, 2.0]], [.55, .42, .28], 0, 0, 1);
   return { n: P.length / 3, P: Float32Array.from(P), A: Float32Array.from(A), I: Uint32Array.from(I), err: 0.1 };
 }
-const KITMID = { curtain: [900, .04], wtower: [2400, .05], wgate: [4500, .06], wcorner: [9000, .05], tiratoio: [4500, .06], beccherie: [1800, .05] }, KITFAR = { tiratoio: 700, scaffold: 420, crane: 420, cart: 260, mule: 170, barrels: 90, dovizia: 420, shrine: 60, boat: 240, boat_sand: 280, washline: 60, tenter: 60, well: 90, vat: 120, steps: 110, raft: 60, boat_up: 220, dryline: 64, rack: 60, curtain: 46, wgate: 1200, wcorner: 1500, stall: 300, stall_big: 360, wood: 90 },
-  KITNEAR = { stall: 2600, stall_big: 3200, cart: 3200, mule: 1500, barrels: 900, wood: 1300, boat: 1800, boat_sand: 1500, boat_up: 1600 };      // live play; films take the glb itself close to the lens
+const KITMID = { curtain: [900, .04], wtower: [2400, .05], wgate: [4500, .06], wcorner: [9000, .05], tiratoio: [4500, .06], beccherie: [6500, .04], lions: [1100, .05], dovizia: [2600, .03] }, KITFAR = { tiratoio: 700, scaffold: 420, crane: 420, cart: 260, mule: 170, barrels: 90, dovizia: 420, beccherie: 1100, lions: 260, shrine: 60, boat: 240, boat_sand: 280, washline: 60, tenter: 60, well: 90, vat: 120, steps: 110, raft: 60, boat_up: 220, dryline: 64, rack: 60, curtain: 46, wgate: 1200, wcorner: 1500, stall: 300, stall_big: 360, wood: 90 },
+  KITNEAR = { beccherie: 52000, dovizia: 9000, stall: 2600, stall_big: 3200, cart: 3200, mule: 1500, barrels: 900, wood: 1300, boat: 1800, boat_sand: 1500, boat_up: 1600 };      // live play; films take the glb itself close to the lens
 function kit(names) {
   const J = JSON.parse(fs.readFileSync(DIR + 'kit/kit.json')), out = {}, say = [];
   for (const k of Object.keys(J)) {
@@ -83,16 +83,32 @@ function kit(names) {
   }
   console.log(say.join('  ')); console.log('kit.bin', (writeSet(DIR + 'kit.bin', out) / 1e6).toFixed(2), 'MB');
 }
+// the marble facets of a level take their place in the painted picture (paint.py): surface marble_painted, uv = place in the picture x 100
+const PAINTED = ['duomo', 'campanile', 'baptistery', 'santa_maria_novella', 'san_miniato', 'santa_croce'], RAW = '/home/user/data/florence/lod/paint/';
+const dump = (f, g) => { const h = Buffer.from(JSON.stringify({ n: g.P.length / 3, m: g.I.length }).padEnd(60)), n = Buffer.alloc(4); n.writeUInt32LE(h.length); fs.writeFileSync(f, Buffer.concat([n, h, ...[g.P, g.A, g.I].map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength))])); };
+function undump(f) { const b = fs.readFileSync(f), n = b.readUInt32LE(0), h = JSON.parse(b.subarray(4, 4 + n)), c = (T, k, o) => new T(b.buffer.slice(b.byteOffset + o, b.byteOffset + o + k * 4)); let o = 4 + n; const P = c(Float32Array, h.n * 3, o); o += h.n * 12; const A = c(Float32Array, h.n * 10, o); o += h.n * 40; return { n: h.n, P, A, I: c(Uint32Array, h.m, o) }; }
+function painted(name, lv, names) {
+  const g = undump(`${RAW}${name}.${lv}.raw`), b = fs.readFileSync(`${RAW}${name}.${lv}.uv`), n = b.readUInt32LE(0), id = names.indexOf('marble_painted'), P = Array.from(g.P), A = Array.from(g.A), I = g.I.slice(), map = new Map();
+  for (let k = 0; k < n; k++) { const t = b.readUInt32LE(4 + k * 4); for (let c = 0; c < 3; c++) { const o = 4 + n * 4 + (k * 6 + c * 2) * 4, u = b.readFloatLE(o) * 100, v = b.readFloatLE(o + 4) * 100, i = I[t * 3 + c], key = i + ',' + u.toFixed(4) + ',' + v.toFixed(4); let j = map.get(key); if (j === undefined) { j = P.length / 3; map.set(key, j); P.push(g.P[i * 3], g.P[i * 3 + 1], g.P[i * 3 + 2]); for (let q = 0; q < 10; q++) A.push(g.A[i * 10 + q]); const a = j * 10; A[a + 3] = A[a + 4] = A[a + 5] = .5; A[a + 7] = u; A[a + 8] = v; A[a + 9] = id; } I[t * 3 + c] = j; } }
+  { const b = fs.readFileSync(`${RAW}${name}.${lv}.tone`), n = b.readUInt32LE(0), w = names.indexOf('marble_white'), map = new Map(); for (let k = 0; k < n; k++) { const t = b.readUInt32LE(4 + k * 4), c3 = [0, 1, 2].map((q) => Math.min(1, Math.round(b.readFloatLE(4 + n * 4 + (k * 3 + q) * 4) * 51) / 51)); for (let c = 0; c < 3; c++) { const i = I[t * 3 + c], key = i + ',' + c3; let j = map.get(key); if (j === undefined) { j = P.length / 3; map.set(key, j); P.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); for (let q = 0; q < 10; q++) A.push(A[i * 10 + q]); const a = j * 10; A[a + 3] = c3[0]; A[a + 4] = c3[1]; A[a + 5] = c3[2]; A[a + 9] = w; } I[t * 3 + c] = j; } } }
+  const use = new Int32Array(P.length / 3).fill(-1), P2 = [], A2 = []; let m = 0; for (let q = 0; q < I.length; q++) { const i = I[q]; if (use[i] < 0) { use[i] = m++; P2.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); for (let w = 0; w < 10; w++) A2.push(A[i * 10 + w]); } I[q] = use[i]; } return { n: m, P: Float32Array.from(P2), A: Float32Array.from(A2), I };
+}
 if (import.meta.url === 'file://' + process.argv[1]) {
-  const man = JSON.parse(fs.readFileSync(DIR + 'index.json')), only = process.argv.slice(2), names = NAMES.slice(), CACHE = '/home/user/data/florence/lod/', all = {}, n0 = names.length; fs.mkdirSync(DIR + 'mid', { recursive: true });
+  const man = JSON.parse(fs.readFileSync(DIR + 'index.json')), only = process.argv.slice(2), names = NAMES.slice(), CACHE = '/home/user/data/florence/lod/', all = {}, n0 = names.length; let again = false; fs.mkdirSync(DIR + 'mid', { recursive: true });
   if (!only.length || only.includes('kit')) kit(names); if (names.length !== n0) throw new Error('new surface: add it to surfaces.js: ' + names.slice(n0));
   for (const [name, e] of Object.entries(man)) {
     if (!only.length || only.includes(name)) {
       const t0 = Date.now(), g = join(readGlb(DIR + e.files.far), names); if (names.length !== n0) throw new Error('new surface: add it to surfaces.js: ' + names.slice(n0));
       // both levels come from the plain model that make.py draws with square openings and no loose stones; nothing here may pull a corner of a window
-      const M = { ...reduce(calm(g, names, 1.3), names, 1, 0.012, { still: true, prune: .10, dye: 3 }), err: .15 }, F = { ...reduce(calm(g, names, 3, true), names, 1, 0.045, { still: true, prune: .45, weightN: 0.2, dye: 0.6 }), err: .28 }, by = writeSet(DIR + `mid/${name}.bin`, { mid: pack(M) }); writeSet(CACHE + name + '.bin', { far: pack(F) });
+      const pt = PAINTED.includes(name), M = { ...reduce(calm(g, names, 1.3), names, 1, 0.012, { still: true, prune: .10, dye: 3 }), err: .15 }, F = { ...reduce(calm(g, names, 3, true), names, 1, 0.045, { still: true, prune: .45, weightN: 0.2, dye: 0.6 }), err: .28 }, by = pt ? 0 : writeSet(DIR + `mid/${name}.bin`, { mid: pack(M) }); if (!pt) writeSet(CACHE + name + '.bin', { far: pack(F) }); else { fs.mkdirSync(RAW, { recursive: true }); { const all_ = names.slice(), N = join(readGlb(DIR + e.files.near), all_), to = all_.map((m) => Math.max(0, names.indexOf(m.replace(/__.*/, '')))); for (let i = 0; i < N.n; i++) N.A[i * 10 + 9] = to[N.A[i * 10 + 9]]; dump(`${RAW}${name}.near.raw`, N); } dump(`${RAW}${name}.mid.raw`, M); dump(`${RAW}${name}.far.raw`, F); again = true; }
       console.log(`${name.padEnd(20)} plain ${g.I.length / 3}  mid ${M.I.length / 3} (${M.err.toFixed(3)} m, ${(by / 1e3).toFixed(0)} kB)  far ${F.I.length / 3} (${F.err.toFixed(2)} m)  ${((Date.now() - t0) / 1e3).toFixed(1)} s`);
     }
+  }
+  if (again) {
+    fs.writeFileSync(RAW + 'names.json', JSON.stringify({ places: PAINTED, albedo: names.map((n) => ALBEDO[n] ?? [.3, .3, .3]), marble: MARBLE.map((m) => names.indexOf(m)) })); execFileSync('python3', [path.join(path.dirname(fileURLToPath(import.meta.url)), 'paint.py')], { stdio: 'inherit' });
+    for (const name of PAINTED) { const M = { ...painted(name, 'mid', names), err: .15 }, F = { ...painted(name, 'far', names), err: .28 }; writeSet(DIR + `mid/${name}.bin`, { mid: pack(M) }); writeSet(CACHE + name + '.bin', { far: pack(F) }); console.log(name, 'painted, mid', M.n, 'points', M.I.length / 3, 'tris, far', F.I.length / 3); }
+  }
+  for (const name of Object.keys(man)) {
     if (fs.existsSync(CACHE + name + '.bin')) all[name] = readSet(CACHE + name + '.bin').far;
   }
   console.log('far.bin', Object.keys(all).length, 'places', (writeSet(DIR + 'far.bin', all) / 1e6).toFixed(2), 'MB', Object.values(all).reduce((s, p) => s + p.head.i / 3, 0), 'tris');

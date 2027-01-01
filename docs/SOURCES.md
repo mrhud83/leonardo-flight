@@ -13,6 +13,7 @@ three.js r188 (MIT), `vendor/`.
 
 ## render
 - All code in `src/render/`, `tools/shoot.mjs` and `dev-render.html` is original. No textures, models or sky pictures are used: sky, clouds, stars and the test scene are computed. The methods are published ones, written from general knowledge and not checked against the papers for this project: Hillaire's sky tables, Schneider's cloud noise, GGX shading, cascaded shadows, temporal anti-aliasing.
+- Baked light (`data/florence/light`): traced by our own program in `tools/light/` from the project's own town, ground, trees and sky. No outside data.
 - The moon's place in the night preset is chosen for the picture, not taken from an almanac.
 
 ## geo

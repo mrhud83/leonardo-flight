@@ -123,6 +123,7 @@ def hand_maps(spec, seed):
     fr = cells(P, 6, seed=seed + 21); mel += bk * (fr[:, 2] > 1 - .5 * old) * np.exp(-(fr[:, 0] / .2) ** 2) * .45
     c = c * np.exp(-mel[:, None] * np.array([.75, 1.15, 1.65])) * np.exp(-np.clip(hb, -.3, 2)[:, None] * np.array([.10, .62, .56])) * np.exp(-dk[:, None]); c = c * (1 - vn[:, None] * .10 * np.array([1.1, .7, .45]))
     di = spec.get('dirt', 0) * .6 + wk * .35; dn = sm(-.2, .7, noise(P, 3, 4, seed=seed + 70)); c *= 1 - np.clip(di * (.12 + .4 * dn + .5 * np.clip(dk * 3, 0, 1)), 0, .8)[:, None] * np.array([.65, .78, .86]); nc = np.array([.52, .33, .26]) * (1 - .35 * di); c = c * (1 - nail[:, None]) + nail[:, None] * nc; ro = .52 + .06 * n2 - .2 * nail + .1 * di
+    if spec.get('stain'): a = np.clip(.50 + .38 * n1 + .22 * dn + 1.2 * dk - .25 * kn - .2 * tip, .12, .88)[:, None] * (1 - .25 * nail[:, None]); c = c * (1 - a) + np.asarray(spec['stain']) * (.75 + .5 * dn[:, None]) * a          # the dyer's hands: deepest in the creases, worn off at knuckles and finger tips
     n = A.tonormal(h.astype(np.float32)); return A.img(np.clip(c, .004, .95).astype(np.float32)), np.dstack([A.img(n[:, 0].astype(np.float32)) * .5 + .5, A.img(n[:, 1].astype(np.float32)) * .5 + .5, A.img(np.clip(ro, .2, .95).astype(np.float32))])
 def save(img, path, srgb, q=88): a = np.clip(img, 0, 1); a = a ** (1 / 2.2) if srgb else a; Image.fromarray((a * 255 + .5).astype(np.uint8)).save(path, quality=q, method=6)
 if __name__ == '__main__':

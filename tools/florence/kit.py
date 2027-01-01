@@ -286,7 +286,7 @@ def bird(m,w=.62,L=.32,c=(.5,.55,.62)):
 KIT=dict(curtain=(curtain,1),wtower=(wtower,1),wgate=(wgate,1),wcorner=(wcorner,1),stall=(lambda m:stall(m,1),0),stall_big=(lambda m:stall(m,2,True),0),barrels=(barrels,0),wood=(wood,0),cart=(cart,0),mule=(mule,0),tenter=(tenter,0),hang=(hang,0),tiratoio=(tiratoio,1),washline=(washline,0),boat=(boat,0),boat_sand=(lambda m:boat(m,True),0),scaffold=(scaffold,0),crane=(crane,0),shrine=(shrine,0),dovizia=(dovizia,0),well=(well,0),beccherie=(beccherie,0),
     dryline=(dryline,0),rack=(rack,0),vat=(vat,0),boat_up=(boat_up,0),reed=(reed,0),steps=(steps,1),raft=(raft,0),
     pigeon=(bird,0),swift=(lambda m:bird(m,.42,.17,(.12,.11,.11)),0),**{k:((lambda m,v=v:person(m,*v)),0) for k,v in PEOPLE.items()})
-import linens,goods; KIT.update(linens.KIT); KIT.update(goods.KIT)
+import linens,goods,mercato; KIT.update(linens.KIT); KIT.update(goods.KIT); KIT.update(mercato.KIT)
 if __name__=='__main__':
     D0=OUT+'/kit'; os.makedirs(D0,exist_ok=True); IX=D0+'/kit.json'; J=json.load(open(IX)) if os.path.exists(IX) else {}; todo=sys.argv[1:] or list(KIT); tot=0
     for k in todo:

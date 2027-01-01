@@ -64,13 +64,18 @@ class Person:
             for _ in range(it): R = .5 * R + .5 * (D @ R)
         return R
     # ---- body
+    def armcol(s, c, src):
+        """skin of the arms; a dyer's are stained to above the elbow"""
+        st = s.spec['skin'].get('stain')
+        if not st: return c
+        P = s.VB[src]; w = WB[src][:, [BI[b + d] for d in 'LR' for b in ('hand', 'farm')]].sum(1); a = np.clip(w * (.62 + .45 * noise(P * 9, 1.5, 3, seed=s.seed + 5)), 0, .85)[:, None]; return np.asarray(c) * (1 - a) + np.asarray(st) * a
     def body(s):
         B = base(); Q, QT, hd, ha, im = SK.faces(); body = np.ones(len(Q), bool) & ~hd & ~ha & ~im; cy = s.VB[Q].mean(1); an = s.sk.H['footL'][1] + .035
         for nm, keep, uvf in (('head', hd & ~im, lambda u: SK.headuv(u)), ('hand', ha, lambda u: SK.handuv(u))):
             src, uv, T = part(Q, QT, B['UV'], keep); s.parts.append(Part(nm, T, uvf(uv), MAT[nm], W=WB[src], bind=s.VB[src], N=s.NB[src], src=src))
             P0 = B['V'][src]; s.parts[-1].trans_v = sm(.70, .80, np.abs(P0[:, 0])) * sm(6.75, 6.9, P0[:, 1]) * sm(7.42, 7.3, P0[:, 1]) * .35 if nm == 'head' else .22 * WB[src][:, [i for i, b in enumerate(ALL) if b[:-1].endswith(('2', '3'))and b[:-1][:-1] in ('thumb', 'index', 'middle', 'ring', 'pinky')]].sum(1)
         wleg = WB[:, [BI[b + d] for d in 'LR' for b in ('thigh', 'calf', 'foot', 'ball')]].sum(1); foot = (cy[:, 1] < an) & (wleg[Q].min(1) > .5); s.foot = foot & body
-        src, uv, T = part(Q, QT, B['UV'], body & ~foot); c = SK.tone(s.spec['skin']); s.parts.append(Part('skin', T, uv * 1.16, MAT['skin'], col=c * (.92 if s.spec['skin'].get('tan', .4) > .4 else 1.), W=WB[src], bind=s.VB[src], N=s.NB[src], src=src))
+        src, uv, T = part(Q, QT, B['UV'], body & ~foot); c = SK.tone(s.spec['skin']); s.parts.append(Part('skin', T, uv * 1.16, MAT['skin'], col=s.armcol(c * (.92 if s.spec['skin'].get('tan', .4) > .4 else 1.), src), W=WB[src], bind=s.VB[src], N=s.NB[src], src=src))
         # eyes: own spheres with a cornea, placed as in the base mesh
         for d in 'LR':
             q = np.unique(B['Q'][B['G'][f'helper-{d.lower()}-eye']]); P = s.V[q]; c = (P.max(0) + P.min(0)) / 2; r = (P.max(0) - P.min(0))[:2].mean() / 2 * .995; nu, nv = 28, 18; a, b = np.meshgrid(np.linspace(0, 2 * np.pi, nu + 1), np.linspace(0, 1, nv + 1) ** 1.35 * np.pi * .62); rr = r * (1 + .055 * np.clip(1 - (b / .50) ** 2, 0, 1) ** 1.2); X = np.stack([np.sin(b) * np.cos(a), np.sin(b) * np.sin(a), np.cos(b)], -1); n = X.reshape(-1, 3).copy(); X = (X * rr[..., None]).reshape(-1, 3); X[:, 2] += (P[:, 2].max() - c[2] - X[:, 2].max()) * 0; i = np.arange(nv * (nu + 1)).reshape(nv, nu + 1)[:, :-1].ravel(); T = np.concatenate([np.stack([i, i + nu + 1, i + 1], 1), np.stack([i + 1, i + nu + 1, i + nu + 2], 1)]); w = np.zeros((len(X), len(ALL))); w[:, BI['head']] = 1; uv = np.stack([b * np.cos(a), b * np.sin(a)], -1).reshape(-1, 2) ; gz = s.spec.get('gaze', (0, 0)); R = eul(gz[0], gz[1] + (-1.5 if d == 'L' else 1.5)); s.parts.append(Part('eye' + d, T, uv, MAT['eye'], col=s.spec.get('iris', (.10, .055, .025)), W=w, bind=X @ R.T + c, N=n @ R.T))
