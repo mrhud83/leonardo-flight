@@ -146,6 +146,8 @@ Plan from today's map outline [M] and Fantozzi's inside measures [F]: length fro
 14. Bell tower at the choir: ESTIMATE for place and form; only its fall in 1512 is known. Bare front with the bronze saint over the door: fair; no doorway frames or round window moulding are proved.
 
 ## 6. Palazzo Medici: not yet, 9 faults
+
+Also, found later: the stone bench has a level top while the ground rises, so about a third along the front it sinks into the paving and the two surfaces can flicker as triangles from afar. Let the bench step up with the ground.
 Ground plan 41.5 x 41 m and court 12 x 12 m at its place: right [M]. Ten windows a floor on Via Larga and nine or ten on Via de' Gori: right [X, several]. Heights from a corner photograph, tied to our 22.4 m for the foot of the great cornice; proportions good to 3 per cent, the scale itself is not proved.
 1. **WRONG, storey heights.** They must shrink clearly going up: first string course at **10.5** (ours 9.0), second at **17.4** (15.7), foot of the cornice 22.4, top 25 [P].
 2. **WRONG, great arches.** On Via Larga three, on the lines **between** windows 1 and 2, 5 and 6, 9 and 10 counted from the south corner; on Via de' Gori one, between windows 1 and 2 from the same corner [P]. Opening 4.3 m wide, crown 8.0 m; ring of wedge stones 1.6 m deep, reaching nearly to the string course. Ours are 1.1 m too low and out of place.
