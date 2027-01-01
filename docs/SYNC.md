@@ -79,6 +79,9 @@ EV100 and whether clouds were on; the same frame from the Path Tracer; lux on a 
 | Film helper | package for Unreal, reference frames in Blender |
 | PC session | everything inside Unreal: import, light, MetaHuman, films, and the live link that plays `src/flight` in the game window |
 
+Order of the next round (each waits for the one before, and passes on by message):
+1. City engineer: new tiles with the six wider streets, houses south of the cathedral, gables, colours. 2. Flight physicist: flies the six streets on them; landmark builder: runs `street.mjs` once. 3. Character artist: crowd plan once, on that street list. 4. Film helper: second package. Beside this chain, without waiting: landmark expert and fixes, the man for MetaHuman and the mule's fur, the machine, the ground of Santa Croce.
+
 The PC makes no new city, people, animals or flight rules; faults in them go back to their maker. Nobody here touches the Unreal project.
 
 ## Seen in the newest frames from the PC
