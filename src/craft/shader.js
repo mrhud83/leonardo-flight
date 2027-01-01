@@ -132,7 +132,9 @@ export const SOLID_SURFACE = /* glsl */`
     A.rgb *= mix(1.0, clamp(g, 0.35, 1.8), L == 1.0 ? 0.22 : 0.42); q += (M2.xy * 2.0 - 1.0) * uCraftK.x * (L == 2.0 ? 0.25 : L == 1.0 ? 0.22 : 0.55); M.a *= mix(1.0, M2.a, 0.6); M.b = clamp(M.b + (M2.b - 0.6) * 0.35, 0.0, 1.0); }
   #endif
   vec3 vt = vCC.rgb; if (L == 2.0) vt.b = min(vt.b, vt.g);
-  s.albedo = A.rgb * vt * 2.0; float cav = M.a; s.rough = clamp(L == 1.0 ? CRAFT_PILOT_ROUGH : M.b, 0.2, 1.0); s.ao = vCC.a * mix(1.0, cav, 0.6); s.albedo *= mix(1.0, cav, 0.35) * mix(0.72, 1.0, vCC.a);
+  s.albedo = A.rgb * vt * 2.0;
+  if (L == 0.0) { float l = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), am = 1.0 - smoothstep(0.50, 0.72, vt.b / max(vt.r, 1e-3)); s.albedo = mix(s.albedo, l * mix(vec3(1.328, 0.935, 0.690), vec3(1.560, 0.890, 0.430), am), 0.72); }      // old ash and poplar: warm grey brown, never olive; amber only where hands, ropes and leather have polished it (told by the blue missing from the vertex tint)
+  float cav = M.a; s.rough = clamp(L == 1.0 ? CRAFT_PILOT_ROUGH : M.b, 0.2, 1.0); s.ao = vCC.a * mix(1.0, cav, 0.6); s.albedo *= mix(1.0, cav, 0.35) * mix(0.72, 1.0, vCC.a);
   #ifdef CRAFT_LOBES
   if (L == 4.0) { float a = 3.14159265 * 3.0 * vCU.x, c = cos(a), k = abs(c); float fw = 1.0 - smoothstep(0.15, 0.6, fwidth(vCU.x)); q.x += sin(a) * sign(c) * 0.75 * (0.35 + 0.65 * sqrt(k)) * fw; float d = mix(0.78, 0.46 + 0.54 * sqrt(k), fw); s.albedo *= mix(1.0, d, 0.75); s.ao *= d; q *= min(1.0, 0.92 / max(length(q), 1e-4)); }
   #endif

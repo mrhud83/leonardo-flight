@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { surfGLSL, slot } from '../materials/surf.glsl.js';
 import { masonryGLSL } from '../materials/masonry.glsl.js';
-import { NAMED } from '../materials/stone.js';
+import { NAMED, SWAY_GLSL } from '../materials/stone.js';
 import { NAMES, CLAY } from './surfaces.js';
 import { FAR_ROOF_GLSL } from '../materials/roof.js';
 import { MeshoptDecoder } from 'three/addons/meshopt_decoder.module.js';
@@ -15,7 +15,9 @@ function table() {      // rows of 6 texels: layer, colour | block | jitter, ton
   const t = new THREE.DataTexture(d, W, NAMES.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
 const VERT = /* glsl */`
-in vec3 aMat;                               // row of the table; 1 = takes the colour of its instance; 0..255 how far the surface is frayed away here
+in vec4 aMat;                               // row of the table; 1 = takes the colour of its instance (in cloth that hangs, in meshes laid together: which way it swings, 0..255 round the compass); 0..255 how far the surface is frayed away here; how far it may swing, 1/200 m
+uniform vec4 uBreeze;
+${SWAY_GLSL}
 out vec3 vP; out vec3 vN; out vec2 vT; out vec4 vC; flat out ivec2 vM; out float vF;
 void main(){ vF=aMat.z/255.0; vec4 p=vec4(position,1.0); vec3 nn=normal; vC=vec4(1.0); vM=ivec2(int(aMat.x+0.5),0);
 #if defined(USE_COLOR_ALPHA)
@@ -27,7 +29,7 @@ void main(){ vF=aMat.z/255.0; vec4 p=vec4(position,1.0); vec3 nn=normal; vC=vec4
 #ifdef USE_INSTANCING_COLOR
   if(aMat.y>0.5) vC.rgb*=instanceColor;
 #endif
-  vec4 w=modelMatrix*p; vN=normalize(mat3(modelMatrix)*nn); vP=w.xyz; vT=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
+  vec4 w=modelMatrix*p; vN=normalize(mat3(modelMatrix)*nn); if(aMat.w>0.5){ float b=aMat.y*0.0246399; vec3 o=clothSway(w.xyz,vec4(0.0,aMat.w*0.005,sin(b),cos(b))); w.xyz+=o; vN=normalize(vN+o*0.6); } vP=w.xyz; vT=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = /* glsl */`
 #include <nib_pars>
 in vec3 vP; in vec3 vN; in vec2 vT; in vec4 vC; flat in ivec2 vM; in float vF;
@@ -39,7 +41,7 @@ ${masonryGLSL}
 void main(){
   if(vF>0.004){ float e=mask(vP.xz,2.9).r*0.42+mask(vP.zx,0.83).g*0.33+mask(vP.xz,0.29).b*0.25; if(e<0.18+vF*0.62) discard; }
   vec4 A=texelFetch(tSurf,ivec2(0,vM.x),0), J=texelFetch(tSurf,ivec2(1,vM.x),0), K=texelFetch(tSurf,ivec2(2,vM.x),0), R=texelFetch(tSurf,ivec2(3,vM.x),0), T2=texelFetch(tSurf,ivec2(4,vM.x),0), Tr=texelFetch(tSurf,ivec2(5,vM.x),0);
-  int kind=int(R.w+0.5), id=int(A.x+0.5); vec3 N=normalize(vN), V=normalize(cameraPosition-vP); if(kind==3&&!gl_FrontFacing) N=-N;
+  int kind=int(R.w+0.5), id=int(A.x+0.5); vec3 N=normalize(vN), V=normalize(cameraPosition-vP); if(!gl_FrontFacing) N=-N;
   vec4 g=vec4(dFdx(vT),dFdy(vT)); float fw=max(max(length(g.xy),length(g.zw)),1e-5); mat3 M=frameOf(N,vP,vT); Surface s=nibSurface(vP,N,cameraPosition);
   vec2 wp=abs(N.y)>0.6?vP.xz:vec2(dot(vP.xz,vec2(M[0].x,M[0].z)),vP.y); vec4 m1=mask(wp,13.0), m2=mask(rot2(wp,0.7),4.7); float ao=vC.a, wear=sat((ao-0.35)*1.5); vec3 c, n=vec3(0.0,0.0,1.0);
   if(kind==1){ uint seed=uint(dot(floor(N*20.0+20.5),vec3(1.0,41.0,1681.0)))&65535u; farRoof(s,vP,N,M,vT,g,vC,seed); outColor=litSurface(s,cameraPosition); return; }      // the town's own far roof, so that both look alike
@@ -56,9 +58,11 @@ void main(){
   n=normalize(vec3(t.n.xy*K.w+bn*0.7,1.0)); s.albedo=max(c*vC.rgb,vec3(0.003)); s.N=normalize(M*n); s.rough=clamp(R.x+R.y*r,0.05,1.0); s.spec=R.z; s.ao=ao*cav; if(kind==2) s.metal=1.0; if(kind==3) s.trans=Tr.rgb*(Tr.w>0.5?s.albedo:vec3(1.0));
   outColor=litSurface(s,cameraPosition);
 }`;
+// the same swing for the shadow, for meshes laid together that hold hanging cloth
+export const swayDepth = (mats) => new THREE.ShaderMaterial({ name: 'florence-one-depth', glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uBreeze: mats.air ?? { value: new THREE.Vector4(1.2, 0.5, 0.3, 0) } }, vertexShader: `in vec4 aMat; uniform vec4 uBreeze;\n${SWAY_GLSL}\nvoid main(){ vec4 w=modelMatrix*vec4(position,1.0); if(aMat.w>0.5){ float b=aMat.y*0.0246399; w.xyz+=clothSway(w.xyz,vec4(0.0,aMat.w*0.005,sin(b),cos(b))); } gl_Position=projectionMatrix*viewMatrix*w; }`, fragmentShader: 'layout(location=0) out vec4 c; void main(){ c=vec4(1.0); }' });
 let last = null;
 export function oneMaterial(mats) {
-  if (last && last.of === mats) return last.m; const m = mats.make({ name: 'florence-one', vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: THREE.DoubleSide, uniforms: { tSurf: { value: table() } } }); last = { of: mats, m }; return m;
+  if (last && last.of === mats) return last.m; const m = mats.make({ name: 'florence-one', vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: THREE.DoubleSide, uniforms: { tSurf: { value: table() }, uBreeze: mats.air ?? { value: new THREE.Vector4(1.2, 0.5, 0.3, 0) } } }); last = { of: mats, m }; return m;
 }
 export async function readSet(url) { const r = await fetch(url); if (!r.ok) return null; /* not there: the caller stays with the next lower model */ const b = new Uint8Array(await r.arrayBuffer()), n = new DataView(b.buffer).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + n))); await MeshoptDecoder.ready; const out = {}; for (const [k, p] of Object.entries(H.parts)) out[k] = { ...p, bytes: b.subarray(8 + n + p.vo, 8 + n + p.vo + p.vl), index: b.subarray(8 + n + p.io, 8 + n + p.io + p.il) }; return out; }
 const DYED = new Set(['cloth_awning', 'cloth_dyed'].map((n) => NAMES.indexOf(n)));

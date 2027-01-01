@@ -197,7 +197,7 @@ void main(){
     vec4 mm=mask(p+float(seed&255u)*0.37,2.3), mb=mask(p+float(seed>>8u)*0.53,9.0);
     float ao=1.0, moss=0.0, ag=1.0-rel, ridge=min(min(e.x,e.y),e.z), soot=sootCloud(mm,mb,e.x);
     if(t.part<0.5){ float side=smoothstep(1.0,0.35,1.0)*0.0+smoothstep(0.30,0.72,abs(t.q.x)); ao=mix(0.80,0.40,side); if(ag<1.0) panDirt(c,nd,moss,ao,t.q,p,g,t.h,gg,tone,mm,mb,1.0-smoothstep(0.02,0.06,fw)); }
-    else { float side=abs(t.q.x); ao=mix(1.0,0.62,side*side*side); ao*=mix(0.66,1.0,smoothstep(0.0,0.09,1.0-t.q.y+0.01)); moss=smoothstep(0.80,0.92,mm.g*0.55+mb.r*0.45+tone.north*0.14)*smoothstep(0.2,0.7,side+0.2)*0.55; }
+    else { float side=abs(t.q.x); ao=mix(1.0,0.62,side*side*side); ao*=mix(mix(0.66,0.86,smoothstep(0.005,0.020,fw)),1.0,smoothstep(0.0,0.09,1.0-t.q.y+0.01)); moss=smoothstep(0.80,0.92,mm.g*0.55+mb.r*0.45+tone.north*0.14)*smoothstep(0.2,0.7,side+0.2)*0.55; }
     if(t.part>0.5) c*=tt; vec3 fl=vec3(0.0,0.8,1.0); 
     // far: the same tile, by its row and course, in the mean of its photograph; when tiles are smaller than a pixel, the mean of them all
     if(rel<0.999){ vec3 mean; farTile(l,seed,tone,vT,foot,L,v,fl,mean); c=mix(c,mean,ag); moss=mix(moss,smoothstep(0.55,0.85,mm.g*0.5+mb.r*0.45+tone.north*0.14)*0.22,ag); }
@@ -208,7 +208,7 @@ void main(){
     if(part==3){ vec2 pm=vP.xz+vP.yy*vec2(0.6,0.8); Tex gm=surf(L_PLASTER_B,pm*1.7,vec4(dFdx(pm),dFdy(pm))*1.7); c=vec3(0.215,0.155,0.105)*pat(L_PLASTER_B,gm,1.0)*(0.45+0.85*gm.h)*mix(0.72,1.05,mb.r); nd=gm.n.xy*1.3; ao*=0.5+0.5*gm.h; }
     else if(at>1.5){ ao*=0.20; c=vec3(0.150,0.085,0.055); } else if(at>0.5){ c=mix(vec3(0.200,0.110,0.070),c,0.35)*(0.75+0.5*mm.b); ao*=0.8; }
 #endif
-    vec4 eh=EDGE(p); float butt=t.part>0.5?(1.0-smoothstep(0.0,0.035,t.q.y))*rel:0.0; c=mix(c,vec3(0.200,0.118,0.078)*(0.75+0.5*mm.b)*tone.tint,butt);      // the sawn edge of the clay
+    vec4 eh=EDGE(p); float butt=t.part>0.5?(1.0-smoothstep(0.0,0.035,t.q.y))*rel:0.0; c=mix(c,vec3(0.200,0.118,0.078)*(0.75+0.5*mm.b)*tone.tint,butt*(1.0-0.45*smoothstep(0.005,0.020,fw)));      // the sawn edge of the clay
     float mortar=t.part<0.5&&min(min(eh.x,eh.y),eh.z)<RW+0.05?1.0:0.0; c=mix(c,vec3(0.26,0.195,0.135)*(0.7+0.5*mm.b),mortar*rel);
     // light
     float aoFar=0.8, sv=1.0; vec3 Nfar=N;

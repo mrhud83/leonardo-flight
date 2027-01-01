@@ -36,7 +36,7 @@ const S = {
   gold:                 { l: 'metal', c: [.83, .60, .27], k: .35, w: 0, r: [.22, .2], metal: 1 },
   glass_window:         { l: 'metal', c: [.035, .042, .038], k: .3, w: 0, r: [.08, .1], spec: .05, rui: 1 },
   glass_dark:           { l: 'metal', c: [.018, .020, .018], k: .3, w: 0, r: [.10, .1], spec: .045 },
-  paving_flag:          { l: 'paving_flag', c: [.335, .290, .215], k: 1, w: 0, r: [.55, .35], relief: .02, two: ['paving_flag', .5], ground: 1 },
+  paving_flag:          { l: 'paving_flag', c: [.168, .152, .128], k: 1, w: 0, r: [.55, .35], relief: .02, two: ['paving_flag', .5], ground: 1 },
   paving_sampietrini:   { l: 'cobble', c: [.13, .125, .118], k: 1, w: 0, r: [.5, .35], relief: .03, two: ['cobble', .5], ground: 1 },
   paving_brick:         { l: 'paving_brick', c: [.225, .140, .095], k: 1, w: 0, r: [.6, .35], relief: .012, two: ['paving_brick', .5], ground: 1 },
   gravel:               { l: 'road', c: [.30, .25, .18], k: 1, w: 0, r: [.75, .25], two: ['river_bank', .3], ground: 1 },

@@ -46,3 +46,10 @@ three.js r188 (MIT), `vendor/`.
 - Sizes in `species.json` (wing span, length, mass, feather lengths) are typical adult values written from memory and adjusted by eye, not copied from a table. They are estimates.
 - Looked up on the web: swift speeds, span, area and glide ratio (https://cob.silverchair.com/jeb/article-pdf/1265839/717.pdf , https://pmc.ncbi.nlm.nih.gov/articles/PMC2690467 , https://hal-univ-rennes1.archives-ouvertes.fr/hal-01928514/file/Hedrick_et_al_-_J_Exp_Biol-2018.pdf); wing beat formula f = m^3/8 g^1/2 b^-23/24 S^-1/3 rho^-3/8 (https://cob.silverchair.com/jeb/article/150/1/171/5695/Predicting-Wingbeat-Frequency-and-Wavelength-of); cruising beat rates (https://tethys.pnnl.gov/publications/wingbeat-frequency-birds-steady-cruising-flight-new-data-improved-predictions). The other flight numbers in `air.js` (roll rates, loads, most glide ratios) are estimates.
 - Black-headed gull rather than yellow-legged gull on the Arno: judged from its historical range, not from a source of 1505.
+
+## people
+The people of `data/florence/people/` and the tools in `tools/people/`.
+- **Body**: base mesh, shape targets and expression targets of MakeHuman, taken from `data/mpfb2` of the package `anny` 0.6.2. Licence of these files: CC0 1.0 (licence note `data/mpfb2/LICENSE.md` in the package, read before use). Of the package only these data files were used, none of its code. No other body, scan, photograph or motion capture is in the files.
+- **Everything else is our own work**, made by the scripts: skeleton and movements, pattern pieces, cloth solver (`core.c`), hair, caps, baskets, broom, board, pictures of skin, shaders.
+- **Build only, not shipped**: meshoptimizer simplifier and encoder (MIT), NumPy, SciPy, Shapely, Pillow.
+- **Looked at, not shipped**: notes on dress from an earlier draft of this project. What is known and what is guessed about the clothes stands in `docs/PEOPLE.md`.

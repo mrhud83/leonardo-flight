@@ -53,22 +53,22 @@ Use `mats.setGroundClasses(data, w, h, box)`, or `groundUniforms()` for a materi
 ## D. Wall palette (`aStyle.w`)
 | no. | name | finish | albedo (linear) |
 |---|---|---|---|
-| 0 | greyed white | lime plaster | .485, .44, .355 |
-| 1 | straw | lime plaster | .475, .400, .275 |
-| 2 | pale earth | lime plaster | .43, .335, .205 |
-| 3 | old grey | lime plaster | .345, .305, .235 |
-| 4 | warm grey | lime plaster | .43, .365, .26 |
-| 5 | crumbling | lime plaster | .435, .37, .262 |
-| 6 | faded rose | lime plaster | .43, .312, .205 |
+| 0 | greyed white | lime plaster | .56, .52, .435 |
+| 1 | straw | lime plaster | .52, .445, .315 |
+| 2 | pale earth | lime plaster | .46, .375, .25 |
+| 3 | old grey | lime plaster | .40, .36, .285 |
+| 4 | warm grey | lime plaster | .46, .40, .30 |
+| 5 | crumbling | lime plaster | .45, .39, .285 |
+| 6 | faded rose | lime plaster | .45, .345, .24 |
 | 7 | pietraforte | filaretto stone | .30, .238, .160 |
-| 8 | stone below | stone below, plaster above | .46, .40, .30 |
+| 8 | stone below | stone below, plaster above | .50, .445, .345 |
 | 9 | rubble | rubble | .285, .235, .17 |
 | 10 | rusticated | rusticated below, ashlar above | .305, .238, .155 |
 | 11 | ashlar | smooth ashlar | .315, .245, .16 |
 | 12 | brick | brick | .27, .155, .10 |
-| 13 | limewash new | lime plaster | .56, .53, .46 |
-| 14 | sgraffito | sgraffito plaster | .475, .43, .345 |
-| 15 | ochre earth | lime plaster | .425, .345, .235 |
+| 13 | limewash new | lime plaster | .66, .63, .555 |
+| 14 | sgraffito | sgraffito plaster | .50, .455, .37 |
+| 15 | ochre earth | lime plaster | .45, .365, .25 |
 
 Each house multiplies this by its own 0.80 to 1.14 and shifts it a little warm or cool.
 
@@ -129,7 +129,7 @@ Photographs set the detail; the mean colour is set to the value below. Nothing h
 | gold | ambientCG Metal032 | .83, .60, .27 | est |
 | glass_window | ambientCG Metal032 | .035, .042, .038 | est |
 | glass_dark | ambientCG Metal032 | .018, .020, .018 | est |
-| paving_flag | red_sandstone_pavement | .335, .290, .215 | est |
+| paving_flag | paving_flag | .168, .152, .128, as the streets | est |
 | paving_sampietrini | cobblestone_floor_08 | .13, .125, .118 | est |
 | paving_brick | herringbone_brick | .225, .140, .095 | est |
 | gravel | gravel_ground_01 | .30, .25, .18 | est |
@@ -141,7 +141,7 @@ Photographs set the detail; the mean colour is set to the value below. Nothing h
 | majolica | ambientCG Marble012 | .55, .55, .52 | est |
 | rope | worn_mossy_plasterwall | .25, .195, .12 | est |
 | cloth_awning | plastered_wall_03 | .50, .44, .33 | est |
-| trim_pietraforte | rock_surface | .31, .245, .165 | pub |
+| trim_pietraforte | rock_surface | .295, .245, .182 | pub |
 | trim_serena | rock_surface | .225, .217, .198 | pub |
 | terracotta | plaster_grey_04 | .25, .145, .092 | pub |
 | cured | rock_surface | .17, .075, .045 | est |
@@ -162,3 +162,13 @@ One loose check against a picture: in a 1960 slide of the cathedral (unknown fil
 ## K. Sizes and samplers
 Texture files on disk, MB: `t512` 2.5, `t1024` 9.7, `t2048` 8.9, `cine` 64.0. Loaded with the trees: low 3.6, medium 11.7, high and ultra 18.3; `cine/` loads only at film quality.
 Most samplers in one program (limit 16), counted on the bench: roof 13 at ultra, 12 at film quality, 11 at low and medium; walls, ground and named materials 9 or 10. The city adds one for its sky map.
+
+## L. Bounce stand-ins, storeys, dirt
+- `s.fill` holds the light that a street surface gets back from its neighbours where no baked light exists (ground, wall, stone, roofs). `s.open` is the share of sky over the whole street, used for the same case. `s.ao` holds small things only. The rendering lead fades the first two where the bake covers the place.
+- Storeys: `floorSpan(H, F, f, style, seed)` in `facade.js`. With a seed every house has its own ground floor (3.6 to 6.2 m, median 4.7 in a test of 4,000 walls) and its own top floor. Without a seed: even storeys, for old callers only. Shader and joinery use the same numbers.
+- String courses: `stringCourse(wall, f)`, on 41 % of those walls. A wall with `jetty: { y, out }` moves everything above `y` out by `out`.
+- `busyAt(p)` in `masonry.glsl.js`: how much traffic a place has, 0.08 to 1. The lines follow the bridge, Por Santa Maria, Calimala, the market and Orsanmichele. Their strength is an estimate.
+- `tradeAt(p)`: dyers, charcoal and iron, the market, leather. Trades after `STREET_LIFE.md`; the places are from memory of today's map, good to about 30 m.
+- Where traffic is high: mud splash, damp line with salt, grease by doors, soot over arches and torches, rust under rings, runs under sills; on the paving silt in the gutter, dust and straw along the walls, dung, wheel marks, stains by trade, small litter. All amounts are estimates.
+- Traces of earlier building, shares of house fronts, estimates: plaster patches 60 %, beam sockets 27 %, walled-up arch 13 %, narrowed door 20 % of doors.
+- Paving: the scan in its stone tint, times 0.70, about .16, .15, .12. Estimate, set by the coordinator from a photograph.

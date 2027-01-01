@@ -44,7 +44,7 @@ void main(){
 #else
   // rows: aV.x where on the row (-1 .. 1 on the barrel, 2 the foot of the next row), aV.y which course, aV.z its lower 0 or upper 1 end, aV.w plain rows
   int j=r+int(aV.y+0.5); bool nx=aV.x>1.5; int cc=nx?c+1:c; Put o=coppoAt(l,cc,j); float x=nx?-1.0:aV.x, w=mix(l.A.w,l.B.x,aV.z*(l.A.y+0.09)/l.A.z), an=x*1.5707963; if(aV.w>0.5){ uint hc=fHash(l.seed,uint(cc),90001u); o.a=vec4((float(cc)+(fByte(hc,0)-0.5)*0.10)*l.A.x,max(float(j)*l.A.y,-0.03),0.0,0.009); w=0.5*(l.A.w+l.B.x); } else o.a.w-=0.016+l.B.z;
-  bool foot=abs(x)>0.99; float z=foot?0.014:(aV.w>0.5?l.B.z*0.6:l.B.z*(1.0-0.94*aV.z))+o.a.w+l.B.y*(w/l.A.w)*cos(an); vec2 t0=vec2(o.a.x+sin(an)*w,o.a.y+(aV.w>0.5?0.0:aV.z*(l.A.y+0.09))); t0.x+=lDrift(l,vec2(o.a.x,t0.y)); sag=sagAt(l,t0); q=vec3(t0,z);
+  bool foot=abs(x)>0.99; float z=foot?0.014:(aV.w>0.5?l.B.z*0.6:l.B.z-0.05*aV.z*(l.A.y+0.09))+o.a.w+l.B.y*(w/l.A.w)*cos(an); vec2 t0=vec2(o.a.x+sin(an)*w,o.a.y+(aV.w>0.5?0.0:aV.z*(l.A.y+0.09))); t0.x+=lDrift(l,vec2(o.a.x,t0.y)); sag=sagAt(l,t0); q=vec3(t0,z);
 #endif
   vPz=q; vec3 W=P0.xyz+P1.xyz*q.x+P2.xyz*q.y+P3.xyz*(q.z+sag); vec2 dy=vec2(0.0);
 #ifdef TOWN_BEND
@@ -115,8 +115,8 @@ export function createRoofChain({ mats, engine, quality = 'high', group, wrap = 
   const inside = (p, u, v) => { let d = 1e9; for (const e of p.edges) if (!e.eave) d = Math.min(d, e.l[0] * u + e.l[1] * v + e.l[2]); return d; }, buf = new Uint32Array(N * N * 2 + 64), word = (c, r) => ((c + 32768) << 16 | (r + 32768)) >>> 0;
   function clusters(p) { const [u1, u2, , v2] = p.uv, L = [], c1 = Math.floor(u1 / P) - 1, c2 = Math.ceil(u2 / P) + 1, r1 = -1, r2 = Math.ceil(v2 / K.E) + 1; for (let c = Math.floor(c1 / N) * N; c <= c2; c += N) for (let r = Math.floor(r1 / N) * N; r <= r2; r += N) { const a = Math.max(c, c1), b = Math.min(c + N, c2 + 1), s = Math.max(r, r1), t = Math.min(r + N, r2 + 1); if (b <= a || t <= s) continue; const u = (a + b) / 2 * P, v = (s + t) / 2 * K.E, R = Math.hypot((b - a) * P, (t - s) * K.E) / 2 + 0.35; if (inside(p, u, v) < -R) continue; L.push({ a, b, s, t, r: R, eave: s <= 0, c: p.org.clone().addScaledVector(p.T, u).addScaledVector(p.B, v), tiles: null, trays: null, step: null, plain: null }); } return L; }
   function fill(p, q, what) { let n = 0; const id = p.i, put = (d, part, c, r) => { buf[n++] = (id | (d < 0.75 ? 1 << 20 : 0) | part << 21) >>> 0; buf[n++] = word(c, r); };
-    if (what === 'tiles') { for (let c = q.a; c < q.b; c++) for (let r = q.s; r < q.t; r++) { const t = coppo(p.kind, p.seed, c, r, p.age); if (t.state === 2 || t.v < -K.E * 0.62) continue; const d = inside(p, t.x, t.v + 0.2); if (d > -0.16) put(d, 1, c, r); } }
-    else if (what === 'trays') { for (let c = q.a; c < q.b; c++) for (let r = q.s; r < q.t; r++) { const t = pan(p.kind, p.seed, c, r); if (t.v < -K.E * 0.75) continue; const d = inside(p, t.x, t.v + 0.2); if (d > -0.16) put(d, 0, c, r); } }
+    if (what === 'tiles') { for (let c = q.a; c < q.b; c++) for (let r = q.s; r < q.t; r++) { const t = coppo(p.kind, p.seed, c, r, p.age); if (t.state === 2 || t.v < -K.E * 0.62) continue; const d = inside(p, t.x, t.v + 0.2); if (d > -0.25) put(d, 1, c, r); } }
+    else if (what === 'trays') { for (let c = q.a; c < q.b; c++) for (let r = q.s; r < q.t; r++) { const t = pan(p.kind, p.seed, c, r); if (t.v < -K.E * 0.75) continue; const d = inside(p, t.x, t.v + 0.2); if (d > -0.28) put(d, 0, c, r); } }
     else { const st = what === 'step' ? 4 : 8, h = st * K.E / 2; for (let c = q.a; c < q.b; c++) for (let r = Math.floor(q.s / st) * st; r < q.t; r += st) { const d = inside(p, (c + 0.5) * P, r * K.E + h); if (d > -h - 0.4) put(d - h - 0.4, 0, c, r); } }
     return (q[what] = buf.slice(0, n)); }
 

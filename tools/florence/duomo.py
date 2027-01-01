@@ -323,7 +323,7 @@ def facade(m):
         if m.lod<1:
             for a,b in((-20.4,-17.6),(-9.6,-5.4),(5.4,9.6),(17.6,20.4)): inl+=panels(a,b,1.6,4.4,2,[1],m)+panels(a,b,11.3,15.6,2,[1],m)
         with m.push(T(0,0,.85)):
-            put(m,WM,Polygon(st),[dict(g=rect(x,0,w+2.2,h+.5),back=None,depth=.85) for x,w,h in doors],inl)
+            put(m,WM,Polygon(st),[dict(g=unary_union([pointed(x,.75,w+1.6,h+1.85,1.0,10),rect(x,0,w+1.6,2)]),back=None,depth=.85) for x,w,h in doors],inl)
         m.reveal(WM,np.array(st)[1:],0,.85,closed=False,outward=True,smooth=False)
         for k in range(9):   # striped courses on the pilasters
             pass
@@ -335,6 +335,7 @@ def facade(m):
             for a,b in((-W,-15.9),(-11.3,-3.2),(3.2,11.3),(15.9,W)): m.box(mt,a,y,.85,b,y+h_,.85+o,skip='kb')
         for x,w,h in doors:
             with m.push(T(0,0,-.1)): portal(m,x,.0,w,h)
+            m.poly('interior',sbox(x-w/2-1.8,0,x+w/2+1.8,h+3.2),-.75)      # no sky through the joints of the porch
         # tabernacles with seated evangelists beside the main door and standing figures above (Donatello's St John and companions stood here)
         for n,x in enumerate((-7.45,-3.55,3.55,7.45)):
             niche(m,x,5.5 if True else 0,.9,1.7,3.9); carved_figure(m,('ev_luke','ev_john','ev_matthew','ev_mark')[n],x,5.95,1.28,2.75,WM,seed=n) or statue(m,x,5.75,1.15,2.5,WM,20+n,seated=True)

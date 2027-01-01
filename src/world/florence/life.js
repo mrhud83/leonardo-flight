@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createKit } from './kit.js';
 import { createFlags } from './flags.js';
 import { createNotice } from './notice.js';
+import { createStreet } from './street.js';
 
 // Flags of an ordinary working day (places estimated): the lily of the Commune, the red cross of the People, the white and red halves, on the gates, the Podesta's tower and beside the palace door. arms: 0 lily, 1 cross, 2 halves, 3 blue
 const GATES = [[-1292, -535, 0], [-504, -877, 1], [459, -1177, 0], [935, -505, 2], [1197, 264, 0], [713, 957, 1], [452, 1038, 2], [-84, 1131, 0], [-1135, 1373, 0], [-1274, 288, 1]];
@@ -36,6 +37,7 @@ export async function createLife(ctx) {
     else if (kind === 'tiratoio' || kind === 'beccherie') kit.add(kind, items, { tiers: [['', 90], ['_mid', 420], ['_far', Infinity]], shadow: 1e9 });
     else { const n = person ? 42 : NEAR[sort] ?? 80; kit.add(kind, items, { tiers: [['@', film], ['', n], ...(person ? [['_far', 110]] : [])], lay: person ? '_dot' : '_far', dye, swap, prep }); }
   }
+  const street = ctx.street === false ? null : await createStreet({ base, mats, quality }).catch((e) => { console.warn('street', e); return null; }); if (street) group.add(street.group);
   const laid = kit.settle({ low: 600, medium: 800 }[quality] ?? 1000);
   const R = new THREE.Matrix4(), E = new THREE.Matrix4();
   // smoke from chimneys and the dyers' vats: one thin veil a source, 10 to 40 m long, bent over by the wind and torn apart as it goes. The veil is a strip that turns its breadth to the eye
@@ -62,7 +64,7 @@ void main(){ float L=10.0+30.0*aSrc.w*aSrc.w, a=position.x*position.x*0.7+positi
   }
   pose(0);
   const boatSets = kit.flocks.filter((f) => f.part.startsWith('boat'));
-  return { group, update(dt, camera, t = now + dt) { pose(t); for (const f of boatSets) f.dirty = true; flags?.update(t); if (people) { if (notice && craft) notice.step(t, craft); people.update(dt, camera, t); } kit.update(camera); }, setTime(t) { pose(t); flags?.update(t); people?.setTime(t); }, settled: async () => { await laid; await kit.settled(); await flagsReady; await people?.settled(); }, async dressed() { if (smoke) smoke.castShadow = false; }, setWind(x, z) { wind = [x, z]; smoke?.material.uniforms.uSmokeW.value.set(x, z); flags?.setWind(x, z); }, setCraft(p) { (craft ??= new THREE.Vector3()).copy(p); },
+  return { group, update(dt, camera, t = now + dt) { pose(t); for (const f of boatSets) f.dirty = true; flags?.update(t); if (people) { if (notice && craft) notice.step(t, craft); people.update(dt, camera, t); } kit.update(camera); street?.update(dt, camera); }, setTime(t) { pose(t); flags?.update(t); people?.setTime(t); }, settled: async () => { await laid; await kit.settled(); await street?.settled(); await flagsReady; await people?.settled(); }, async dressed() { if (smoke) smoke.castShadow = false; }, setWind(x, z) { wind = [x, z]; smoke?.material.uniforms.uSmokeW.value.set(x, z); flags?.setWind(x, z); }, setCraft(p) { (craft ??= new THREE.Vector3()).copy(p); },
     setAir({ surfaceAt } = {}) { if (flagsReady || !engine?.litShader || quality === 'low') return; const top = surfaceAt ?? at;
       const list = FLAGS.concat(GATES.map(([x, z, arms], i) => { let y = -1e9, X = x, Z = z; for (let a = -7; a <= 7; a += 1.75) for (let b = -7; b <= 7; b += 1.75) { const v = top(x + a, z + b); if (v > y + 0.05) { y = v; X = x + a; Z = z + b; } } if (!Number.isFinite(y)) y = at(x, z) + 14; return { kind: i % 3 ? 'vexillum' : 'vexillum_b', x: X, y: y + 4.4, z: Z, arms, pole: 6.2 }; }));
       flagsReady = createFlags({ base, engine, mats, list }).then((f) => { flags = f; group.add(f.group); f.setWind(...wind); f.update(now); }).catch((e) => console.warn('flags', e)); } };
