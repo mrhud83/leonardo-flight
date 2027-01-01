@@ -4,7 +4,7 @@ Nodes: body | wheel_<n> (origin on the axle, axle along x) | pole (shaft, origin
 Plain glTF: float positions, metres, y up, front +z, TEXCOORD_0 in metres on the surface: V runs along the grain of wood and along the warp of cloth, COLOR_0 rgb = tint / 2, a = open sky seen (occlusion)."""
 import sys,os,json,struct,time
 from scipy.interpolate import CubicSpline
-import goods,wares,yard,trades,carts
+import goods,wares,yard,trades,carts,marble
 from carts import *
 import lib
 OUT_=os.environ.get('NIBBIO_UNREAL',lib.OUT+'/unreal')

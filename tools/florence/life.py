@@ -157,6 +157,7 @@ def against(name,ang,off=0,gap=.15):      # a point on the footprint's wall seen
 for nm,ang,offs,cr in(('Palazzo Strozzi',np.pi/2,(-9.5,0,9.5),16),('Basilica di Santa Maria del Santo Spirito',-np.pi/2,(-5,4.6),11)):
     for o in offs: p,r=against(nm,ang,o); put('scaffold',*p,r)
     p,r=against(nm,ang,cr,5.5); put('crane',*p,r+.5); print(nm,p,r)
+put('crane',118.75,-30.26,-.82)      # marble yard of the cathedral works, April 1505; the same row as in square_dress.json
 # birds circle a point: [x, z, radius, height, phase, speed...]
 B=dict(pigeon=[[-60,380,26,30,46],[-76,5,30,24,40],[-160,145,24,20,34],[440,450,28,26,26],[-535,-70,26,24,26]],swift=[[10,0,75,95,40],[-24,28,30,70,22],[10,420,45,75,30],[-225,565,60,22,34],[540,520,55,45,24],[714,1510,45,30,16]])
 # the hillside lane below the terrace at Costa San Giorgio, and the street south of Ponte Vecchio

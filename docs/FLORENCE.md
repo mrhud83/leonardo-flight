@@ -151,3 +151,15 @@ Carmine, San Marco, the church of the Annunziata, Rucellai, the Mercanzia, tower
 - Santa Croce tower: visitflorence.com/chiese-di-firenze/santa-croce.html; ICCD catalogue record (sigecweb.beniculturali.it)
 - Badia and Bargello heights: visit-florence-italy.com
 Several of these were read only as search results, because the sites were blocked here.
+
+## Cathedral square, 14 April 1505: market, marble yard, one repair
+Laid by `tools/florence/square_dress.mjs` from `square_dress.json` (wishes, free ways, final places, places for people); runs at the end of `street.mjs`, can be run again alone. **Every place, number and group below is an estimate [E]** unless it says otherwise.
+
+| What | Where | What is known |
+|---|---|---|
+| 26 stalls, carts and baskets in loose groups: greens 6, old clothes 2, bread and wax 3, pots and baskets 4, cloth 4, wax by the column 2, south side 4, by the door of the canons 1 | round the Baptistery, along the houses on the south side | that market people stood with stalls and carts at the Baptistery, "almost within the sacred portals": recorded [G]; number, wares and places [E] |
+| Marble yard: 10 rough blocks (2.55 to 3.0 m long, about 1 m thick, 6 to 8 t), one ox sledge with an eleventh block, one treadwheel crane, two benches, chips | before the works house, east and north-east of the choir, x 107 to 142, z -48 to 25 | twelve apostles ordered from Michelangelo on 24 April 1503, blocks from Carrara in 1504 and 1505: recorded; that they lay here, how many, the sledge and the crane [E]. No begun figure stands about |
+| One repair: ladder, beam with rope and hook, squared stone, lime, tubs | south aisle, x 20 to 28 | [E]. No scaffold on the front: no work on it is known in 1505 |
+
+Kept free: bronze doors 7 m wide, the way from the Baptistery to the main door 8 m, the steps, aisle doors 5.2 m, the gate of the works 5.2 m, a cart way of about 5 m from Via degli Spadai to the Corso, to the old market and along the south side to the works. The straight row of stalls south of the Baptistery is gone.
+Parts: `marble.0` to `.2` and `sledge.0` (`tools/florence/marble.py`), made for this; all else was there.
