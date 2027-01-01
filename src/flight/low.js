@@ -18,8 +18,8 @@ export const LOW_TUNING = {
   sink: 1.4, lag: 0.42,          // m/s the machine sinks in still air, s it takes to follow the air (measured on the flight model)
   nose: [0.55, 0.38, 0.5], dive: 0.5, drag: 0.33,      // out of a dive the nose waits so many s, then comes up at so many rad/s; into one it goes down at the last; rad of dive at full stick; 1/s back to gliding speed (measured)
   bank: 0.72, roll: [0.35, 0.8], // rad of bank for swinging aside; s: how the machine takes up a bank (body, then wings; measured)
-  aim: 17, lead: 0.75, keep: 0.42,     // m ahead that the pilot aims at along the street, from where he will be in this many s; rad of bank he uses for it
-  free: [0.1, 0.55],   // stick: below, the pilot keeps to the street; above, the stick alone counts
+  aim: 12, lead: 0.9, keep: 0.42,     // m ahead that the pilot aims at along the street, from where he will be in this many s; rad of bank he uses for it
+  free: [0.2, 0.7],   // stick: below, the pilot keeps to the street; above, the stick alone counts
   sure: 3, soon: 1.2,  // so many looks in a row must see the wall, unless it is nearer than this many s
   held: [0.7, 3.5],    // s a stick is taken to stay where it is: two guesses, both must come out well
   cushion: 1.75, skim: 2.4       // m/s and m: air piled up under the wings close to the ground
@@ -48,7 +48,7 @@ export function createLow({ heightAt, half = 3.28, seed = 1505, ...tune } = {}) 
       if (top(qx, qz, y) > y) { for (let k = i; k <= M; k++) { x += n * LEG; z -= c * LEG; px[k] = x; pz[k] = z; } break; }      // the street ends at a house
       if (W && l + r > W + 3 && min(l, r) < W) o = l < r ? W / 2 - l : r - W / 2;                       // a side street or a small square opens: hold the distance to the wall that goes on
       else if (l < 14 && r < 14) { o = (r - l) / 2; W = W ? W + (min(l + r, 16) - W) * 0.2 : min(l + r, 16); }
-      if (i <= 7 && l < 14 && r < 14) seen++; if (i === 1 && W) lane.W = W;
+      if (i <= 7 && (l < 14 && r < 14 || lane.on && W && min(l, r) < W)) seen++; if (i === 1 && W) lane.W = W;
       o = clamp(o, -1.1, 1.1); qx += c * o; qz += n * o; const b = atan2(qx - x, -(qz - z)); a += clamp(atan2(sin(b - a), cos(b - a)), -0.3, 0.3) * 0.7; x = qx; z = qz; px[i] = x; pz[i] = z;
     }
     lane.seen = seen / 7; lane.on = seen >= 3; if (!seen) lane.W = 0;
@@ -62,7 +62,7 @@ export function createLow({ heightAt, half = 3.28, seed = 1505, ...tune } = {}) 
   // way: null along the street, else a change of course. start: when the swell begins (99: never). power: how strong it gets. Returns the smallest room left, metres; fail.t: when
   const fail = { t: 99 };
   function fly(way, start, power, time = T.ahead) {
-    const P = way !== null ? (abs(way) > 0.3 ? XW : X) : start > 50 ? XG : X, h = T.step, want = S.a + (way || 0); let x = S.x, z = S.z, y = S.y, a = S.a, r = S.r, b = S.q, vy = S.vy, w = S.w, nose = S.nose, V = S.v, m = 9, idx = 0; fail.t = 99;
+    const P = way === null ? XG : abs(way) > 0.3 ? XW : X, h = T.step, want = S.a + (way || 0); let x = S.x, z = S.z, y = S.y, a = S.a, r = S.r, b = S.q, vy = S.vy, w = S.w, nose = S.nose, V = S.v, m = 9, idx = 0; fail.t = 99;
     const kb = 1 - exp(-h / T.roll[0]), kr = 1 - exp(-h / T.roll[1]), kv = 1 - exp(-h / T.lag);
     for (let t = h; t <= time; t += h) {
       const swell = t > start, stick = S.stick * exp(-((t / S.hold) ** 2)), give = swell ? grip(w) : 0; let q;
@@ -105,7 +105,8 @@ export function createLow({ heightAt, half = 3.28, seed = 1505, ...tune } = {}) 
     const path = lane.on ? null : 0;
     if (!on) {
       let safe = true, t = 99; out.margin = 9;
-      for (const hold of abs(stick) > 0.12 ? T.held : [T.held[0]]) {
+      const along = lane.on && stick * b > 0 && abs(stick) * 0.84 < abs(b) + 0.2;                          // a stick that goes with the bend will be let go after it
+      for (const hold of abs(stick) > 0.12 && !along ? T.held : [T.held[0]]) {
         S.hold = hold; const m = fly(path, 99, 0), f = fail.t; out.margin = min(out.margin, m); t = min(t, f); if (m >= 0.3) continue;
         let ok = false; for (const d of LATER) { if (d > f || ok) break; ok = fly(path, d, T.plan) >= T.reserve; } if (!ok) safe = false;      // a later start still does: there is time
       }

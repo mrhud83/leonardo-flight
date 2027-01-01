@@ -60,15 +60,15 @@ Dihedral effect, adverse yaw, sideslip, stall and spiral are results, not rules.
 For the port: all of it is `src/flight/low.js` (plain numbers, no browser parts; every number that can be tuned is in `LOW_TUNING`) and the lines in `pilot.js` that use it. `createLow({ heightAt, half })`, then each frame `update(dt, state, stick, pitch)`. `heightAt(x, z, y)` is the top of what is solid at that height, so there is open air under eaves. The fourth value, the pilot's pitch stick, is new (January 2027); without it the forecast takes it as 0.
 
 Twenty times a second (`think`):
-1. **Middle line of the street** (`trace`, `sides`): from the machine 24 legs of 4 m, round the bends. Free metres to both sides in half metres, each time over a stretch from 1.5 m behind to 6.5 m ahead (`NEAR`), so that the line stays out of pockets that end at a corner. Where a side street opens it keeps its distance to the wall that goes on. At least 3 of the first 7 legs with a wall on both sides: that is a street.
-2. **Glide flown ahead** (`fly`, start 99): 7.5 s in steps of 0.2 s, along that line steered as the pilot steers, or straight on where there is no street. It carries the machine's measured answers: bank 0.35 s, turn 0.8 s, vertical air 0.42 s, sink 1.4 m/s, the nose out of a dive 0.55 s late and then 0.38 rad/s. At each step five points across the span must lie below the machine. A stick held over is taken once as let go soon (0.7 s) and once as held (3.5 s).
-3. **Clear?** Then nothing happens. While only gliding on, 0.4 m of air beyond each tip is enough; the swell's own path wants 0.62 m (7.8 m of street).
+1. **Middle line of the street** (`trace`, `sides`): from the machine 24 legs of 4 m, round the bends. Free metres to both sides in half metres, each time over a stretch from 1.5 m behind to 6.5 m ahead (`NEAR`), so that the line stays out of pockets that end at a corner. Where a side street opens it keeps its distance to the wall that goes on. At least 3 of the first 7 legs with a wall on both sides: that is a street; once in it, one wall at hand is enough, so a square that opens on one side does not lose it.
+2. **Glide flown ahead** (`fly`, start 99): 7.5 s in steps of 0.2 s, along that line steered as the pilot steers (towards a point of the line 12 m ahead of where he will be in 0.9 s; 17 m cut the bends by up to 2 m), or straight on where there is no street. It carries the machine's measured answers: bank 0.35 s, turn 0.8 s, vertical air 0.42 s, sink 1.4 m/s, the nose out of a dive 0.55 s late and then 0.38 rad/s. At each step five points across the span must lie below the machine. A stick held over is taken once as let go soon (0.7 s) and once as held (3.5 s), unless it goes with the bend of the street.
+3. **Clear?** Then nothing happens. Along a street 0.4 m of air beyond each tip is enough; straight on or aside it is 0.62 m (7.8 m in all).
 4. **Not clear:** the same path with a swell that starts 1, 1.6, 2.4 or 3.4 s later. If one of them still clears everything by 1.1 m, there is time and the pilot is left alone. Otherwise, after three looks in a row (at once if the wall is nearer than 1.2 s), the swell starts: along the street, else straight on, else swinging aside by 5 to 95 degrees.
 5. **While it blows** the weakest of 0, 1.4, 2.6, 4.2, 6 and 7.6 m/s that clears is taken, so it fades by itself once the machine is above the eaves. It ends when gliding on is clear for 4 s, or at once if it has hardly begun and the way turns out to be clear.
 
-Every frame (`update`): the air rises by 4.5 m/s each second (7 when it is late) and fades by 3, so it is never a blow. There is no sideways push. A swell under 0.5 m/s leaves the steering to the pilot, above 3 m/s it takes it (`hold`, `lean`); he then raises the nose by 0.35 of the stick. Between walls `keep` replaces a loose stick by gentle steering along the line; above half stick the stick alone counts.
+Every frame (`update`): the air rises by 4.5 m/s each second (7 when it is late) and fades by 3, so it is never a blow. There is no sideways push. A swell under 0.5 m/s leaves the steering to the pilot, above 3 m/s it takes it (`hold`, `lean`); he then raises the nose by 0.35 of the stick. Between walls `keep` replaces a loose stick by gentle steering along the line; below 0.2 of the stick the line counts, above 0.7 the stick alone.
 
-Measured on the city of 1505 as committed (tiles md5 08f763ee), on a 1 m grid of all roofs, at 24 pictures a second. Hard: the wall stops more than 3 m/s. Old: the gust at the last moment.
+**First measurement**, before the last changes to the steering, on the narrow streets (tiles md5 08f763ee), on a 1 m grid of all roofs, at 24 pictures a second. Hard: the wall stops more than 3 m/s. Old: the gust at the last moment.
 
 | Flights | Old: knocks, hard | New: knocks, hard | Most g, old and new |
 |---|---|---|---|
@@ -83,7 +83,21 @@ Measured on the city of 1505 as committed (tiles md5 08f763ee), on a 1 m grid of
 - Hands off the listed wide streets stay free from start to end of the street: Via Larga (no swell in 26 s), Via de' Ginori (first at 14.6 s), Borgo Ognissanti (14.7 s), Piazza Santa Croce (13.1 s). Via de' Ginori leaves only 8.0 to 10 m at wing height; a pilot who holds the stick towards a wall gets a swell there too.
 - Fair starts: a start with a wing in a wall, or with a wall nearer than 36 m and less than 7.8 m clear, is moved up to 8 m aside, 80 m along or 16 m up. Both old and new flew the 17 and the 68 from the same places.
 - Cost of a whole flight step at 24 a second: 1.7 ms in the mean (1.0 before), 21 ms at the 99th percentile as before, on a busy machine.
-- Checks: `node tools/flight/narrow.mjs [part of a name] [-v]`, `FREE=1` for hands off; `node tools/flight/low.mjs [street|enter|roofs|dive|dome|wild|many|wall]`. Not measured yet: the streets that are being widened.
+- Checks: `node tools/flight/narrow.mjs [part of a name] [-v]`, `FREE=1` for hands off; `node tools/flight/low.mjs [street|enter|roofs|dive|dome|wild|many|wall]`. `way back` flies the widened streets.
+
+**The six widened streets** (tiles md5 f6c9c468, final steering). Both ways, along `data/florence/streets/flightways.json`, 5 to 6 m above the paving:
+
+| 12 flights | Knocks | Hard | Most g |
+|---|---|---|---|
+| Pilot steers, before the change of the steering | 8 | 4 | 2.0 |
+| Pilot steers, final | 3 | 2 | 1.9 |
+| Hands off, final | 2 | 2 | 1.9 |
+
+- Hands off, Old Market to Por Santa Maria is free of any swell both ways (504 m), Corso degli Adimari southward to its end, Via Larga southward for 35 s. Via de' Tornabuoni and Via del Proconsolo lift the machine where they narrow to 8.2 to 9 m.
+- Not quite like for like: in the first row Via de' Tornabuoni northward still began in the river bed, facing the quay wall (its 10.6 m/s touch); now it begins on the street.
+- What is left: Via Larga northward starts beside a house (touch after half a second); at the north end of Corso degli Adimari the cathedral front stands across the way, 40 m high, and the climb begins too late to clear it or swing round it (6 to 9 m/s at about 30 m up).
+- Proconsolo northward and Borgo de' Greci eastward begin in an open square: the swell lifts the machine over the roofs at once. No touch, but to fly the street one has to come down into it again.
+- The other groups with the final steering: 17 street flights steered 6 knocks, 1 hard; hands off 5 knocks, 2 hard; 32 flights of `low.mjs` 1 knock, none hard.
 
 ## Found by the tests
 Without the pitch-rate moment the wings fluttered and the machine broke away in 19 of 24 gusty dives above 25 m/s. With it: none.
