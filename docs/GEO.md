@@ -45,7 +45,7 @@ Bare ground, no buildings, from about 300 m above the Duomo: `docs/img/terrain_s
 LiDAR was not used. The national survey lists 20 tiles over the old centre without a flight date, so surveyed coverage there is 0 %. 255 flown tiles (January and February 2009) lie around it, the nearest about 1.8 km from the centre's edge.
 
 ## Houses
-21,684 buildings, 14,009 of them houses inside the walls, wings and back houses counted singly (tax and census figures of the 1400s and 1500s suggest roughly 9,000 to 10,000 houses; that figure is from memory, not checked). The ground they cover comes from today's footprints (Overture / OpenStreetMap):
+22,701 buildings, 15,034 of them houses inside the walls, wings and back houses counted singly (tax and census figures of the 1400s and 1500s suggest roughly 9,000 to 10,000 houses; that figure is from memory, not checked). The ground they cover comes from today's footprints (Overture / OpenStreetMap):
 | Area | How | Standing |
 |---|---|---|
 | Blocks inside the walls | the ground covered today, without anything mapped as modern; then laid out again as closed blocks by `massing.py` | street lines documented; **plot lines, depths, courts and wings are estimates** |
@@ -55,15 +55,40 @@ LiDAR was not used. The national survey lists 20 tiles over the old centre witho
 | River side of Borgo San Jacopo, Via dei Bardi, parts of the north bank | houses with their feet in the water, some with upper rooms on struts | the rows are documented in drawings, lots invented |
 | Outside the walls | farms, villas, barns, dovecotes along lanes | density plausible, places invented unless on an old church or villa name |
 
-**Closed blocks** (`massing.py`, model: the owner's photographs from the bell tower and the dome). Houses stand side by side on one front line, 5.2 to 12.3 m wide at the street (median 8.0) and 6.4 to 17.5 m deep (median 12.7), these being the 5th and 95th percentile. The ridge runs along the street, the eaves step a little from house to house, corner roofs are hipped. Behind them lie courts, light wells and lower wings. Main streets keep at least 6 m between new fronts, other streets 4 m, alleys 3 m; palaces and churches keep their mapped outline, so a street can be narrower beside them. `check_streets.py` measures axis, width and closed front of the main streets.
+**Closed blocks** (`massing.py`, model: the owner's photographs from the bell tower and the dome). Houses stand side by side along the street, mostly 4 to 12 m wide (median 7.2; 2nd to 98th percentile 3.8 to 13.4). About half of the fronts stand 0.1 to 0.6 m behind their neighbour and are not quite parallel to it. Behind them lie courts, light wells and lower wings. In streets that were not changed below, new fronts keep at least 6 m (main streets), 4 m (other streets) or 3 m (alleys); palaces and churches keep their mapped outline, so a street can be narrower beside them. `check_streets.py` measures axis, width and closed front of the main streets.
 
-Widths are those of today. Streets widened later are therefore too wide for 1505, for example Via dei Calzaiuoli and Via dei Martelli (both widened in the 1800s; from memory, not checked).
+## Streets as they were before the rebuilding of the 1800s
+`old_streets.py` gives these streets their old line back. That they were widened, when, and mostly on which side is documented; **every width is an estimate [E]**: no measured map from before the changes could be read. Width measured in the plan, median, metres.
+| Street (name in 1505) | Today | Then [E] | What is known |
+|---|---|---|---|
+| Calzaiuoli, north (Corso degli Adimari, Via de' Pittori) | 8.7 | 4.2 | widened 1842-44, east side cut. The south part by Orsanmichele was widened in 1389 already and stays wide |
+| Via de' Martelli (Via degli Spadai) | 13.1 | 5.2 | east side cut from 1869 |
+| Via de' Cerretani, Via de' Panzani | 11.8, 11.5 | 5.0, 4.7 | north side, by about 1864 |
+| Via de' Tornabuoni, north part | 10.7 | 5.0 | before about 1862 "not a third" of today. The south part was the widest street of the 1400s and stays |
+| Via degli Strozzi | 8.6 | 4.6 | 1800s. Piazza Strozzi was only cleared in 1533 |
+| Via de' Boni, Via de' Pecori | 14.1 | 4.3 | 1803 and 1830 |
+| Via dell'Oriuolo, west (Via Buia) | 6.6 | 3.7 | south side, 1860s |
+| Via de' Gondi; Via della Ninna | 9.9; 6.8 | 4.2; 4.6 | 1870s; 1865-67 |
+| Via Porta Rossa, west mouth | 5.4 | 4.0 | still narrow in 1862 |
+| Via degli Arazzieri | 6.8 | 6.5 | 1865-70 |
+| Via Vacchereccia; Por Santa Maria; Borgo San Jacopo; Barbadori; Bardi, west end | 8.3; 8.5; 9.3; 6.3; 7.9 | 5.0; 6.1; 5.3; 4.1; 5.1 | rebuilt wider after the destruction of 1944 (from memory, not checked) |
+| Via Nazionale (Via Tedesca), Via dell'Ariento | 9.4; 11.1 | 6.6; 6.2 | widened in the 1800s (from memory, not checked) |
+| Camaldoli di San Lorenzo, where the market hall stands | open | five lanes, 3.4 to 6.8 | pulled down from November 1870; lane names from the register of 1838, lanes drawn by us |
+| Mercato Vecchio | grid of 1885-95 | old lanes, 2.7 to 5.5 | see table above |
 
-**Heights: none is a measured height.** All are estimates by type, street and distance from the old market: about 4 to 5 storeys in the old core, 3 farther out. For 73 larger buildings (0.3 %) today's number of floors was mixed in. The map data does carry a height for 927 footprints in the centre, but these describe today's raised houses and were not used. Eaves come out at 4.5 / 7.5 / 11.7 / 15.3 / 18.9 m (5th, 25th, 50th, 75th and 95th percentile of all buildings).
+**Cathedral square.** The uniform row on the north side, from the corner of Via degli Spadai past Via de' Servi (1388 to 1390), stood 27 braccia (15.8 m) from the church, in one decision 28, at the corner at least 25; one sill height at 12 braccia (7.0 m), rusticated piers 1.5 braccia wide (C. Guasti, *Santa Maria del Fiore*, 1887, documents 379 and 385 to 393). In our plan 14.9 to 21.7 m. On the south side stood the canons' houses, founded in 1343, behind a wall until 1754; the blocks of 1826-30 are gone from the plan. Ids of the houses: `fa...`, `fb...`, `fc...` north row (front drawn by `tools/florence/square.py`), `ca...`, `cb...`, `cc...` canons' houses.
 
-**Roofs**: slope 17 to 20 degrees on street houses, 15 to 19 on wings. Near and middle detail has a 13 cm board edge and raised ridge and hip rows; rafter ends are built in `ultra` and `cine`. About one larger house in eight carries a covered terrace (altana); others a raised room or an open loft. Party walls get no eave. All vertices pass through `bend()`, so nothing is quite straight.
+**Not done:** the arch of Palazzo Spini over the Lungarno (pulled down 1823-24) is missing; the houses close the passage. At the Ponte alla Carraia the houses that stood until about 1860 are back.
 
-**Sporti** (upper floors standing out over the lane): 137 fronts, drawn 0.5, 0.75 or 0.9 m out, about one in six of the 873 fronts on lanes 2.5 to 5.6 m wide in the old core (x -335 to 175, z -25 to 520). That such rooms existed is documented: the cathedral works' records of 1429 to 1431 (duomo.mpiwg-berlin.mpg.de) deal with sporti on houses; we saw these only as search extracts. That by 1505 they stood in side lanes rather than main streets is **our reading, not a finding**. Number, place and depth are **estimates**. Their floor begins at the line between ground floor and first floor, so the wing passes below and is stopped above.
+**Ground floors** (`trades()` in `buildings.py`): style 8 in the trade streets of `docs/STREET_LIFE.md` (four of five bays are shops), 1 in ordinary streets (a little over half), 9 on lanes under 3.6 m and in courts (one in eight). **Shares are estimates.**
+
+**Age and standing** of each house, upper half of the palette byte: `palette | standing << 4 | age << 6`. Standing 0 poor, 1 ordinary, 2 well off, 3 great house or cut-down tower; age 0 before about 1330, 1 14th century, 2 15th century, 3 redone lately. Fronts (`facade.js`), colours and eaves follow it. 35 of 100 houses inside the walls show bare stone or brick, 34 are cut-down towers of 15 to 25 m. **Drawn by lot for each house; no source says which house was which.**
+
+**Heights: none is a measured height.** All are estimates by type, street and distance from the old market: 2 to 5 storeys, 2.95 to 3.9 m each, higher in the old core. Neighbours differ: half of them by about a storey or more, and hardly any two share one line. For 73 larger buildings (0.3 %) today's number of floors was mixed in. The map data does carry a height for 927 footprints in the centre, but these describe today's raised houses and were not used. Eaves come out at 4.5 / 7.5 / 11.7 / 15.3 / 18.9 m (5th, 25th, 50th, 75th and 95th percentile of all buildings).
+
+**Roofs**: eaves reach out 0.25 to 1.35 m over the wall, short on poor houses and lanes, deep on well-off and 15th century ones (estimate, after Granacci's view of Via Larga). Slope 17 to 20 degrees on street houses, 15 to 19 on wings. Near and middle detail has a 13 cm board edge and raised ridge and hip rows; rafter ends are built in `ultra` and `cine`. About one larger house in eight carries a covered terrace (altana); others a raised room or an open loft. Party walls get no eave. All vertices pass through `bend()`, so nothing is quite straight.
+
+**Sporti** (upper floors standing out over the lane): 167 fronts, drawn 0.5 to 0.9 m out, about one in six of the 985 fronts on lanes 2.5 to 5.6 m wide in the old core (x -335 to 175, z -25 to 520). That such rooms existed is documented: the cathedral works' records of 1429 to 1431 (duomo.mpiwg-berlin.mpg.de) deal with sporti on houses; we saw these only as search extracts. That by 1505 they stood in side lanes rather than main streets is **our reading, not a finding**. Number, place and depth are **estimates**. Their floor begins at the line between ground floor and first floor, so the wing passes below and is stopped above.
 
 **Fronts** of houses and palaces stand 0 to 12 cm before the plan line, each by its own amount, so that neighbours never make one flat wall. An estimate, for the look.
 
@@ -88,11 +113,38 @@ Widths are those of today. Streets widened later are therefore too wide for 1505
 
 **Not compared:** Buonsignori's plan of 1584.
 
+## Flames at dusk
+`lamps.mjs` writes `streets/lamps.json`; `src/world/flames.js` draws the flames and hands their light to the engine from dusk to dawn. There was no street lighting in 1505 [S]: lamps burned before street Madonnas [S], torches stood in iron holders on great houses [S], and fires burned in iron baskets where a guard stood or people met [S]. **Which of them burn this evening, and where the baskets hang, is invented [E].** 81 flames: 34 shrine lamps, 18 baskets (cathedral square, Signoria, bridge heads, gates; none at Porta a Faenza, where no wall is near enough), 29 torches on 23 of 138 palaces; the next flame is 79 m away in the middle case, so most streets stay dark. Run `node tools/geo/lamps.mjs` again after every change of houses or of `life.json`.
+
+## Streets one can glide through
+Clear width of at least 7.8 m between the walls (the machine spans 6.56 m); measured on `wall.bin`. Heading 0 is north, clockwise; the other way works too.
+| Street | From x, z | To x, z | Length | Heading | Tightest |
+|---|---|---|---|---|---|
+| Via Larga | -14, -188 | 169, -517 | 376 | 29 | 10.5 |
+| Borgo Ognissanti, east | -660, 220 | -842, 61 | 244 | 311 | 7.9 |
+| Borgo Ognissanti, west | -852, 53 | -1052, -133 | 270 | 313 | 7.8 |
+| Via de' Ginori, Via San Gallo | 49, -510 | 173, -731 | 254 | 29 | 8.0 |
+| Via de' Tornabuoni, south | -433, 399 | -379, 174 | 242 | 14 | 8.1 |
+| Via della Scala | -611, -50 | -769, -205 | 222 | 315 | 8.5 |
+| Via dell'Agnolo | 484, 264 | 691, 319 | 214 | 105 | 8.9 |
+| Piazza Santa Croce | 386, 432 | 574, 496 | 210 | 109 | 9.9 |
+| Quay Soderini | -487, 512 | -1204, 159 | 804 | 296 | open |
+| Quay delle Grazie | 244, 695 | 483, 719 | 240 | 96 | open |
+| Quay Acciaioli | -97, 582 | -308, 474 | 240 | 297 | 9.6 |
+| Via del Proconsolo | 154, 182 | 146, 58 | 124 | 356 | 7.8 |
+| Via de' Fossi | -603, 136 | -655, 224 | 108 | 211 | 7.8 |
+
+## Full precision, for Unreal and the films
+`FULL=1 python3 tools/geo/buildings.py florence` writes to `/home/user/data/geo/full` (29 MB, not in the repository) and changes nothing in `data/`.
+- `florence_houses.jsonl.gz`: one house per line. `id`, `name`, `kind`, `source` (where the plot comes from), `wing` (back building); `cx`, `cz` centre; `base` ground line above the sea; `eaves` height above `base`; `floors`; `pitch` of the roof (rise per metre); `flat`; `seed` 0 to 65535 (drives openings, tone, wear); `style` (row of `STYLES` in `facade.js`) and its name `front`; `palette` 0 to 15 (`wall.js`); `standing`, `age` (above); `normal` from the street into the plot. `outline`: rings of [x, z, ground height, height of the neighbour's eaves above the sea or 0]. `roof`: cells with corners [x, z], edge types (0 eaves, 1 gable, 2 party wall, 3 gutter) and `sporto`, metres the upper floors stand out over that edge.
+- Set-backs are part of the outline. Storey heights: `floorSpan(eaves, floors, f, style, seed)` in `facade.js`. Overhang of the eaves: `overhang()` in `worker-geo.js`.
+- `florence_terrain.json` with `florence_terrain_<level>.f32`: heights in metres above the sea as 32-bit floats, little endian, rows from north to south. Finest level that covers a point wins: `shore` 1.25 m, `river` 2.5 m, `core` and `ceceri` 5 m, `mid` 20 m, `far` 60 m. **The source (TINITALY) has a 10 m grid; finer detail on the banks is our own, see Terrain.**
+
 ## Files
 - `tiles/`: one compact record per building, 256 m tiles. The browser worker (`src/world/worker*.js`) makes walls and roofs at three levels of detail; the main thread uses the same record for collisions. Each plan edge has one byte: bits 0 and 1 its type (eaves, gable, party wall, gutter), bits 2 to 7 the depth of a sporto in steps of 5 cm.
 - `terrain/*.bin`: `river`, `core`, `ceceri`, `mid`, `far`: 16-bit steps, plane predictor, low bytes then high bytes, gzip. `shore.bin` likewise. `water.bin`: mesh. `quay.bin`: river walls, stairs and feet of the houses, grouped by 192 m cell and material. `lines.bin`: walls and rows of the slopes and gardens.
 - `streets/class_*.bin`: what covers the ground (row order of `src/world/materials/ground.js`), 1 m, 4 m and 30 m. `skyvis.bin`: share of open sky over each 2 m of ground, so narrow streets are dark. `roofh.bin`: roof height near by. `dir.bin` (`streetdir.py`): direction of the paving courses, 2 m. `wall.bin` (`streetdir.py`): distance to the nearest wall at ground level, 1 m grid, metres x 32, 0 inside a building.
-- `trees/*.bin`: 696,772 trees and 359,750 patches of distant wood. Column order in `tools/geo/ground.py`. `data/common/trees`: the plants, baked from CC0 scans by `tools/geo/trees_bake.py`.
+- `trees/*.bin`: 695,481 trees and 359,577 patches of distant wood. Column order in `tools/geo/ground.py`. `data/common/trees`: the plants, baked from CC0 scans by `tools/geo/trees_bake.py`.
 
 ## Checks to run again
-`python3 tools/geo/check_terrain.py florence` (heights), `python3 tools/geo/check_streets.py` (main streets: axis free, width, closed fronts), `node tools/flight/low.mjs street enter` (flight inside streets), `node tools/geo/check_takes.mjs` (recorded flights against roofs), `dev-city.html` (look).
+`python3 tools/geo/check_terrain.py florence` (heights), `python3 tools/geo/check_streets.py` (main streets: axis free, width, closed fronts), `node tools/flight/low.mjs street enter` (flight inside streets), `node tools/geo/check_takes.mjs` (recorded flights against roofs), `python3 tools/geo/old_widths.py` (widths of the changed streets), `bash tools/check.sh` (syntax and ESLint over the project), `dev-city.html` (look).

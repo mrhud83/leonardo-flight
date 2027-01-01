@@ -8,7 +8,7 @@
 // ground kind: 0 windows and one door, 1 shop arches, 2 small high openings only. shop: chance that a ground-floor bay of kind 1 is a shop, .55 when left out
 export const STYLES = [
   { id: 'blank',        pitch: 0,   w: 0,    h: 0,    ground: 1,    top: 1,    sill: 0,    trim: 0,    blank: 1,    shut: 0,    arch: 0, gkind: 0 },
-  { id: 'house_fi',     pitch: 2.7, w: 0.95, h: 1.65, ground: 1.2,  top: 0.82, sill: 0.95, trim: 0.13, blank: 0.03, shut: 0, arch: 0, gkind: 1 },
+  { id: 'house_fi',     pitch: 2.2, w: 1.10, h: 2.05, ground: 1.2,  top: 0.82, sill: 0.80, trim: 0.13, blank: 0.01, shut: 0, arch: 0, gkind: 1 },
   { id: 'palazzo_fi',   pitch: 4.2, w: 1.35, h: 2.35, ground: 1.4,  top: 0.8,  sill: 1.0,  trim: 0.42, blank: 0.02, shut: 0.35, arch: 1, gkind: 2 },
   { id: 'house_rome',   pitch: 3.0, w: 1.05, h: 1.9,  ground: 1.25, top: 0.85, sill: 0.9,  trim: 0.17, blank: 0.08, shut: 0.92, arch: 0, gkind: 1 },
   { id: 'palazzo_rome', pitch: 3.9, w: 1.35, h: 2.45, ground: 1.35, top: 0.72, sill: 1.0,  trim: 0.3,  blank: 0.02, shut: 0.45, arch: 0, gkind: 2 },
@@ -16,8 +16,8 @@ export const STYLES = [
   { id: 'rural',        pitch: 4.0, w: 0.85, h: 1.15, ground: 1.1,  top: 0.85, sill: 1.0,  trim: 0.1,  blank: 0.03, shut: 0.8,  arch: 0, gkind: 0 },
   { id: 'church',       pitch: 6.5, w: 1.2,  h: 3.2,  ground: 1.6,  top: 0.7,  sill: 2.6,  trim: 0.2,  blank: 0.15, shut: 0.0,  arch: 1, gkind: 2 },
   // the house of row 1 once more, in a trading street and in a back lane (shares estimated after docs/STREET_LIFE.md)
-  { id: 'bottega_fi',   pitch: 2.7, w: 0.95, h: 1.65, ground: 1.2,  top: 0.82, sill: 0.95, trim: 0.13, blank: 0.03, shut: 0, arch: 0, gkind: 1, shop: 0.80 },
-  { id: 'vicolo_fi',    pitch: 2.7, w: 0.95, h: 1.65, ground: 1.2,  top: 0.82, sill: 0.95, trim: 0.13, blank: 0.03, shut: 0, arch: 0, gkind: 1, shop: 0.12 },
+  { id: 'bottega_fi',   pitch: 2.2, w: 1.10, h: 2.05, ground: 1.2,  top: 0.82, sill: 0.80, trim: 0.13, blank: 0.01, shut: 0, arch: 0, gkind: 1, shop: 0.88 },
+  { id: 'vicolo_fi',    pitch: 2.5, w: 1.00, h: 1.90, ground: 1.2,  top: 0.82, sill: 0.85, trim: 0.13, blank: 0.02, shut: 0, arch: 0, gkind: 1, shop: 0.12 },
 ];
 const SHOP = (s) => s.shop ?? 0.55;
 export const STYLE_ID = Object.fromEntries(STYLES.map((s, i) => [s.id, i]));
@@ -52,6 +52,9 @@ export function houseKind(wall) { const { seed, style } = wall, { finish, standi
   const g = hash3(seed, 917, 2), q = h01(g, 0); let frame = age === 3 ? 0 : age === 2 ? (q < .6 ? 0 : q < .8 ? 1 : 3) : age === 1 ? (q < .12 ? 0 : q < .5 ? 3 : q < .82 ? 1 : 2) : q < .35 ? 3 : q < .65 ? 1 : 2;
   if (standing === 0 && frame === 0) frame = 1; if (STONY.includes(finish) && frame) frame = 3; if (finish === 12 && frame) frame = 1;
   const d = h01(g, 1), lim = [.70, .60, .45, .20][age]; return { frame, door: d < lim ? .5 : d < lim + .2 ? .17 : 0, standing, age, hh: hash3(seed, 916, 1) }; }
+// scratched (1) or painted (2) front, 0 none. finish of the palette row: plaster 0, stone below 3, sgraffito 7. About one front in fifteen on the main streets (estimate)
+const LIMED = [0, 1, 2, 3, 4, 5, 6, 8, 13, 14, 15];
+export function paintKind(wall) { const { seed, style } = wall, { finish, standing, age } = houseOf(wall.palette); if (!style || style === 7 || !LIMED.includes(finish)) return 0; const h = hash3(seed, 931, 2), ch = (finish === 14 ? 2 : [0, .015, .115, .09][standing]) * (age === 0 ? .3 : 1); return h01(h, 0) < ch ? (h01(h, 1) < .72 ? 1 : 2) : 0; }
 // a moulding that runs along the front at floor f (1 and up): null or { y, h, out, plaster }. Palaces have one under every row of sills, houses of the 15th century often, old ones seldom (shares estimated)
 const MOULD = [0, .14, .62, .42];
 export function stringCourse(wall, f) {
@@ -65,7 +68,7 @@ export function gallery(wall) { const { H, floors: F, seed, style } = wall; if (
 // one opening, or null. kind: 'window' | 'door' | 'shop' | 'vent' (small, high up, barred). arch: rise of the head as a part of its width, 0 straight, .17 flat arch, .5 round.
 // fill of a window (shares estimated, see docs/HISTORY.md): 0 open and dark, 1 one inside board shut, 2 inside boards shut, 3 oiled linen (glass in some palaces), 4 linen torn or swung in, 5 linen with one flap propped out, 6 boards outside.
 // shutter, only with fill 6: 1 one leaf hanging open, 2 a flap hinged at the top and propped out, 3 shut. tone >= .62: one can look in.
-const BLANK = [.15, .09, .03, .02], COLUMN = [.13, .08, .03, .03], FILL = [[.32, .54, .69, .76, .88, .90], [.22, .40, .52, .74, .87, .92], [.15, .30, .40, .76, .88, .94], [.18, .33, .43, .80, .90, .94]];
+const BLANK = [.07, .04, .02, .01], COLUMN = [.05, .03, .01, .01], FILL = [[.32, .54, .69, .76, .88, .90], [.22, .40, .52, .74, .87, .92], [.15, .30, .40, .76, .88, .94], [.18, .33, .43, .80, .90, .94]];
 export function opening(wall, bay, floor) {
   const { L, H, floors: F, seed, style } = wall, s = STYLES[style], n = bayCount(L, style); if (!n || bay < 0 || bay >= n) return null;
   const h = hash3(seed, bay, floor), p = L / n, [fy, fh] = floorSpan(H, F, floor, style, seed), cx = (bay + 0.5) * p, old = s.arch === 0, K = houseKind(wall), I = old ? ROUGH[K.age] : 0, m = hash3(seed, bay, floor + 200), trim = K.frame === 0 ? s.trim : 0;
@@ -73,7 +76,7 @@ export function opening(wall, bay, floor) {
   if (floor === 0 && F > 1) {
     const door = hash3(seed, 911, 7) % n;
     if (bay === door) return { ...base, kind: 'door', x: cx, y: 0, w: Math.min(s.arch ? 1.9 : mixN(1.0, 1.35, h01(m, 0)), p - 0.7), h: Math.min(fh - 0.45, s.arch ? 3.3 : mixN(2.15, 2.6, h01(m, 1))), arch: K.door };
-    if (s.gkind === 1) { if (h01(h, 0) < SHOP(s)) return { ...base, kind: 'shop', x: cx, y: 0, w: Math.min(mixN(1.75, 2.5, h01(m, 0)), p - 0.55), h: Math.min(fh - 0.4, mixN(2.5, 2.95, h01(m, 1))), arch: h01(h, 1) < [.55, .5, .4, .25][K.age] ? .5 : h01(h, 1) < .72 ? .17 : 0, lit: h01(h, 3) };
+    if (s.gkind === 1) { if (h01(h, 0) < SHOP(s)) return { ...base, kind: 'shop', x: cx, y: 0, w: Math.min(mixN(1.85, 2.7, h01(m, 0)), p - 0.42), h: Math.min(fh - 0.4, mixN(2.5, 2.95, h01(m, 1))), arch: h01(h, 1) < [.55, .5, .4, .25][K.age] ? .5 : h01(h, 1) < .72 ? .17 : 0, lit: h01(h, 3) };
       const w = Math.min(mixN(.42, .85, h01(m, 0)), p - .6), vh = mixN(.45, .85, h01(m, 1)); if (h01(m, 2) < .34) return null; return { ...base, kind: 'vent', x: cx + (h01(m, 3) - .5) * (p - w - .5) * .6, y: Math.max(1.2, Math.min(fh - vh - .45, mixN(1.45, 2.1, h01(h, 1)))), w, h: vh, arch: 0, lit: h01(h, 3) }; }
     if (s.gkind === 2) return { ...base, kind: 'vent', x: cx, y: Math.max(1.6, fh - 1.75), w: Math.min(1.0, s.w), h: 0.95, arch: 0, lit: h01(h, 3) };
   }
@@ -81,12 +84,12 @@ export function opening(wall, bay, floor) {
   const T = FILL[K.standing]; fill = c < T[0] ? 0 : c < T[1] ? 1 : c < T[2] ? 2 : c < T[3] ? 3 : c < T[4] ? 4 : c < T[5] ? 5 : 6;
   const shutter = fill < 6 ? 0 : h01(e, 1) < .45 ? 1 : h01(e, 1) < .78 ? 2 : 3, tone = fill < 2 ? .62 + .38 * h01(h, 2) : .61 * h01(h, 2), W = { ...base, kind: 'window', shutter, fill, lit: h01(h, 3), tone, arch: s.arch ? .5 : 0 };
   if (rail) return { ...W, x: cx, y: fy + rail, w: p - .17, h: fh - rail - .30, arch: 0, shutter: 0, fill: 0, tone: .62 + .38 * h01(h, 2), frame: 4, trim: 0, gallery: 1 };
-  if (old && floor > 0 && n > 2 && h01(K.hh, 0) < .45 && bay === (h01(K.hh, 1) < .5 ? 0 : n - 1)) { const w = mixN(.30, .50, h01(K.hh, 2)), wh = Math.min(fh * .6, mixN(.50, .90, h01(v, 0))); return { ...W, x: cx, y: fy + Math.min(fh - wh - .25, fh * mixN(.12, .62, h01(v, 1))), w, h: wh, arch: 0, shutter: 0, fill: fill > 4 ? 0 : fill, tone: fill > 4 ? .8 : tone, trim: 0, frame: K.frame === 0 ? 2 : K.frame, small: 1 }; }      // lights of the stairs, half a floor out of step
+  if (old && floor > 0 && n > 2 && h01(K.hh, 0) < .36 && bay === (h01(K.hh, 1) < .5 ? 0 : n - 1)) { const w = mixN(.30, .50, h01(K.hh, 2)), wh = Math.min(fh * .6, mixN(.50, .90, h01(v, 0))); return { ...W, x: cx, y: fy + Math.min(fh - wh - .25, fh * mixN(.12, .62, h01(v, 1))), w, h: wh, arch: 0, shutter: 0, fill: fill > 4 ? 0 : fill, tone: fill > 4 ? .8 : tone, trim: 0, frame: K.frame === 0 ? 2 : K.frame, small: 1 }; }      // lights of the stairs, half a floor out of step
   if (h01(h, 0) < s.blank + (old ? BLANK[K.age] : 0) || (old && n > 2 && h01(a, 1) < COLUMN[K.age])) return null;      // some of these were walled up: the wall shader draws them
   let wh = s.h, y = fy + s.sill; if (top) wh *= old ? mixN(.45, .80, h01(l, 2)) : 0.72;
   const room = fh - s.sill - 0.4; if (room < wh) { const cut = wh - room; y -= Math.min(cut * 0.5, s.sill * 0.4); wh = Math.min(wh, fy + fh - 0.35 - y); }
-  const odd = old && h01(m, 0) < [.17, .11, .04, .03][K.age]; let ww = Math.min(s.w, p - 0.5), dx = 0, arch = s.arch ? .5 : 0;
-  if (old) { ww *= mixN(.72, 1.12, h01(v, 2)) * mixN(1 - .24 * I, 1 + .12 * I, h01(k, 2)); wh *= mixN(.78, 1.05, h01(l, 3)) * mixN(1 - .26 * I, 1 + .06 * I, h01(k, 3)); if (odd) { ww *= .62; wh *= .52; } y += (h01(l, 1) - .35) * .22 + (h01(k, 1) - .42) * .62 * I + (odd ? .3 : 0);
+  const odd = old && h01(m, 0) < [.07, .05, .02, .02][K.age]; let ww = Math.min(s.w, p - 0.5), dx = 0, arch = s.arch ? .5 : 0;
+  if (old) { ww *= mixN(.86, 1.10, h01(v, 2)) * mixN(1 - .15 * I, 1 + .08 * I, h01(k, 2)); wh *= mixN(.90, 1.05, h01(l, 3)) * mixN(1 - .15 * I, 1 + .03 * I, h01(k, 3)); if (odd) { ww *= .62; wh *= .52; } y += (h01(l, 1) - .35) * .22 + (h01(k, 1) - .42) * .50 * I + (odd ? .3 : 0);
     ww = Math.max(.34, Math.min(ww, p - .5)); const hd = h01(l, 0), lim = [.35, .58, .74, .30][K.age]; arch = odd ? 0 : hd < lim ? .5 : hd < lim + .16 ? .17 : 0; if (!odd && h01(m, 1) < .16 * I) arch = arch ? 0 : .5; y = Math.max(fy + .30, Math.min(y, fy + fh - .28 - wh)); const go = Math.max(0, (p - ww) * .5 - trim - .16); dx = Math.max(-go, Math.min(go, (h01(a, 0) - .5) * 1.3 * (.25 + .75 * I) + (h01(k, 0) - .5) * 1.0 * I)); }
   if (wh < 0.45) return null;
   return { ...W, x: cx + dx, y, w: ww, h: wh, arch, trim: odd ? 0 : trim, frame: odd && K.frame === 0 ? 2 : K.frame, sill: h01(m, 2) < (K.frame === 0 ? .85 : [.25, .40, .7, .8][K.age]) ? 1 : h01(m, 2) > .93 ? 0 : 2 };
@@ -106,7 +109,7 @@ const vec4 FS_A[${STYLES.length}]=vec4[](${STYLES.map(s => `vec4(${[s.pitch, s.w
 const vec4 FS_B[${STYLES.length}]=vec4[](${STYLES.map(s => `vec4(${[s.ground, s.top, s.trim, s.blank].map(F1)})`).join(',')});
 const vec4 FS_C[${STYLES.length}]=vec4[](${STYLES.map(s => `vec4(${[s.shut, s.arch, s.gkind, SHOP(s)].map(F1)})`).join(',')});
 struct Opening { float kind; vec4 rect; float arch; float shutter; float lit; float tone; float trim; uint h; float fill; float frame; float sill; float gal; };   // rect: centre x, bottom y, w, h. kind 0 none 1 window 2 door 3 shop 4 vent 5 walled up. The rest as in opening() above
-const vec4 FH_ROUGH=vec4(1.0,0.72,0.30,0.15), FH_BLANK=vec4(0.15,0.09,0.03,0.02), FH_COL=vec4(0.13,0.08,0.03,0.03), FH_MOULD=vec4(0.0,0.14,0.62,0.42), FH_GAL=vec4(0.20,0.17,0.09,0.0);
+const vec4 FH_ROUGH=vec4(1.0,0.72,0.30,0.15), FH_BLANK=vec4(0.07,0.04,0.02,0.01), FH_COL=vec4(0.05,0.03,0.01,0.01), FH_MOULD=vec4(0.0,0.14,0.62,0.42), FH_GAL=vec4(0.20,0.17,0.09,0.0);
 const vec4 FH_F0=vec4(0.32,0.22,0.15,0.18), FH_F1=vec4(0.54,0.40,0.30,0.33), FH_F2=vec4(0.69,0.52,0.40,0.43), FH_F3=vec4(0.76,0.74,0.76,0.80), FH_F4=vec4(0.88,0.87,0.88,0.90), FH_F5=vec4(0.90,0.92,0.94,0.94);
 Opening facadeAt(vec2 uv, float L, float H, int F, uint seed, int style, int val){
   Opening o; o.kind=0.0; o.rect=vec4(0.0); o.arch=0.0; o.shutter=0.0; o.lit=0.0; o.tone=0.0; o.trim=0.0; o.h=0u; o.fill=0.0; o.frame=0.0; o.sill=0.0; o.gal=0.0;
@@ -121,18 +124,18 @@ Opening facadeAt(vec2 uv, float L, float H, int F, uint seed, int style, int val
   uint h=fHash(seed,uint(bay),uint(fl)); uint m=fHash(seed,uint(bay),uint(fl)+200u); float cx=(float(bay)+0.5)*p; o.h=h; o.tone=fByte(h,2); o.lit=fByte(h,3); o.frame=frame; o.trim=frame<0.5?B.z:0.0;
   if(fl==0&&F>1){ int dr=int(fHash(seed,911u,7u)%uint(n));
     if(bay==dr){ o.kind=2.0; o.lit=0.0; o.arch=door; o.rect=vec4(cx,0.0,min(C.y>0.5?1.9:mix(1.0,1.35,fByte(m,0)),p-0.7),min(fh-0.45,C.y>0.5?3.3:mix(2.15,2.6,fByte(m,1)))); return o; }
-    if(C.z>0.5&&C.z<1.5){ if(fByte(h,0)<C.w){ o.kind=3.0; float r=fByte(h,1); o.arch=r<(age==0?0.55:age==1?0.5:age==2?0.4:0.25)?0.5:r<0.72?0.17:0.0; o.rect=vec4(cx,0.0,min(mix(1.75,2.5,fByte(m,0)),p-0.55),min(fh-0.4,mix(2.5,2.95,fByte(m,1)))); return o; }
+    if(C.z>0.5&&C.z<1.5){ if(fByte(h,0)<C.w){ o.kind=3.0; float r=fByte(h,1); o.arch=r<(age==0?0.55:age==1?0.5:age==2?0.4:0.25)?0.5:r<0.72?0.17:0.0; o.rect=vec4(cx,0.0,min(mix(1.85,2.7,fByte(m,0)),p-0.42),min(fh-0.4,mix(2.5,2.95,fByte(m,1)))); return o; }
       float w=min(mix(0.42,0.85,fByte(m,0)),p-0.6); float vh=mix(0.45,0.85,fByte(m,1)); o.kind=fByte(m,2)<0.34?0.0:4.0; if(o.kind<0.5){ if(fByte(m,2)<0.16) o.kind=5.0; else return o; } o.rect=vec4(cx+(fByte(m,3)-0.5)*(p-w-0.5)*0.6,max(1.2,min(fh-vh-0.45,mix(1.45,2.1,fByte(h,1)))),w,vh); return o; }
     if(C.z>1.5){ o.kind=4.0; o.rect=vec4(cx,max(1.6,fh-1.75),min(1.0,A.y),0.95); return o; } }
   uint k=fHash(seed,uint(bay),uint(fl)+64u); uint a=fHash(seed,uint(bay),64u); uint l=fHash(seed,0u,uint(fl)+64u); uint v=fHash(seed,912u,9u); uint e=fHash(seed,uint(bay),uint(fl)+300u); bool top=fl==F-1&&F>2; float c=fByte(e,0);
   float fill=c<FH_F0[stand]?0.0:c<FH_F1[stand]?1.0:c<FH_F2[stand]?2.0:c<FH_F3[stand]?3.0:c<FH_F4[stand]?4.0:c<FH_F5[stand]?5.0:6.0; float tb=fByte(h,2); o.kind=1.0; o.arch=old?0.0:0.5;
   if(top&&old&&style!=7&&fh>2.1&&fByte(hh,3)<FH_GAL[stand]){ o.rect=vec4(cx,fy+0.85,p-0.17,fh-0.85-0.30); o.tone=0.62+0.38*tb; o.frame=4.0; o.trim=0.0; o.gal=1.0; return o; }
-  if(old&&fl>0&&n>2&&fByte(hh,0)<0.45&&bay==(fByte(hh,1)<0.5?0:n-1)){ float w=mix(0.30,0.50,fByte(hh,2)); float sh=min(fh*0.6,mix(0.50,0.90,fByte(v,0))); o.rect=vec4(cx,fy+min(fh-sh-0.25,fh*mix(0.12,0.62,fByte(v,1))),w,sh); o.fill=fill>4.0?0.0:fill; o.tone=fill>4.0?0.8:fill<2.0?0.62+0.38*tb:0.61*tb; o.trim=0.0; o.frame=frame<0.5?2.0:frame; return o; }
+  if(old&&fl>0&&n>2&&fByte(hh,0)<0.36&&bay==(fByte(hh,1)<0.5?0:n-1)){ float w=mix(0.30,0.50,fByte(hh,2)); float sh=min(fh*0.6,mix(0.50,0.90,fByte(v,0))); o.rect=vec4(cx,fy+min(fh-sh-0.25,fh*mix(0.12,0.62,fByte(v,1))),w,sh); o.fill=fill>4.0?0.0:fill; o.tone=fill>4.0?0.8:fill<2.0?0.62+0.38*tb:0.61*tb; o.trim=0.0; o.frame=frame<0.5?2.0:frame; return o; }
   bool none=fByte(h,0)<B.w+(old?FH_BLANK[age]:0.0)||(old&&n>2&&fByte(a,1)<FH_COL[age]); if(none&&!(old&&fByte(m,3)<0.55)){ o.kind=0.0; return o; }
   float wh=A.z; float y=fy+A.w; if(top) wh*=old?mix(0.45,0.80,fByte(l,2)):0.72; float room=fh-A.w-0.4;
   if(room<wh){ y-=min((wh-room)*0.5,A.w*0.4); wh=min(wh,fy+fh-0.35-y); }
-  bool odd=old&&fByte(m,0)<(age==0?0.17:age==1?0.11:age==2?0.04:0.03); float ww=min(A.y,p-0.5); float dx=0.0;
-  if(old){ ww*=mix(0.72,1.12,fByte(v,2))*mix(1.0-0.24*I,1.0+0.12*I,fByte(k,2)); wh*=mix(0.78,1.05,fByte(l,3))*mix(1.0-0.26*I,1.0+0.06*I,fByte(k,3)); if(odd){ ww*=0.62; wh*=0.52; } y+=(fByte(l,1)-0.35)*0.22+(fByte(k,1)-0.42)*0.62*I+(odd?0.3:0.0);
+  bool odd=old&&fByte(m,0)<(age==0?0.07:age==1?0.05:0.02); float ww=min(A.y,p-0.5); float dx=0.0;
+  if(old){ ww*=mix(0.86,1.10,fByte(v,2))*mix(1.0-0.15*I,1.0+0.08*I,fByte(k,2)); wh*=mix(0.90,1.05,fByte(l,3))*mix(1.0-0.15*I,1.0+0.03*I,fByte(k,3)); if(odd){ ww*=0.62; wh*=0.52; } y+=(fByte(l,1)-0.35)*0.22+(fByte(k,1)-0.42)*0.50*I+(odd?0.3:0.0);
     ww=max(0.34,min(ww,p-0.5)); float hd=fByte(l,0); float lim=age==0?0.35:age==1?0.58:age==2?0.74:0.30; o.arch=odd?0.0:hd<lim?0.5:hd<lim+0.16?0.17:0.0; if(!odd&&fByte(m,1)<0.16*I) o.arch=o.arch>0.0?0.0:0.5; y=max(fy+0.30,min(y,fy+fh-0.28-wh)); float go=max(0.0,(p-ww)*0.5-o.trim-0.16); dx=max(-go,min(go,(fByte(a,0)-0.5)*1.3*(0.25+0.75*I)+(fByte(k,0)-0.5)*1.0*I)); }
   if(wh<0.45){ o.kind=0.0; return o; }
   o.rect=vec4(cx+dx,y,ww,wh); if(odd){ o.trim=0.0; if(frame<0.5) o.frame=2.0; } if(none){ o.kind=5.0; return o; }

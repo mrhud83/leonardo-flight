@@ -175,11 +175,24 @@ def build(city):
     for n in order[:-1]:
         gx, gz, h, s = out[n]; X, Z = np.meshgrid(gx, gz); e = np.minimum(np.minimum(X - gx[0], gx[-1] - X), np.minimum(Z - gz[0], gz[-1] - Z)); band = 60 if s < 2 else 160 if s < 10 else 800
         m = e < band; t = sstep(0, 1, e[m] / band); h[m] = h[m] * t + look(X[m], Z[m], order[:order.index(n) + 1]) * (1 - t)
+    heads(city, out)
     np.savez_compressed(f'{WORK}/{city}_terrain.npz', **{f'{n}_{k}': v for n in out for k, v in zip(('x', 'z', 'h', 's'), out[n])}); return out, R, ctl
 
 
 # x, z of the centre, radius, unused, height of the back wall, downhill direction (radians, x towards z). Positions: docs/GEO.md (plausible, on the documented south and west brow)
 QUARRIES = [(3790, -3090, 62, 0, 22, 2.35), (3905, -3010, 74, 0, 26, 1.75), (4030, -3050, 55, 0, 18, 1.35), (3725, -3230, 48, 0, 16, 2.9), (3990, -2890, 50, 0, 15, 1.6), (4170, -3000, 58, 0, 17, 1.0)]
+
+
+# bridge heads: end of the deck, direction inland, half width, height of the deck there. The land is raised to meet it (the deck itself is a landmark model, tools/florence/bridges.py)
+HEADS = {'florence': [((-479, 496.5), (-.441, .897), 5.2, 49.6), ((-435, 407), (.441, -.897), 5.2, 49.6)]}
+
+
+def heads(city, out):
+    for (px, pz), (ux, uz), hw, y in HEADS.get(city, []):
+        for n, (gx, gz, h, s) in out.items():
+            if s > 5 or not (gx[0] < px < gx[-1] and gz[0] < pz < gz[-1]): continue
+            X, Z = np.meshgrid(gx, gz); a = (X - px) * ux + (Z - pz) * uz; b = np.abs(-(X - px) * uz + (Z - pz) * ux)
+            w = sstep(-1.2 - s, -.2, a) * (1 - sstep(4, 15, a)) * (1 - sstep(hw, hw + 4, b)); up = np.maximum(y - .06 - h, 0) * w; h += up.astype(h.dtype); print('bridge head', (px, pz), n, 'raised by at most %.2f m' % up.max())
 
 
 def write(city, out):
@@ -193,5 +206,9 @@ def write(city, out):
 
 
 if __name__ == '__main__':
-    city = sys.argv[1]; out, R, ctl = build(city); write(city, out)
+    city = sys.argv[1]
+    if sys.argv[2:] == ['heads']:                                                            # only the bridge heads, on the terrain that exists
+        T = np.load(f'{WORK}/{city}_terrain.npz'); out = {n: (T[n + '_x'], T[n + '_z'], T[n + '_h'].copy(), float(T[n + '_s'])) for n in [k[:-2] for k in T.files if k.endswith('_h')]}
+        heads(city, out); np.savez_compressed(f'{WORK}/{city}_terrain.npz', **{f'{n}_{k}': v for n in out for k, v in zip(('x', 'z', 'h', 's'), out[n])}); write(city, out); sys.exit()
+    out, R, ctl = build(city); write(city, out)
     import pickle; pickle.dump(dict(river=R.poly, line=R.line, up=R.up, lo=R.lo), open(f'{WORK}/{city}_river.pkl', 'wb'))

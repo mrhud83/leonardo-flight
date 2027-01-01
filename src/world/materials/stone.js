@@ -55,7 +55,7 @@ const S = {
   cured:                { l: 'stone_fine', c: [.17, .075, .045], k: 1, w: 0, r: [.42, .3] },
   room:                 { l: 'plaster_a', c: [.30, .255, .19], k: .5, w: 0, r: [.9, .1] },                     // a dark room behind a window, drawn on one plane; uv = metres from the middle of the window and above the floor, u + 20 k for room k
   interior:             { l: 'plaster_a', c: [.030, .026, .022], k: .6, w: 0, r: [.85, .15] },
-  cloth_oiled:          { l: 'plaster_a', c: [.225, .172, .098], k: .9, w: .2, r: [.42, .2], trans: [.10, .075, .035], lamp: [4.2, 3.9, 3.4] },
+  cloth_oiled:          { l: 'plaster_a', c: [.330, .232, .110], k: .9, w: .2, r: [.42, .2], trans: [.10, .075, .035], lamp: [4.2, 3.9, 3.4] },
   cloth_canvas:         { l: 'plaster_a', c: [.50, .435, .315], k: .22, w: .35, r: [.85, .15], trans: [.20, .165, .105], sway: 1 },
   cloth_banner:         { l: 'plaster_a', c: [.60, .57, .49], k: .35, w: .15, r: [.85, .15], trans: [.5, .5, .5], transMul: 1, sway: 1, lily: 1 },
   cloth_dyed:           { l: 'plaster_a', c: [.50, .46, .38], k: .3, w: 0, r: [.85, .15], trans: [.55, .55, .55], transMul: 1, sway: 1 },

@@ -86,7 +86,31 @@ def simplify_cover(gs, tol):
 
 # finishes: rows of FLORENCE in src/world/materials/wall.js. (row, weight)
 PAL = {'house': ((0, 7), (1, 8), (2, 9), (3, 12), (4, 8), (5, 9), (6, 7), (7, 9), (8, 9), (9, 11), (12, 6), (13, 2.5), (15, 9)), 'palazzo': ((10, 24), (11, 14), (8, 22), (14, 7), (0, 8), (1, 6), (4, 8), (7, 9)), 'tower': ((7, 60), (9, 25), (11, 15)),
-       'church': ((9, 45), (7, 25), (11, 12), (4, 10), (0, 8)), 'convent': ((0, 35), (4, 25), (3, 20), (9, 20)), 'farm': ((9, 34), (3, 14), (2, 14), (5, 16), (1, 10), (0, 12)), 'villa': ((0, 30), (1, 25), (4, 20), (13, 10), (15, 15))}
+       'church': ((9, 45), (7, 25), (11, 12), (4, 10), (0, 8)), 'convent': ((0, 35), (4, 25), (3, 20), (9, 20)), 'farm': ((9, 36), (3, 19), (2, 20), (5, 20), (1, 5)), 'villa': ((0, 30), (1, 25), (4, 20), (13, 10), (15, 15))}
+# houses inside the walls by age (0 before about 1330, 1 14th century, 2 15th century, 3 redone lately) and standing (0 poor, 1 ordinary, 2 well off): about one in three shows bare stone or brick, little white
+HOUSE = {0: ((9, 30), (7, 14), (12, 12), (5, 16), (3, 12), (2, 7), (15, 5), (8, 4)), 1: ((8, 17), (7, 13), (9, 12), (12, 9), (3, 12), (2, 11), (5, 8), (15, 9), (4, 6), (6, 3)),
+         2: ((8, 19), (7, 11), (12, 7), (9, 5), (4, 13), (2, 12), (15, 11), (6, 7), (1, 7), (3, 6), (14, 2)), 3: ((8, 15), (7, 6), (12, 5), (4, 14), (15, 15), (1, 15), (6, 9), (2, 9), (0, 7), (13, 3), (14, 2))}
+
+
+def standing(out, mid):
+    """age and standing of every house, upper four bits of the palette byte: palette | standing << 4 | age << 6. Estimates: rich on the trade streets and squares, poor on lanes and courts and far out"""
+    n = np.zeros((4, 4), int); stone = tot = 0
+    for o in out:
+        p = o['p']; c = p['g'].centroid; sd = (round(c.x * 4), round(c.y * 4)); k = p['kind']; r, q = h01(*sd, 31), h01(*sd, 32); far = min(c.distance(mid) / 900., 1.)
+        if k in ('palazzo', 'church', 'loggia', 'convent') or k == 'tower': st, ag = 3, (0 if k == 'tower' else 1 + (r > .55))
+        elif k != 'house' or p['src'] in ('hill', 'podere', 'borgo'): st, ag = (2 if k == 'villa' else 0), int(r * 3)
+        else:
+            st = 0 if o['style'] == VICOLO else 2 if o['style'] == BOTTEGA and q < .6 else 1 + (q > .80 + .15 * far); old = .34 - .16 * far; ag = 0 if r < old else 1 if r < old + .34 else 2 if r < old + .34 + .24 else 3; ag = min(ag, 2) if st == 0 else ag
+            L = HOUSE[ag]; t = h01(*sd, 33) * sum(w for _, w in L)
+            for i, w in L:
+                t -= w
+                if t <= 0: break
+            if st == 0 and i in (14, 13, 0): i = 5
+            o['pal'] = i; tot += 1; stone += i in (7, 9, 12)
+        n[st, ag] += 1; o['pal'] = o['pal'] & 15 | int(st) << 4 | int(ag) << 6
+    print('standing x age', n.tolist(), 'bare stone or brick %.2f of houses' % (stone / max(tot, 1)))
+
+
 def palette(k, r):
     L = PAL.get(k) or PAL['farm']; t = r * sum(w for _, w in L)
     for i, w in L:
@@ -117,7 +141,11 @@ def cell_info(q, EXT, F, free_edges, tol=.15):
 
 # storeys by kind and place. centre distance is measured from the Mercato Vecchio, where the houses stood tallest. Method and sources: docs/GEO.md
 def height(p, core, ring, mid):
-    if p.get('F0'): return p['F0'], p['H0']
+    if p.get('F0') and (p.get('wing') or p['id'][:2] in ('fa', 'fb')): return (p['F0'], p['H0']) if p.get('wing') else (3, 13.4)     # the row of 1388-90 on the cathedral square was built to one height
+    if p.get('F0'):                                                              # neighbours differ; about one house in five keeps the eaves line of the row it was built in
+        c = p['g'].centroid; sd = (round(c.x * 4), round(c.y * 4)); a = h01(*sd, 21); b = h01(*sd, 22)
+        if a < .20: return p['F0'], p['H0']
+        F = int(np.clip(p['F0'] + (-2 if b < .07 else -1 if b < .30 else 0 if b < .68 else 1 if b < .95 else 2), 2, 5)); return F, F * (2.95 + .95 * h01(*sd, 23)) + .25 + 1.1 * h01(*sd, 24)
     if p.get('H0'): return (1 if p['src'] == 'gate' else {'tower': 5, 'palazzo': 2}.get(p['kind'], 1 + (p['H0'] > 6.2))), p['H0']
     g = p['g']; c = g.centroid; k = p['kind']; a = g.area; sd = (round(c.x * 4), round(c.y * 4)); u, v, w = h01(*sd, 1), h01(*sd, 2), h01(*sd, 3); d = c.distance(mid)
     inc = core.contains(c); fh = 2.6 + 1.5 * u
@@ -148,7 +176,7 @@ def height(p, core, ring, mid):
 def main(city):
     D = pickle.load(open(f'{WORK}/{city}_plan.pkl', 'rb')); P = D['plots']; ground = Terrain(city); core, ring = D['core'], D['ring']; mid = D['MV'].centroid if 'MV' in D else Point(0, 0)
     inside = [i for i, p in enumerate(P) if p['kind'] != 'arch' and p['src'] != 'gate' and ring.buffer(5).contains(p['g'].centroid)]; g0 = [P[i]['g'] for i in inside]
-    for i, q in zip(inside, simplify_cover(g0, .75)): P[i]['g'] = q
+    for i, q in zip(inside, simplify_cover(g0, .35)): P[i]['g'] = q
     for p in P:
         if p['g'].area > 9 and (p.get('F0') or not p.get('H0')): p['g'] = p['g'].simplify(.12)
     P = [p for p in P if p['g'].geom_type == 'Polygon' and (p['g'].area > 9 or p['kind'] == 'arch' or p['src'] == 'gate')]
@@ -168,7 +196,20 @@ def main(city):
         p['g'] = g
     print('courts opened in broad blocks', nc)
     G = np.array([p['g'] for p in P]); tree = shapely.STRtree(np.array([Point() if p['kind'] == 'arch' else p['g'] for p in P])); out = []; cen = shapely.get_coordinates(shapely.centroid(G)); shapely.prepare(core)
+    nt = 0
+    for p in P:                                                                                      # towers cut down after 1250 and lived in: on record as a practice, which houses is invented
+        if p['kind'] == 'house' and 'n' in p and not p.get('wing') and 24 < p['g'].area < 88 and p['id'][:2] not in ('fa', 'fb', 'ca', 'cb', 'cc') and OLD.contains(p['g'].centroid):
+            c = p['g'].centroid; sd = (round(c.x * 4), round(c.y * 4))
+            if h01(*sd, 25) < .035: p['kind'] = 'tower'; p['roofed'] = True; p['H0'] = 15 + 10 * h01(*sd, 26); p.pop('F0', None); nt += 1
+    print('cut-down towers among the houses', nt)
     for i, p in enumerate(P): p['F'], p['H'] = height(p, core, ring, mid); p['base'] = p['y0'] if 'y0' in p else float(np.median(ground(*(np.array(p['foot'])[:, None] if 'foot' in p else shapely.get_coordinates(p['g'].exterior).T))))
+    for _ in range(2):                                                                               # eaves of neighbours at least 0.3 m apart; the uniform row on the cathedral square stays level
+        nud = 0
+        for i, p in enumerate(P):
+            if p['kind'] != 'house' or 'n' not in p or p.get('wing') or p['id'][:2] in ('fa', 'fb', 'fc'): continue
+            J = [j for j in tree.query(G[i], predicate='dwithin', distance=.15) if j != i and P[j]['kind'] == 'house' and 'n' in P[j] and not P[j].get('wing')]; near = [P[j]['H'] for j in J]
+            if any(abs(h - p['H']) < .3 for h in near): p['H'] = min((p['H'] + d for d in np.arange(-1.2, 1.25, .1) if all(abs(h - p['H'] - d) >= .3 for h in near)), key=lambda h: abs(h - p['H']), default=p['H']); nud += 1
+    print('eaves moved off the line of a neighbour, last pass', nud)
     nparty = nfree = 0; cells_n = 0
     for i, p in enumerate(P):
         if p['kind'] == 'arch':                                                                      # one ring: edges 0 and 2 are the open ends; y is the springing of the arch, H goes up from there
@@ -267,7 +308,7 @@ def main(city):
         out.append(dict(p=p, rings=rings, cells=cells, pitch=0. if flat else pit, style=st, seed=int(h01(*sd, 7) * 65535), pal=7 if p['src'] == 'gate' or p.get('roofed') and k == 'tower' else palette(k, h01(*sd, 8)), flat=flat, c=cen[i], y=p['base']))
         if i % 4000 == 0: print(i, len(P), flush=True)
     pickle.dump([(Polygon(shapely.get_coordinates(o['p']['g'].exterior), [shapely.get_coordinates(h) for h in o['p']['g'].interiors]), o['y'] + o['p']['H'] + 1.) for o in out if o['p']['kind'] != 'arch'], open(f'{WORK}/{city}_heights.pkl', 'wb'))
-    sporti(out); write(city, out, ground); L = np.array([o['p']['H'] for o in out])
+    sporti(out); trades(out); standing(out, mid); full(city, out, ground) if os.environ.get('FULL') else write(city, out, ground); L = np.array([o['p']['H'] for o in out])
     print('buildings', len(out), 'cells', cells_n, 'party wall share %.2f' % (nparty / (nparty + nfree)), 'eaves height pct', np.percentile(L, [5, 25, 50, 75, 95]).round(1))
 
 
@@ -297,6 +338,41 @@ def sporti(out, share=1 / 7):
                 if any(j != k and shapely.area(shapely.intersection(strip, G[j])) > .02 for j in T.query(strip, predicate='intersects')): continue
                 o['jet'][ci, e] = d; n += 1
     print('fronts on lanes of the old core', lanes, 'with sporti', n)
+
+
+BOTTEGA, VICOLO, NARROW = 8, 9, 3.6                   # rows of STYLES in src/world/materials/facade.js: nearly every bay a shop, hardly any
+
+
+def trades(out):
+    """ground floors: shops in the streets of the trades, few on lanes and courts, the ordinary share elsewhere"""
+    from old_streets import TRADES
+    lines = shapely.union_all(TRADES); shapely.prepare(lines); G = np.array([o['p']['g'] for o in out], object); T = shapely.STRtree(G); n = [0, 0, 0]
+    for k, o in enumerate(out):
+        p = o['p']
+        if o['style'] != 1 or p['kind'] != 'house' or p['src'] in ('hill', 'podere', 'borgo'): continue
+        if shapely.distance(G[k], lines) < 3.6 and not p.get('wing'): o['style'] = BOTTEGA; n[0] += 1; continue
+        w = 0.
+        if 'n' in p and not p.get('wing'):
+            m = -np.array(p['n'], float); c = shapely.get_coordinates(G[k].exterior); t = c @ np.array(p['u']); d = c @ m; f = np.array(p['u']) * (t.min() + t.max()) / 2 + m * (d.max() + .1); ray = shapely.LineString([f, f + m * 9]); w = min([float(shapely.distance(shapely.Point(*f), shapely.intersection(ray, G[j]))) for j in T.query(ray, predicate='intersects') if j != k], default=9.)
+        if w < NARROW and 'n' in p or p.get('wing'): o['style'] = VICOLO; n[1] += 1
+        else: n[2] += 1
+    print('ground floors: trade streets', n[0], 'lanes and courts', n[1], 'ordinary', n[2])
+
+
+def full(city, out, ground):
+    """FULL=1 python3 tools/geo/buildings.py florence: the same houses without rounding, one JSON object a line, for the film and the Unreal version. Nothing in data/ changes. Columns: docs/GEO.md"""
+    d = '/home/user/data/geo/full'; os.makedirs(d, exist_ok=True); names = {1: 'house', 2: 'palazzo', 6: 'rural', 7: 'church', 8: 'bottega', 9: 'vicolo', 0: 'blank'}; r3 = lambda v: round(float(v), 3)
+    with gzip.open(f'{d}/{city}_houses.jsonl.gz', 'wt', 6) as F:
+        for o in out:
+            p = o['p']; rings = []
+            for r in o['rings']:
+                gy = ground(r[:, 0], r[:, 1]) if 'y0' not in p else np.full(len(r), p['y0']); rings.append([[r3(x), r3(z), r3(y), r3(h) if h else 0] for (x, z, h), y in zip(r, gy)])
+            F.write(json.dumps(dict(id=p['id'], name=p.get('name'), kind=p['kind'], source=p['src'], wing=bool(p.get('wing')), cx=r3(o['c'][0]), cz=r3(o['c'][1]), base=r3(o['y']), eaves=r3(p['H']), floors=int(p['F']), pitch=r3(o['pitch']), flat=bool(o['flat']), seed=int(o['seed']), style=int(o['style']), front=names.get(o['style'], ''),
+                palette=int(o['pal']) & 15, standing=int(o['pal']) >> 4 & 3, age=int(o['pal']) >> 6 & 3, normal=[r3(v) for v in p['n']] if 'n' in p else None, outline=rings,
+                roof=[dict(corners=[[r3(x), r3(z)] for x, z in c], edges=[int(t) for t in ty], sporto=[o['jet'].get((ci, e), 0) / 20 for e in range(len(c))]) for ci, (c, ty) in enumerate(o['cells'])]), separators=(',', ':')) + '\n')
+    T = np.load(f'{WORK}/{city}_terrain.npz'); meta = []
+    for n in [k[:-2] for k in T.files if k.endswith('_h')]: h = T[n + '_h'].astype('<f4'); h.tofile(f'{d}/{city}_terrain_{n}.f32'); meta.append(dict(name=n, x0=float(T[n + '_x'][0]), z0=float(T[n + '_z'][0]), nx=h.shape[1], nz=h.shape[0], cell=float(T[n + '_s']), low=float(h.min()), high=float(h.max())))
+    json.dump(meta, open(f'{d}/{city}_terrain.json', 'w'), indent=1); print('full precision', d, len(out), 'houses')
 
 
 def write(city, out, ground):

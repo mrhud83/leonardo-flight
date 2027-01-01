@@ -24,7 +24,9 @@ function prep(C) { const n = C.length; for (let j = 0; j < n; j++) { const a = C
 const dist = (e, x, z) => (x - e.x) * e.mx + (z - e.z) * e.mz;
 export function cellHeight(r, C, x, z) { let h = 1e9; for (const e of C) if (e.t === EAVE || e.t === GUTTER) { const d = r.H + r.pitch * dist(e, x, z); if (d < h) h = d; } return h > 1e8 ? r.H : h; }
 // how far the roof reaches out over the wall at the eaves
-export const overhang = (r) => { const k = KINDS[r.kind]; return r.flat ? 0 : k === 'tower' ? 0.45 : k === 'palazzo' ? 1.15 + 0.5 * rnd(r.seed, 2) : k === 'shed' || k === 'barn' ? 0.35 : 0.5 + 0.45 * rnd(r.seed, 2); };
+// houses: 0.25 to 1.35 m, every depth side by side as in Granacci's Via Larga; short on lanes, courts and poor houses, deeper on well-off ones and on those of the 15th century. standing and age: upper half of the palette byte (buildings.py)
+const eaves = (r) => { const q = rnd(r.seed, 2), st = (r.pal >> 4) & 3, age = (r.pal >> 6) & 3; return st === 0 || r.style === 9 ? 0.25 + 0.35 * q : Math.min(1.35, Math.max(0.25, 0.35 + 0.68 * q + (st > 1 ? 0.17 : 0) + [-0.1, 0, 0.2, 0.05][age])); };
+export const overhang = (r) => { const k = KINDS[r.kind]; return r.flat ? 0 : k === 'tower' ? 0.45 : k === 'palazzo' ? 1.15 + 0.5 * rnd(r.seed, 2) : k === 'shed' || k === 'barn' ? 0.35 : k === 'house' ? eaves(r) : 0.5 + 0.45 * rnd(r.seed, 2); };
 // jet: the point is high enough for the floors that stand out over the lane (e.j metres)
 const reach = (e, over) => (e.j ? Math.min(over, 0.5) + e.j : over);                      // eaves over floors that stand out: a short overhang before the new wall
 export function inCell(C, x, z, pad = 0, over = 0.6, jet = 0) { for (const e of C) if (dist(e, x, z) < -(e.t === EAVE ? (jet ? reach(e, over) : over) : 0) - pad) return false; return true; }

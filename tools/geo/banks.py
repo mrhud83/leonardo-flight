@@ -211,6 +211,14 @@ def main(city):
     for p in D['plots']:
         if p.get('jet'): jetty(p); continue
         if (p.get('river') or RIVER.intersects(p['g'].buffer(.6))) and p['g'].area < 900: feet(p, None, T, lev_at); nf += 1
+    # the shore between two river houses where no house reaches the water: a plain wall, else bare earth would show (after everything else, so that nothing above changes its numbers)
+    FEET = shapely.STRtree([p['g'] for p in D['plots'] if not p.get('jet')]); closed = 0
+    for run in S.runs:
+        lev = R.level(run['c'][:, 0], run['c'][:, 1])[0]; idx = np.array([i for i in np.flatnonzero(run['kind'] == 3) if not gate(*run['c'][i]) and not len(FEET.query(Point(*(run['c'][i] + run['n'][i] * .6)), 'dwithin', .9))])
+        for seg in np.split(idx, np.flatnonzero(np.diff(idx) > 1) + 1) if len(idx) else []:
+            a, b = max(seg[0] - 2, 0), min(seg[-1] + 2, len(run['c']) - 1)
+            if b - a >= 4 and len(seg) >= 2: wall(run, a, b, T, lev, RIVER); closed += 1
+    print('gaps between river houses walled', closed)
     # ---- write
     meta = []; blob = []; at = 0
     for (i, j, mat), g in sorted(G.items()):

@@ -222,7 +222,7 @@ def main():
     from massing import rebuild
     MAINS = re.compile(r"calzaiuoli|via roma|calimala|por santa maria|del corso|albizi|proconsolo|speziali|strozzi|tornabuoni|maggio|guicciardini|san (?:j|i)acopo|camicia|cavour|martelli|cerretani|panzani|dei servi|porta rossa|delle terme|santi apostoli|vigna nuova|parione|oriuolo|dei neri|dei benci|dei greci|anguillara|condotta|dei cerchi|dei pucci|ginori|san lorenzo|ognissanti|san gallo|santo spirito|bardi|romana|san frediano|serragli", re.I)
     open_ = unary_union([lane_g, uf_lane, market] + [g.buffer(3.0 if MAINS.search(n) else 1.5 if re.match(r'vicolo|chiasso|volta|corte', n, re.I) else 2.0) for n, gs in by.items() for g in gs if ring.intersects(g)])
-    mains = unary_union([g for n, gs in by.items() if MAINS.search(n) for g in gs if ring.intersects(g)]); plots, more = rebuild(plots, ring, open_, mains, Point(-155, 150), lots, rnd); courts += more
+    mains = unary_union([g for n, gs in by.items() if MAINS.search(n) for g in gs if ring.intersects(g)]); before = plots; plots, more = rebuild(plots, ring, open_, mains, Point(-155, 150), lots, rnd); courts += more
     # the Mercato in detail (Ricci, Cento vedute, plates LXX to LXXVI): tower of the Amieri between the market and their square, hall of the linen guild by Sant'Andrea
     for nm, kind, bx, H0 in (('Torre degli Amieri', 'tower', (-198, 157, -189.6, 165.4), 26.), ('Residenza dei Linaioli', 'palazzo', (-187, 199, -176, 208.5), 11.5)):
         g = box(*bx); plots = [q for q in plots if q['g'].intersection(g).area < .5 * q['g'].area]
@@ -269,7 +269,11 @@ def main():
     # mill houses on the bases that the bridges module builds: centre, size, turn about y, height of the flat top above the sea
     for nm, cx, cz, L, W, ry, top, H in (('Mulini di San Niccolo, north', 962, 791, 19.5, 8.5, -.45 + math.pi, 49., 5.6), ('Mulini di San Niccolo, south', 836, 893, 13., 8.5, -.45, 49., 5.2), ('Mulini della Vagaloggia', -972, 99, 19.5, 8.5, -math.pi / 2 + .35, 45., 5.8)):
         g = Polygon([(cx + a * math.cos(ry) + b * math.sin(ry), cz - a * math.sin(ry) + b * math.cos(ry)) for a, b in ((-L / 2, -W / 2), (L / 2, -W / 2), (L / 2, W / 2), (-L / 2, W / 2))]); plots = [q for q in plots if not q['g'].intersects(g.buffer(1))]; plots.append(dict(g=g, kind='house', src='mercato', id='', name=nm, H0=H, y0=top))
-    pickle.dump(dict(plots=plots, ring=ring, gates=GATES, core=core, areas=areas, courts=courts, lined=lined, river=river, MV=MV, lanes=lanes, UF=UF), open(f'{WORK}/florence_plan.pkl', 'wb'))
+    # streets that were widened after 1505 go back to their old line. Last step, so that everything above stays as it was
+    import old_streets; grid = unary_union([lane_g, uf_lane, market] + [g.buffer(3.0 if MAINS.search(n) else 1.5 if re.match(r'vicolo|chiasso|volta|corte', n, re.I) else 2.0).difference(MV.buffer(-4)) for n, gs in by.items() for g in gs if ring.intersects(g)])
+    plots, courts, fills, changed, zone = old_streets.apply(plots, courts, before, ring, grid, mains, Point(-155, 150), lots, inner=MV.buffer(-4)); areas['old_fill'] = fills; areas['old_zone'] = zone
+    for t in changed: print('old street  %-46s %s  from %.1f to %.1f m  ground %.0f m2' % t)
+    pickle.dump(dict(plots=plots, ring=ring, gates=GATES, core=core, areas=areas, courts=courts, lined=lined, river=river, MV=MV, lanes=lanes, UF=UF), open(os.environ.get('PLAN_OUT', f'{WORK}/florence_plan.pkl'), 'wb'))
     for k, v in sorted(log.items()): print(k, v)
     print('plots', len(plots), 'removed inside the ring', len(gone), 'dropped overlaps', len(drop))
 

@@ -21,9 +21,9 @@ def apart(fixed, H, lim=.5):
     print('overlaps cut', cut_, 'houses dropped', len(gone)); return [{**p, 'g': F[n0 + k]} for k, p in enumerate(H) if n0 + k not in gone]
 
 
-def rebuild(plots, ring, keepopen, main, mid, lots, rnd, srcs=('osm', 'split', 'infill', 'mercato', 'uffizi', 'street fill')):
+def rebuild(plots, ring, keepopen, main, mid, lots, rnd, srcs=('osm', 'split', 'infill', 'mercato', 'uffizi', 'street fill'), only=None):
     H = [p for p in plots if p['kind'] == 'house' and p['src'] in srcs and ring.contains(p['g'].centroid)]; ids = set(map(id, H)); rest = [p for p in plots if id(p) not in ids]; FG = [p['g'] for p in rest]; FT = shapely.STRtree(FG)
-    G = [p['g'] for p in H]; HT = shapely.STRtree(G); M = mitre(unary_union([mitre(g, .95) for g in G]), -.95).difference(keepopen); near = [FG[i] for i in FT.query(ring, predicate='intersects')]; M = M.difference(unary_union(near).buffer(.03)); C = [q for q in polys(M) if q.area > 24]
+    G = [p['g'] for p in H]; HT = shapely.STRtree(G); M = mitre(unary_union([mitre(g, .95) for g in G]), -.95).difference(keepopen); near = [FG[i] for i in FT.query(ring, predicate='intersects')]; M = M.difference(unary_union(near).buffer(.03)); C = [q for q in polys(M) if q.area > 24 and (only is None or q.intersects(only))]
     CT = shapely.STRtree(C); out = []; courts = []; grp = 0; stat = [0, 0, 0]
     for ci, c in enumerate(C):
         c = Polygon(c.exterior, [h for h in c.interiors if Polygon(h).area > 11]); s = c.simplify(.5); c = s if s.is_valid and s.geom_type == 'Polygon' else c; left = c; d0 = c.centroid.distance(mid); block = np.clip(4.6 - d0 / 760., 2.7, 4.55) + rnd.normal(0, .18); fh = float(np.clip(rnd.normal(3.72, .16), 3.4, 4.1)); D0 = rnd.uniform(11., 14.5)
@@ -42,12 +42,15 @@ def rebuild(plots, ring, keepopen, main, mid, lots, rnd, srcs=('osm', 'split', '
                 grp += 1; k = int(rnd.integers(2, 5)); D = float(np.clip(D0 + rnd.normal(0, 1.1), 9., 17.)); F = int(np.clip(round(block + (.45 if on else 0) + rnd.normal(0, .42)), 2, 5)); base = F * fh + rnd.uniform(.3, .9); pit = math.tan(math.radians(rnd.uniform(17, 20)))
                 for _ in range(k):
                     if x >= L - 2.2: break
-                    w = float(np.clip(rnd.normal(8.6 if on else 7.7, 1.8), 5.2, 12.5)); x1 = L if L - x - w < 4.6 else x + w; lo = -1.8 if x == 0 else 0.; hi = 1.8 if x1 == L else 0.
+                    w = float(np.clip(math.exp(rnd.normal(math.log(8.1 if on else 6.9), .33)), 4., 12.5)); x1 = L if L - x - w < 4. else x + w; lo = -1.8 if x == 0 else 0.; hi = 1.8 if x1 == L else 0.
                     slab = lambda dep: Polygon([a + u * (x + lo) - n * 1.7, a + u * (x1 + hi) - n * 1.7, a + u * (x1 + hi) + n * dep, a + u * (x + lo) + n * dep]); q = left.intersection(slab(D)); deep = left.intersection(slab(D + 4.2)); more = left.intersection(slab(D + 7))
                     if more.area - deep.area < .8 * w: q = deep                                       # what is left behind would be a sliver: the house goes through
                     q = max(polys(q), key=lambda g: g.area, default=None); x = x1
                     if q is None or q.area < 15: continue
-                    q = Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 3]); left = left.difference(q); r = rnd.random(); H_ = Hp if Hp is not None and r < .30 else base + (0 if r < .55 else rnd.uniform(-1.0, 1.0)); f_ = F
+                    q = Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 3]); left = left.difference(q); r = rnd.random()
+                    if rnd.random() < .55 and not shut:                                               # the front stands back a hand or a foot from its neighbours, and not quite parallel (estimate)
+                        s0 = rnd.uniform(.1, .6); s1 = float(np.clip(s0 + rnd.normal(0, .12), .06, .7)); f0 = q.difference(Polygon([a + u * (x - w * 3) - n * 2, a + u * (x + 3) - n * 2, a + u * (x + 3) + n * s1, a + u * (x - w * 3) + n * (s0 - (s1 - s0) * 2)])); f0 = max(polys(f0), key=lambda g: g.area, default=None); q = f0 if f0 is not None and f0.area > .8 * q.area else q
+                    H_ = Hp if Hp is not None and r < .30 else base + (0 if r < .55 else rnd.uniform(-1.0, 1.0)); f_ = F
                     if r > .93 and F < 5: H_ = base + fh * .85; f_ = F + 1
                     elif r > .87 and F > 2: H_ = base - fh * .85; f_ = F - 1
                     Hp = H_ if f_ == F else None; i = HT.nearest(q.representative_point()); src = H[int(i)]; stat[0] += 1
@@ -61,7 +64,7 @@ def rebuild(plots, ring, keepopen, main, mid, lots, rnd, srcs=('osm', 'split', '
                 out.append(dict(g=g, kind='house', src=H[int(i)]['src'], id=H[int(i)]['id'], name=None, wing=True, H0=F * fh * .93 + rnd.uniform(.2, 1.4), F0=F, pit=math.tan(math.radians(rnd.uniform(15, 19)))))
     out = apart(FG, out)
     print('blocks', len(C), 'street houses', stat[0], 'wings', stat[1], 'courts', stat[2], flush=True)
-    return rest + out, courts
+    return (rest + out, courts) if only is None else (rest + out, courts, unary_union([Polygon(c.exterior) for c in C]))
 
 
 def wings(g, depth):

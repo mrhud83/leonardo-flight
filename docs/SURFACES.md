@@ -28,7 +28,7 @@ The shader draws ridge and hip cover tiles from `aEdge`; no extra geometry is ne
 |---|---|---|
 | uv | 2 x float | metres: x from the wall's LEFT end seen from outside, y up from the wall's ground line |
 | aWall | 4 x float | wall length, height to the eaves, floors, near-window fade (0: shader draws the windows; 1: instanced windows cover them, shader draws only the hole shadow) |
-| aStyle | 4 x uint8 (not normalised) | seed low, seed high, style (row of STYLES in `src/world/materials/facade.js`), palette 0..15 |
+| aStyle | 4 x uint8 (not normalised) | seed low, seed high, style (row of STYLES in `src/world/materials/facade.js`), palette 0..15 in the low four bits, standing and age above them (section D) |
 Near windows: `import { facadeLayout } from './materials/facade.js'`; it returns every opening (`kind, x, y, w, h, arch, shutter, lit, tone, trim`) from the same
 integers the shader uses, so instanced windows land exactly on the painted ones. Party walls and walls against a neighbour: style 0.
 Colour of instanced shutters: `mats.shutterTone(city, tone)`.
@@ -60,29 +60,33 @@ Standing plants near the eye (`meadow.js`): narrow pieces of photographed turf, 
 ## D. Wall palette (`aStyle.w`)
 | no. | name | finish | albedo (linear) |
 |---|---|---|---|
-| 0 | greyed white | lime plaster | .56, .52, .435 |
-| 1 | straw | lime plaster | .52, .455, .345 |
-| 2 | pale earth | lime plaster | .46, .39, .28 |
-| 3 | old grey | lime plaster | .40, .36, .285 |
-| 4 | warm grey | lime plaster | .46, .40, .30 |
-| 5 | crumbling | lime plaster | .45, .39, .285 |
-| 6 | faded rose | lime plaster | .45, .345, .24 |
+| 0 | greyed white | lime plaster | .475, .430, .345 |
+| 1 | straw | lime plaster | .455, .380, .262 |
+| 2 | pale earth | lime plaster | .395, .322, .220 |
+| 3 | old grey | lime plaster | .330, .292, .226 |
+| 4 | warm grey | lime plaster | .365, .308, .226 |
+| 5 | crumbling | lime plaster | .370, .306, .212 |
+| 6 | faded rose | lime plaster | .395, .285, .190 |
 | 7 | pietraforte | filaretto stone | .30, .238, .160 |
-| 8 | stone below | stone below, plaster above | .50, .445, .345 |
+| 8 | stone below | stone below, plaster above | .410, .345, .248 |
 | 9 | rubble | rubble | .285, .235, .17 |
 | 10 | rusticated | rusticated below, ashlar above | .305, .238, .155 |
 | 11 | ashlar | smooth ashlar | .315, .245, .16 |
 | 12 | brick | brick | .27, .155, .10 |
-| 13 | limewash new | lime plaster | .66, .63, .555 |
-| 14 | sgraffito | sgraffito plaster | .50, .455, .37 |
-| 15 | ochre earth | lime plaster | .45, .405, .33 |
+| 13 | limewash new | lime plaster | .600, .565, .480 |
+| 14 | sgraffito | sgraffito plaster | .450, .400, .310 |
+| 15 | ochre earth | lime plaster | .415, .322, .196 |
 
-Each house multiplies this by its own 0.80 to 1.14 and shifts it a little, between 1.03, 1, .94 (warm) and .98, 1, 1.06 (cool). Paler old coats, damp and losses are drawn on top. Final since commit fd11f64: the bake uses these numbers.
+Each house multiplies this by its own 0.80 to 1.14 and shifts it a little, between 1.03, 1, .94 (warm) and .98, 1, 1.06 (cool). Paler old coats, damp and losses are drawn on top. Darker and browner since January 2027 (fronts of 1505, fewer whites): the bake needs these numbers.
+
+The byte also carries the house: `palette | standing << 4 | age << 6`. standing 0 poor, 1 ordinary, 2 well-off, 3 great or cut-down tower; age 0 before about 1330, 1 14th century, 2 15th century, 3 new or redone lately. Written by tools/geo/buildings.py.
 
 ## E. Near joinery: `mats.buildFacades(walls)`
 wall = `{ L, H, floors, seed, style, palette, matrix, eave?: { over, slope }, jetty?: { y, out }, slope?, cloth?, awnings?, banner? }`. Matrix: x along the wall from its left end seen from outside, y up from the ground line, z out of the wall.
 Set `aWall.w = 1` on the wall itself so that its openings are cut. `cloth: false`, `awnings: false`, `banner: false` leave those out; `banner: true` hangs the white banner with the red lily. `slope`: fall of the roof per metre, 0 where no eave hangs over this wall; parts of a jetty are kept 2.5 cm under that roof. Returns a group with `userData.triangles` and `userData.dispose()`.
 Window layout is shared by `facade.js` (JS) and the shader: change both or neither.
+Openings: `arch` is the rise of the head as a part of the width (0 straight, .17 flat arch, .5 round). `frame` 0 cut stone standing proud, 1 arch of bricks, 2 plaster or a beam, 3 arch of stone blocks, 4 timber. `fill` of a window: 0 open, 1 one inside board shut, 2 both shut, 3 linen (glass in some palaces), 4 linen torn or swung in, 5 linen with a flap propped out, 6 boards outside; then `shutter` 1 one hanging leaf, 2 flap hinged at the top, 3 shut. `sill` 0 none, 1 cut stone, 2 thin. `small`: stair light. `gallery`: open drying floor under the roof. Walled-up openings are drawn by the shader alone; the JS returns null for them. An opening never leaves its bay and its floor. Evidence and shares: docs/HISTORY.md, last section.
+`pentOf(wall)` in kit.js: the pent roof along the ground floor, `{ x0, x1, y, out, drop, tiles }` or null; `pent: false` leaves it out. Jetties stand on timber struts in 6 of 10 houses, on stone brackets in the rest.
 
 ## F. Near tiles: `mats.buildRoofTiles(planes)`
 plane = `{ pts, uv, seed, kind, age: 0..1, hip?, edges? }`. Same lattice as the far shader. `userData.tiles`, `userData.dispose()`. Landmark roofs with plain uv in metres: `mats.roofFlat(name)`.
