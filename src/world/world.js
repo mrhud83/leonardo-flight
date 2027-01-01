@@ -86,7 +86,8 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
     { const [bx, bz] = W.windField.breeze(12); mats.setWind?.(bx, bz, 0.3); plants?.setWind?.(bx, bz, 0.25); marks?.setWind?.(...W.windField.breeze(25)); marks?.setAir?.({ windField: W.windField, surfaceAt: W.surfaceAt }); }      // one air: everything below leans with the wind the machine flies in
     try { birds = createBirds({ engine, quality, windField: W.windField, surfaceAt: W.surfaceAt, heightAt: W.heightAt, base }); await birds.ready; if (cine) birds.setCine(cine); group.add(birds.group); } catch (e) { console.warn('birds', e); birds = null; }
     if (Q_HIDE) (W.horizon = createHorizon({ records: recs, heightAt: W.heightAt })).prepare();
-    await mats.ready; W.bytes = bytes; step('ready');
+    await mats.ready; engine.standIns = () => 'trim_serena room cloth_dyed cloth_oiled rope cloth_canvas majolica cured cloth_banner glass_dark glass_window wood_grey grass marble_white marble_pink marble_green tile_flat_field stone_serena roof_coppo wall_plaster_white'.split(' ').map((n) => mats.get(n)).filter(Boolean);      // surfaces that first appear in flight: their shaders are built behind the loading screen
+    W.bytes = bytes; step('ready');
   })();
 
   // tiles, joinery and stone near the eye get the same narrow sky as the walls they belong to

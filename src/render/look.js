@@ -8,8 +8,8 @@ export const LOOK = {
     morning: { ev: 0.30, wb: 5600, con: 1.10 },
     midday:  { ev: 1.15, wb: 6100, blue: 1.07, con: 1.15, sat: 1.04, shade: 0.5, toe: 0.3 },
     golden:  { ev: 0.20, wb: 5200, blue: 1.10, con: 1.08, shade: 0.7, toe: 0.45 },
-    dusk:    { ev: -0.80, wb: 5100 },
-    night:   { ev: -1.60, wb: 5000 },
+    dusk:    { ev: -0.80, wb: 5900, blue: 0.90, tint: 1.04, sat: 0.95 },
+    night:   { ev: -1.80, wb: 5000, con: 0.94 },
   },
   // y = white * x^p / (x^p + half), p = contrast * con; above knee every further stop counts less, so sunlit walls keep their drawing; floor: the film base, never quite black
   curve: { contrast: 1.50, half: 0.41, white: 1.02, knee: 1.5, floor: 0.0025 },

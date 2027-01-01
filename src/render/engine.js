@@ -209,11 +209,15 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     scene.traverse((o) => { if (o.isMesh) for (const m of [o.material, o.customDepthMaterial].flat()) if (m) { look(m, o); if (m.userData.nibDepth) look(m.userData.nibDepth, o); } }); for (const w of uniforms.materials) { const m = w.deref(); if (m) look(m); }
     for (const p of fresh) E.stats.late.push([own.get(p) ?? '?', +E.time.toFixed(2), p.name]);
   }
+  // E.standIns, set by the world: () => [materials] that come into view only later (things in the street, windows, grass). Each is built here on a mesh that is never drawn.
+  E.standIns = null;
+  const spare = () => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 4], ['aSway', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n)); return g; };
   E.warm = async (at = null) => {
     const t0 = performance.now(), count = () => renderer.info.programs.length, n0 = count(); if (lightOpens) { await lightOpens; await new Promise((k) => setTimeout(k)); } if (!outW) E.resize(); scene.updateMatrixWorld(); const t1 = performance.now(), back = renderer.getRenderTarget();
+    const g = spare(), extra = new THREE.Group(); for (const m of new Set(E.standIns?.() ?? [])) { if (!m?.isMaterial || renderer.properties.get(m).programs?.size) continue; const o = new THREE.Mesh(g, m); o.castShadow = true; extra.add(o); } extra.visible = false; scene.add(extra);
     const build = () => { renderer.setRenderTarget(T.hdr); const p = renderer.compileAsync(scene, camera); renderer.setRenderTarget(back); return p; }, own = [], jobs = [build()];
     scene.traverse((o) => { if (o.isMesh && o.castShadow) own.push(o, o.material, o.customDepthMaterial || (Array.isArray(o.material) ? o.material.map((m) => depthMaterialFor(m, uniforms)) : depthMaterialFor(o.material, uniforms))); });
-    for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 2]; try { jobs.push(build()); } finally { for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 1]; }
+    for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 2]; try { jobs.push(build()); } finally { for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 1]; scene.remove(extra); }
     await Promise.all(jobs); const t2 = performance.now(), n1 = count(); if (light) await light.wait(at ?? camera.getWorldPosition(new V3()), true); const t3 = performance.now(), time = E.time; E.render(1 / 24); E.render(1 / 24); E.time = clouds.time = time; E.resetHistory(); gl.finish(); lastWall = 0; told = new Set(renderer.info.programs); E.stats.late = [];
     return (E.stats.warm = { before: n0, scene: n1 - n0, rest: count() - n1, planMs: Math.round(t1 - t0), buildMs: Math.round(t2 - t1), lightMs: Math.round(t3 - t2), drawMs: Math.round(performance.now() - t3) });
   };
