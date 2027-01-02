@@ -42,8 +42,8 @@ export async function createLife(ctx) {
   const laid = kit.settle({ low: 600, medium: 800 }[quality] ?? 1000);
   const R = new THREE.Matrix4(), E = new THREE.Matrix4();
   // smoke from chimneys and the dyers' vats: one thin veil a source, 10 to 40 m long, bent over by the wind and torn apart as it goes. The veil is a strip that turns its breadth to the eye
-  let smoke = null; if (engine?.litShader && !['low'].includes(quality)) {
-    const src = []; for (let i = 0; i < 170; i++) { const a = h(i) * 6.283, r = 90 + 900 * Math.pow(h(i + 50.5), 0.62), x = -60 + Math.cos(a) * r, z = 120 + Math.sin(a) * r * 0.8; src.push(x, at(x, z) + 12 + 5 * h(i + 90.5), z, h(i + 130.5)); }
+  let smoke = null, flue = null; if (engine?.litShader && !['low'].includes(quality)) {
+    const src = [], FL = 260; for (let i = 0; i < FL; i++) src.push(0, -900, 0, h(i + 130.5));      // filled by setFlues once the houses stand: each veil leaves a chimney that is really there
     // steam over the dyers' coppers and the thin smoke of the forges (street.mjs): short and low, marked by a size below 0
     for (const q of street?.steam ?? []) src.push(q[0], q[1], q[2], -q[3]);
     const N = quality === 'cine' ? 40 : 18, g = new THREE.InstancedBufferGeometry(), p = [], ix = []; for (let j = 0; j <= N; j++) { p.push(j / N, -1, 0, j / N, 1, 0); if (j < N) ix.push(j * 2, j * 2 + 1, j * 2 + 2, j * 2 + 2, j * 2 + 1, j * 2 + 3); }
@@ -59,6 +59,7 @@ void main(){ vW=step(aSrc.w,0.0); float L=aSrc.w<0.0?3.2:10.0+30.0*aSrc.w*aSrc.w
  float n=nibVN(q+vec2(vS,0.0))*0.5+nibVN(q*2.3+vec2(vS*3.0,f*0.05))*0.3+nibVN(q*5.1+vec2(vS*7.0,0.0))*0.2, tear=mix(0.12,0.62,sqrt(a)), body=smoothstep(tear-0.16,tear+0.22,n), edge=1.0-smoothstep(0.25,1.0,abs(y)+(n-0.5)*0.7);
  float k=vK*body*edge*smoothstep(0.0,0.02,a)*pow(max(1.0-a,0.0),1.1)*0.62; if(!(k>0.004)) discard; vec3 V=normalize(cameraPosition-vP); float mu=dot(-V,uKeyDir);
  vec3 c=mix(vec3(0.40,0.46,0.55),vec3(0.80,0.83,0.86),vW)*(nibIrradiance(vec3(0.0,1.0,0.0))/6.2832*1.1+uKeyE*(0.30*nibHG(mu,0.5)+0.35/12.566)*nibCloudShadow(vP)); outColor=vec4(min(nibAerial(c,vP,cameraPosition),vec3(2000.0)),k); }` });
+    flue = (list) => { const A = g.attributes.aSrc; for (let i = 0; i < FL; i++) { const p = list[i]; A.setXYZ(i, p ? p[0] : 0, p ? p[1] - 0.15 : -900, p ? p[2] : 0); } A.needsUpdate = true; };
     smoke = new THREE.Mesh(g, mat); smoke.frustumCulled = false; smoke.renderOrder = 2e6; smoke.castShadow = false; group.add(smoke);
   }
   let now = 0, wind = [1.5, -1.1];
@@ -69,7 +70,7 @@ void main(){ vW=step(aSrc.w,0.0); float L=aSrc.w<0.0?3.2:10.0+30.0*aSrc.w*aSrc.w
   }
   pose(0);
   const boatSets = kit.flocks.filter((f) => f.part.startsWith('boat'));
-  return { group, update(dt, camera, t = now + dt) { pose(t); for (const f of boatSets) f.dirty = true; flags?.update(t); if (people) { if (notice && craft) notice.step(t, craft); people.update(dt, camera, t); } kit.update(camera); street?.update(dt, camera); }, setTime(t) { pose(t); flags?.update(t); people?.setTime(t); }, settled: async () => { await laid; await kit.settled(); await street?.settled(); await flagsReady; await people?.settled(); }, async dressed() { if (smoke) smoke.castShadow = false; }, setWind(x, z) { wind = [x, z]; smoke?.material.uniforms.uSmokeW.value.set(x, z); flags?.setWind(x, z); }, setCraft(p) { (craft ??= new THREE.Vector3()).copy(p); },
+  return { group, update(dt, camera, t = now + dt) { pose(t); for (const f of boatSets) f.dirty = true; flags?.update(t); if (people) { if (notice && craft) notice.step(t, craft); people.update(dt, camera, t); } kit.update(camera); street?.update(dt, camera); }, setTime(t) { pose(t); flags?.update(t); people?.setTime(t); }, setFlues(l) { flue?.(l); }, crowd: () => people?.folk,  settled: async () => { await laid; await kit.settled(); await street?.settled(); await flagsReady; await people?.settled(); }, async dressed() { if (smoke) smoke.castShadow = false; }, setWind(x, z) { wind = [x, z]; smoke?.material.uniforms.uSmokeW.value.set(x, z); flags?.setWind(x, z); }, setCraft(p) { (craft ??= new THREE.Vector3()).copy(p); },
     setAir({ surfaceAt } = {}) { if (flagsReady || !engine?.litShader || quality === 'low') return; const top = surfaceAt ?? at;
       const list = FLAGS.concat(GATES.map(([x, z, arms], i) => { let y = -1e9, X = x, Z = z; for (let a = -7; a <= 7; a += 1.75) for (let b = -7; b <= 7; b += 1.75) { const v = top(x + a, z + b); if (v > y + 0.05) { y = v; X = x + a; Z = z + b; } } if (!Number.isFinite(y)) y = at(x, z) + 14; return { kind: i % 3 ? 'vexillum' : 'vexillum_b', x: X, y: y + 4.4, z: Z, arms, pole: 6.2 }; }));
       flagsReady = createFlags({ base, engine, mats, list }).then((f) => { flags = f; group.add(f.group); f.setWind(...wind); f.update(now); }).catch((e) => console.warn('flags', e)); } };

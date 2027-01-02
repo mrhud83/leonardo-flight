@@ -337,7 +337,13 @@ vec4 litWater(vec3 P, vec3 N, float rough, vec3 body, vec3 cam, vec3 mirror, flo
 #endif
 `;
 
-export const PARS = UTIL + AERIAL + LIGHTING;
+// the picture is built up from several smaller ones, each shifted by a part of a pixel: surfaces are read as fine as the finished picture can show them
+const BIAS = /* glsl */`
+#ifdef NIB_BIAS
+#define textureGrad(s,p,a,b) textureGrad(s,p,(a)*NIB_BIAS,(b)*NIB_BIAS)
+#endif
+`;
+export const PARS = UTIL + AERIAL + LIGHTING + BIAS;
 
 // `#include <nib_pars>` works in any ShaderMaterial / patched material once this module is loaded.
 ShaderChunk.nib_util = UTIL; ShaderChunk.nib_aerial = UTIL + AERIAL; ShaderChunk.nib_pars = PARS;

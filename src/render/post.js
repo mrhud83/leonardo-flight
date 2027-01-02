@@ -104,6 +104,7 @@ uniform sampler2D uBounce;
 #endif
 #ifdef HISTORY
 uniform sampler2D uHist; uniform sampler2D uMotion; uniform mat4 uReproj; uniform mat4 uReprojM; uniform float uKeep;
+uniform int uSoftN; uniform vec4 uSoft[12]; uniform vec2 uSoftK[12];      // places where a model was just changed for a finer or plainer one: centre as the eye sees it, radius; how far the old picture may stay, and its share
 #endif
 vec3 tm(vec3 c){ return c / (1.0 + max(max(c.r, c.g), c.b) * uEx); }
 vec3 itm(vec3 c){ return c / max(1.0 - max(max(c.r, c.g), c.b) * uEx, 1e-4); }
@@ -140,9 +141,12 @@ void main(){
   vec2 t = (b * 2.0 - 1.0) * uLensB; vec4 v = vec4(t * near, -near, 1.0), o = (mach > 0.5 ? uReprojM : uReproj) * v; vec4 mo = mach > 0.5 ? texelFetch(uMotion, ni, 0) : vec4(0.0); vec2 pv = toPicture(mo.z > 0.5 ? t + mo.xy : o.xy / max(-o.z, 1e-3));
   if (uKeep > 0.0 && o.z < 0.0 && pv.x > 0.0 && pv.y > 0.0 && pv.x < 1.0 && pv.y < 1.0) {
     m1 /= 9.0; vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, vec3(0.0))); float speed = length((pv - vUv) * uOutSize.xy); float g = mix(1.35, 0.9, nibSat(speed / 12.0));
-    vec3 h = ycc(tm(cubic(pv))), cy = ycc(cur), lo = min(m1 - sd * g, cy), hi = max(m1 + sd * g, cy);
+    vec2 hold = vec2(0.0); if (mach < 0.5) for (int i = 0; i < uSoftN; i++) hold = max(hold, uSoftK[i] * (1.0 - smoothstep(0.92, 1.0, distance(v.xyz, uSoft[i].xyz) / uSoft[i].w)));
+    vec3 h = ycc(tm(cubic(pv))), cy = ycc(cur), lo = min(m1 - sd * g, cy) - hold.x, hi = max(m1 + sd * g, cy) + hold.x;
     vec3 e = 0.5 * (hi - lo) + 1e-5, mid = 0.5 * (hi + lo), dv = h - mid, au = abs(dv / e); float mm = max(au.x, max(au.y, au.z)); if (mm > 1.0) h = mid + dv / mm;
-    float k = mix(1.0 - uKeep, 0.16, nibSat(speed / 60.0)); k *= mix(0.45, 1.0, nibSat(best)) * mix(1.0, clamp(fp.x * fp.y * 1.4, 0.45, 1.0), nibSat(speed / 4.0));       // a small buffer needs more pictures to fill in the detail vec2 hp = 1.0 / uOutSize.xy; float h0 = texture(uHist, pv).a, h1 = texture(uHist, pv + hp).a, h2 = texture(uHist, pv - hp).a, h3 = texture(uHist, pv + vec2(hp.x, -hp.y)).a, h4 = texture(uHist, pv + vec2(-hp.x, hp.y)).a; float off = mach > 0.5 ? 1.0 - max(h0, max(max(h1, h2), max(h3, h4))) : min(h0, min(min(h1, h2), min(h3, h4))); k = max(k, smoothstep(0.3, 0.8, off) * 0.92);      // the machine has just left (or covered) this point: the past is of no use
+    float k = mix(1.0 - uKeep, 0.16, nibSat(speed / 60.0)); k *= mix(0.45, 1.0, nibSat(best)) * mix(1.0, clamp(fp.x * fp.y * 1.4, 0.45, 1.0), nibSat(speed / 4.0));       // a small buffer needs more pictures to fill in the detail
+    vec2 hp = 1.0 / uOutSize.xy; float h0 = texture(uHist, pv).a, h1 = texture(uHist, pv + hp).a, h2 = texture(uHist, pv - hp).a, h3 = texture(uHist, pv + vec2(hp.x, -hp.y)).a, h4 = texture(uHist, pv + vec2(-hp.x, hp.y)).a; float off = mach > 0.5 ? 1.0 - max(h0, max(max(h1, h2), max(h3, h4))) : min(h0, min(min(h1, h2), min(h3, h4))); k = max(k, smoothstep(0.3, 0.8, off) * 0.92);      // the machine has just left (or covered) this point: the past is of no use
+    if (hold.y > 0.0 && off < 0.5) k = min(k, mix(k, 0.07, hold.y));
     cur = unycc(mix(h, cy, k));
   }
 #endif
@@ -222,9 +226,9 @@ void main(){ float s = 0.0, w = 0.0, hi = 0.0, hw = 0.0; for (int j = 0; j < 14;
   float avg = exp(s / w), peak = pow(hi / hw, 0.25); float e = 0.30 / max(avg, 1e-6), rel = clamp(log2(e / uMeter.x) * 0.75, -0.25, uMeter.z);      // stops; stays near what a hand-held meter would say for this sun: opens up in a shaded lane by uMeter.z at most
   float t = uMeter.x * exp2(uMeter.y + rel + 0.55 * texture(uSunVis, vec2(0.5)).r * uSunV.w * step(0.001, uGlare.x)), o = texture(uPrevE, vec2(0.5)).r; float r = t > o ? uRate.x : uRate.y; if (!(o > 0.0)) r = 1.0; outColor = vec4(exp(mix(log(max(o, 1e-9)), log(t), r)), avg, peak, 1.0); }`;
 
-export const finalFrag = UTIL + LENSFN + /* glsl */`
+export const finalFrag = UTIL + DEPTHFN + LENSFN + /* glsl */`
 uniform sampler2D uTex; uniform sampler2D uBloom; uniform sampler2D uExpo; uniform vec4 uOutSize; uniform vec4 uFilm;   // bloom, grain, vignette, fringe
-uniform vec4 uGrade; uniform vec3 uWB; uniform vec4 uManual; uniform float uSeed; uniform float uSharp; uniform vec3 uShadeTint; uniform float uShadeSat; uniform float uFade; uniform vec4 uShake; uniform float uHalo; uniform sampler2D uHaloTex;
+uniform vec4 uGrade; uniform vec3 uWB; uniform vec4 uManual; uniform float uSeed; uniform float uSharp; uniform vec3 uShadeTint; uniform float uShadeSat; uniform float uFade; uniform vec4 uShake; uniform float uHalo; uniform sampler2D uHaloTex; uniform vec3 uFarSoft;      // from, to (metres), how much
 // uGrade: contrast, saturation, half-way point, white; uManual: exposure (0 = metered), flat, flip
 uniform vec2 uFloor; uniform vec4 uSunV; uniform vec4 uGlare; uniform vec3 uSunCol; uniform sampler2D uSunVis;
 float press(float x){ return x > uFloor.y ? uFloor.y + uFloor.y * log(x / uFloor.y) : x; }      // stops over the middle are pressed together, so a sunlit wall keeps its drawing when the shade is exposed
@@ -260,10 +264,13 @@ void main(){
   vec3 c; float fr = uFilm.w * r2;
   if (fr > 0.0) { c.r = texture(uTex, uv + q * fr * 0.0008).r; c.g = texture(uTex, uv).g; c.b = texture(uTex, uv - q * fr * 0.0007).b; } else c = texture(uTex, uv).rgb;
   if (uManual.w > 0.0) { float k = smoothstep(0.45, 1.0, r2) * uManual.w; if (k > 0.0) { vec2 o = px * 1.5; vec3 b = texture(uTex, uv + o).rgb + texture(uTex, uv - o).rgb + texture(uTex, uv + vec2(o.x, -o.y)).rgb + texture(uTex, uv + vec2(-o.x, o.y)).rgb; c = mix(c, b * 0.25, 0.55 * k); } }      // no lens is as sharp in the corners
-  float e = uManual.x > 0.0 ? uManual.x : texture(uExpo, vec2(0.5)).r;
-  if (uSharp > 0.0) { vec3 n = texture(uTex, uv + vec2(0.0, px.y)).rgb * e, s = texture(uTex, uv - vec2(0.0, px.y)).rgb * e, w = texture(uTex, uv - vec2(px.x, 0.0)).rgb * e, x = texture(uTex, uv + vec2(px.x, 0.0)).rgb * e;
+  float e = uManual.x > 0.0 ? uManual.x : texture(uExpo, vec2(0.5)).r, sharpen = uSharp;
+  if (uFarSoft.z > 0.0) {      // far things melt a little, as air and glass make them; they are never sharpened into steps
+    float k = smoothstep(uFarSoft.x, uFarSoft.y, linZ(texture(uDepth, toBuffer(uv)).r)); sharpen *= 1.0 - k; k *= uFarSoft.z;
+    if (k > 0.01) { vec2 o = px * (0.6 + 0.5 * k); vec3 b = texture(uTex, uv + o).rgb + texture(uTex, uv - o).rgb + texture(uTex, uv + vec2(o.x, -o.y)).rgb + texture(uTex, uv + vec2(-o.x, o.y)).rgb; c = mix(c, b * 0.25, 0.8 * k); } }
+  if (sharpen > 0.0) { vec3 n = texture(uTex, uv + vec2(0.0, px.y)).rgb * e, s = texture(uTex, uv - vec2(0.0, px.y)).rgb * e, w = texture(uTex, uv - vec2(px.x, 0.0)).rgb * e, x = texture(uTex, uv + vec2(px.x, 0.0)).rgb * e;
     float k = nibLum(c) * e, tc = k / (1.0 + k), ln = nibLum(n), ls = nibLum(s), lw = nibLum(w), lx = nibLum(x), lm = min(min(ln, ls), min(lw, lx)), lM = max(max(ln, ls), max(lw, lx)), av = (ln / (1.0 + ln) + ls / (1.0 + ls) + lw / (1.0 + lw) + lx / (1.0 + lx)) * 0.25;
-    float sh = clamp(tc + clamp((tc - av) * uSharp, -0.08, 0.08), min(tc, lm / (1.0 + lm)), min(max(tc, lM / (1.0 + lM)), 0.9998));      // brightness only, so fine rows never turn green and magenta; never beyond its neighbours: no outlines
+    float sh = clamp(tc + clamp((tc - av) * sharpen, -0.08, 0.08), min(tc, lm / (1.0 + lm)), min(max(tc, lM / (1.0 + lM)), 0.9998));      // brightness only, so fine rows never turn green and magenta; never beyond its neighbours: no outlines
     c *= sh / (1.0 - sh) / max(k, 1e-6); }
   c = (c + texture(uBloom, uv).rgb * uFilm.x) * e; if (uGlare.x + uGlare.y + uGlare.z > 0.0) c += glare(uv, asp, e);
   if (uHalo > 0.0) c += max(texture(uHaloTex, uv).rgb * e - c - 0.6, vec3(0.0)) * vec3(0.060, 0.016, 0.004) * uHalo;      // light that went through the film, came back from its base and glowed red round the brightest edges
