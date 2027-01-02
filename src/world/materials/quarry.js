@@ -11,7 +11,7 @@ const BUDGET = { low: null, medium: { n: 2, near: 60, fallen: 160, pits: 2, far:
 const rng = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296);
 const vn = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), h = (a, b) => h01(hash3(a | 0, b | 0, s), 1); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
 // one broken block, about 1 x 1 x 1, y up along the beds: a box cut by a few planes of fracture, stepped along its beds, creased where it broke
-function block(seed, n, round) {
+export function block(seed, n, round) {
   const r = rng(seed * 7919 + 13), cuts = []; for (let i = 0; i < 9; i++) { const v = new THREE.Vector3(r() * 2 - 1, (r() * 2 - 1) * 0.6, r() * 2 - 1).normalize(); const reach = (Math.abs(v.x) + Math.abs(v.y) + Math.abs(v.z)) * 0.5; cuts.push([v, reach * (round ? 0.60 + 0.18 * r() : 0.70 + 0.24 * r())]); }
   const g = new THREE.BoxGeometry(1, 1, 1, n, n, n), P = g.attributes.position, v = new THREE.Vector3(), beds = Array.from({ length: 6 }, () => (r() - 0.5) * 0.07), off = r() * 50;
   for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const b = Math.min(5, Math.max(0, Math.floor((v.y + 0.5) * 6 + (vn(v.x * 3 + off, v.z * 3, seed) - 0.5)))), k = 1 + beds[b]; v.x *= k; v.z *= k;

@@ -1,0 +1,46 @@
+// What holds the glider on the hilltop: two low trestles of hewn oak, four hemp ropes to stakes driven into the turf. Our own arrangement: no source says how Leonardo tied such a machine down.
+import * as THREE from 'three';
+import { PHOTO_GLSL } from './ground.js';
+const { sin, cos, max, min, hypot, sqrt, PI } = Math, h1 = (n) => { n = sin(n * 127.1 + 3.7) * 43758.5453; return n - Math.floor(n); };
+export const REST = 0.98;      // height of the machine's middle over the ground while it lies on the trestles
+const UNDER = -0.243, BEAMS = [-0.27, 0.135];
+
+export function createStand({ engine, ground, yaw, fine }) {      // ground: createHillGround(); all in the machine's axes at rest, x right wing, -z nose
+  const group = new THREE.Group(); group.name = 'stand'; group.rotation.y = yaw; const C = cos(yaw), S = sin(yaw), sp = ground.uniforms.uHillSpot.value, top = ground.top, floor = (x, z) => ground.ground(sp.x + x * C + z * S, sp.y - x * S + z * C) - top;
+  const P = [], N = [], U = [], T = [], I = []; let seed = 1; const V = THREE.Vector3, rings = fine ? 18 : 10, seg = fine ? 22 : 12;
+  function log(a, b, ra, rb, square = 0.0) { // a hewn piece from a to b: flats, a slow bend, worn ends
+    const A = new V(...a), B = new V(...b), D = B.clone().sub(A), L = D.length(), t = D.clone().divideScalar(L), x = new V(t.y > 0.9 ? 1 : 0, t.y > 0.9 ? 0 : 1, 0).cross(t).normalize(), y = t.clone().cross(x), o = P.length / 3, s = seed++, q = new V(), n = new V(), bend = (h1(s) - 0.5) * 0.02 * L, off = h1(s + 9) * 9;
+    const rad = (k, u) => { const f = Math.round(k / (PI / 4)) * PI / 4, c = cos(k - f); return (1 - square) * (1 + 0.035 * sin(k * 3 + s) + 0.02 * sin(k * 7 + u * 9 * L + s)) + square * (0.95 / max(c, 0.9)) * (1 + 0.012 * sin(u * 31 * L + k * 5)); };
+    const W = [0, 0.004, 0.014]; for (let i = 0; i <= rings + 4; i++) { const u = i < 2 ? W[i + 1] * 0 + [0, 0.008 / L][i] : i > rings + 2 ? 1 - [0.008 / L, 0][i - rings - 3] : (i - 1) / (rings + 2), end = i === 0 || i === rings + 4 ? 0.86 : 1, R = (ra + (rb - ra) * u) * end;
+      for (let j = 0; j <= seg; j++) { const k = j / seg * 2 * PI, r = R * rad(k, u); q.copy(A).addScaledVector(D, u).addScaledVector(y, bend * sin(PI * u)).addScaledVector(x, cos(k) * r).addScaledVector(y, sin(k) * r); n.copy(x).multiplyScalar(cos(k)).addScaledVector(y, sin(k)); if (end < 1) n.addScaledVector(t, i ? 1 : -1).normalize(); P.push(q.x, q.y, q.z); N.push(n.x, n.y, n.z); U.push(k * (ra + rb) / 2, u * L + off, q.y); T.push(s * 3.1); } }
+    const m = seg + 1; for (let i = 0; i < rings + 4; i++) for (let j = 0; j < seg; j++) { const k = o + i * m + j; I.push(k, k + 1, k + m, k + 1, k + m + 1, k + m); }
+    for (const e of [0, 1]) { const c = P.length / 3, u = e, R = e ? rb : ra, base = o + (e ? (rings + 4) * m : 0); q.copy(A).addScaledVector(D, u).addScaledVector(t, e ? 0.002 : -0.002); P.push(q.x, q.y, q.z); N.push(t.x * (e ? 1 : -1), t.y * (e ? 1 : -1), t.z * (e ? 1 : -1)); U.push(0.02, off, q.y); T.push(s * 3.1 + 0.5); for (let j = 0; j < seg; j++) e ? I.push(c, base + j, base + j + 1) : I.push(c, base + j + 1, base + j); } }
+  for (const z of BEAMS) { const y = REST + UNDER - 0.046, w = 0.47, r = 0.044; log([-w, y, z], [w + 0.03, y, z + 0.006], r, r * 0.95, 1);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x0 = sx * (w - 0.10), x1 = sx * (w + 0.02), z1 = z + sz * 0.15; log([x0, y + 0.012, z + sz * 0.022], [x1, floor(x1, z1) - 0.05, z1], 0.026, 0.024, 0.7); }
+    const yb = 0.27; log([-w - 0.06, yb, z + 0.01], [w + 0.07, yb + 0.012, z - 0.008], 0.021, 0.019, 0.6); }
+  const STAKES = [[-0.52, -0.345, -2.15, -2.35], [0.52, -0.345, 2.05, -2.5], [-0.14, 0.18, -1.75, 2.05], [0.14, 0.18, 1.9, 1.95]].map(([ax, az, x, z]) => { const g = floor(x, z), l = hypot(x, z), ox = x / l * 0.07, oz = z / l * 0.07; log([x - ox * 0.6, g - 0.12, z - oz * 0.6], [x + ox * 1.6, g + 0.30, z + oz * 1.6], 0.020, 0.027, 0.5); return { a: new V(ax, az > 0 ? -0.20 : -0.215, az), b: new V(x + ox * 0.55, g + 0.135, z + oz * 0.55) }; });
+  const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', P, 3], ['normal', N, 3], ['aGrain', U, 3], ['aTone', T, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(I);
+  const wood = engine.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.85 }), { uniforms: ground.uniforms, vertexPars: 'attribute vec3 aGrain; attribute float aTone; varying vec3 vGr; varying float vTo;', vertex: 'vGr=aGrain; vTo=aTone;', fragmentPars: PHOTO_GLSL + 'varying vec3 vGr; varying float vTo;', surface: /* glsl */`
+    { vec2 uv=vec2(vGr.x+hH(vec2(vTo,1.0)),vGr.y)/vec2(0.62,0.85); vec4 h=texture(tHillN,vec3(uv,5.0)); vec3 c=texture(tHillC,vec3(uv,5.0)).rgb; float l=dot(c,vec3(0.33)); c=mix(c,l*vec3(1.22,1.0,0.74),0.55)*mix(0.95,1.45,hH(vec2(floor(vTo),4.0))); vec3 T=normalize(dFdx(vNibW)*dFdy(uv.y)-dFdy(vNibW)*dFdx(uv.y)); s.N=normalize(s.N+T*(h.r*2.0-1.0)*0.55);
+      float foot=1.0-smoothstep(0.02,0.16,vGr.z+0.05*hN(vGr.xy*30.0)); c=mix(c,vec3(0.10,0.076,0.048),foot*0.65); s.albedo=c; s.rough=0.82; s.spec=0.03; s.ao=mix(0.55,1.0,h.b)*mix(0.6,1.0,smoothstep(0.0,0.12,vGr.z)); }` });
+  const m = new THREE.Mesh(g, wood); m.castShadow = m.receiveShadow = true; m.name = 'trestles'; group.add(m);
+
+  // ropes: three strands laid round each other; the sag comes from the length that is not needed
+  const nu = fine ? 420 : 160, nv = fine ? 18 : 10, rp = [], ix = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) rp.push(i / nu, j / nv * 2 * PI, 0); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const k = i * (nv + 1) + j; ix.push(k, k + 1, k + nv + 1, k + 1, k + nv + 2, k + nv + 1); }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute('normal', new THREE.Float32BufferAttribute(rp.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); rg.setIndex(ix); rg.boundingSphere = new THREE.Sphere(new V(0, 0.5, 0), 4);
+  const ropes = STAKES.map((k, i) => { const u = { uTieA: { value: new V() }, uTieB: { value: k.b }, uTieSag: { value: new THREE.Vector3(0.1, 0, 0) } };
+    const mt = engine.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.9 }), { uniforms: u, vertexPars: /* glsl */`uniform vec3 uTieA, uTieB, uTieSag; varying vec2 vLay; varying float vHt;
+      vec3 rpAt(float u){ vec3 p=mix(uTieA,uTieB,u); p.y-=uTieSag.x*4.0*u*(1.0-u); p.x+=uTieSag.y*sin(3.14159*u); p.z+=uTieSag.z*sin(3.14159*u); return p; }`, vertexNormal: /* glsl */`
+      float rU=position.x, rL=length(uTieB-uTieA); vec3 rC=rpAt(rU), rT=normalize(rpAt(rU+0.002)-rpAt(rU-0.002)), rX=normalize(cross(rT,vec3(0.13,1.0,0.07))), rY=cross(rX,rT); float rK=rU*rL*6.2831853/0.052, rA=position.y+rK, rF=pow(abs(cos(1.5*position.y)),0.55); vec3 rD=rX*cos(rA)+rY*sin(rA), rE=-rX*sin(rA)+rY*cos(rA); objectNormal=normalize(rD+rE*0.75*sin(1.5*position.y)*sign(cos(1.5*position.y)));`,
+      vertex: 'vLay=vec2(rU*rL,position.y); transformed=rC+rD*0.0068*(0.70+0.30*rF); vHt=transformed.y;', fragmentPars: 'varying vec2 vLay; varying float vHt; ' + PHOTO_GLSL.split('\n').filter((l) => /^float h[HNF]\(/.test(l)).join('\n'), surface: /* glsl */`
+      { float y=hN(vec2(vLay.x*520.0+vLay.y*9.0,vLay.y*2.2)), d=hN(vec2(vLay.x*7.0,1.0)), g=pow(abs(cos(1.5*vLay.y)),0.6); s.albedo=vec3(0.33,0.245,0.145)*mix(0.72,1.18,y)*mix(0.78,1.08,d)*mix(0.35,1.0,g); s.ao=mix(0.45,1.0,g); s.rough=0.9; s.spec=0.025; }` });
+    const o = new THREE.Mesh(rg, mt); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.name = 'tether'; group.add(o); return { ...k, u, v: 0, off: 0, full: 0, i, mesh: o }; });
+  // turns of rope round each stake
+  const loop = []; for (const k of ropes) for (let t = 0; t < 3; t++) { const c = new THREE.TorusGeometry(0.033, 0.0066, fine ? 10 : 6, fine ? 40 : 18); c.rotateX(PI / 2 + 0.06 * (t - 1)); c.translate(k.b.x, k.b.y - 0.013 + t * 0.0125, k.b.z); loop.push(c); }
+  const hemp = engine.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.9 }), { fragmentPars: 'varying vec2 vTu;', vertexPars: 'varying vec2 vTu;', vertex: 'vTu=uv;', surface: 'float w=abs(sin(vTu.x*60.0+vTu.y*6.28318*1.5)); s.albedo=vec3(0.31,0.23,0.135)*mix(0.45,1.1,pow(w,0.5)); s.ao=mix(0.5,1.0,w); s.spec=0.02;' }); for (const c of loop) { const o = new THREE.Mesh(c, hemp); o.castShadow = o.receiveShadow = true; group.add(o); }
+
+  const tmp = new V(), inv = new THREE.Quaternion(), qy = new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), -yaw);
+  // pos, quat: the machine against its resting place, in the axes of the stand; lift: how far the ropes let it rise
+  function update(dt, body, quat, wind, t) { inv.copy(qy).multiply(quat); for (const r of ropes) { tmp.copy(r.a).applyQuaternion(inv).add(body); r.u.uTieA.value.copy(tmp); const L = tmp.distanceTo(r.b); if (!r.full) r.full = L + 0.055; const spare = max(0.0008, r.full - L), sag = sqrt(0.375 * L * spare), k = 190 * (0.4 + sag), f = 0.5 * wind * (0.6 + 0.5 * sin(t * 2.1 + r.i * 2)); r.v += (-k * (r.off - 0.006 * f * sag / 0.2) - 1.7 * r.v) * min(dt, 0.03); r.off += r.v * min(dt, 0.03); r.u.uTieSag.value.set(sag, r.off * 0.4, r.off); r.taut = L / r.full; } }
+  return { group, update, ropes, stakes: STAKES };
+}

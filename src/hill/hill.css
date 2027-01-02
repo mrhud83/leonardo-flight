@@ -1,0 +1,11 @@
+#places { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 2px; pointer-events: auto; }
+#hud #places button { position: static; top: auto; padding: 0 14px; background: rgba(20,17,13,.38); }
+#hud #places button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--sun); text-decoration-thickness: 2px; }
+#btnTime { right: calc(var(--pad) - 10px); }
+#btnSound { right: calc(var(--pad) + 86px); }
+#hint { transition: opacity .8s; } #hint.off { opacity: 0; }
+#hud #hint { bottom: calc(84px + env(safe-area-inset-bottom)); }
+#lift { position: fixed; right: calc(24px + env(safe-area-inset-right)); bottom: calc(92px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+#lift button { width: 68px; height: 68px; border: 1.5px solid rgba(241,231,211,.55); border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; }
+body.touch #stick { bottom: calc(86px + env(safe-area-inset-bottom)); }
+@media (max-width: 520px) { #hud #places button { padding: 0 9px; font-size: 14px; } }
