@@ -2,7 +2,7 @@
 // The shapes are carved by a script (sheets of points, packed), its stone and lichen are photographs laid from three sides.
 import * as THREE from 'three';
 import { PHOTO_GLSL, FRAG_TEX } from './ground.js';
-export const REST = 0.50;      // height of the machine's middle over the ground while it lies on the stone
+export const SINK = 0.08, REST = 0.50 - SINK;      // height of the machine's middle over the ground while it lies on the stone
 
 async function carved(url) { // sheets of points, each the step from its neighbour; the corners between them follow from the order
   const r = await fetch(url); if (!r.ok) throw new Error('boulder ' + r.status); let b = new Uint8Array(await r.arrayBuffer()); if (b[0] === 31 && b[1] === 139) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -25,11 +25,13 @@ export const STONE = /* glsl */`
     c=mix(c,l*vec3(1.065,1.0,0.90),0.82)*1.92; c*=mix(vec3(0.90,0.94,0.98),vec3(1.17,1.02,0.82),open)*mix(0.80,1.14,big); c=mix(c,c*vec3(1.22,0.90,0.62),flank*0.26*smoothstep(0.60,0.82,bed)); c*=1.0+(bed-0.5)*0.22*flank;
     float drip=flank*smoothstep(0.55,0.85,hN(vec2((vRP.x+vRP.z*1.1)*9.0,vRP.y*1.3)))*smoothstep(0.15,0.65,vRP.y); c*=1.0-0.26*drip;
     float m=smoothstep(0.50,0.66,hF(vRP.xz*2.3+vRP.y*1.9+2.0)+0.20*(vRN.y-0.35)+0.14*(L.h-0.5)), ll=dot(L.c,vec3(0.33)); c=mix(c,mix(vec3(ll)*vec3(1.02,1.0,0.90),L.c,0.50)*1.06,m*0.62); float gold=smoothstep(0.72,0.80,hF(vRP.xz*11.0+vRP.y*9.0+40.0)+0.10*(L.h-0.5))*smoothstep(0.45,0.6,hF(vRP.xz*1.9+60.0)); c=mix(c,vec3(0.30,0.225,0.095)*(0.5+1.0*ll/0.4),gold*0.42);
-    float foot=1.0-smoothstep(0.0,0.07+0.12*hF(vRP.xz*6.0),vUp); c=mix(c,vec3(0.110,0.083,0.052),foot*0.75); c=mix(c*vec3(0.70,0.64,0.55),c,smoothstep(0.10,0.62,vShut));
+    float fk=hF(vRP.xz*6.0+vRP.y*5.0), foot=1.0-smoothstep(0.0,0.035+0.13*fk*fk,vUp), crust=(1.0-smoothstep(0.012,0.030+0.05*hN(vRP.xz*23.0),vUp)); c=mix(c,c*vec3(0.62,0.53,0.42)+vec3(0.022,0.016,0.009),foot*0.85); c=mix(c,vec3(0.135,0.102,0.066)*(0.7+0.6*hN(vRP.xz*90.0)),crust*0.9);      /* soil splashed up by rain, then a crust of earth in the crease */
+    { float cl=hF(vRP.xy*vec2(5.0,7.0)+vRP.z*6.0+31.0), fine=hN(vec2(vRP.x+vRP.z*1.3,vRP.y)*vec2(70.0,55.0)), run=hN(vec2((vRP.x+vRP.z*1.2)*16.0,vRP.y*3.0)), up=max(vUp,0.0); float reach=mix(0.07,0.25,smoothstep(0.30,0.72,cl))*(0.7+0.6*run), dirt=(1.0-smoothstep(reach*0.45,reach,up))*(0.62+0.38*flank); dirt=clamp(dirt*1.25+(fine-0.5)*0.55*dirt-(h-0.45)*0.9*dirt*(1.0-dirt),0.0,1.0);
+      vec3 mud=mix(vec3(0.150,0.108,0.066),vec3(0.245,0.187,0.120),smoothstep(0.25,0.8,cl*0.6+fine*0.4)); c=mix(c,mud*(0.75+0.45*fine),dirt*0.88); }      /* earth still sticks to its flanks, highest where it lay deepest */ c=mix(c*vec3(0.70,0.64,0.55),c,smoothstep(0.10,0.62,vShut));
     s.N=normalize(s.N+b*0.95+d*0.62); s.albedo=c; s.ao=clamp(vShut*1.12,0.0,1.0)*mix(0.72,1.0,h)*mix(0.80,1.0,e); s.rough=0.93; s.spec=0.022; }`;
 export async function createStand({ engine, ground, yaw, size = 'a' }) {      // ground: createHillGround(); all in the machine's axes at rest, x right wing, -z nose
-  const group = new THREE.Group(); group.name = 'stand'; group.rotation.y = yaw; const C = Math.cos(yaw), S = Math.sin(yaw), sp = ground.uniforms.uHillSpot.value, top = ground.top, g = await carved(new URL(`../../tex/hill/boulder/${size}.bin`, import.meta.url).href), p = g.attributes.position, H = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); H[i] = p.getY(i) - (ground.ground(sp.x + x * C + z * S, sp.y - x * S + z * C) - top); } g.setAttribute('aUp', new THREE.BufferAttribute(H, 1)); g.computeBoundingSphere();
+  const group = new THREE.Group(); group.name = 'stand'; group.rotation.y = yaw; group.position.y = -SINK; const C = Math.cos(yaw), S = Math.sin(yaw), sp = ground.uniforms.uHillSpot.value, top = ground.top, g = await carved(new URL(`../../tex/hill/boulder/${size}.bin`, import.meta.url).href), p = g.attributes.position, H = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); H[i] = p.getY(i) - SINK - (ground.ground(sp.x + x * C + z * S, sp.y - x * S + z * C) - top); } g.setAttribute('aUp', new THREE.BufferAttribute(H, 1)); g.computeBoundingSphere();
   const m = engine.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.93 }), { uniforms: ground.uniforms, vertexPars: 'attribute float aUp; attribute float aShut; varying float vUp; varying float vShut; varying vec3 vRP; varying vec3 vRN;', vertex: 'vUp=aUp; vShut=aShut; vRP=position; vRN=normal;', fragmentPars: PHOTO_GLSL + FRAG_TEX + 'varying float vUp; varying float vShut; varying vec3 vRP; varying vec3 vRN;', surface: STONE.replaceAll('open', 'opn') });
   const o = new THREE.Mesh(g, m); o.name = 'boulder'; o.castShadow = o.receiveShadow = true; group.add(o); return { group, update() {} };
 }
