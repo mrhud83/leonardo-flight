@@ -26,8 +26,8 @@ const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // colour of a light of k kelvin in linear sRGB, green = 1
 
-export function createEngine({ canvas, quality = 'high', sky = null, still = false, forceLogDepth = false, weak = 0 } = {}) {
-  const level = (id) => (weak && id === 'low' ? { ...QUALITY.low, ...[{}, { mp: 0.65 }, { mp: 0.45, msaa: 0, mips: 4 }][weak] } : { ...QUALITY[id] });      // weak 1, 2: phones on which an earlier visit ended too early
+export function createEngine({ canvas, quality = 'high', sky = null, still = false, forceLogDepth = false, weak = 0, over = null } = {}) {      // over: single settings of the level put in place of its own (the hilltop on a phone)
+  const level = (id) => (weak && id === 'low' ? { ...QUALITY.low, ...[{}, { mp: 0.65 }, { mp: 0.45, msaa: 0, mips: 4 }][weak] } : { ...QUALITY[id], ...(over && id === quality ? over : {}) });      // weak 1, 2: phones on which an earlier visit ended too early
   if (!QUALITY[quality]) quality = 'high';
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('WebGL 2 is not available');
   const canReverse = !forceLogDepth && !!probe.getExtension('EXT_clip_control'); probe.getExtension('WEBGL_lose_context')?.loseContext();
@@ -356,6 +356,13 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   // -> { data: Uint16Array RGBA, width, height }, top-left first. flat: ACEScct curve on linear sRGB primaries, exposure applied
   E.accumRead = async () => { if (!accum || !accum.n) throw new Error('nothing accumulated'); P.uTex.value = T.sum[accum.i].texture; P.uK.value.set(-1, 0); runPass(renderer, mAdd, T.avg); accum = null; keep = false; const r = await pixels(T.avg, 0); develop(T.avg, 0, null); renderer.setRenderTarget(null); return r; };
   E.readFrame = async () => { if (!T.read) T.read = makeRT(outW, outH, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); return pixels(T.out, 0); };
+
+  // one clean picture in plain linear light times the standard exposure, rgb, and the distance in front of the camera in a; rows from the bottom up (for src/hill/vista.js)
+  E.shotLinear = async (n = 16) => {
+    const o = { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, S = [makeRT(outW, outH, o), makeRT(outW, outH, o)], U = { ...P, uTex: u(null), uPrevS: u(null), uN: u(0) }, m = makePass('shot-linear', G.DEPTHFN + G.LENSFN + 'uniform sampler2D uTex; uniform sampler2D uPrevS; uniform float uN; uniform float uEx; void main(){ ivec2 p = ivec2(gl_FragCoord.xy); vec3 c = min(max(texelFetch(uTex, p, 0).rgb * uEx, 0.0), vec3(80.0)); vec4 o = texelFetch(uPrevS, p, 0); float z = linZ(texture(uDepth, toBuffer(vUv)).r); outColor = uN < 0.5 ? vec4(c, z) : vec4(o.rgb + c, min(o.a, z)); }', U);
+    E.accumBegin({ samples: n }); for (let i = 0; i < n; i++) { E.render(1 / 48 / n); U.uTex.value = T.out.texture; U.uPrevS.value = S[1 - i % 2].texture; U.uN.value = i; P.uEx.value = E.nominalExposure(); runPass(renderer, m, S[i % 2]); accum.n++; } accum = null; keep = false;
+    const f = new Float32Array(outW * outH * 4); await renderer.readRenderTargetPixelsAsync(S[(n - 1) % 2], 0, 0, outW, outH, f); renderer.setRenderTarget(null); S.forEach((t) => t.dispose()); m.dispose(); for (let i = 0; i < f.length; i += 4) { f[i] /= n; f[i + 1] /= n; f[i + 2] /= n; } return f;
+  };
 
   // what the meter reads now: {exposure, average, peak} (slow, for checks)
   E.meter = () => { const b = new Float32Array(4), t = T.e[T.ei ?? 0]; renderer.readRenderTargetPixels(t, 0, 0, 1, 1, b); return { exposure: b[0], average: b[1], peak: b[2], nominal: E.nominalExposure() }; };

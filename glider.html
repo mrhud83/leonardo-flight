@@ -17,13 +17,12 @@
 <main id="menu"><h1>The glider</h1></main>
 <section id="loading" role="status" aria-live="polite"><p id="loadText">Climbing the hill</p><progress id="loadBar" max="1" value="0"></progress></section>
 <div id="hud">
-  <nav id="places" aria-label="Fly the drone to">
-    <button data-to="wing">Wing</button><button data-to="pilot">Frame</button><button data-to="ropes">Ropes</button><button data-to="tail">Tail</button><button data-to="city">City</button><button data-to="circle">Circle</button>
-  </nav>
+  <div id="spots"></div>
   <button id="btnTime">Evening</button><button id="btnSound" aria-pressed="false">Sound off</button>
   <p id="hint"></p>
 </div>
 <div id="touch" aria-hidden="true"><div id="stick"><i></i></div><div id="lift"><button data-k="up" aria-label="Rise">Up</button><button data-k="down" aria-label="Sink">Down</button></div></div>
+<aside id="card" aria-live="polite" hidden><h2 id="cardName"></h2><p id="cardText"></p><p id="cardFrom"></p><div><button id="cardNext">Next</button><button id="cardClose">Close</button></div></aside>
 <section id="fail" role="alert" hidden><p id="failText"></p><button onclick="location.reload()">Try again</button></section>
 <script type="module" src="./src/hill/hill.js"></script>
 </body>

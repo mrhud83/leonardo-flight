@@ -38,7 +38,7 @@ progress::-webkit-progress-bar { background: rgba(241,231,211,.22); } progress::
 body[data-screen=fly] #hud { opacity: 1; } body.clean #hud, body.clean #touch { opacity: 0 !important; }
 #hud button { position: absolute; top: calc(10px + env(safe-area-inset-top)); pointer-events: auto; padding: 0 12px; background: rgba(20,17,13,.38); border-radius: 4px; }
 body:not([data-screen=fly]) #hud button { pointer-events: none; }
-#btnMenu { left: calc(var(--pad) - 10px); } #btnView, #btnWalk { right: calc(var(--pad) - 10px); } #hud #btnWalk { top: calc(54px + env(safe-area-inset-top)); } body.walk #btnView { display: none; } body.walk #hud #btnWalk { top: calc(10px + env(safe-area-inset-top)); }
+#btnWalk[hidden] { display: none !important; } #btnMenu { left: calc(var(--pad) - 10px); } #btnView, #btnWalk { right: calc(var(--pad) - 10px); } #hud #btnWalk { top: calc(54px + env(safe-area-inset-top)); } body.walk #btnView { display: none; } body.walk #hud #btnWalk { top: calc(10px + env(safe-area-inset-top)); }
 #hint { position: absolute; left: 50%; bottom: calc(38px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 88vw; text-align: center; font-size: 17px; opacity: 0; transition: opacity .6s; }
 #hint.on { opacity: 1; }
 #gauge { position: absolute; left: var(--pad); bottom: calc(24px + env(safe-area-inset-bottom)); display: none; gap: 18px; font-variant-numeric: tabular-nums; } body.gauge #gauge { display: flex; }

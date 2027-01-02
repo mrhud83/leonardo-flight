@@ -157,6 +157,7 @@ vec3 nibIrradiance(vec3 n){
 #ifdef NIB_BAKE
 // baked light on a surface at P facing N: sky and all bounces, without the sun itself. a = 1 where a brick exists. Np: the plain normal, to step off the wall
 vec4 nibBaked(vec3 P, vec3 N, vec3 Np){
+  float n2 = dot(N, N), g2 = dot(Np, Np); Np = g2 > 1e-8 && g2 < 1e8 ? Np * inversesqrt(g2) : vec3(0.0, 1.0, 0.0); N = n2 > 1e-8 && n2 < 1e8 ? N * inversesqrt(n2) : Np;      // small parts packed for phones may bring no direction at all
   for (int l = 0; l < 2; l++) {
     float h = uBakeO[l].w; if (h <= 0.0) continue; vec3 q = (P + Np * h * 0.40) / h, B = vec3(8.0, 4.0, 8.0), b = floor(q / B), i = b - uBakeO[l].xyz; if (any(lessThan(i, vec3(0.0))) || any(greaterThanEqual(i, uBakeD[l].xyz))) continue;
     int n = int(uBakeD[l].w) + (int(i.z) * int(uBakeD[l].y) + int(i.y)) * int(uBakeD[l].x) + int(i.x), w = int(uBakeS.x), a = w * int(uBakeS.y); vec3 e = texelFetch(uBake, ivec3(n % w, (n % a) / w, int(uBakeS.w) + n / a), 0).rgb; if (e.x < 0.5) continue;
