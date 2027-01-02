@@ -209,11 +209,15 @@ export const CLOTH_SURFACE = /* glsl */`
     float px = max(length(dFdx(wv)), length(dFdy(wv))), k = 1.0 - smoothstep(0.25, 1.1, px * 100.0); vec2 c = wv + 50.0 + 0.004 * (vec2(cVn(wv * 9.0 + 90.0), cVn(wv.yx * 9.0 + 97.0)) - 0.5);
     float a = cVn(vec2(c.x * 100.0, c.y * 4.0)), b = cVn(vec2(c.y * 100.0 + 31.0, c.x * 4.0)), d = cVn(vec2(c.y * 17.0, c.x * 0.7)) + cVn(vec2(c.x * 13.0 + 9.0, c.y * 0.6)) - 1.0;
     float slub = smoothstep(0.72, 1.0, a) + smoothstep(0.72, 1.0, b); yarn = 1.0 + k * (0.20 * (a + b - 1.0) + 0.16 * slub) + 0.085 * d; yarn *= mix(1.0, mix(0.66, 1.07, smoothstep(0.12, 0.62, W.a)), fine);
-    s.albedo *= vec3(1.030, 1.120, 1.260) * yarn; s.shadowSoft = 0.060; float rim = pow(1.0 - clamp(abs(dot(normalize(up + b_ * 0.35), s.V)), 0.0, 1.0), 3.0); s.albedo = mix(s.albedo, s.albedo * 1.35 + vec3(0.045, 0.042, 0.037), rim * 0.65); }
+    s.albedo *= vec3(1.120, 1.285, 1.600) * yarn; s.shadowSoft = 0.060; float rim = pow(1.0 - clamp(abs(dot(normalize(up + b_ * 0.35), s.V)), 0.0, 1.0), 3.0); s.albedo = mix(s.albedo, s.albedo * 1.35 + vec3(0.045, 0.042, 0.037), rim * 0.65); }
   #endif
   s.emissive += s.albedo * vec3(1.0, 0.80, 0.56) * uKeyE * nibSunLow(s.P.y) * nibCloudShadow(s.P) * (0.15 * s.ao / NIB_PI);          // what the sunlit rest of the sheet sends on: the shaded side stays warm
   float open = mix(0.75, 1.35, 1.0 - W.a);
   #ifdef CRAFT_HERO
   open = mix(1.0, mix(0.42, 2.1, smoothstep(0.75, 0.10, W.a)), 0.25 + 0.75 * fine) / max(yarn * yarn, 0.3);          // against the sun every gap between two threads is a point of light
   #endif
-  s.trans = vec3(0.475, 0.398, 0.270) * mix(vec3(1.0), W.rgb / vec3(0.440, 0.352, 0.212), 0.6) * tint * mix(vec3(1.0), tint, 0.35) * open / pow(max(thick, 1.0), 0.95) * uCraftK.w; }`;
+  vec3 flax = vec3(0.475, 0.398, 0.270);
+  #ifdef CRAFT_HERO
+  flax = vec3(0.490, 0.440, 0.352);          // washed linen: the light that comes through is pale, not orange
+  #endif
+  s.trans = flax * mix(vec3(1.0), W.rgb / vec3(0.440, 0.352, 0.212), 0.6) * tint * mix(vec3(1.0), tint, 0.35) * open / pow(max(thick, 1.0), 0.95) * uCraftK.w; }`;

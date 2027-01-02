@@ -190,6 +190,7 @@ export function createSky({ lat = 43.7731, lon = 11.256, date = { y: 1505, m: 4,
     sky.isMoonKey = useMoon; sky.keyDir.copy(key); P.uL.value.copy(key); I.uE.value.fromArray(E);
     const T = transmittance(0.15, key.y), Tc = transmittance(1.9, key.y), Ts = transmittance(0.15, sky.sunDir.y);
     sky.keyColor.set(E[0] * T[0], E[1] * T[1], E[2] * T[2]); sky.cloudE.set(E[0] * Tc[0], E[1] * Tc[1], E[2] * Tc[2]);
+    if (sky.preset.veil) sky.keyColor.multiplyScalar(1 - sky.preset.veil);      // the share of the sun a cloud deck keeps back
     if (key.y < 0.002) sky.keyColor.multiplyScalar(clamp((key.y + 0.004) / 0.006, 0, 1));
     sky.sunColor.set(...SUN_TINT.map((x, i) => x * E_SUN * Ts[i])); P.uSunDisc.value.copy(sky.sunColor).multiplyScalar(1 / 6.8e-5 * 0.16);   // the true disc would overflow; bloom restores the glare
     const night = clamp((-3 - sky.sunEl) / 6, 0, 1); sky.uniforms.uNight.value = clamp((1.5 - sky.sunEl) / 6, 0, 1); P.uStars.value = clamp((-6 - sky.sunEl) / 6, 0, 1);
