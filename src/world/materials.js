@@ -5,7 +5,7 @@ import { createWater } from './water.js';
 import { createTextures } from './materials/textures.js';
 import { STONE_VERT, SWAY_GLSL, stoneFrag, NAMED } from './materials/stone.js';
 import { buildQuarry } from './materials/quarry.js';
-import { GROUND_VERT, GROUND_FRAG, groundUniforms, setLand, setStreetDirection, setSpills, loadLitter } from './materials/ground.js';
+import { GROUND_VERT, GROUND_FRAG, groundUniforms, setLand, setStreetDirection, setSpills, smallSpills, loadLitter } from './materials/ground.js';
 import { TILE_VERT, TILE_FRAG, buildRoofTiles } from './materials/rooftiles.js';
 import { buildFacades, buildFacade, facadeGroup } from './materials/kit.js';
 import { WALL_VERT, WALL_FRAG } from './materials/wall.js';
@@ -34,7 +34,7 @@ export function createCityMaterials({ engine, quality = engine.quality, city = '
   M.ground = make({ name: 'ground', vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: groundUniforms() });
   // class map: Uint8Array w x h, first row = smallest z; box = [minX, minZ, sizeX, sizeZ]
   M.setGroundClasses = (data, w, h, box) => { const t = new THREE.DataTexture(data, w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true; M.ground.uniforms.uClass.value.dispose(); M.ground.uniforms.uClass.value = t; M.ground.uniforms.uClassBox.value.fromArray(box); M.ground.uniforms.uClassOn.value = 1; };
-  M.setStreetDirection = setStreetDirection;                                 // (Uint8Array, w, h, box): how the paving courses run
+  M.setStreetDirection = (a, b, c, d, e) => setStreetDirection(a, b, c, d, e, quality === 'low'); if (quality === 'low') smallSpills();                                 // (Uint8Array, w, h, box): how the paving courses run
   M.setSpills = setSpills;                                                   // wells, tubs, stalls, carts: wet, strawy, littered ground round them
   M.setLand = ({ heightAt }) => { setLand(heightAt); M.river.setShore(heightAt); };                          // once the terrain is there: hollows dark, backs dry
   M.buildQuarry = (o) => buildQuarry({ make, engine, quality, ...o });      // { heightAt } -> group of real rock on Monte Ceceri
