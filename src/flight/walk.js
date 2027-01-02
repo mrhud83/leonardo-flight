@@ -42,7 +42,7 @@ export function createWalker({ engine, world: W }) {
     v.copy(cam.position); cam.position.set(G.from.x + (v.x - G.from.x) * ease(0.25, 1, u), G.from.y + (v.y - G.from.y) * ease(0, 0.8, u), G.from.z + (v.z - G.from.z) * ease(0.25, 1, u)); q.copy(cam.quaternion); cam.quaternion.copy(G.q).slerp(q, ease(0.05, 1, u)); if (engine.lens === 'chase') lens(G.fov + (fov - G.fov) * ease(0, 1, u)); cam.updateMatrixWorld();
   }
   function update(dt, inp) {
-    t += dt; const k = k1(dt, 0.055); adapt(dt, !S.glide || S.glide.t > S.glide.T * 0.5 ? 0.75 : 0); yawTo -= inp.turnX; pitchTo = clamp(pitchTo - inp.turnY, -1.35, 1.4); inp.turnX = inp.turnY = 0; S.yaw += (yawTo - S.yaw) * k; S.pitch += (pitchTo - S.pitch) * k;
+    t += dt; const k = k1(dt, 0.055); adapt(dt, !S.glide || S.glide.t > S.glide.T * 0.5 ? 1.2 : 0); yawTo -= inp.turnX; pitchTo = clamp(pitchTo - inp.turnY, -1.35, 1.4); inp.turnX = inp.turnY = 0; S.yaw += (yawTo - S.yaw) * k; S.pitch += (pitchTo - S.pitch) * k;
     const G = S.glide, hold = G && !G.up, run = inp.hard || inp.flap > 0.5, sp = run ? RUN : WALK; let fx = hold ? 0 : inp.roll, fz = hold ? 0 : -inp.ahead; const l = hypot(fx, fz); if (l > 1) { fx /= l; fz /= l; }
     const c = cos(S.yaw), s = sin(S.yaw), wx = (fx * c + fz * s) * sp, wz = (-fx * s + fz * c) * sp; const a = k1(dt, l > 0.05 ? 0.26 : 0.20); vel.x += (wx - vel.x) * a; vel.z += (wz - vel.z) * a;
     const n = max(1, Math.ceil(hypot(vel.x, vel.z) * dt / 0.12)), h = dt / n;
