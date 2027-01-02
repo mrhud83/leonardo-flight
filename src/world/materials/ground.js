@@ -47,8 +47,8 @@ vec4 fieldAt(vec2 p, bool plain){
   for(int i=-1;i<2;i++) for(int j=-1;j<2;j++){ ivec2 k=c+ivec2(i,j); vec2 d=x-(vec2(k)+0.1+0.8*vec2(hsh3(k.x,k.y,21),hsh3(k.x,k.y,22)))*420.0; float q=dot(d,d); if(q<best){ best=q; b=k; } }
   float a=plain?radians(-22.0)+(hsh3(b.x,b.y,3)-0.5)*0.30:(hsh3(b.x,b.y,4)-0.5)*2.6; vec2 y=p+vec2(4.2*sin(p.y/71.0+1.0)+2.4*sin((p.x+p.y)/47.0+0.3)+0.8*sin(p.y/19.0-p.x/27.0),4.2*sin(p.x/83.0+2.0)+2.4*sin((p.x-p.y)/53.0+1.7)+0.8*sin(p.x/21.0+p.y/31.0));
   float ca=cos(a), sa=sin(a); vec2 uv=vec2(y.x*ca+y.y*sa,-y.x*sa+y.y*ca); int m=int(floor(uv.y/11.0)); uint h=hshi(hshi(hshi(2166136261u,m),b.x),b.y); return vec4(uv,hshf(h),a); }
-// Street paving: flat slabs of pietraforte, irregular quadrilaterals in rows of uneven width, laid on the diagonal, 45 to 60 degrees to the axis of the street, so that no wheel runs along a joint.
-// Along the walls a border of long slabs with a shallow gutter inside it. Where two streets meet, two fields meet in a cut seam. The stone is documented for 1505, the diagonal is taken from the lanes of today (assumption).
+// Street paving: flat slabs of pietraforte as they came from the quarry, straight-edged and many-sided, small beside large, fitted to each other without rows and without any direction (the owner's ruling; the pattern of 1505 is not documented).
+// Along the walls a border of long slabs with a shallow gutter inside it. Where two streets meet, two fields meet in a cut seam. The stone is documented for 1505.
 // uCourse (setStreetDirection): r axis of the street, g distance from the nearest wall; uCourseOn: cells of the wall map to one cell of the axis map, 0 no map
 uniform sampler2D uCourse; uniform vec4 uCourseBox; uniform float uCourseOn;
 struct Lay { float an; float seam; float wall; vec2 wn; uint piece; };
@@ -75,12 +75,17 @@ Slab slabAt(vec2 q, uint sd, vec2 S){ Slab o; int k=int(floor(q.y/S.y)); float y
   if(fByte(h,0)<0.17&&x1-x0>0.55){ float xs=mix(x0,x1,mix(0.36,0.64,fByte(h,1)))+(fByte(h,2)-0.5)*1.5*yy; if(x<xs) x1=xs; else { x0=xs; h=fHash(h,9u,3u); } }      // a slab cut or mended
   o.h=h; o.half_=0.5*vec2(x1-x0,y1-y0); o.r=vec2(x-0.5*(x0+x1),yy); o.c=q-o.r; vec2 d=o.half_-abs(o.r), sg=vec2(o.r.x<0.0?-1.0:1.0,o.r.y<0.0?-1.0:1.0); float cut=dot(step(0.0,sg),vec2(1.0,2.0)); uint hc=fHash(h,uint(cut),21u); float rc=0.014+(fByte(hc,0)<0.20?0.10*fByte(hc,1):0.016*fByte(hc,1));      // corners worn round, now and then one broken off
   if(d.x<rc&&d.y<rc){ vec2 v=rc-d; o.e=rc-length(v); o.dn=sg*v/max(length(v),1e-4); } else { o.e=min(d.x,d.y); o.dn=d.x<d.y?vec2(sg.x,0.0):vec2(0.0,sg.y); } return o; }
+// slabs without rows: the cells of scattered points of different weight, every joint straight. Nothing repeats, no angle comes back
+Slab polyAt(vec2 p, uint sd, float S){ Slab o; vec2 w=p+vec2(vn(p/5.3,61u)-0.5,vn(p/4.7,62u)-0.5)*1.5, q=w/S, b=floor(q); vec3 P[9]; uint H[9]; int a=0; float m=1e9, e=1e9; vec2 dn=vec2(0.0,1.0);
+  for(int i=0;i<9;i++){ vec2 c=b+vec2(float(i%3-1),float(i/3-1)); uint h=fHash(uint(int(c.x)),uint(int(c.y)),sd); vec2 s=c+0.5+(vec2(fByte(h,0),fByte(h,1))-0.5)*0.92-q; float k=fByte(h,2); P[i]=vec3(s,dot(s,s)-0.20*k*k); H[i]=h; if(P[i].z<m){ m=P[i].z; a=i; } }
+  for(int i=0;i<9;i++) if(i!=a){ vec2 v=P[i].xy-P[a].xy; float l=max(length(v),0.12), d=(P[i].z-m)/(2.0*l); if(d<e){ e=d; dn=v/l; } }
+  o.h=fHash(H[a],17u,5u); o.e=e*S; o.r=-P[a].xy*S; o.half_=vec2(max(o.e+length(o.r),0.05)); o.dn=dn; o.c=p-o.r; return o; }
 float fieldAngle(Lay l){ uint h=fHash(l.piece,3u,91u); return l.an+mix(0.80,1.04,fByte(h,0))*(fByte(h,1)<0.5?-1.0:1.0); }
 const float BORDER=0.46;
 // the slab at p: field on the diagonal, or the course along the wall. turn: angle of its rows
 Slab pavingAt(vec2 p, Lay l, out float turn){ Slab s; float gut=l.wall-BORDER;
   if(gut<0.0){ vec2 ax=vec2(cos(l.an),sin(l.an)); bool along=abs(dot(l.wn,ax))<0.70; if(!along) ax=vec2(-ax.y,ax.x); turn=atan(ax.y,ax.x); vec2 q=vec2(dot(p,ax),l.wall); uint sd=fHash(l.piece,along?1u:2u,55u)+(dot(l.wn,vec2(-ax.y,ax.x))>0.0?3u:0u); s=slabAt(vec2(q.x,0.75),sd,vec2(1.25,1.5)); s.r.y=q.y-0.5*BORDER; s.half_.y=0.5*BORDER+0.01; vec2 d=vec2(s.half_.x-abs(s.r.x),BORDER-q.y); s.e=min(d.x,d.y); s.dn=d.x<d.y?vec2(s.r.x<0.0?-1.0:1.0,0.0):vec2(0.0,1.0); s.c=vec2(q.x-s.r.x,0.0); if(dot(l.wn,vec2(-ax.y,ax.x))<0.0) s.dn.y=-s.dn.y; return s; }
-  turn=fieldAngle(l); s=slabAt(rot2(p,-turn),fHash(l.piece,4u,56u),vec2(0.86,0.56)); if(gut<s.e){ s.e=gut; s.dn=rot2(-l.wn,-turn); } if(l.seam<s.e){ s.e=l.seam; } return s; }
+  turn=0.0; s=polyAt(p,56u,0.66); if(gut<s.e){ s.e=gut; s.dn=-l.wn; } return s; }
 float jointOf(uint h){ return 0.0045+0.0055*fByte(h,1)*fByte(h,3); }       // half width: 9 to 20 mm
 vec2 slabTilt(uint h){ uint k=fHash(h,3u,8u); return (vec2(fByte(k,0),fByte(k,1))-0.5)*(fByte(h,3)>0.80?0.052:0.020); }       // one slab in five has sunk at a corner, 3 to 8 mm
 // height of the paving at p, 0 .. 1 of 3 cm
@@ -129,7 +134,7 @@ G ground(int cls, vec2 p, vec4 g, float fw, float dist, vec4 m1, vec4 m2, vec3 N
       float t0=1.0-(t-da)-ph, t1=hh-(1.0-t); t=clamp(t-da*clamp(t1/max(t0+t1,1e-4),0.0,1.0),0.0,1.0); p2=p+dir*t; float h0=flagH(p2,ly,g);
       if(uKeyDir.y>0.02){ vec2 dl=uKeyDir.xz/max(uKeyDir.y,0.12)*dep; float oc=0.0; for(int i=1;i<PAVE_SHADE;i++){ float f=float(i)/float(PAVE_SHADE-1)*(1.0-h0); oc=max(oc,(flagH(p2+dl*f,ly,g)-(h0+f)-0.02)/(0.06+0.12*f)); } gSun=1.0-sat(oc); } hol=mix(0.62,1.0,smoothstep(0.08,0.36,h0)); }
 #endif
-    float turn; Slab bk=pavingAt(p2,ly,turn); uint hs=fHash(bk.h,3u,8u); float jw=jointOf(bk.h), seen=1.0-smoothstep(0.10,0.45,fw), near=1.0-smoothstep(0.010,0.05,fw); vec2 so=vec2(fByte(bk.h,0),fByte(bk.h,3))*9.0; float qa=turn+floor(fByte(hs,0)*4.0)*1.5708;
+    float turn; Slab bk=pavingAt(p2,ly,turn); uint hs=fHash(bk.h,3u,8u); float jw=jointOf(bk.h), seen=1.0-smoothstep(0.10,0.45,fw), near=1.0-smoothstep(0.010,0.05,fw); vec2 so=vec2(fByte(bk.h,0),fByte(bk.h,3))*9.0; float qa=ly.wall<BORDER?turn+floor(fByte(hs,0)*4.0)*1.5708:fByte(hs,0)*6.2832;
     a=surf(L_STONE_FINE,p2+so,g); Tex hw=surf(L_STONE_HEWN,rot2(p2,-qa)*0.55+so.yx,vec4(rot2(g.xy,-qa),rot2(g.zw,-qa))*0.55); a.n.xy=a.n.xy*0.85+rot2(hw.n.xy,qa)*0.50;
     float tone=fByte(hs,2)-0.5, odd=fByte(fHash(bk.h,8u,4u),0)<0.07?(fByte(hs,1)<0.5?-0.20:0.17):0.0;
     c=vec3(0.221,0.210,0.192)*(1.0+(tone*0.27+odd)*mix(0.35,1.0,seen))*mix(vec3(1.035,1.0,0.95),vec3(0.985,1.0,1.03),fByte(hs,3))*min(pat(L_STONE_FINE,a,0.95)*pat(L_STONE_HEWN,hw,0.55*mix(0.5,1.0,near)),vec3(1.35));
