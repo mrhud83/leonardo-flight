@@ -72,7 +72,7 @@ export function createHillGround({ engine, spot, quality, yaw = 0, phone = false
         fragmentPars: PHOTO_GLSL + LIES + FRAG_TEX + 'varying vec2 vHP;', surface: /* glsl */`
         { float d=length(vHP), rim=smoothstep(${(R - 4.5).toFixed(1)},${(R - 0.6).toFixed(1)},d+2.0*(hF(vHP*0.8)-0.5)); if(rim>0.02&&hN(vHP*9.0)*0.6+hH(floor(vHP*60.0))*0.4<rim) discard;
           vec3 m=hLies(vHP); HT A=hPhoto(0,vHP,1.7); A.c*=vec3(1.00,1.00,0.95); A.n*=0.78; float st=hStony(vHP); if(st>0.01){ HT Q=hPhoto(6,vHP+13.0,2.6); st=clamp(st*1.3+(Q.h-A.h)*0.8*(1.0-abs(2.0*st-1.0))-0.1,0.0,1.0); A.c=mix(A.c,Q.c*vec3(0.95,0.87,0.76),st); A.n=mix(A.n,Q.n*0.55,st); A.h=mix(A.h,Q.h,st); } HT B=hPhoto(1,vHP+5.0,1.6), C=hPhoto(2,vHP+9.0,2.0); vec3 h=vec3(A.h,B.h,C.h), w=hWeights(m,h); float g=hF(vHP*0.9+40.0), k=hF(vHP*0.23+11.0);
-          vec3 ca=A.c, cb=B.c*vec3(1.22,1.16,1.0), cc=C.c; float l=dot(cc,vec3(0.3,0.59,0.11)); cc=mix(l*vec3(1.16,1.0,0.60),l*vec3(0.62,0.70,0.31),smoothstep(0.35,0.62,g))*0.92; vec3 c=ca*w.x+cb*w.y+cc*w.z; c*=mix(0.80,1.14,k);
+          vec3 ca=A.c, cb=B.c*vec3(1.22,1.16,1.0), cc=C.c; float l=dot(cc,vec3(0.3,0.59,0.11)); cc=mix(l*vec3(1.16,1.0,0.60),l*vec3(0.57,0.555,0.27),smoothstep(0.35,0.62,g))*0.92; vec3 c=ca*w.x+cb*w.y+cc*w.z; c*=mix(0.80,1.14,k);
           vec2 q=A.n*w.x+B.n*w.y+C.n*w.z; float hh=dot(h,w); s.N=normalize(s.N+vec3(q.x,0.0,q.y)*1.15); s.albedo=c; s.ao=mix(0.45,1.0,smoothstep(0.08,0.62,hh)); s.rough=0.96; s.spec=0.018; }` });
       const o = new THREE.Mesh(g, m); o.name = 'hill-floor'; o.receiveShadow = o.castShadow = true; o.userData.shadowCascades = [0, 1]; G.group.add(o); }
     { // rocks: beds of sandstone that come out of the turf on the brow, and loose ones
