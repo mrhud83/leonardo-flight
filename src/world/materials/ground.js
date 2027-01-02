@@ -267,9 +267,9 @@ export function setSpills(list) {
 // the sheet of stalks, for the ground and for litter.js
 const LITTER = { map: { value: null }, wait: null };
 export const litterMap = () => LITTER.map;
-export function loadLitter() {
+export function loadLitter(small) {
   if (!LITTER.map.value) { const t = LITTER.map.value = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; }
-  return (LITTER.wait ??= fetch(new URL('../../../data/plants/litter.webp', import.meta.url)).then((r) => { if (!r.ok) throw new Error('litter.webp ' + r.status); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((b) => { const t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; LITTER.map.value = t; }).catch((e) => console.warn(e)));
+  return (LITTER.wait ??= fetch(new URL(small ? '../../../data/plants/litter_s.webp' : '../../../data/plants/litter.webp', import.meta.url)).then((r) => { if (!r.ok) throw new Error('litter.webp ' + r.status); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((b) => { const t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; LITTER.map.value = t; }).catch((e) => console.warn(e)));
 }
 // distance to the nearest wall and straw at a place, as the shader has them; null outside the map
 const clamp1 = (v) => Math.max(0, Math.min(1, v)), step_ = (a, b, x) => { const t = clamp1((x - a) / (b - a)); return t * t * (3 - 2 * t); }, bil = (d, w, h, k, c, x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j; if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return null; const q = (a, b) => d[((j + b) * w + i + a) * k + c]; return (q(0, 0) * (1 - f) + q(1, 0) * f) * (1 - g) + (q(0, 1) * (1 - f) + q(1, 1) * f) * g; };

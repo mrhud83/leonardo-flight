@@ -16,32 +16,31 @@ const screen_ = (s) => { S.screen = s; document.body.dataset.screen = s; $('menu
 function fail(msg, err) { if (err) console.error(err); $('failText').textContent = msg; $('fail').hidden = false; cancelAnimationFrame(raf); }
 if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); $('tiltRow').hidden = false; }
 
+// If a phone closes the page in mid-flight, the next visit still knows how far it came, and flies with a lighter picture. Leaving in the usual way clears the note
+const broke = store.get('stage', ''), mark = (s) => store.set('stage', s); mark(''); addEventListener('pagehide', () => mark('')); const SAVE = !!broke || P.has('saver'); if (broke) { $('stopped').textContent = `Last time it stopped at: ${broke}. It now flies with a lighter picture.`; $('stopped').hidden = false; }
+
 // --- choices
-const suns = [createSunpath($('menuSun'), setTime), createSunpath($('setSun'), setTime)];
+const suns = [createSunpath($('setSun'), setTime)];
 function setTime(t) { S.time = t; suns.forEach((s) => s.set(t)); G?.sky.setTime(t); audio.setPlace(S.city, t); }
-function pickCity(c) { if (!READY.includes(c)) return; S.city = c; document.querySelectorAll('.places button').forEach((b) => b.setAttribute('aria-checked', b.dataset.city === c)); seg($('setCity'), c); }
+function pickCity(c) { if (!READY.includes(c)) return; S.city = c; }
 function seg(host, v) { host.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v)); }
-$('setCity').innerHTML = Object.entries(CITY).filter(([k]) => READY.includes(k)).map(([k, c]) => `<button type="button" data-v="${k}">${c.name}</button>`).join('');
 $('setQuality').innerHTML = LEVELS.map((k) => `<button type="button" data-v="${k}">${LABEL[k]}</button>`).join('');
-document.querySelector('.places').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pickCity(b.dataset.city); });
-document.querySelector('.places').addEventListener('keydown', (e) => { const l = READY, i = l.indexOf(S.city), d = /Right|Down/.test(e.key) ? 1 : /Left|Up/.test(e.key) ? -1 : 0; if (d) { const c = l[(i + d + l.length) % l.length]; pickCity(c); document.querySelector(`[data-city=${c}]`).focus(); e.preventDefault(); } });
-$('setCity').addEventListener('click', (e) => { const c = e.target.dataset?.v; if (c && c !== S.city) { pickCity(c); $('settings').close(); fly(); } });
 $('setQuality').addEventListener('click', async (e) => { const q = e.target.dataset?.v; if (!q || q === S.quality) return; S.quality = q; store.set('quality', q); showQuality(); $('settings').close(); await fly(true); });
-const showQuality = () => { seg($('setQuality'), S.quality); $('qNote').textContent = NOTE[S.quality] || ''; };
+const showQuality = () => { seg($('setQuality'), S.quality); $('qNote').textContent = [NOTE[S.quality] || '', broke ? `Last time the flight stopped at: ${broke}.` : ''].filter(Boolean).join(' '); };
 
 // --- building a flight
 async function build(keep) {
   const [{ createEngine }, { createSky }, { createWorld }, { createMachine }, rig, { createFlight }, { createCameras }] = await Promise.all([import('./render/engine.js'), import('./render/sky.js'), import('./world/world.js'), import('./craft/machine.js'), import('./craft/rig.js'), import('./flight/flight.js'), import('./flight/cameras.js')]);
   const c = CITY[S.city], old = G; let from = null;
   if (old) { if (keep && old.city === S.city) from = { pos: old.flight.state.pos.clone(), quat: old.flight.state.quat.clone(), vel: old.flight.state.vel.clone() }; old.world.dispose?.(); old.machine.dispose?.(); }
-  const engine = old?.engine ?? createEngine({ canvas, quality: S.quality }); if (old) engine.setQuality(S.quality);
+  mark('starting the picture'); const engine = old?.engine ?? createEngine({ canvas, quality: S.quality, saver: SAVE }); if (old) engine.setQuality(S.quality);
   const sky = createSky({ lat: c.lat, lon: c.lon, engine }); engine.setSky?.(sky); sky.setTime(S.time);
   const world = createWorld({ engine, sky, city: S.city, quality: S.quality, onProgress: progress }), machine = createMachine({ engine, quality: S.quality });
-  await Promise.all([world.ready, machine.ready]);
+  mark('building the city'); await Promise.all([world.ready, machine.ready]);
   engine.scene.add(world.group, machine.group); const glow = S.quality !== 'low' ? engine.loadLight?.(`data/${S.city}/light/`) : null;      // baked bounce light, when the city has it; it comes in while one is already flying
   const flight = createFlight({ rig: rig.RIG ?? rig, heightAt: world.surfaceAt ?? world.heightAt, windField: world.windField, hit: world.hit, sunDir: sky.sunDir, city: S.city, edge: true, tuning: S.quality === 'low' ? { hz: 120 } : {} });
   if (P.has('at')) { const [x, y, z, h = 0, v = 13] = P.get('at').split(',').map(Number); world.spawn = { x, y, z, heading: h * Math.PI / 180, speed: v }; } flight.reset(from ?? world.spawn); const cams = createCameras({ engine, machine, flight, surfaceAt: world.surfaceAt }); cams.setView(S.view);
-  cams.update(0.001, {}); world.update(engine.camera, 0.001, flight.state); await world.settled?.(); await Promise.race([Promise.resolve(glow).then(() => engine.lightReady?.()).catch(() => {}), new Promise((r) => setTimeout(r, 9000))]); await engine.warm?.();      // every shader and the light near the start are ready before the first picture, so flight does not begin with a freeze
+  cams.update(0.001, {}); world.update(engine.camera, 0.001, flight.state); await world.settled?.(); mark('preparing the surfaces'); engine.onBuilt = (p) => mark(`preparing the surfaces, ${Math.round(p * 100)} %`); await Promise.race([Promise.resolve(glow).then(() => engine.lightReady?.()).catch(() => {}), new Promise((r) => setTimeout(r, 9000))]); await engine.warm?.();      // every shader and the light near the start are ready before the first picture, so flight does not begin with a freeze
   if (flight.setAssist) flight.setAssist($('optAssist').checked);
   G = { city: S.city, engine, sky, world, machine, flight, cams };
 }
@@ -53,7 +52,7 @@ async function fly(keep) {
   if (busy) return; busy = true; audio.start(); shown = 0; progress(0); screen_('loading'); cancelAnimationFrame(raf);
   try { S.quality ??= (await picked).level; if (!S.quality) return fail('This needs a browser with WebGL 2. Try the latest Chrome, Safari, Firefox or Edge.'); showQuality(); await build(keep); }
   catch (e) { return fail('The flight could not be loaded. Check your connection and try again.', e); } finally { busy = false; }
-  G.engine.targetFps = FPS; due = 0; audio.setPlace(S.city, S.time); viewLabel(); last = performance.now(); screen_('fly'); window.__ready = true; if (!held) raf = requestAnimationFrame(frame); hints();
+  mark('the first pictures'); const since = performance.now(); clearInterval(fly.t); fly.t = setInterval(() => { if (S.screen === 'fly' && !document.hidden) mark(`${Math.round((performance.now() - since) / 1000)} seconds in the air`); }, 2000); G.engine.targetFps = FPS; due = 0; audio.setPlace(S.city, S.time); viewLabel(); last = performance.now(); screen_('fly'); window.__ready = true; if (!held) raf = requestAnimationFrame(frame); hints();
 }
 
 // --- the loop
@@ -85,7 +84,7 @@ $('settings').addEventListener('close', () => input.centreTilt());      // howev
 input.on.reset = () => { input.centreTilt(); G?.flight.reset(G.world.spawn); }; input.on.clean = () => document.body.classList.toggle('clean');
 input.on.menu = $('btnMenu').onclick = () => { $('settings').showModal(); };
 $('settings').addEventListener('close', () => { last = performance.now(); canvas.focus({ preventScroll: true }); });
-$('toMenu').onclick = () => { $('settings').close(); screen_('menu'); };
+$('toMenu').onclick = () => { $('settings').close(); mark(''); clearInterval(fly.t); screen_('menu'); };
 $('fly').onclick = () => fly(false);
 $('optAssist').onchange = (e) => G?.flight.setAssist?.(e.target.checked); $('optInvert').onchange = (e) => { input.opt.invert = e.target.checked; }; $('optSound').onchange = (e) => audio.setOn(e.target.checked); $('optGauge').onchange = (e) => document.body.classList.toggle('gauge', e.target.checked);
 $('optTilt').onchange = async (e) => { if (!await input.setTilt(e.target.checked)) e.target.checked = false; };

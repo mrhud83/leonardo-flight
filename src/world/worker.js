@@ -6,11 +6,18 @@ const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i
 const at = (x, z) => polys.some((p) => inPoly(p, x, z));
 const buffers = (o, L = []) => { for (const k in o) { const v = o[k]; if (ArrayBuffer.isView(v)) L.push(v.buffer); else if (v && typeof v === 'object' && !Array.isArray(v)) buffers(v, L); } return L; };
 
+// positions as 16-bit steps of one scale for roof and wall together (under 2 cm in the far squares, under 5 mm near); far: the metres along the surface as 16-bit floats too
+function pack(r, far) {
+  let S = 1; for (const d of [r.roof, r.wall]) for (const v of d.position) { const a = Math.abs(v); if (a > S) S = a; }
+  for (const d of [r.roof, r.wall]) { const p = d.position, n = p.length / 3, q = new Int16Array(n * 4), k = 32767 / S; for (let i = 0; i < n; i++) { q[i * 4] = Math.round(p[i * 3] * k); q[i * 4 + 1] = Math.round(p[i * 3 + 1] * k); q[i * 4 + 2] = Math.round(p[i * 3 + 2] * k); } d.position = q; if (far && typeof Float16Array !== 'undefined') for (const a of ['uv', 'aEdge'])      /* not aWall: it holds whole numbers beyond what 16-bit floats can count */ if (d[a]) d[a] = new Float16Array(d[a]); }
+  r.scale = S; return r;
+}
+
 const CMD = {
   async records({ blob, index }) { TILE = index.tile; for (const t of index.tiles) { const u = await gunzip(blob.slice(t.at, t.at + t.size)); recs.set(t.i + ',' + t.j, parse(u.buffer, (t.i + 0.5) * TILE, (t.j + 0.5) * TILE)); } return { n: recs.size }; },
   drop(m) { drop = new Set(m.ids); polys = m.polys; return {}; },
   // span: how many tiles on a side
-  build({ i, j, span, detail, facades, planes, rafters, sub }) { const L = []; for (let b = 0; b < span; b++) for (let a = 0; a < span; a++) { const r = recs.get((i + a) + ',' + (j + b)); if (r) L.push(...r); } const ox = (i + span / 2) * TILE, oz = (j + span / 2) * TILE, oy = 60; return { ox, oy, oz, ...buildBatch(L, detail, ox, oy, oz, { drop, dropAt: at, facades, planes, rafters, sub }) }; },
+  build({ i, j, span, detail, facades, planes, rafters, sub, small }) { const L = []; for (let b = 0; b < span; b++) for (let a = 0; a < span; a++) { const r = recs.get((i + a) + ',' + (j + b)); if (r) L.push(...r); } const ox = (i + span / 2) * TILE, oz = (j + span / 2) * TILE, oy = 60; const r = { ox, oy, oz, ...buildBatch(L, detail, ox, oy, oz, { drop, dropAt: at, facades, planes, rafters, sub }) }; return small ? pack(r, detail > 0) : r; },
   // R sky visibility, G roof height round about / 4 per metre, B ground - 35 m, 2 per metre
   sky({ vis, roof, w, h, box, terrain: T }) { const o = new Uint8Array(w * h * 4), cx = box[2] / w, cz = box[3] / h; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = (box[0] + (i + 0.5) * cx - T.x0) / T.cell, z = (box[1] + (j + 0.5) * cz - T.z0) / T.cell, a = Math.floor(x), b = Math.floor(z), f = x - a, g = z - b, q = b * T.nx + a, H = (T.h[q] * (1 - f) + T.h[q + 1] * f) * (1 - g) + (T.h[q + T.nx] * (1 - f) + T.h[q + T.nx + 1] * f) * g, k = j * w + i; o[k * 4] = vis[k]; o[k * 4 + 1] = roof[k]; o[k * 4 + 2] = Math.max(0, Math.min(255, (H - 35) * 2)); o[k * 4 + 3] = 255; } return { data: o }; },
   // tree rows [x, y, z, scale, turn, species] grouped into bigger squares; keep: share of trees shown

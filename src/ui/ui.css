@@ -11,19 +11,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #veil { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(12,9,6,.78), rgba(12,9,6,.12) 55%, rgba(12,9,6,.32)); opacity: 0; transition: opacity .9s; }
 body[data-screen=menu] #veil, body[data-screen=loading] #veil { opacity: 1; }
 
-#menu { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; padding: calc(24px + env(safe-area-inset-top)) var(--pad) calc(28px + env(safe-area-inset-bottom)); transition: opacity .6s, visibility .6s; }
+#menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: clamp(28px, 6vh, 64px); padding: 24px var(--pad); text-align: center; transition: opacity .6s, visibility .6s; }
 body:not([data-screen=menu]) #menu { opacity: 0; visibility: hidden; }
-#menu h1 { font: 400 clamp(18px, 1.7vw, 24px)/1.2 Goudy, serif; }
-.places { align-self: end; display: flex; flex-wrap: wrap; gap: 0 clamp(24px, 4.4vw, 88px); align-items: baseline; }
-.places button { text-align: left; padding: 6px 0; opacity: .55; transition: opacity .25s; }
-.places button:hover { opacity: .85; }
-.places button[aria-checked=true] { opacity: 1; }
-.places span { display: block; font: 400 clamp(52px, 9vw, 168px)/.95 Goudy, serif; letter-spacing: -.02em; text-wrap: nowrap; }
-.places [aria-disabled=true] { opacity: .3; cursor: default; } .places [aria-disabled=true]:hover { opacity: .5; } .places [aria-disabled=true]:hover small { visibility: visible; }
-.places small { font-size: 15px; color: var(--dim); visibility: hidden; }
-.places [aria-checked=true] small { visibility: visible; }
-.launch { display: flex; align-items: center; gap: clamp(20px, 4vw, 64px); margin-top: clamp(16px, 3vh, 36px); }
-.launch .sunpath { flex: 1; max-width: 620px; }
+#menu h1 { font: 400 clamp(46px, 11.5vw, 168px)/1 Goudy, serif; letter-spacing: -.02em; text-wrap: balance; } #menu h1 span { white-space: nowrap; }
+#menu .go { min-width: 148px; }
 .go { background: var(--linen); color: var(--ink); padding: 0 30px; min-height: 52px; border-radius: 4px; font-weight: 560; transition: background .2s; }
 .go:hover { background: #fff; }
 
@@ -67,9 +58,7 @@ fieldset { border: 0; padding: 0; margin: 0 0 22px; } legend { padding: 0; margi
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; } dt { color: var(--linen); } dd { color: var(--dim); }
 .row { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 14px; }
 #fail { position: fixed; inset: 0; display: grid; place-content: center; justify-items: start; gap: 12px; padding: 30px; background: var(--ink); } #fail p { max-width: 46ch; } #fail button { text-decoration: underline; }
-@media (max-width: 720px) { .places { flex-direction: column; } .places [aria-disabled=true] { opacity: .3; cursor: default; } .places [aria-disabled=true]:hover { opacity: .5; } .places [aria-disabled=true]:hover small { visibility: visible; }
-.places small { display: none; } .places [aria-checked=true] small { display: block; } .places span { font-size: clamp(52px, 17vw, 96px); } .launch { flex-direction: column; align-items: stretch; } .launch .sunpath { max-width: none; } .sunpath .names button { font-size: 13px; } }
-@media (max-height: 480px) { .places { flex-direction: row; gap: 0 30px; } .places span { font-size: 44px; } .launch { flex-direction: row; } }
+@media (max-width: 720px) { .sunpath .names button { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
 
 /* the picture goes dark while the machine is lifted back into the air */

@@ -14,7 +14,7 @@ import { makePass, runPass, makeRT, u } from './pass.js';
 import * as G from './post.js';
 
 export const QUALITY = {
-  low:    { mp: 1.3, dpr: 1.5, scale: 1.0, min: 0.6, msaa: 4, taa: false, ao: false, taps: 4, pcss: false, dof: 0, blur: 6, wide: 1.0, mips: 5, dyn: true },
+  low:    { few: true, mp: 1.3, dpr: 1.5, scale: 1.0, min: 0.6, msaa: 4, taa: false, ao: false, taps: 4, pcss: false, dof: 0, blur: 6, wide: 1.0, mips: 5, dyn: true },
   medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.6, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 20, nearOnly: true, blur: 8, wide: 1.05, mips: 6, dyn: true, light: { most: 2300, reach: 500, start: 200 } },
   high:   { mp: 1.75, dpr: 2, scale: 1.0, min: 0.6, msaa: 0, taa: true, ao: true, taps: 7, pcss: true, dof: 36, blur: 12, wide: 1.2, mips: 6, dyn: true, contact: true, light: { most: 4600, reach: 900 } },
   ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.6, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 44, blur: 16, wide: 1.35, mips: 7, dyn: true, contact: true },
@@ -26,7 +26,8 @@ const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // colour of a light of k kelvin in linear sRGB, green = 1
 
-export function createEngine({ canvas, quality = 'high', sky = null, still = false, forceLogDepth = false } = {}) {
+export function createEngine({ canvas, quality = 'high', sky = null, still = false, forceLogDepth = false, saver = false } = {}) {
+  const level = (id) => (saver && id === 'low' ? { ...QUALITY.low, mp: 0.8, msaa: 0 } : { ...QUALITY[id] });      // saver: after a visit that ended too early
   if (!QUALITY[quality]) quality = 'high';
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('WebGL 2 is not available');
   const canReverse = !forceLogDepth && !!probe.getExtension('EXT_clip_control'); probe.getExtension('WEBGL_lose_context')?.loseContext();
@@ -123,7 +124,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   }
   function passes() { [mLens, mShut, mAO, mBounce].forEach((m) => m?.dispose()); mLens = mShut = mAO = mBounce = null; mAO = makePass('ao', G.aoFrag, P, { AO_N: q.film || q.fineAO ? 24 : 12 }); if (q.bounce || q.contact) mBounce = makePass('bounce', G.bounceFrag, { ...P, uSH: shared.uSH, uKeyDir: shared.uKeyDir }, { BOUNCE: q.bounce || 0 }); if (q.dof) mLens = makePass('lens-dof', G.lensFrag, P, { DOF: q.dof }); if (q.blur) mShut = makePass('shutter', G.shutterFrag, P, { BLUR: q.blur }); }
   E.setQuality = (id) => {
-    if (!QUALITY[id]) return; q = { ...QUALITY[id] }; E.quality = id; scale = 1;
+    if (!QUALITY[id]) return; q = level(id); E.quality = id; scale = 1;
     E.sky?.setFine?.(!!q.film); if (shadows) { shadows.setQuality(id); clouds.setQuality(id); clouds.tune(true); } else E.setSky(sky || (own = createSky()));
     light?.setBudget(q.light ?? {}); grids(); defs(); passes(); keep = false; if (E.fixedSize || !outW) alloc(); else E.resize();
   };
@@ -228,9 +229,11 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   E.warm = async (at = null) => {
     const t0 = performance.now(), count = () => renderer.info.programs.length, n0 = count(); if (lightOpens) { await lightOpens; await new Promise((k) => setTimeout(k)); } if (!outW) E.resize(); scene.updateMatrixWorld(); const t1 = performance.now(), back = renderer.getRenderTarget();
     const g = spare(), extra = new THREE.Group(); for (const m of new Set(E.standIns?.() ?? [])) { if (!m?.isMaterial) continue; const o = new THREE.Mesh(g, m); o.castShadow = true; extra.add(o); } extra.visible = false; scene.add(extra);
-    const build = () => { renderer.setRenderTarget(T.hdr); const p = renderer.compileAsync(scene, camera); renderer.setRenderTarget(back); return p; }, own = [], jobs = [build()];
+    // phones: a few surfaces at a time, each finished before the next, so that the chip's compiler never holds them all at once
+    const few = async () => { const seen = new Set(), L = []; scene.traverse((o) => { if (!o.isMesh) return; const k = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => m?.uuid).join() + (o.isInstancedMesh ? 'i' + !!o.instanceColor : '') + Object.keys(o.geometry.attributes).sort().join(); if (!seen.has(k)) { seen.add(k); L.push(o); } }); for (let i = 0; i < L.length; i += 3) { renderer.setRenderTarget(T.hdr); const p = L.slice(i, i + 3).map((o) => renderer.compileAsync(new Proxy(o, { get: (t, n) => (n === 'traverse' ? (f) => f(t) : n === 'traverseVisible' ? () => {} : Reflect.get(t, n, t)) }), camera, scene)); renderer.setRenderTarget(back); await Promise.all(p); E.onBuilt?.(Math.min(1, (i + 3) / L.length)); } };
+    const build = () => { if (q.few) return few(); renderer.setRenderTarget(T.hdr); const p = renderer.compileAsync(scene, camera); renderer.setRenderTarget(back); return p; }, own = [], jobs = [q.few ? await few() : build()];
     scene.traverse((o) => { if (o.isMesh && o.castShadow) own.push(o, o.material, o.customDepthMaterial || (Array.isArray(o.material) ? o.material.map((m) => depthMaterialFor(m, uniforms)) : depthMaterialFor(o.material, uniforms))); });
-    for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 2]; try { jobs.push(build()); } finally { for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 1]; scene.remove(extra); }
+    for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 2]; try { jobs.push(q.few ? await few() : build()); } finally { for (let i = 0; i < own.length; i += 3) own[i].material = own[i + 1]; scene.remove(extra); }
     await Promise.all(jobs); const t2 = performance.now(), n1 = count(); if (light) await light.wait(at ?? camera.getWorldPosition(new V3()), true); const t3 = performance.now(), time = E.time; E.render(1 / 24); E.render(1 / 24); E.time = clouds.time = time; E.resetHistory(); gl.finish(); lastWall = 0; told = new Set(renderer.info.programs); E.stats.late = [];
     return (E.stats.warm = { before: n0, scene: n1 - n0, rest: count() - n1, planMs: Math.round(t1 - t0), buildMs: Math.round(t2 - t1), lightMs: Math.round(t3 - t2), drawMs: Math.round(performance.now() - t3) });
   };

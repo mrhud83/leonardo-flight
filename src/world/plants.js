@@ -117,7 +117,7 @@ export function createPlants({ engine, mats = null, base = './', quality = engin
   const need = async (f) => { const r = await fetch(url(f)); if (!r.ok) throw new Error('plants: ' + f + ' ' + r.status); return r; };
   P.ready = (async () => {
     kinds = await (await need('plants.json')).json(); kinds.meshes.forEach((k, i) => { U.uKind.value[i].set(k.half, k.h, k.sx ?? 1, 0); });
-    const [fc, fn] = await Promise.all([tex('far_c.webp', true), tex('far_n.webp')]); U.tFar.value = fc; U.tFarN.value = fn;
+    const [fc, fn] = await Promise.all([tex(quality === 'low' ? 'far_c_s.webp' : 'far_c.webp', true), tex(quality === 'low' ? 'far_n_s.webp' : 'far_n.webp')]); U.tFar.value = fc; U.tFarN.value = fn;
     if (R > 0) { const [tc, tn, raw] = await Promise.all([tex('twigs_c.webp', true), tex('twigs_n.webp'), need('plants.bin').then((r) => r.arrayBuffer())]); U.tTwig.value = tc; U.tTwigN.value = tn;
       const h = new Uint8Array(raw, 0, 2), b = h[0] === 31 && h[1] === 139 ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw; meshes = kinds.meshes.map((k, i) => (Math.floor(i / 3) === 10 ? null : near(b, k, i))); }                // some servers unpack .gz content on the way
     dirty = true; return P;
