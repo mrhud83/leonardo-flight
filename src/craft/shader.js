@@ -127,6 +127,9 @@ export const SOLID_SURFACE = /* glsl */`
     float r = vCP.y - 1.0, l = dot(A.rgb, vec3(0.3, 0.55, 0.15)) / 0.070, q = r * 350.0 + 1.1 * sin(r * 83.0) + 0.10 * (clamp(l, 0.0, 2.0) - 1.0), w = fwidth(r) * 350.0, k = fract(q), late = smoothstep(0.35, 0.90, k) * (1.0 - smoothstep(0.93, 1.0, k)); late = mix(late, 0.33, smoothstep(0.30, 0.90, w));
     A.rgb = mix(A.rgb, vec3(dot(A.rgb, vec3(0.3, 0.55, 0.15))) * vec3(1.2, 1.0, 0.75), 0.4) * mix(1.22, 0.52, late); M.a *= mix(1.0, 0.82, late); }
   if (L == 0.0) A.rgb *= vec3(1.12, 1.08, 1.25); else if (L == 4.0) A.rgb *= vec3(1.00, 1.01, 1.25);          // dry, grey: the low sun brings the yellow
+  #ifdef CRAFT_HERO
+  if (L == 3.0) { float l = dot(A.rgb, vec3(0.3, 0.55, 0.15)); A.rgb = l * vec3(1.22, 0.96, 0.70); } else          // oak-tanned cowhide gone brown, without the red
+  #endif
   if (L == 3.0) { float l = dot(A.rgb, vec3(0.3, 0.55, 0.15)); A.rgb = mix(vec3(l), A.rgb, 0.55) * 0.92; }           // straps and iron have gone brown-grey
   vec3 B = normalize(vCT.xyz - s.N * dot(vCT.xyz, s.N)), T = cross(B, s.N); vec2 q = (M.xy * 2.0 - 1.0) * uCraftK.x * (L == 2.0 ? 0.90 : L == 1.0 ? 0.7 : L == 0.0 && vCP.y > 0.95 && abs(vCP.x) < 1e-4 ? 0.35 : 1.0);
   #ifdef CRAFT_NEAR
@@ -135,6 +138,9 @@ export const SOLID_SURFACE = /* glsl */`
     A.rgb *= mix(1.0, clamp(g, 0.35, 1.8), L == 1.0 ? 0.22 : 0.42); q += (M2.xy * 2.0 - 1.0) * uCraftK.x * (L == 2.0 ? 0.25 : L == 1.0 ? 0.22 : 0.55); M.a *= mix(1.0, M2.a, 0.6); M.b = clamp(M.b + (M2.b - 0.6) * 0.35, 0.0, 1.0); }
   #endif
   vec3 vt = vCC.rgb; if (L == 2.0) { vt.b = min(vt.b, vt.g); float l = clamp(dot(A.rgb, vec3(0.3, 0.55, 0.15)) / 0.050, 0.25, 2.4); A.rgb = mix(A.rgb * 2.3, vec3(0.200, 0.100, 0.068) * mix(1.0, l, 0.85), 0.80); }          // hammered iron gone dull red-brown
+  #ifdef CRAFT_HERO
+  if (L == 2.0) { float l = clamp(dot(A.rgb, vec3(0.3, 0.55, 0.15)) * 4.5, 0.35, 1.9); A.rgb = vec3(0.082, 0.068, 0.058) * l; A.rgb += vec3(0.050, 0.022, 0.008) * smoothstep(0.55, 0.9, A.a) * l; vt = vec3(dot(vt, vec3(0.4, 0.4, 0.2))); }          // forge-black iron, rust only in its pits
+  #endif
   s.albedo = A.rgb * vt * 2.0;
   if (L == 0.0) { float l = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), am = 1.0 - smoothstep(0.50, 0.72, vt.b / max(vt.r, 1e-3)); s.albedo = mix(s.albedo, l * mix(vec3(1.335, 0.935, 0.640), vec3(1.480, 0.905, 0.500), am), 0.86) * 1.42 * mix(1.55, 1.12, smoothstep(0.07, 0.30, l * 1.42)); }      // old ash and poplar: warm grey brown, never olive; amber only where hands, ropes and leather have polished it (told by the blue missing from the vertex tint)
   float cav = M.a; s.rough = clamp(L == 1.0 ? CRAFT_PILOT_ROUGH : M.b, 0.2, 1.0); s.ao = vCC.a * mix(1.0, cav, 0.6); s.albedo *= mix(1.0, cav, 0.35) * mix(0.72, 1.0, vCC.a);
@@ -172,21 +178,42 @@ void cWeave(vec2 uv, out vec4 W, out vec4 Q){
   Q = textureGrad(uTexN, vec3(u1, 5.0), dx, dy) * w.x + textureGrad(uTexN, vec3(u2, 5.0), dx, dy) * w.y + textureGrad(uTexN, vec3(u3, 5.0), dx, dy) * w.z;
 }
 #endif
+#ifdef CRAFT_HERO
+float cHh(vec2 p){ p = mod(p, 1021.0); vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float cVn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cHh(i), cHh(i + vec2(1.0, 0.0)), f.x), mix(cHh(i + vec2(0.0, 1.0)), cHh(i + 1.0), f.x), f.y); }
+#endif
 vec3 cBump(vec3 P, vec3 N, vec2 uv, vec2 q){                          // tangent frame from the picture itself: the sheet has no fixed grain
   vec3 a = dFdx(P), b = dFdy(P); vec2 c = dFdx(uv), d = dFdy(uv); vec3 e = cross(b, N), f = cross(N, a), T = e * c.x + f * d.x, B = e * c.y + f * d.y; float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); return (T * q.x + B * q.y) * m;
 }`;
 export const CLOTH_SURFACE = /* glsl */`
 { float id = floor(vCW.z + 0.5); vec4 A = texture(uCloA, vec3(vCU, id)), M = texture(uCloN, vec3(vCU, id)), W, Q;
-  #ifdef CRAFT_CINE
-  cWeave(vCW.xy, W, Q);
+  #ifdef CRAFT_HERO
+  vec2 wv = vCW.xy * 1.6;          // finer yarn: about 9 threads to the centimetre
   #else
-  W = texture(uTexA, vec3(vCW.xy, 5.0)); Q = texture(uTexN, vec3(vCW.xy, 5.0));
+  vec2 wv = vCW.xy;
   #endif
-  float fine = 1.0 - smoothstep(0.55, 2.4, max(length(dFdx(vCW.xy)), length(dFdy(vCW.xy))) * 130.0); W.rgb = mix(vec3(0.440, 0.352, 0.212), W.rgb, 0.30 + 0.70 * fine);          // threads thinner than a pixel melt into one tone: no stripes when the sheet is seen edge-on
+  #ifdef CRAFT_CINE
+  cWeave(wv, W, Q);
+  #else
+  W = texture(uTexA, vec3(wv, 5.0)); Q = texture(uTexN, vec3(wv, 5.0));
+  #endif
+  float fine = 1.0 - smoothstep(0.55, 2.4, max(length(dFdx(wv)), length(dFdy(wv))) * 130.0); W.rgb = mix(vec3(0.440, 0.352, 0.212), W.rgb, 0.30 + 0.70 * fine);          // threads thinner than a pixel melt into one tone: no stripes when the sheet is seen edge-on
   float face = gl_FrontFacing ? 1.0 : -1.0, thick = A.a * 4.0; vec3 tint = A.rgb * 2.0; tint = mix(vec3(dot(tint, vec3(0.35, 0.5, 0.15))), tint, 0.80); tint = pow(max(tint, vec3(0.01)) / 1.1, vec3(1.45)) * 1.1; vec3 up = s.N * face;                  // up = the upper face of the sheet
-  vec3 b = cBump(vNibW, up, vCU, (M.xy * 2.0 - 1.0) * uCraftK.y) + cBump(vNibW, up, vCW.xy, (Q.xy * 2.0 - 1.0) * uCraftK.z * (0.12 + 0.88 * fine)); vec3 nn = normalize(up + b); s.N = nn * face; s.Ng = up * face;
+  vec3 b_ = cBump(vNibW, up, vCU, (M.xy * 2.0 - 1.0) * uCraftK.y) + cBump(vNibW, up, wv, (Q.xy * 2.0 - 1.0) * uCraftK.z * (0.12 + 0.88 * fine)); vec3 nn = normalize(up + b_); s.N = nn * face; s.Ng = up * face;
   float under = 0.5 - 0.5 * face; tint *= mix(vec3(1.0), vec3(0.93, 0.90, 0.84), under);
   s.albedo = W.rgb * tint * 1.02; s.albedo = mix(vec3(dot(s.albedo, vec3(0.2126, 0.7152, 0.0722))), s.albedo, 0.84) * vec3(0.690, 0.618, 0.565);          // old flax gone yellow-brown
   s.rough = 0.92; s.spec = 0.022; s.ao = M.z * mix(1.0, Q.a, 0.5); s.shadowSoft = 0.030; s.scatter = vec3(0.10, 0.070, 0.038);          // light spreads in the threads: no cut-out shadows
+  float yarn = 1.0;
+  #ifdef CRAFT_HERO
+  { // spun by hand: single threads thick and thin for a hand's length, bands where a new spool was begun; hollows between threads; loose fibres that catch the light at the rim
+    float px = max(length(dFdx(wv)), length(dFdy(wv))), k = 1.0 - smoothstep(0.25, 1.1, px * 100.0); vec2 c = wv + 50.0 + 0.004 * (vec2(cVn(wv * 9.0 + 90.0), cVn(wv.yx * 9.0 + 97.0)) - 0.5);
+    float a = cVn(vec2(c.x * 100.0, c.y * 4.0)), b = cVn(vec2(c.y * 100.0 + 31.0, c.x * 4.0)), d = cVn(vec2(c.y * 17.0, c.x * 0.7)) + cVn(vec2(c.x * 13.0 + 9.0, c.y * 0.6)) - 1.0;
+    float slub = smoothstep(0.72, 1.0, a) + smoothstep(0.72, 1.0, b); yarn = 1.0 + k * (0.20 * (a + b - 1.0) + 0.16 * slub) + 0.085 * d; yarn *= mix(1.0, mix(0.66, 1.07, smoothstep(0.12, 0.62, W.a)), fine);
+    s.albedo *= vec3(1.030, 1.120, 1.260) * yarn; s.shadowSoft = 0.060; float rim = pow(1.0 - clamp(abs(dot(normalize(up + b_ * 0.35), s.V)), 0.0, 1.0), 3.0); s.albedo = mix(s.albedo, s.albedo * 1.35 + vec3(0.045, 0.042, 0.037), rim * 0.65); }
+  #endif
   s.emissive += s.albedo * vec3(1.0, 0.80, 0.56) * uKeyE * nibSunLow(s.P.y) * nibCloudShadow(s.P) * (0.15 * s.ao / NIB_PI);          // what the sunlit rest of the sheet sends on: the shaded side stays warm
-  float open = mix(0.75, 1.35, 1.0 - W.a); s.trans = vec3(0.475, 0.398, 0.270) * mix(vec3(1.0), W.rgb / vec3(0.440, 0.352, 0.212), 0.6) * tint * mix(vec3(1.0), tint, 0.35) * open / pow(max(thick, 1.0), 0.95) * uCraftK.w; }`;
+  float open = mix(0.75, 1.35, 1.0 - W.a);
+  #ifdef CRAFT_HERO
+  open = mix(1.0, mix(0.42, 2.1, smoothstep(0.75, 0.10, W.a)), 0.25 + 0.75 * fine) / max(yarn * yarn, 0.3);          // against the sun every gap between two threads is a point of light
+  #endif
+  s.trans = vec3(0.475, 0.398, 0.270) * mix(vec3(1.0), W.rgb / vec3(0.440, 0.352, 0.212), 0.6) * tint * mix(vec3(1.0), tint, 0.35) * open / pow(max(thick, 1.0), 0.95) * uCraftK.w; }`;

@@ -20,8 +20,8 @@ function array(renderer, images, srgb, repeat) {
 }
 // cine: 4K timber, pilot and linen plus 3K cloth sheets in cine/; rope, iron and leather tiles are small enough at 2K and are enlarged to fit the array
 const CINE = new Set(['timber', 'pilot', 'linen', 'clothR', 'clothL', 'clothT']);
-export async function loadTextures(renderer, quality, base = new URL('../../tex/craft/', import.meta.url).href) {
-  const s = TEX_SIZE[quality] || 1024, dir = n => base + (quality === 'cine' && CINE.has(n) ? 'cine/' : Math.min(s, 2048) + '/');
+export async function loadTextures(renderer, quality, base = new URL('../../tex/craft/', import.meta.url).href, hero = false) {
+  const s = TEX_SIZE[quality] || 1024, dir = n => base + (hero && n.startsWith('cloth') && s > 512 ? (quality === 'cine' ? 'hero/' : 'hero/1024/') : quality === 'cine' && CINE.has(n) ? 'cine/' : Math.min(s, 2048) + '/');
   const fit = async list => { const w = Math.max(...list.map(b => b.width)), h = Math.max(...list.map(b => b.height)); return Promise.all(list.map(b => b.width === w && b.height === h ? b : createImageBitmap(b, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))); };
   const set = async (names, k, srgb, rep) => array(renderer, await fit(await Promise.all(names.map(n => picture([...new Set([dir(n), ...[2048, 1024, 512].filter(x => x <= s).map(x => base + x + '/')])].map(d => `${d}${n}_${k}.webp`), n, k)))), srgb, rep), C = ['clothR', 'clothL', 'clothT'];
   const uCloN = await set(C, 'n', false, false);
