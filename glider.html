@@ -5,24 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#14110d">
 <title>The glider, Florence 1505</title>
-<meta name="description" content="Leonardo's flying machine tied down on a hilltop above Florence, in the spring of 1505. Fly a drone round it.">
+<meta name="description" content="Leonardo's flying machine tied down on a hilltop above Florence, in the spring of 1505. Walk round it and read how it works.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./src/ui/ui.css">
 <link rel="stylesheet" href="./src/hill/hill.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body data-screen="loading">
-<canvas id="view" aria-label="Drone view of the glider" tabindex="0"></canvas>
+<canvas id="view" aria-label="The glider on its hilltop. Arrow keys turn the view, plus and minus change the distance." tabindex="0"></canvas>
 <div id="veil" aria-hidden="true"></div>
 <main id="menu"><h1>The glider</h1></main>
 <section id="loading" role="status" aria-live="polite"><p id="loadText">Climbing the hill</p><progress id="loadBar" max="1" value="0"></progress></section>
 <div id="hud">
   <div id="spots"></div>
+  <button id="btnAR">View in AR</button>
   <button id="btnTime">Evening</button><button id="btnSound" aria-pressed="false">Sound off</button>
   <p id="hint"></p>
 </div>
-<div id="touch" aria-hidden="true"><div id="stick"><i></i></div><div id="lift"><button data-k="up" aria-label="Rise">Up</button><button data-k="down" aria-label="Sink">Down</button></div></div>
 <aside id="card" aria-live="polite" hidden><h2 id="cardName"></h2><p id="cardText"></p><p id="cardFrom"></p><div><button id="cardNext">Next</button><button id="cardClose">Close</button></div></aside>
+<aside id="arCard" hidden><img src="./ar/phone.svg" alt="Code with the address of this page" width="148" height="148"><p>Point your phone's camera here to stand the glider in your own room, at its true size: seven metres from wing to wing.</p><button id="arClose">Close</button></aside>
 <section id="fail" role="alert" hidden><p id="failText"></p><button onclick="location.reload()">Try again</button></section>
 <script type="module" src="./src/hill/hill.js"></script>
 </body>
