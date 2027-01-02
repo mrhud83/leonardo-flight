@@ -14,7 +14,7 @@ import { createBirds } from './birds.js';
 
 const PLACE = {
   // off Monte Ceceri toward the dome (docs/HISTORY.md); position tested by the flight role
-  florence: { spawn: { x: 3850, z: -3150, up: 14, heading: 4.05, speed: 12 }, sills: [[972, 808, 828, 879], [985, 790, 972, 808], [-912, 229, -880, 300], [-958, 92, -912, 229]] },
+  florence: { spawn: { x: -420, z: 40, up: 105, heading: 1.4835, speed: 13 }, sills: [[972, 808, 828, 879], [985, 790, 972, 808], [-912, 229, -880, 300], [-958, 92, -912, 229]] },
 };
 const gunzip = async (b) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 const undelta = (u, w, h) => { const o = new Uint8Array(w * h); for (let j = 0; j < h; j++) { let p = 0; for (let i = j * w; i < (j + 1) * w; i++) o[i] = p = (p + u[i]) & 255; } return o; };
