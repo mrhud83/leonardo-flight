@@ -6,7 +6,7 @@ import { LAYOUT as L, NV } from '../flight/take.js';
 const { sin, cos, min, max, abs, exp, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const noise = (t, s) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f), h = (n) => { n = sin(n * 127.1 + s * 311.7) * 43758.5453; return n - Math.floor(n); }; return h(i) * (1 - u) + h(i + 1) * u; };
 
-export const LIFT = 0.085, PIVOT = [-0.243, 0.135];      // metres the front may rise out of its yoke; it turns on the rear yoke (height, place along the machine) and never leaves the cradle (the owner's wish)
+export const LIFT = 0.040, PIVOT = [-0.243, 0.135];      // metres the front may rise off the stone; it turns on its rear cross beam (height, place along the machine) and never leaves the rocks (the owner's wish)
 export function createAir({ machine, yaw, uniforms, seed = 1505 }) {
   let q0 = seed; const rnd = () => { q0 = (q0 + 0x6D2B79F5) | 0; let t = Math.imul(q0 ^ (q0 >>> 15), 1 | q0); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const S = { t: 0, v: 3, gust: 0, y: 0, lift: 0 }, turn = yaw + 0.20, dir = [sin(turn), cos(turn)], A = uniforms.uHillAir.value, F = uniforms.uHillFront.value; A.set(dir[0], dir[1], 3, 0); let next = 2.5, slot = 0;
@@ -24,7 +24,7 @@ export function createAir({ machine, yaw, uniforms, seed = 1505 }) {
     let sum = 0; for (const s of [0, 1]) { const W = wing[s], g = s ? -1 : 1, x = g * 1.9, v = speed(x * C, -x * N, t), up = clamp((v - W.v) * 0.7, -2, 3); W.v += (v - W.v) * min(1, h * 7); const f = W.v * W.v / 64, k = f * (1 + 0.16 * up); W.lift = k; sum += k;
       spring(W, 'bend', 'bv', 0.005 + 0.165 * min(1.5, k) + 0.010 * sin(t * 8.3 + s * 2) * f, 8.2 - s * 0.35, 0.17, h); spring(W, 'flap', 'fv', -0.012 + 0.060 * min(1.5, k), 5.1 + s * 0.2, 0.24, h); spring(W, 'tw', 'tv', -0.055 * min(1.5, k) + 0.016 * sin(t * 11 + s * 1.7) * f, 13, 0.16, h); }
     const lift = sum / 2, diff = wing[0].lift - wing[1].lift, over = ss(0.24, 0.95, lift), air = ss(0.004, 0.05, M.y); S.lift = lift;
-    spring(M, 'y', 'yv', -0.008 + 0.072 * over + 0.010 * sin(t * 2.3) * over, M.yv > 0 ? 3.4 : 3.0, M.yv > 0 ? 0.42 : 0.55, h); if (M.y < 0) { M.y = 0; if (M.yv < 0) M.yv *= -0.06; } if (M.y > LIFT) { M.y = LIFT; M.yv *= -0.1; }
+    spring(M, 'y', 'yv', -0.008 + 0.038 * over + 0.010 * sin(t * 2.3) * over, M.yv > 0 ? 3.4 : 3.0, M.yv > 0 ? 0.42 : 0.55, h); if (M.y < 0) { M.y = 0; if (M.yv < 0) M.yv *= -0.06; } if (M.y > LIFT) { M.y = LIFT; M.yv *= -0.1; }
     spring(M, 'r', 'rv', clamp(diff * 0.075, -0.032, 0.032) * (0.35 + 0.65 * air), 3.1, 0.24, h); M.p = Math.asin(min(0.5, M.y / 0.405));
     const q = S.v * S.v / 64; spring(tail, 'p', 'pv', 0.035 * q + 0.02 * sin(t * 5.3) * q, 6, 0.2, h); spring(tail, 'y', 'yv', 0.05 * (noise(t * 0.9, 6) - 0.5) * (0.5 + q), 4, 0.25, h); S.v += (speed(0, 0, t) - S.v) * min(1, h * 6);
   }

@@ -18,8 +18,6 @@ export const SPOTS = [
     text: 'When the wing beats down, its rope runs over two grooved wheels and lifts a hanging peg. Modern models of his beating-wing machines work in a similar way, with the feet pulling the ropes through pulleys.' },
   { id: 'tail', name: 'The tail', p: [0, -0.15, 1.46], n: [0, 1, 0.3], cam: [-1.02, 0.74, 1.30], fov: 31, open: 1.2,
     text: 'The tail keeps the machine from tumbling. If it falls backwards, Leonardo notes, a tail swung one way brings it level again; swung the other way, it turns the machine over.', from: 'Codex on the Flight of Birds, folio 7' },
-  { id: 'cradle', name: 'The cradle', p: [0.27, -0.27, -0.27], n: [0.6, 0, -0.5], fixed: true, cam: [1.02, 0.02, -1.24], fov: 30, open: 1.3,
-    text: 'Two yokes of hewn wood, lined with leather, on runners that point at the city. A gust makes the glider rock in them. No source says how Leonardo would have held such a machine, so this is our own idea.' },
   { id: 'city', name: 'The first flight', p: [0.55, 0.80, -2.2], far: true, n: [0, 0, 1], cam: [0, 0.16, 5.4], fov: 20, open: 0.5,
     text: 'In April 1505 Leonardo wrote that the great bird would take its first flight from Monte Ceceri, the hill by Fiesole. There is no firm proof that it ever flew. We chose a nearer hill, a kilometre from the dome, so that the whole city lies in front of you.', from: 'Codex on the Flight of Birds, folio 18 and cover' },
 ];
@@ -35,10 +33,11 @@ export function createTour({ engine, drone, machine, spot, yaw, canvas, box, res
   let down = null; canvas.addEventListener('pointerdown', (p) => { down = [p.clientX, p.clientY]; }); canvas.addEventListener('click', (p) => { if (T.open && down && Math.hypot(p.clientX - down[0], p.clientY - down[1]) < 5) close(); });
   $('cardClose').onclick = () => close(); $('cardNext').onclick = () => show((T.i + 1) % SPOTS.length); addEventListener('keydown', (e) => { if (!T.open) return; if (e.code === 'Escape') close(); if (e.code === 'Enter' && e.target === canvas) show((T.i + 1) % SPOTS.length); });
   // once a picture: rings where the points are, faint or gone when the machine is in front of them
-  T.update = (dt) => { const W = canvas.clientWidth, H = canvas.clientHeight; seen++;
+  let awake = 1, moved = performance.now() + 4000; const stir = () => { moved = Math.max(moved, performance.now()); }; for (const e of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown']) addEventListener(e, stir, { passive: true, capture: true });      // the points come with the hand and go when it rests
+  T.update = (dt) => { const W = canvas.clientWidth, H = canvas.clientHeight; seen++; { const on = performance.now() - moved < 2200 || root.contains(document.activeElement) && document.activeElement.matches(':focus-visible'); awake += ((on ? 1 : 0) - awake) * (1 - Math.exp(-dt / (on ? 0.16 : 0.55))); }
     for (const [i, o] of list.entries()) { place(o.s, o.at); v.copy(o.at).project(cam); d.copy(cam.position).sub(o.at); const far = d.length(); d.divideScalar(far); const x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H, n = o.s.n, l = Math.hypot(...n); w.set(n[0] * C + n[2] * N, n[1], -n[0] * N + n[2] * C).divideScalar(l);
       let ok = !T.open && v.z < 1 && x > 24 && x < W - 24 && y > 60 && y < H - 40 && w.dot(d) > -0.12; if (ok && (seen + i) % 6 === 0 && box) { let k = 0.10, hit = false; for (; k < far; ) { const q = box(w.copy(o.at).addScaledVector(d, k)); if (q < 0.004 && k > 1.25) { hit = true; break; } k += Math.max(0.06, q); } o.hid = hit; } ok &&= !o.hid;
-      o.vis += ((ok ? 1 : 0) - o.vis) * (1 - Math.exp(-dt / 0.18)); o.x = x; o.y = y; o.b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; o.b.style.opacity = o.vis.toFixed(2); o.b.style.pointerEvents = ok ? 'auto' : 'none'; o.b.tabIndex = ok ? 0 : -1; }
+      o.vis += ((ok ? 1 : 0) - o.vis) * (1 - Math.exp(-dt / 0.18)); o.x = x; o.y = y; o.b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; o.b.style.opacity = (o.vis * awake).toFixed(2); o.b.style.pointerEvents = ok && awake > 0.25 ? 'auto' : 'none'; o.b.tabIndex = ok ? 0 : -1; }
     if (T.open) { T.t += dt; place(T.open, T.at); T.focus = T.open.far ? 60 : cam.position.distanceTo(T.at); T.stop = T.open.open; } };
   T.show = show; T.close = close; return T;
 }
