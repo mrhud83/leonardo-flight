@@ -24,18 +24,18 @@ export function demoState(t, o = {}) {
 }
 export const REFERENCE_POSE = { wing: { R: { flapAngle: 0, sweep: -RIG.REF_SWEEP, stations: [] }, L: { flapAngle: 0, sweep: -RIG.REF_SWEEP, stations: [] } }, tail: { pitch: 0, yaw: 0 }, pilot: { lateral: 0, fore: 0, legPhase: 0, headYaw: 0, headPitch: 0 }, ropes: { tension: 1, L: 1, R: 1 }, load: 1 };
 
-export function createMachine({ engine, quality = 'high', textures = null, billow = 1 } = {}) {
+export function createMachine({ engine, quality = 'high', textures = null, billow = 1, hero = false, pilot = true } = {}) {
   const group = new THREE.Group(), data = new Float32Array(W * ROW.count * 4), tex = new THREE.DataTexture(data, W, ROW.count, THREE.RGBAFormat, THREE.FloatType); group.name = 'nibbio';
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-  const blank = { value: null }, U = { uCraft: { value: tex }, uTexA: { value: null }, uTexN: { value: null }, uCloA: { value: null }, uCloN: { value: null }, uCloH: { value: null }, uCraftK: { value: new THREE.Vector4(1, 1.4, quality === 'cine' ? .55 : .8, .60) } };
-  const cine = quality === 'cine', defs = cine ? { CRAFT_CINE: 1, CRAFT_NEAR: 1 } : quality === 'low' ? {} : quality === 'medium' ? { CRAFT_LOBES: 1 } : { CRAFT_LOBES: 1, CRAFT_NEAR: 1 };      // NEAR: a second, finer look at the photographs, for views at arm's length
+  const blank = { value: null }, U = { uCraft: { value: tex }, uTexA: { value: null }, uTexN: { value: null }, uCloA: { value: null }, uCloN: { value: null }, uCloH: { value: null }, uCraftK: { value: new THREE.Vector4(1, 1.4, hero && quality === 'cine' ? 1.0 : quality === 'cine' ? .55 : .8, .60) } };
+  const cine = quality === 'cine', defs = cine ? { CRAFT_CINE: 1, CRAFT_NEAR: 1, ...(hero ? { CRAFT_HERO: 1 } : {}) } : quality === 'low' ? {} : quality === 'medium' ? { CRAFT_LOBES: 1 } : { CRAFT_LOBES: 1, CRAFT_NEAR: 1 };      // NEAR: a second, finer look at the photographs, for views at arm's length
   const solid = (thin, surface = SH.SOLID_SURFACE, more = {}) => engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.FrontSide }), { surface, fragmentPars: SH.SOLID_FRAG_PARS, vertexPars: SH.SOLID_VERT_PARS, vertexNormal: SH.SOLID_VERT_NORMAL, vertex: SH.SOLID_VERT, uniforms: U, defines: { ...defs, ...more }, machine: true, ...(thin ? { thin } : {}) });
-  const cloth = engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), { surface: SH.CLOTH_SURFACE, fragmentPars: SH.CLOTH_FRAG_PARS, vertexPars: SH.CLOTH_VERT_PARS, vertexNormal: SH.CLOTH_VERT_NORMAL, vertex: SH.CLOTH_VERT, uniforms: U, defines: cine ? { CRAFT_CINE: 1 } : {}, machine: true, trans: [.5, .38, .19] });
+  const cloth = engine.patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), { surface: SH.CLOTH_SURFACE, fragmentPars: SH.CLOTH_FRAG_PARS, vertexPars: SH.CLOTH_VERT_PARS, vertexNormal: SH.CLOTH_VERT_NORMAL, vertex: SH.CLOTH_VERT, uniforms: U, defines: { ...(cine ? { CRAFT_CINE: 1 } : {}), ...(hero ? { CRAFT_HERO: 1 } : {}) }, machine: true, trans: [.5, .38, .19] });
   let body = null; const meshes = [], add = (g, m, name) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; meshes.push(o); group.add(o); return o; }, stats = { triangles: 0, tags: {} };
   { const b = buildSolids(quality), g = b.finish(THREE), r = g.clone(); stats.triangles = b.ni / 3; stats.tags = b.count; const idx = g.index.array; r.setIndex(new THREE.BufferAttribute(idx.slice(b.solidEnd), 1)); g.setIndex(new THREE.BufferAttribute(idx.slice(0, b.solidEnd), 1)); for (const k in g.attributes) r.setAttribute(k, g.attributes[k]); r.boundingSphere = g.boundingSphere; r.boundingBox = g.boundingBox; add(g, solid(0), 'nibbio-solids'); add(r, solid(.0030), 'nibbio-ropes'); }
   for (const k of [0, 1, 2]) { const g = clothGeometry(THREE, k, DIV[quality] ?? 5); stats.triangles += g.index.count / 3; add(g, cloth, ['cloth-R', 'cloth-L', 'cloth-T'][k]); }
 
-  const figure = loadPilot(THREE, quality, textures ? textures + 'pilot/' : undefined).then(g => { body = add(g, solid(0, SH.PILOT_SURFACE, { CRAFT_FIGURE: 1 }), 'nibbio-pilot'); stats.triangles += g.index.count / 3; stats.tags.figure = g.index.count / 3; }).catch(e => console.warn('machine: flying without the pilot,', e.message));
+  const figure = !pilot ? Promise.resolve() : loadPilot(THREE, quality, textures ? textures + 'pilot/' : undefined).then(g => { body = add(g, solid(0, SH.PILOT_SURFACE, { CRAFT_FIGURE: 1 }), 'nibbio-pilot'); stats.triangles += g.index.count / 3; stats.tags.figure = g.index.count / 3; }).catch(e => console.warn('machine: flying without the pilot,', e.message));
 
   /* ---- state texture */
   const put = (x, y, a, b, c, d) => { const i = (y * W + x) * 4; data[i] = a; data[i + 1] = b; data[i + 2] = c; data[i + 3] = d; }, bone = (id, m) => { const x = (id % 10) * 3, y = ROW.bone + Math.floor(id / 10); for (let r = 0; r < 3; r++) put(x + r, y, m[r * 4], m[r * 4 + 1], m[r * 4 + 2], m[r * 4 + 3]); };
@@ -99,7 +99,7 @@ export function createMachine({ engine, quality = 'high', textures = null, billo
       // guide cords
       const row0 = k ? ROW.L : ROW.R; for (let i = 0; i < CORDS.length; i++) { const P = peg[i], A = deformWing(bendWood([P[0] * s, P[1] - .046, P[2]], false, k), Dk, s, []), B = ribPoint(row0, ribCols[i], ribRow, .019, s); place(ROPE.cord[k][i], A, B, .006 + .03 * (1 - ten), .003 * noise(t * 2.1 + i * 3.3, k * 7) * (st.demo || st.airspeed > 2 ? 1 : 0)); }
     }
-    if (body && !body.visible) for (const id of GEAR) bone(id, GONE);          // without the pilot his back loop, tacks and stirrups are put away too
+    if (!pilot || body && !body.visible) for (const id of GEAR) bone(id, GONE);          // without the pilot his back loop, tacks and stirrups are put away too
     tex.needsUpdate = true;
   }
   /** Largest gap (m) at wrists, elbows, ankles and post rings for the current pose. */
@@ -108,5 +108,5 @@ export function createMachine({ engine, quality = 'high', textures = null, billo
   const sock = d => { const o = new THREE.Object3D(); o.position.set(...d.position); if (d.lookAt) { o.lookAt(0, 0, 0); const m = new THREE.Matrix4().lookAt(o.position, new THREE.Vector3(...d.lookAt), new THREE.Vector3(0, 1, 0)); o.quaternion.setFromRotationMatrix(m); } else o.rotation.set(d.lookPitch || 0, d.lookYaw || 0, 0, 'YXZ'); o.userData.fov = d.fov; group.add(o); return o; };
   const sockets = Object.fromEntries(Object.entries(RIG.SOCKETS).map(([k, d]) => [k, sock(d)])); engine.setMachine?.(group); setPose(REFERENCE_POSE);
   const api = { gaps, setHead: on => { headOff = !on; }, group, meshes, stats, sockets, setPose, uniforms: U, get state() { return last; }, demo: (t, o) => setPose(demoState(t, o)), update() {}, dispose() { for (const m of meshes) m.geometry.dispose(); for (const k of ['uTexA', 'uTexN', 'uCloA', 'uCloN']) { U[k].value?.userData.free?.(); } tex.dispose(); group.removeFromParent(); } };
-  api.ready = Promise.all([loadTextures(engine.renderer, quality, textures || undefined).then(T => { for (const k in T) U[k].value = T[k]; }), figure]).then(() => api); return api;
+  api.ready = Promise.all([loadTextures(engine.renderer, quality, textures || undefined, hero).then(T => { for (const k in T) U[k].value = T[k]; }), figure]).then(() => api); return api;
 }

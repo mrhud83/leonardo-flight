@@ -138,7 +138,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   E.tune = (o = {}) => {
     const base = QUALITY[E.quality], was = q; if (o === null) { q = { ...base }; o = { clouds: true }; } else { q = { ...q }; for (const k of ['msaa', 'ao', 'taps', 'pcss', 'dof', 'blur', 'bloom', 'fewTaps', 'order', 'motion', 'contact']) if (o[k] !== undefined) q[k] = o[k] === true && typeof base[k] === 'number' ? base[k] : o[k] === false && typeof base[k] === 'number' ? 0 : o[k]; }
     q.taps = Math.max(1, q.taps | 0); if (o.clouds !== undefined) { if (o.clouds === true) clouds.setQuality(E.quality); clouds.tune(o.clouds); q.clouds = o.clouds; }
-    if (was.taps !== q.taps || was.pcss !== q.pcss || was.fewTaps !== q.fewTaps) defs(); if (was.dof !== q.dof || was.blur !== q.blur || was.contact !== q.contact) passes(); if (o.scale) scale = clamp(o.scale, 0.4, 1); alloc();
+    if (was.taps !== q.taps || was.pcss !== q.pcss || was.fewTaps !== q.fewTaps) defs(); if (was.dof !== q.dof || was.blur !== q.blur || was.contact !== q.contact) passes(); if (o.size) { q.scale = clamp(o.size, 0.5, 1); defs(); } if (o.scale) scale = clamp(o.scale, 0.4, 1); alloc();
     return { scale, msaa: q.msaa, ao: q.ao, taps: q.taps, pcss: q.pcss, clouds: q.clouds ?? true, dof: q.dof, blur: q.blur, bloom: q.bloom ?? true, fewTaps: q.fewTaps ?? true, order: q.order ?? true, motion: q.motion ?? true, contact: !!(q.contact || q.bounce) };
   };
   // Nearly every material of the town cuts holes, which stops the chip from sorting out hidden surfaces by itself: draw near things first whatever their material, and the wide land last.
