@@ -2,13 +2,12 @@
 // createLitter({ engine, uniforms (eye), quality, heightAt, classAt }) -> { group, update(eye, instant), dispose(), stats }
 import * as THREE from 'three';
 import { vn } from './meadow.js';
-import { GROUND_FRAG, strawAt, wallAt, beastsAt } from './ground.js';
+export { inWalls };
+import { GROUND_FRAG, strawAt, wallAt, beastsAt, inWalls } from './ground.js';
 
 const REACH = { high: [13, 34, 45], ultra: [20, 50, 70], cine: [34, 75, 160] };      // stalks seen to, stalks on a square metre of thick straw, droppings seen to
 const CELL = 4, HEAP = 12;
 const hash = (i, j, k) => { let h = Math.imul(i, 0x27d4eb2d) ^ Math.imul(j, 0x165667b1) ^ Math.imul(k + 7, 0x9e3779b1); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const RING = [...GROUND_FRAG.slice(GROUND_FRAG.indexOf('RING[28]=')).split(';')[0].matchAll(/vec2\((-?[\d.]+),(-?[\d.]+)\)/g)].map((m) => [+m[1], +m[2]]);
-export const inWalls = (x, z) => { let o = false; for (let i = 0, k = RING.length - 1; i < RING.length; k = i++) { const a = RING[i], b = RING[k]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) o = !o; } return o; };
 // the streets with most traffic, as busyAt() in masonry.glsl.js has them
 const WAYS = [[-235, 640, -205, 470], [-205, 470, -145, 355], [-145, 355, -161, 189], [-62, 45, -58, 265], [-58, 265, -8, 400], [-112, -30, -140, -170]], seg = (x, z, [a, b, c, d]) => { const ex = c - a, ez = d - b, t = Math.max(0, Math.min(1, ((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - a - ex * t, z - b - ez * t); };
 export const busy = (x, z) => 0.38 + 0.62 * Math.exp(-Math.pow(Math.min(...WAYS.map((w) => seg(x, z, w))) / 95, 1.5));

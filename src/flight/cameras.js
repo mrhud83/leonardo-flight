@@ -109,5 +109,5 @@ export function createCameras({ engine = null, camera = null, machine = null, fl
   }
   // before the first frame, and after a jump (reset, relaunch), there is nothing to glide from
   function setView(v, instant = false) { if (v === mode) return; const cut = instant || !cam || !c.init; if (!cut) from = { rel: cam.position.clone().sub(S.pos), q: cam.quaternion.clone(), fov: asked || cam.fov, lens: mode }; mode = v; mix = cut ? 1 : 0; }
-  return { update, setView, toggle: () => setView(mode === 'gopro' ? 'chase' : 'gopro'), get view() { return mode; }, config: cfg, reset, get fov() { return asked; }, gopro: g, chase: c };
+  return { update, setView, toggle: () => setView(mode === 'gopro' ? 'chase' : 'gopro'), get view() { return mode; }, forget() { lensT = ''; lensF = -1; }, config: cfg, reset, get fov() { return asked; }, gopro: g, chase: c };
 }

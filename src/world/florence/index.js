@@ -69,7 +69,7 @@ export async function build(ctx) {
   const shadowLayer = ctx.engine?.SHADOW_LAYER ?? 1, one = mats.make ? oneMaterial(mats) : null;
   const place = (it, p, lod, m) => { const o = new THREE.Mesh(geometry(unpack(p)), m); o.name = it.name + (lod === 'far' ? ':far' : ':near'); o.position.set(it.e.origin[0], it.y, it.e.origin[2]); o.updateMatrixWorld(true); o.matrixAutoUpdate = false; o.receiveShadow = true; o.castShadow = lod !== 'far'; o.visible = false; o.userData.lod = lod; o.userData.err = p.err; if (PHONE && lod === 'mid') { o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); lean(o.geometry); handOver(ctx.engine.renderer, [o.geometry]); } group.add(o); it.ready[lod] = o; return o; };
   const show = (it, lod) => {
-    if (it.shown === lod) return; for (const k in it.ready) it.ready[k].visible = k === lod; it.shown = lod; if (!one) return;
+    if (it.shown === lod) return; if (it.shown) { const b = it.e.box, o = it.e.origin; ctx.engine?.soften?.(o[0] + (b[0][0] + b[1][0]) / 2, it.y + (b[0][1] + b[1][1]) / 2, o[2] + (b[0][2] + b[1][2]) / 2, Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]) / 2 + 1); } for (const k in it.ready) it.ready[k].visible = k === lod; it.shown = lod; if (!one) return;
     const o = it.ready[lod], full = lod === 'near' || lod === 'cine'; o.traverse(m => { if (m.isMesh) { m.castShadow = true; if (full) m.userData.shadowCascades = [0, 1]; } }); if (it.twin) { it.twin.visible = it.twin.castShadow = full; }
   };
   const inHero = (e) => hero && hero.some(h => Math.hypot(e.origin[0] - h[0], e.origin[2] - h[1]) < h[2] + e.radius);
@@ -108,7 +108,7 @@ export async function build(ctx) {
     update(dt = 0, camera = ctx.camera) { t += dt; if (stale && camera) { stale = false; if (camera.getWorldPosition(cam).distanceTo(seen) > 12) for (const it of items) for (const l of ['cine', 'near']) { const o = it.ready[l]; if (q !== 'cine' || !it.lods[l] || (o && !o.isGroup)) continue; if (o) { o.traverse(m => { if (m.isMesh && !m.isInstancedMesh) m.geometry.dispose(); m.userData.dispose?.(); }); o.removeFromParent(); } delete it.ready[l]; delete it.lods[l]; if (it.shown === l) it.shown = null; } } if (fresh) { fresh = false; for (const p of parts) p.dressed?.(); } if (camera) { camera.getWorldPosition(cam); seen.copy(cam); pick(cam, camera.fov); } for (const p of parts) p.update?.(dt, camera, t); },
     setTime(v) { t = v; for (const p of parts) p.setTime?.(v); },
     // the air, the flying machine and the wind: world.js tells them, life.js uses them
-    setAir(a) { for (const p of parts) p.setAir?.(a); }, setCraft(p, v) { for (const q of parts) q.setCraft?.(p, v); }, setWind(x, z) { for (const p of parts) p.setWind?.(x, z); },
+    setAir(a) { for (const p of parts) p.setAir?.(a); }, setCraft(p, v) { for (const q of parts) q.setCraft?.(p, v); }, setWind(x, z) { for (const p of parts) p.setWind?.(x, z); }, setFlues(l) { for (const p of parts) p.setFlues?.(l); }, crowd() { for (const p of parts) { const f = p.crowd?.(); if (f) return f; } return []; },
     setCine(o) { hero = o?.hero ?? null; stale = true; }     /* a new shot: the worn models are cut again for the new place of the lens */,
     async settled() { await first; if (jobs) await new Promise(r => waiting.push(r)); await Promise.all(parts.map(p => p.settled?.())); },
     async force(lod) { await first; for (const it of items) { if (!it.e.files.near) continue; const l = lod === 'mid' || it.e.files[lod] ? lod : 'near'; await (l === 'mid' ? middle(it) : load(it, l)); show(it, l); } },

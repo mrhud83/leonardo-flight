@@ -30,7 +30,7 @@ const showQuality = () => { seg($('setQuality'), S.quality); $('qNote').textCont
 
 // --- building a flight
 async function build(keep) {
-  const [{ createEngine }, { createSky }, { createWorld }, { createMachine }, rig, { createFlight }, { createCameras }] = await Promise.all([import('./render/engine.js'), import('./render/sky.js'), import('./world/world.js'), import('./craft/machine.js'), import('./craft/rig.js'), import('./flight/flight.js'), import('./flight/cameras.js')]);
+  const [{ createEngine }, { createSky }, { createWorld }, { createMachine }, rig, { createFlight }, { createCameras }] = await Promise.all([import('./render/engine.js'), import('./render/sky.js'), import('./world/world.js'), import('./craft/machine.js'), import('./craft/rig.js'), import('./flight/flight.js'), import('./flight/cameras.js')]), { createWalker } = await import('./flight/walk.js');
   const c = CITY[S.city], old = G; let from = null;
   if (old) { if (keep && old.city === S.city) from = { pos: old.flight.state.pos.clone(), quat: old.flight.state.quat.clone(), vel: old.flight.state.vel.clone() }; old.world.dispose?.(); old.machine.dispose?.(); }
   mark('starting the picture'); const engine = old?.engine ?? createEngine({ canvas, quality: S.quality, weak: WEAK }); if (old) engine.setQuality(S.quality);
@@ -42,7 +42,7 @@ async function build(keep) {
   if (P.has('at')) { const [x, y, z, h = 0, v = 13] = P.get('at').split(',').map(Number); world.spawn = { x, y, z, heading: h * Math.PI / 180, speed: v }; } flight.reset(from ?? world.spawn); const cams = createCameras({ engine, machine, flight, surfaceAt: world.surfaceAt }); cams.setView(S.view);
   cams.update(0.001, {}); world.update(engine.camera, 0.001, flight.state); await world.settled?.(); mark('preparing the surfaces'); engine.onBuilt = (p) => mark(`preparing the surfaces, ${Math.round(p * 100)} %`); await Promise.race([Promise.resolve(glow).then(() => engine.lightReady?.()).catch(() => {}), new Promise((r) => setTimeout(r, 9000))]); await engine.warm?.();      // every shader and the light near the start are ready before the first picture, so flight does not begin with a freeze
   if (flight.setAssist) flight.setAssist($('optAssist').checked);
-  G = { city: S.city, engine, sky, world, machine, flight, cams };
+  G = { city: S.city, engine, sky, world, machine, flight, cams, walker: createWalker({ engine, world }) }; setWalk(false);
 }
 let shown = 0; const lines = ['Lashing the wings', 'Tarring the rope', 'Raising the walls', 'Tiling the roofs', 'Waiting on the wind'];
 function progress(p) { shown = Math.max(shown, Math.min(1, p)); $('loadBar').value = shown; $('loadText').textContent = D3D && shown > .5 ? 'Chrome on Windows needs several minutes for the first start. "Fly over Florence.cmd" starts at once.' : lines[Math.min(lines.length - 1, Math.floor(shown * lines.length))]; }
@@ -52,14 +52,18 @@ async function fly(keep) {
   if (busy) return; busy = true; if (navigator.userActivation?.hasBeenActive) audio.start(); shown = 0; progress(0); screen_('loading'); cancelAnimationFrame(raf);
   try { S.quality ??= (await picked).level; if (!S.quality) return fail('This needs a browser with WebGL 2. Try the latest Chrome, Safari, Firefox or Edge.'); showQuality(); await build(keep); }
   catch (e) { return fail('The flight could not be loaded. Check your connection and try again.', e); } finally { busy = false; }
-  mark('the first pictures'); const since = performance.now(); clearInterval(fly.t); fly.t = setInterval(() => { if (S.screen === 'fly' && !document.hidden) mark(`${Math.round((performance.now() - since) / 1000)} seconds in the air`); }, 2000); G.engine.targetFps = FPS; due = 0; audio.setPlace(S.city, S.time); viewLabel(); last = performance.now(); screen_('fly'); window.__ready = true; if (!held) raf = requestAnimationFrame(frame); hints();
+  mark('the first pictures'); for (let i = 0, t = performance.now(); i < 130 && performance.now() - t < 4000; i++) { await new Promise((r) => (document.hidden ? setTimeout(r, 16) : requestAnimationFrame(r))); G.sky.update?.(1 / 60, G.engine.camera); G.world.update(G.engine.camera, 1 / 60, G.flight.state); G.engine.render(1 / 60); }      // what still arrives in the first two seconds arrives behind the title
+  const since = performance.now(); clearInterval(fly.t); fly.t = setInterval(() => { if (S.screen === 'fly' && !document.hidden) mark(`${Math.round((performance.now() - since) / 1000)} seconds in the air`); }, 2000); G.engine.targetFps = FPS; due = 0; audio.setPlace(S.city, S.time); viewLabel(); last = performance.now(); screen_('fly'); window.__ready = true; if (!held) raf = requestAnimationFrame(frame); hints();
 }
 
 // --- the loop
+const AWAY = { pos: new THREE.Vector3(0, 2000, 0), vel: new THREE.Vector3() }, IDLE = { roll: 0, pitch: 0, flap: 0, hard: false, lookX: 0, lookY: 0 };
 function tick(dt) {
-  const { engine, sky, world, machine, flight, cams } = G, inp = input.poll(dt);
-  flight.step(dt, inp); machine.setPose(flight.state); machine.update(dt); cams.update(dt, inp); sky.update?.(dt, engine.camera); world.update(engine.camera, dt, flight.state); engine.render(dt);
-  const s = flight.state; if (s.fade !== faded) $('fade').style.opacity = faded = s.fade; const g = world.heightAt(s.pos.x, s.pos.z), agl = s.pos.y - Math.max(0, g); audio.update(s, dt, { view: S.view, agl, camera: engine.camera, calls: world.calls });
+  const { engine, sky, world, machine, flight, cams, walker } = G, inp = input.poll(dt), foot = walker.on, leaving = foot && walker.glide;
+  if (!foot || leaving) { flight.step(dt, foot ? IDLE : inp); machine.setPose(flight.state); machine.update(dt); } machine.group.visible = !foot || !!leaving;      // one sees the machine glide on while sinking into the street
+  if (foot) walker.update(dt, inp); else { cams.update(dt, inp); walker.carry(dt, cams.fov); }
+  sky.update?.(dt, engine.camera); world.update(engine.camera, dt, foot && !leaving ? AWAY : flight.state); engine.render(dt);
+  const s = foot ? { ...flight.state, pos: walker.pos, vel: walker.vel, airspeed: walker.speed, creak: 0, gust: 0, stall: 0, fade: 0, bump: 0, flap: 0, wing: null } : flight.state; if (s.fade !== faded) $('fade').style.opacity = faded = s.fade; const g = world.heightAt(s.pos.x, s.pos.z), agl = s.pos.y - Math.max(0, g); audio.update(s, dt, { foot, view: foot ? 'chase' : S.view, agl, camera: engine.camera, calls: world.calls });
   if (document.body.classList.contains('gauge')) { $('gAlt').textContent = `${Math.round(agl)} m up`; $('gSpd').textContent = `${Math.round(s.airspeed * 3.6)} km/h`; }
 }
 // Flying by hand wants 60 pictures a second (?fps=24 gives the film cadence back). Pictures are due on an even clock and shown at the first screen refresh after they fall due.
@@ -79,17 +83,28 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('T
 // --- in the air
 const viewLabel = () => { $('btnView').textContent = S.view === 'gopro' ? 'Overhead view' : 'GoPro view'; };
 input.on.view = $('btnView').onclick = () => { S.view = S.view === 'gopro' ? 'chase' : 'gopro'; G?.cams.setView(S.view); viewLabel(); canvas.focus({ preventScroll: true }); };
+// down into the nearest street, and up again
+function setWalk(v) { document.body.classList.toggle('walk', v); input.setWalk(v); $('btnWalk').textContent = v ? 'Fly' : 'Walk'; $('flapBtn').textContent = v ? 'Run' : 'Flap'; }
+input.on.walk = $('btnWalk').onclick = () => {
+  if (!G || S.screen !== 'fly' || G.walker.glide) return; const { walker, flight, cams } = G, s = flight.state;
+  if (walker.on) { const l = walker.launch(); walker.rise(); setWalk(false); flight.reset(l); cams.reset(); cams.forget(); }
+  else if (walker.drop(s.pos.x, s.pos.z, -s.heading, S.view === 'gopro' ? 70 : cams.fov)) { setWalk(true); walkHints(); }
+  canvas.focus({ preventScroll: true });
+};
+const onAir = () => { if (G?.walker.on) { G.walker.on = false; G.walker.glide = null; setWalk(false); G.cams.reset(); G.cams.forget(); } };
 input.on.time = () => setTime(TIMES[(TIMES.findIndex(([k]) => k === S.time) + 1) % TIMES.length][0]);
 $('settings').addEventListener('close', () => input.centreTilt());      // however the phone is held now is level
-input.on.reset = () => { input.centreTilt(); G?.flight.reset(G.world.spawn); }; input.on.clean = () => document.body.classList.toggle('clean');
-input.on.menu = $('btnMenu').onclick = () => { $('settings').showModal(); };
+input.on.reset = () => { onAir(); input.centreTilt(); G?.flight.reset(G.world.spawn); }; input.on.clean = () => document.body.classList.toggle('clean');
+input.on.menu = $('btnMenu').onclick = () => { if (document.pointerLockElement) document.exitPointerLock(); $('settings').showModal(); };
 $('settings').addEventListener('close', () => { last = performance.now(); canvas.focus({ preventScroll: true }); });
-$('toMenu').onclick = () => { $('settings').close(); input.centreTilt(); G?.flight.reset(G.world.spawn); };
+$('toMenu').onclick = () => { onAir(); $('settings').close(); input.centreTilt(); G?.flight.reset(G.world.spawn); };
 // browsers allow sound only after a touch, a click or a key
 for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => audio.start(), { once: true, capture: true });
 $('optAssist').onchange = (e) => G?.flight.setAssist?.(e.target.checked); $('optInvert').onchange = (e) => { input.opt.invert = e.target.checked; }; $('optSound').onchange = (e) => audio.setOn(e.target.checked); $('optGauge').onchange = (e) => document.body.classList.toggle('gauge', e.target.checked);
 $('optTilt').onchange = async (e) => { if (!await input.setTilt(e.target.checked)) e.target.checked = false; };
-let hinted = false; function hints() { if (hinted) return; hinted = true; const el = $('hint'), t = document.body.classList.contains('touch'), L = t ? ['Lean with the ring', 'Hold Flap to climb', 'Drag the sky to look around', 'Settings: steer by tilting the phone'] : ['Lean left and right with A and D', 'Hold Space to beat the wings and climb', 'Drag to look around. C changes view']; let i = 0; const next = () => { if (i >= L.length) return el.classList.remove('on'); el.textContent = L[i++]; el.classList.add('on'); setTimeout(() => { el.classList.remove('on'); setTimeout(next, 900); }, 4600); }; setTimeout(next, 1500); }
+let walked = false; function walkHints() { if (walked) return; walked = true; say(document.body.classList.contains('touch') ? ['Walk with the ring, hold Run to run', 'Drag the picture to look around', 'Fly lifts you back into the air'] : ['Walk with W A S D, hold Shift to run', 'Click the picture to look with the mouse', 'F lifts you back into the air'], 3200); }
+let saying = 0; function say(L, wait) { const el = $('hint'), me = ++saying; let i = 0; el.classList.remove('on'); const next = () => { if (me !== saying) return; if (i >= L.length) return el.classList.remove('on'); el.textContent = L[i++]; el.classList.add('on'); setTimeout(() => { if (me !== saying) return; el.classList.remove('on'); setTimeout(next, 900); }, 4600); }; setTimeout(next, wait); }
+let hinted = false; function hints() { if (hinted) return; hinted = true; const t = document.body.classList.contains('touch'), L = t ? ['Lean with the ring', 'Hold Flap to climb', 'Drag the sky to look around', 'Walk drops you into the nearest street'] : ['Lean left and right with A and D', 'Hold Space to beat the wings and climb', 'Drag to look around. C changes view', 'F drops you into the nearest street']; say(L, 1500); }
 
 // --- start
 const picked = chooseQuality(P.get('quality') ?? store.get('quality', null)); picked.then((q) => { S.quality ??= q.level; showQuality(); });

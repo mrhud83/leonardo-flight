@@ -15,9 +15,15 @@ export function parse(buf, ox, oz) {
     const nr = u[p + 16], nc = u[p + 17]; p += 18; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (let j = 0; j < nr; j++) { const m = u[p++], R = []; for (let e = 0; e < m; e++) { const w = pt(); w.g = (u[a++] - 128) / 8; const h = u[a++]; w.nh = h ? (h - 1) / 4 : null; R.push(w); if (w.x < x0) x0 = w.x; if (w.x > x1) x1 = w.x; if (w.z < z0) z0 = w.z; if (w.z > z1) z1 = w.z; } r.rings.push(R); }
     for (let j = 0; j < nc; j++) { const m = u[p++], C = []; for (let e = 0; e < m; e++) { const w = pt(); const t = u[c++]; w.t = t & 3; w.j = (t >> 2) / 20; if (w.j) r.jet = 1; C.push(w); } if (C.length > 2) r.cells.push(prep(C)); }
-    r.box = [x0, z0, x1, z1]; r.cx = (x0 + x1) / 2; r.cz = (z0 + z1) / 2; r.sid = ((Math.round(r.cx * 2) + 32768) * 65536 + Math.round(r.cz * 2) + 32768) >>> 0; out.push(r);
+    r.box = [x0, z0, x1, z1]; r.cx = (x0 + x1) / 2; r.cz = (z0 + z1) / 2; if (r.kind === 4 && r.src !== 9) lowTower(r); r.sid = ((Math.round(r.cx * 2) + 32768) * 65536 + Math.round(r.cz * 2) + 32768) >>> 0; out.push(r);
   }
   return out;
+}
+// Private towers: cut down to 50 braccia (29.2 m) by the law of 1250 (Villani VI, 39), many of them lower still by 1505. A family tower is slender, 5 to 10 m on a side;
+// a broader plot is no tower but a tall old house, a little above its neighbours. Heights of the single towers are not known: estimate. Town gates (src 9) keep their measured height
+function lowTower(r) {
+  const R = r.rings[0]; let a = 0; for (let j = 0; j < R.length; j++) { const p = R[j], q = R[(j + 1) % R.length]; a += p.x * q.z - q.x * p.z; } a = Math.abs(a) / 2; const t = rnd(r.seed, 171);
+  const H = a > 118 ? 18.5 + 2.5 * t : a > 80 ? 20.5 + 3.5 * t : 22 + 7.2 * t; if (H >= r.H) return; r.H = H; r.F = Math.max(3, Math.min(r.F, Math.round(H / 3.9)));
 }
 // per edge: unit direction, inward normal
 function prep(C) { const n = C.length; for (let j = 0; j < n; j++) { const a = C[j], b = C[(j + 1) % n], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1e-6; a.dx = dx / L; a.dz = dz / L; a.L = L; a.mx = -a.dz; a.mz = a.dx; } return C; }
@@ -195,6 +201,15 @@ function chimney(B, r, x, z, ax, az, s, y0, h, pal, detail, i) {
   else if (k < 0.84) { const w = s * 0.82, H = h * 1.12; p(w, w, 0, 0, y0 - 0.7, y0 + H, false); if (near) { p(w * 1.22, w * 1.22, 0, 0, y0 + H - 0.03, y0 + H + 0.10, true); p(w * 1.45, w * 1.45, 0, 0, y0 + H + 0.10, y0 + H + 0.30, true); p(w * 1.02, w * 1.02, 0, 0, y0 + H + 0.30, y0 + H + 0.52, true); } else p(w * 1.4, w * 1.4, 0, 0, y0 + H, y0 + H + 0.4, true); }
   else { p(s * 0.85, s * 0.85 * sq, 0, 0, y0 - 0.7, y0 + h * 0.62, true, 12); if (near) p(s * 0.8, 0.03, 0, s * 0.3, y0 + h * 0.62, y0 + h * 0.62 + 0.28, true, 12); }
 }
+// where the smoke leaves the chimneys of a house: [x, y, z] ... The same places as in addBuilding
+const LIVED = new Set(['house', 'palazzo', 'farm', 'villa', 'convent']);
+function biggest(r) { let best = null, ba = 0; for (const C of r.cells) { let s = 0; for (let j = 1; j < C.length - 1; j++) s += Math.abs((C[j].x - C[0].x) * (C[j + 1].z - C[0].z) - (C[j + 1].x - C[0].x) * (C[j].z - C[0].z)); if (s > ba) { ba = s; best = C; } } return [best, ba / 2]; }
+function chimneys(r, best, ba) {
+  const out = [], kind = KINDS[r.kind]; if (!LIVED.has(kind) || !best) return out; let mx = 0, mz = 0; for (const p of best) { mx += p.x; mz += p.z; } mx /= best.length; mz /= best.length; let ax = 1, az = 0, al = 0; for (const e of best) if (e.L > al) { al = e.L; ax = e.dx; az = e.dz; }
+  const nc = (rnd(r.seed, 51) < 0.62 ? 1 : 0) + (ba > 90 && rnd(r.seed, 52) < 0.45 ? 1 : 0) + (kind === 'palazzo' ? 1 : 0);
+  for (let i = 0; i < nc; i++) { const t = (rnd(r.seed, 53 + i) - 0.5) * al * 0.62, w = (rnd(r.seed, 57 + i) - 0.5) * 2.4, x = mx + ax * t - az * w, z = mz + az * t + ax * w; if (!inCell(best, x, z, -0.6)) continue; out.push({ i, x, z, ax, az, y: r.y + cellHeight(r, best, x, z), h: 1.1 + 1.1 * rnd(r.seed, 61 + i), s: 0.27 + 0.14 * rnd(r.seed, 65 + i) }); } return out;
+}
+export function flues(r) { return chimneys(r, ...biggest(r)).map((c) => { const k = rnd(r.seed, 101 + c.i), y = c.y + (k < 0.40 ? c.h + 0.12 : k < 0.62 ? c.h * 0.72 + 0.10 : k < 0.84 ? c.h * 1.12 + 0.48 : c.h * 0.62 + 0.05), o = bend(c.x, y, c.z); return [c.x + o[0], y + o[1], c.z + o[2]]; }); }
 // hatch to the roof, purlin ends under the verge
 function trimmings(B, r, best, area, lived) {
   const n = best.length, eaves = best.filter((e) => e.t === EAVE && e.L > 3.2);
@@ -258,9 +273,7 @@ export function addBuilding(B, r, detail) {
       if (open && !far) { const m = Math.max(1, Math.round(hx / 1.1)); for (let i = 0; i <= m; i++) for (const b of [-1, 1]) { const a1 = (2 * i / m - 1) * (hx - 0.13), b1 = b * (hz - 0.13); box(B, x + ax * a1 - az * b1, z + az * a1 + ax * b1, ax, az, 0.11, 0.11, y + sill - 0.02, y + top + 0.05, r.seed, 7, false); } }
       const q = mini(r, x, z, ax, az, hx, hz, top, 0.3); if (rnd(r.seed, 148) < 0.55) { const s = sz > 0 ? 0 : 2; q.cells[0].forEach((e, i) => { e.t = i === s ? EAVE : GABLE; }); } roofCell(B, q, q.cells[0], detail, 0.32, 0.15); if (detail < 2) gables(B, q, q.cells[0], detail); } }
   // few chimneys, tall ones
-  const nc = far || !lived ? 0 : (rnd(r.seed, 51) < 0.62 ? 1 : 0) + (ba > 90 && rnd(r.seed, 52) < 0.45 ? 1 : 0) + (kind === 'palazzo' ? 1 : 0);
-  for (let i = 0; i < nc; i++) { const t = (rnd(r.seed, 53 + i) - 0.5) * al * 0.62, w = (rnd(r.seed, 57 + i) - 0.5) * 2.4, x = mx + ax * t - az * w, z = mz + az * t + ax * w; if (!inCell(best, x, z, -0.6)) continue; const ry = cellHeight(r, best, x, z), h = 1.1 + 1.1 * rnd(r.seed, 61 + i), s = 0.27 + 0.14 * rnd(r.seed, 65 + i);
-    chimney(B, r, x, z, ax, az, s, y + ry, h, rnd(r.seed, 69 + i) < 0.4 ? 12 : r.pal, detail, i); }
+  if (!far && lived) for (const c of chimneys(r, best, ba)) chimney(B, r, c.x, c.z, c.ax, c.az, c.s, c.y, c.h, rnd(r.seed, 69 + c.i) < 0.4 ? 12 : r.pal, detail, c.i);
   if (detail === 0 && r.pitch > 0 && !r.flat) trimmings(B, r, best, ba, lived);
 }
 export function buildBatch(recs, detail, ox, oy, oz, { drop, dropAt, facades = false, planes = false, rafters = false, sub = 0 } = {}) {

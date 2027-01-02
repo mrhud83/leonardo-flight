@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { createCityMaterials } from './materials.js';
 import { createTerrain, createBuildings, createClose, SKY, VIS_GLSL } from './tiles.js';
 import { scatterTrees } from './scatter.js';
-import { parse, cellHeight, inCell, overhang, jetty, KINDS } from './worker-geo.js';
+import { parse, cellHeight, inCell, overhang, jetty, KINDS, flues, rnd } from './worker-geo.js';
 import { CLASSES } from './materials/ground.js';
 import { riverLevel } from './materials/shore.glsl.js';
 import { createWind } from '../flight/wind.js';
@@ -77,7 +77,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
     call({ cmd: 'sky', vis: vis.data, roof: roofh.data, w: vis.w, h: vis.h, box: vis.box, terrain: { x0: T.x0, z0: T.z0, cell: T.cell, nx: T.nx, h: T.h } }).then((r) => { if (dead) return; const t = new THREE.DataTexture(r.data, vis.w, vis.h, THREE.RGBAFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; SKY.tSkyVis.value = t; SKY.uSkyBox.value.set(...vis.box); step('light'); });
     TILE = BI.tile; const open = (t, u) => { const L = parse(u, (t.i + 0.5) * TILE, (t.j + 0.5) * TILE); L.box = [1e9, 1e9, -1e9, -1e9]; for (const r of L) { L.box[0] = Math.min(L.box[0], r.box[0]); L.box[1] = Math.min(L.box[1], r.box[1]); L.box[2] = Math.max(L.box[2], r.box[2]); L.box[3] = Math.max(L.box[3], r.box[3]); } if (recs.fold) mark(L); return L; }; for (const t of BI.tiles) { const u = (await gunzip(blob.slice(t.at, t.at + t.size))).buffer; if (recs.fold) recs.fold(t.i + ',' + t.j, () => open(t, u)); else recs.set(t.i + ',' + t.j, open(t, u)); } step('houses');
     if (landmarks) try { const { build } = await import(`./${city}/index.js`); marks = await build({ heightAt: W.heightAt, materials: mats, quality, base, camera: engine.camera, engine, waterLevel: W.waterAt, birds: true }); group.add(marks.group); engine.addShadowCaster(marks.group); for (const r of marks.replaces || []) if (Array.isArray(r)) dropPolys.push(r); else dropIds.add(unhex(r)); dropPolys.push(...(marks.clear || [])); } catch (e) { console.warn('landmarks', e); } step('landmarks');
-    if (recs.fold) recs.clear(); else for (const L of recs.values()) mark(L);
+    if (recs.fold) recs.clear(); else { const F = []; for (const L of recs.values()) { mark(L); for (const r of L) { const d = Math.hypot(r.cx + 60, r.cz - 120); if (r.gone || d > 1100) continue; for (const p of flues(r)) F.push([rnd(r.seed, 172) + d / 2200, p]); } } marks?.setFlues?.(F.sort((a, b) => a[0] - b[0]).slice(0, 260).map((f) => f[1])); }      // fires burn in some of the houses, and their smoke leaves by a chimney
     await call({ cmd: 'records', blob, index: BI, small: LITE }); await call({ cmd: 'drop', ids: [...dropIds], polys: dropPolys });
     const nearWater = (b) => { for (let x = b[0] - 260; x <= b[3] + 260; x += 60) for (let z = b[2] - 260; z <= b[5] + 260; z += 60) if (terrain.classAt(x, z) === 12) return true; return false; };        // only these can show in the river
     buildings = createBuildings({ index: BI, call, mats, engine, group, quality, nearWater }); close = createClose({ buildings, mats, engine, group, quality }); if (hero) W.setCine({ hero });
@@ -115,6 +115,7 @@ export function createWorld({ engine, sky, city = 'florence', quality = engine.q
   // low between the houses: far trees, ground and streets that the roofs all round hide are not drawn. What throws a shadow stays
   function behind() { const H = W.horizon; if (!H) return; H.look(P); if (!H.on) return; terrain.hide(H); buildings.hide(H); if (plants) for (const m of plants.group.children) if (m.visible && m.name === 'trees-far' && !m.castShadow && m.geometry.boundingBox) { const { min: a, max: b } = m.geometry.boundingBox; if (H.hides(a.x, a.z, b.x, b.z, b.y)) m.visible = false; } }
   W.update = (camera, dt = 0, craft = null) => { if (!buildings) return; const c = camera || engine.camera; eye(c); const now = quality === 'cine' || !!hero; terrain.update(P); buildings.update(P, dt, now); close.update(P, now, c); buildings.chain?.update(c); fields?.update(P, now, c); plants?.update(c, dt); if (Q_HIDE) behind(); if (craft) { marks?.setCraft?.(craft.pos, craft.vel); birds?.setCraft(craft.pos, craft.vel); } marks?.update?.(dt, c); birds?.update(dt, c); flames?.update(); mats.update?.(dt, c); if (mats.river) mats.river.level = W.waterAt(P.x, P.z); };
+  W.crowd = () => marks?.crowd?.() ?? [];      // who stands or walks where: { x, z, drawn }
   W.setTime = (t) => { birds?.setTime(t); mats.setTime?.(t); plants?.setTime?.(t); marks?.setTime?.(t); };
   W.setCine = (o) => { cine = o; birds?.setCine(o ?? null); hero = o?.hero?.length ? o.hero : null; buildings?.setHero(hero); close?.setHero(hero); marks?.setCine?.(o); plants?.setCine?.(o); };
   // everything that belongs in view is there

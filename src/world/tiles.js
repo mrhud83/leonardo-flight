@@ -116,7 +116,8 @@ export function createClose({ buildings, mats, engine, group, quality }) { const
   const RW0 = CLOSE[quality] ?? CLOSE.high, live = new Map(), film = quality === 'cine', CELL = 32; let RW = RW0, hero = null; const M = new THREE.Matrix4(), view = new THREE.Frustum(), ball = new THREE.Sphere();
   const groups = (u) => u.houses || (u.houses = (() => { const H = new Map(), get = (o) => { const k = film ? Math.floor(o.cx / CELL) + ',' + Math.floor(o.cz / CELL) : o.cx.toFixed(1) + ',' + o.cz.toFixed(1); let h = H.get(k); if (!h) H.set(k, h = { k, cx: film ? (Math.floor(o.cx / CELL) + 0.5) * CELL : o.cx, cz: film ? (Math.floor(o.cz / CELL) + 0.5) * CELL : o.cz, area: 0, f: [], p: [], r: 0, y0: 1e9, y1: 0 }); return h; }; for (const f of u.facades) { const h = get(f); h.f.push(f); h.r = Math.max(h.r, Math.hypot(f.x - h.cx, f.z - h.cz)); h.y0 = Math.min(h.y0, f.y); h.y1 = Math.max(h.y1, f.y + f.H); } for (const p of u.planes) { const h = get(p); h.p.push(p); for (let i = 2; i < p.uv.length; i++) h.area += Math.abs((p.uv[i - 1][0] - p.uv[0][0]) * (p.uv[i][1] - p.uv[0][1]) - (p.uv[i][0] - p.uv[0][0]) * (p.uv[i - 1][1] - p.uv[0][1])) / 2; for (const q of p.pts) { h.r = Math.max(h.r, Math.hypot(q[0] - h.cx, q[2] - h.cz)); h.y1 = Math.max(h.y1, q[1]); h.y0 = Math.min(h.y0, q[1]); } } return [...H.values()]; })());
   const holes = (u, h, v) => { if (!u.wall) return; const a = u.wall.geometry.attributes.aWall; for (const f of h.f) { for (let i = 0; i < f.vn; i++) a.array[(f.vi + i) * 4 + 3] = v; a.addUpdateRange(f.vi * 4, f.vn * 4); } a.needsUpdate = true; };
-  const drop = (key, e) => { if (e.kit) { group.remove(e.kit); e.kit.userData.dispose?.(); if (e.u.meshes) holes(e.u, e.h, 0); } live.delete(key); };
+  const soft = (h) => engine.soften?.(h.cx, (h.y0 + h.y1) / 2, h.cz, h.r + (h.y1 - h.y0) / 2 + 2);
+  const drop = (key, e) => { if (e.kit) { soft(e.h); group.remove(e.kit); e.kit.userData.dispose?.(); if (e.u.meshes) holes(e.u, e.h, 0); } live.delete(key); };
   // joinery throws its own shadow only near the eye and in the chosen zones; farther off the wall's shadow is enough
   const CAST = quality === 'cine' ? 42 : 30, shade = (o, on) => { if (!o || o.userData.shade === on) return; if (o.userData.shade === undefined && on) { o.userData.shade = true; return; } o.userData.shade = on; o.traverse((m) => { if (!m.isMesh) return; if (on) { if (m.userData.cast) m.layers.enable(engine.SHADOW_LAYER); } else { m.userData.cast = !!(m.layers.mask & (1 << engine.SHADOW_LAYER)); m.layers.disable(engine.SHADOW_LAYER); } }); };
   const fine = (o) => o.traverse((m) => { if (!m.isMesh || m.userData.fine) return; m.userData.fine = true; const g = m.geometry, was = m.onBeforeRender, n = g.userData.full ?? (g.userData.full = g.drawRange.count); m.onBeforeRender = function (r, s, c, a, b, d) { const e = c.isOrthographicCamera ? c.right : 0; g.setDrawRange(g.drawRange.start, e > 200 ? 0 : n); if (e <= 200) was.call(this, r, s, c, a, b, d); }; });      // not in the wide shadow layers
@@ -141,7 +142,7 @@ export function createClose({ buildings, mats, engine, group, quality }) { const
           if (!e.shapes) { tick.settled = false; if (!e.asked && jobs < 3) { e.asked = true; jobs++; mats.facadeShapes(list()).then((r) => { e.shapes = r; }, (x) => { console.warn('joinery', x); e.asked = false; }).finally(() => { jobs--; }); } continue; }
           e.kit = mats.facadeGroup(e.shapes); e.shapes = null;
         } else { e.kit = mats.buildFacades(list()); crook(e.kit); }
-        made++; group.add(e.kit); fine(e.kit); shade(e.kit, e.on); holes(w.u, w.h, 1); }
+        made++; soft(w.h); group.add(e.kit); fine(e.kit); shade(e.kit, e.on); holes(w.u, w.h, 1); }
     }, dispose() { for (const [k, e] of live) drop(k, e); } };
   return tick;
 }

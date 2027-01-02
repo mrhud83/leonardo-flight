@@ -286,3 +286,6 @@ export function hollows(heightAt, n = 512, span = 16384) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let s = 0; for (let k = -R; k <= R; k++) s += h[j * n + at(i + k)]; b[j * n + i] = s / (2 * R + 1); } for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let s = 0; for (let k = -R; k <= R; k++) s += b[at(j + k) * n + i]; c[j * n + i] = s / (2 * R + 1); }
   for (let i = 0; i < n * n; i++) d[i] = Math.max(0, Math.min(255, 128 + (c[i] - h[i]) / 14 * 127)); const t = new THREE.DataTexture(d, n, n, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
+// the ring of the town walls, read from the shader above
+const RING = [...GROUND_FRAG.slice(GROUND_FRAG.indexOf('RING[28]=')).split(';')[0].matchAll(/vec2\((-?[\d.]+),(-?[\d.]+)\)/g)].map((m) => [+m[1], +m[2]]);
+export const inWalls = (x, z) => { let o = false; for (let i = 0, k = RING.length - 1; i < RING.length; k = i++) { const a = RING[i], b = RING[k]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) o = !o; } return o; };
