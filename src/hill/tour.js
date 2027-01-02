@@ -32,13 +32,13 @@ export function createTour({ engine, drone, machine, spot, yaw, canvas, box, res
   function show(i) {
     const s = SPOTS[i]; T.open = s; T.i = i; T.t = 0; document.body.classList.add('reading'); $('cardName').textContent = s.name; $('cardText').textContent = s.text; $('cardFrom').textContent = s.from ?? ''; $('cardFrom').hidden = !s.from; card.hidden = false; requestAnimationFrame(() => card.classList.add('on')); $('hint').classList.add('off'); drone.visit(s, () => place(s, T.at)); }
   function close(back = true) { if (!T.open) return; T.open = null; document.body.classList.remove('reading'); card.classList.remove('on'); setTimeout(() => { if (!T.open) card.hidden = true; }, 400); if (back) resume(); canvas.focus({ preventScroll: true }); }
+  let down = null; canvas.addEventListener('pointerdown', (p) => { down = [p.clientX, p.clientY]; }); canvas.addEventListener('click', (p) => { if (T.open && down && Math.hypot(p.clientX - down[0], p.clientY - down[1]) < 5) close(); });
   $('cardClose').onclick = () => close(); $('cardNext').onclick = () => show((T.i + 1) % SPOTS.length); addEventListener('keydown', (e) => { if (!T.open) return; if (e.code === 'Escape') close(); if (e.code === 'Enter' && e.target === canvas) show((T.i + 1) % SPOTS.length); });
   // once a picture: rings where the points are, faint or gone when the machine is in front of them
-  T.update = (dt) => { const W = canvas.clientWidth, H = canvas.clientHeight; let best = null, near = 1e9; seen++;
+  T.update = (dt) => { const W = canvas.clientWidth, H = canvas.clientHeight; seen++;
     for (const [i, o] of list.entries()) { place(o.s, o.at); v.copy(o.at).project(cam); d.copy(cam.position).sub(o.at); const far = d.length(); d.divideScalar(far); const x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H, n = o.s.n, l = Math.hypot(...n); w.set(n[0] * C + n[2] * N, n[1], -n[0] * N + n[2] * C).divideScalar(l);
       let ok = !T.open && v.z < 1 && x > 24 && x < W - 24 && y > 60 && y < H - 40 && w.dot(d) > -0.12; if (ok && (seen + i) % 6 === 0 && box) { let k = 0.10, hit = false; for (; k < far; ) { const q = box(w.copy(o.at).addScaledVector(d, k)); if (q < 0.004 && k > 1.25) { hit = true; break; } k += Math.max(0.06, q); } o.hid = hit; } ok &&= !o.hid;
-      o.vis += ((ok ? 1 : 0) - o.vis) * (1 - Math.exp(-dt / 0.18)); o.x = x; o.y = y; o.b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; o.b.style.opacity = o.vis.toFixed(2); o.b.style.pointerEvents = ok ? 'auto' : 'none'; o.b.tabIndex = ok ? 0 : -1; const c = Math.hypot(x - W / 2, y - H / 2); if (ok && c < near) { near = c; best = o; } }
-    for (const o of list) o.b.classList.toggle('named', o === best);
+      o.vis += ((ok ? 1 : 0) - o.vis) * (1 - Math.exp(-dt / 0.18)); o.x = x; o.y = y; o.b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; o.b.style.opacity = o.vis.toFixed(2); o.b.style.pointerEvents = ok ? 'auto' : 'none'; o.b.tabIndex = ok ? 0 : -1; }
     if (T.open) { T.t += dt; place(T.open, T.at); T.focus = T.open.far ? 60 : cam.position.distanceTo(T.at); T.stop = T.open.open; } };
   T.show = show; T.close = close; return T;
 }
