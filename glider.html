@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14110d">
+<title>The glider, Florence 1505</title>
+<meta name="description" content="Leonardo's flying machine tied down on a hilltop above Florence, in the spring of 1505. Fly a drone round it.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/ui/ui.css">
+<link rel="stylesheet" href="./src/hill/hill.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body data-screen="loading">
+<canvas id="view" aria-label="Drone view of the glider" tabindex="0"></canvas>
+<div id="veil" aria-hidden="true"></div>
+<main id="menu"><h1>The glider</h1></main>
+<section id="loading" role="status" aria-live="polite"><p id="loadText">Climbing the hill</p><progress id="loadBar" max="1" value="0"></progress></section>
+<div id="hud">
+  <nav id="places" aria-label="Fly the drone to">
+    <button data-to="wing">Wing</button><button data-to="pilot">Pilot</button><button data-to="ropes">Ropes</button><button data-to="tail">Tail</button><button data-to="city">City</button><button data-to="circle">Circle</button>
+  </nav>
+  <button id="btnTime">Evening</button><button id="btnSound" aria-pressed="false">Sound off</button>
+  <p id="hint"></p>
+</div>
+<div id="touch" aria-hidden="true"><div id="stick"><i></i></div><div id="lift"><button data-k="up" aria-label="Rise">Up</button><button data-k="down" aria-label="Sink">Down</button></div></div>
+<section id="fail" role="alert" hidden><p id="failText"></p><button onclick="location.reload()">Try again</button></section>
+<script type="module" src="./src/hill/hill.js"></script>
+</body>
+</html>
