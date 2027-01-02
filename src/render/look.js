@@ -7,18 +7,18 @@ export const LOOK = {
     dawn:    { ev: -0.10, wb: 5000, blue: 1.10, con: 1.04, shade: 0.50, toe: 0.6 },
     morning: { ev: 0.30, wb: 5600, con: 1.10 },
     midday:  { ev: 1.15, wb: 6100, blue: 1.07, con: 1.15, sat: 1.04, shade: 0.9, toe: 0.3 },
-    golden:  { ev: 0.20, wb: 5200, blue: 1.10, con: 1.08, shade: 0.95, toe: 0.4 },
+    golden:  { ev: -0.12, wb: 5500, blue: 1.10, con: 1.08, shade: 0.95, toe: 0.4 },
     dusk:    { ev: -0.60, wb: 5700, blue: 0.90, tint: 1.10, sat: 0.95, con: 0.95 },
     night:   { ev: -1.60, wb: 4800, tint: 0.965, con: 0.94 },
   },
   // y = white * x^p / (x^p + half), p = contrast * con; above knee every further stop counts less, so sunlit walls keep their drawing; floor: the film base, never quite black
-  curve: { contrast: 1.50, half: 0.41, white: 1.02, knee: 1.5, floor: 0.0025 },
+  curve: { contrast: 1.50, half: 0.41, white: 1.02, knee: 0.95, floor: 0.0025 },
   // Amounts of 0..1 round 1 = natural. glare: light of the sun spread inside the lens (needs the sun in the picture or just outside, and unhidden); star: streaks at the sun; ghosts: its pale images;
   // bloom: soft light round what is truly bright; grain; vignette; fringe: colour at the corners; soft: softer corners; halation: red glow of film at hard bright edges
   lens: {
-    gopro: { glare: 1.25, star: 0.8, ghosts: 1.0, bloom: 1.2, grain: 0.85, vignette: 0.32, fringe: 1.0, soft: 1.0, halation: 0 },
-    chase: { glare: 0.8, star: 0.6, ghosts: 0.5, bloom: 0.9, grain: 0.7, vignette: 0.20, fringe: 0.3, soft: 0.4, halation: 0 },
-    film:  { glare: 1.0, star: 0.8, ghosts: 0.6, bloom: 1.0, grain: 0.85, vignette: 0.18, fringe: 0.25, soft: 0.5, halation: 0.5 },      // setFilm({ glare: .4, ... }) sets any of them for a shot; flat: true starts from 0
+    gopro: { glare: 0.9, star: 0.4, ghosts: 0, bloom: 1.2, grain: 0.85, vignette: 0.32, fringe: 1.0, soft: 1.0, halation: 0 },
+    chase: { glare: 0.7, star: 0.3, ghosts: 0, bloom: 0.9, grain: 0.7, vignette: 0.20, fringe: 0.3, soft: 0.4, halation: 0 },
+    film:  { glare: 0.9, star: 0.4, ghosts: 0, bloom: 1.0, grain: 0.85, vignette: 0.18, fringe: 0.25, soft: 0.5, halation: 0.5 },      // setFilm({ glare: .4, ... }) sets any of them for a shot; flat: true starts from 0
   },
   lamp: 0.35,      // light of one small flame at 1 m, in the units of the sky (the full moon gives about 0.06)
   meter: { up: 1.1, down: 0.9 },      // seconds the automatic exposure takes, into the dark and into the light

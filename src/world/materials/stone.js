@@ -45,7 +45,7 @@ const S = {
   limestone_cliff:      { l: 'stone_hewn', c: [.40, .37, .31], k: 1, w: .8, r: [.7, .28], two: ['lichen', .3] },
   limestone_wet:        { l: 'stone_hewn', c: [.16, .15, .125], k: 1, w: .3, r: [.25, .3] },
   sand:                 { l: 'road', c: [.36, .31, .22], k: .7, w: 0, r: [.8, .2], ground: 1 },
-  majolica:             { l: 'marble_white', c: [.55, .55, .52], k: .4, w: .2, r: [.12, .2], spec: .055 },
+  majolica:             { l: 'marble_white', c: [.40, .39, .35], k: .4, w: .2, r: [.30, .42], spec: .055 },
   rope:                 { l: 'plaster_streak', c: [.25, .195, .12], k: .6, w: 0, r: [.8, .2] },
   cloth_awning:         { l: 'plaster_a', c: [.50, .44, .33], k: .4, w: .4, r: [.85, .15], trans: [.22, .19, .13] },
   // parts of the kit

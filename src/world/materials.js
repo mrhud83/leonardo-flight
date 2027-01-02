@@ -7,7 +7,7 @@ import { STONE_VERT, SWAY_GLSL, stoneFrag, NAMED } from './materials/stone.js';
 import { buildQuarry } from './materials/quarry.js';
 import { GROUND_VERT, GROUND_FRAG, groundUniforms, setLand, setStreetDirection, setSpills, loadLitter } from './materials/ground.js';
 import { TILE_VERT, TILE_FRAG, buildRoofTiles } from './materials/rooftiles.js';
-import { buildFacades, buildFacade } from './materials/kit.js';
+import { buildFacades, buildFacade, facadeGroup } from './materials/kit.js';
 import { WALL_VERT, WALL_FRAG } from './materials/wall.js';
 import { ROOF_VERT, ROOF_FRAG, roofSunTable } from './materials/roof.js';
 import { createRoofChain } from './materials/roofchain.js';
@@ -20,7 +20,12 @@ export function createCityMaterials({ engine, quality = engine.quality, city = '
   const make = (o) => engine.litShader({ glslVersion: THREE.GLSL3, ...o, uniforms: { ...M.uniforms, ...(o.uniforms || {}) }, defines: { ...(march ? { ROOF_MARCH: march } : {}), ...(shade ? { ROOF_SHADOW: shade } : {}), ...(wall ? { WALL_MARCH: wall } : {}), ...(o.defines || {}) } });
   M.make = make; M.air = { value: new THREE.Vector4(1.2, 0.5, 0.3, 0) };      // wind x, z in m/s, gust, time
   const clothDepth = new THREE.ShaderMaterial({ name: 'cloth-depth', glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uBreeze: M.air }, vertexShader: `in vec4 aSway; uniform vec4 uBreeze;\n${SWAY_GLSL}\nvoid main(){ vec4 w=modelMatrix*vec4(position,1.0); w.xyz+=clothSway(w.xyz,aSway); gl_Position=projectionMatrix*viewMatrix*w; }`, fragmentShader: 'layout(location=0) out vec4 c; void main(){ c=vec4(1.0); }' });
-  M.buildFacades = (walls) => buildFacades({ walls, mats: M, engine }); M.buildFacade = (wall, matrix) => buildFacade(wall, matrix, M, engine);
+  M.buildFacades = (walls) => buildFacades({ walls, mats: M, engine });
+  // the same beside the picture loop: resolves to the shapes, already bent like the town; M.facadeGroup(shapes) makes them visible
+  const KW = { w: null, n: 0, wait: new Map(), vis: null };
+  M.facadeShapes = (walls) => { if (!KW.w) { KW.w = new Worker(new URL('./materials/kit-worker.js', import.meta.url), { type: 'module' }); KW.w.onmessage = ({ data }) => { const q = KW.wait.get(data.id); KW.wait.delete(data.id); if (data.error) q[1](new Error(data.error)); else q[0](data.s); }; KW.w.onerror = (e) => console.error('kit worker', e.message); KW.vis = Object.fromEntries(['cloth_banner', 'cloth_canvas', 'cloth_dyed', 'cloth_oiled', 'glass_dark', 'glass_window', 'interior', 'iron', 'room', 'rope', 'terracotta', 'trim_pietraforte', 'wood_dark', 'wood_grey'].map((n) => [n, !!M.get(n).userData.cityVis])); }
+    return new Promise((a, b) => { const id = ++KW.n; KW.wait.set(id, [a, b]); KW.w.postMessage({ id, walls: walls.map((w) => ({ ...w, matrix: w.matrix.elements.slice() })), vis: KW.vis }); }); };
+  M.facadeGroup = (shapes) => facadeGroup(shapes, { mats: M, engine }); M.buildFacade = (wall, matrix) => buildFacade(wall, matrix, M, engine);
   M.roof = make({ name: 'roof', vertexShader: ROOF_VERT, fragmentShader: ROOF_FRAG });
   M.wall = make({ name: 'wall', vertexShader: WALL_VERT, fragmentShader: WALL_FRAG });
   M.tiles = make({ name: 'roof-tiles', vertexShader: TILE_VERT, fragmentShader: TILE_FRAG, side: THREE.DoubleSide });

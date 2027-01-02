@@ -38,20 +38,22 @@ async function build(keep) {
   const sky = createSky({ lat: c.lat, lon: c.lon, engine }); engine.setSky?.(sky); sky.setTime(S.time);
   const world = createWorld({ engine, sky, city: S.city, quality: S.quality, onProgress: progress }), machine = createMachine({ engine, quality: S.quality });
   await Promise.all([world.ready, machine.ready]);
-  engine.scene.add(world.group, machine.group); if (S.quality !== 'low') engine.loadLight?.(`data/${S.city}/light/`);      // baked bounce light, when the city has it; it comes in while one is already flying
+  engine.scene.add(world.group, machine.group); const glow = S.quality !== 'low' ? engine.loadLight?.(`data/${S.city}/light/`) : null;      // baked bounce light, when the city has it; it comes in while one is already flying
   const flight = createFlight({ rig: rig.RIG ?? rig, heightAt: world.surfaceAt ?? world.heightAt, windField: world.windField, hit: world.hit, sunDir: sky.sunDir, city: S.city, edge: true, tuning: S.quality === 'low' ? { hz: 120 } : {} });
-  flight.reset(from ?? world.spawn); const cams = createCameras({ engine, machine, flight, surfaceAt: world.surfaceAt }); cams.setView(S.view);
-  cams.update(0.001, {}); world.update(engine.camera, 0.001, flight.state); await world.settled?.(); await engine.warm?.();      // every shader and the light near the start are ready before the first picture, so flight does not begin with a freeze
+  if (P.has('at')) { const [x, y, z, h = 0, v = 13] = P.get('at').split(',').map(Number); world.spawn = { x, y, z, heading: h * Math.PI / 180, speed: v }; } flight.reset(from ?? world.spawn); const cams = createCameras({ engine, machine, flight, surfaceAt: world.surfaceAt }); cams.setView(S.view);
+  cams.update(0.001, {}); world.update(engine.camera, 0.001, flight.state); await world.settled?.(); await Promise.race([Promise.resolve(glow).then(() => engine.lightReady?.()).catch(() => {}), new Promise((r) => setTimeout(r, 9000))]); await engine.warm?.();      // every shader and the light near the start are ready before the first picture, so flight does not begin with a freeze
   if (flight.setAssist) flight.setAssist($('optAssist').checked);
   G = { city: S.city, engine, sky, world, machine, flight, cams };
 }
 let shown = 0; const lines = ['Lashing the wings', 'Tarring the rope', 'Raising the walls', 'Tiling the roofs', 'Waiting on the wind'];
-function progress(p) { shown = Math.max(shown, Math.min(1, p)); $('loadBar').value = shown; $('loadText').textContent = lines[Math.min(lines.length - 1, Math.floor(shown * lines.length))]; }
+function progress(p) { shown = Math.max(shown, Math.min(1, p)); $('loadBar').value = shown; $('loadText').textContent = D3D && shown > .5 ? 'Chrome on Windows needs several minutes for the first start. "Fly over Florence.cmd" starts at once.' : lines[Math.min(lines.length - 1, Math.floor(shown * lines.length))]; }
+// Chrome's usual way on Windows translates the surfaces very slowly
+const D3D = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), e = g?.getExtension('WEBGL_debug_renderer_info'), r = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; g?.getExtension('WEBGL_lose_context')?.loseContext(); return /Direct3D/.test(r); } catch { return false; } })();
 async function fly(keep) {
   if (busy) return; busy = true; audio.start(); shown = 0; progress(0); screen_('loading'); cancelAnimationFrame(raf);
   try { S.quality ??= (await picked).level; if (!S.quality) return fail('This needs a browser with WebGL 2. Try the latest Chrome, Safari, Firefox or Edge.'); showQuality(); await build(keep); }
   catch (e) { return fail('The flight could not be loaded. Check your connection and try again.', e); } finally { busy = false; }
-  G.engine.targetFps = 24; due = 0; audio.setPlace(S.city, S.time); viewLabel(); last = performance.now(); screen_('fly'); window.__ready = true; if (!held) raf = requestAnimationFrame(frame); hints();
+  G.engine.targetFps = FPS; due = 0; audio.setPlace(S.city, S.time); viewLabel(); last = performance.now(); screen_('fly'); window.__ready = true; if (!held) raf = requestAnimationFrame(frame); hints();
 }
 
 // --- the loop
@@ -61,14 +63,15 @@ function tick(dt) {
   const s = flight.state; if (s.fade !== faded) $('fade').style.opacity = faded = s.fade; const g = world.heightAt(s.pos.x, s.pos.z), agl = s.pos.y - Math.max(0, g); audio.update(s, dt, { view: S.view, agl, camera: engine.camera, calls: world.calls });
   if (document.body.classList.contains('gauge')) { $('gAlt').textContent = `${Math.round(agl)} m up`; $('gSpd').textContent = `${Math.round(s.airspeed * 3.6)} km/h`; }
 }
-// Film cadence: 24 pictures a second on every screen, each at full resolution. Pictures are due on an even 1/24 s clock and shown at the
-// first screen refresh after they fall due: every 5th on a 120 Hz screen, every 2nd and 3rd in turn on 60 Hz, as film on television.
-const FILM = 1000 / 24; let due = 0;
+// Flying by hand wants 60 pictures a second (?fps=24 gives the film cadence back). Pictures are due on an even clock and shown at the first screen refresh after they fall due.
+const FPS = Math.max(20, Math.min(240, +P.get('fps') || 60)), FILM = 1000 / FPS; let due = 0;
+// ?meter: writes down how long every picture took, and shows it in the corner. window.__meter.report() sums up
+const meter = P.has('meter') ? { t: [], cpu: [], at: [], report() { const a = [...this.t].sort((x, y) => x - y), q = (p) => +(a[Math.floor((a.length - 1) * p)] ?? 0).toFixed(1); return { pictures: a.length, mean: +(a.reduce((x, y) => x + y, 0) / Math.max(1, a.length)).toFixed(1), middle: q(.5), p95: q(.95), p99: q(.99), worst: q(1), over34: a.filter((v) => v > 34).length, over60: a.filter((v) => v > 60).length, over150: a.filter((v) => v > 150).length, cpu: +(this.cpu.reduce((x, y) => x + y, 0) / Math.max(1, this.cpu.length)).toFixed(1) }; }, clear() { this.t.length = this.cpu.length = this.at.length = 0; } } : null; if (meter) window.__meter = meter; let meterAt = 0, meterBox = null;
 function frame(t) {
   if (S.screen !== 'fly') return; raf = requestAnimationFrame(frame);
   if (t < due - 1.5) return; if (t - due > FILM) due = t;                       // first picture, or fell behind: start the clock again
   const dt = Math.min(.1, Math.max(FILM, t - last > FILM * 1.3 ? t - last : FILM) / 1000); due += FILM; last = t;
-  if (!$('settings').open) { try { tick(dt); } catch (e) { cancelAnimationFrame(raf); return fail('Something broke in mid-air. Reload to fly again.', e); } }
+  if (!$('settings').open) { const c0 = performance.now(); if (meter) { if (meterAt) { meter.t.push(t - meterAt); if (t - meterAt > 45) meter.at.push([Math.round(t), Math.round(t - meterAt), ...G.flight.state.pos.toArray().map(Math.round)]); } meterAt = t; } try { tick(dt); if (meter) { meter.cpu.push(performance.now() - c0); if (meter.t.length % 30 === 0) { meterBox ??= Object.assign(document.body.appendChild(document.createElement('pre')), { style: 'position:fixed;left:8px;top:8px;margin:0;color:#fff;background:#0008;font:12px monospace;padding:4px;z-index:99' }); const m = meter.t.slice(-60).reduce((x, y) => x + y, 0) / Math.min(60, meter.t.length || 1); meterBox.textContent = `${(1000 / m).toFixed(0)} a second, scale ${G.engine.stats.scale}, ${G.engine.stats.width}x${G.engine.stats.height}, ${G.engine.stats.calls} calls, ${(G.engine.stats.triangles / 1e6).toFixed(1)} M`; } } } catch (e) { cancelAnimationFrame(raf); return fail('Something broke in mid-air. Reload to fly again.', e); } }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.suspend(); else { audio.resume(); last = performance.now(); } });
 addEventListener('resize', () => G?.engine.resize());
@@ -78,14 +81,15 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('T
 const viewLabel = () => { $('btnView').textContent = S.view === 'gopro' ? 'Overhead view' : 'GoPro view'; };
 input.on.view = $('btnView').onclick = () => { S.view = S.view === 'gopro' ? 'chase' : 'gopro'; G?.cams.setView(S.view); viewLabel(); canvas.focus({ preventScroll: true }); };
 input.on.time = () => setTime(TIMES[(TIMES.findIndex(([k]) => k === S.time) + 1) % TIMES.length][0]);
-input.on.reset = () => G?.flight.reset(G.world.spawn); input.on.clean = () => document.body.classList.toggle('clean');
+$('settings').addEventListener('close', () => input.centreTilt());      // however the phone is held now is level
+input.on.reset = () => { input.centreTilt(); G?.flight.reset(G.world.spawn); }; input.on.clean = () => document.body.classList.toggle('clean');
 input.on.menu = $('btnMenu').onclick = () => { $('settings').showModal(); };
 $('settings').addEventListener('close', () => { last = performance.now(); canvas.focus({ preventScroll: true }); });
 $('toMenu').onclick = () => { $('settings').close(); screen_('menu'); };
 $('fly').onclick = () => fly(false);
 $('optAssist').onchange = (e) => G?.flight.setAssist?.(e.target.checked); $('optInvert').onchange = (e) => { input.opt.invert = e.target.checked; }; $('optSound').onchange = (e) => audio.setOn(e.target.checked); $('optGauge').onchange = (e) => document.body.classList.toggle('gauge', e.target.checked);
 $('optTilt').onchange = async (e) => { if (!await input.setTilt(e.target.checked)) e.target.checked = false; };
-let hinted = false; function hints() { if (hinted) return; hinted = true; const el = $('hint'), t = document.body.classList.contains('touch'), L = t ? ['Lean with the ring', 'Hold Flap to climb', 'Drag the sky to look around'] : ['Lean left and right with A and D', 'Hold Space to beat the wings and climb', 'Drag to look around. C changes view']; let i = 0; const next = () => { if (i >= L.length) return el.classList.remove('on'); el.textContent = L[i++]; el.classList.add('on'); setTimeout(() => { el.classList.remove('on'); setTimeout(next, 900); }, 4600); }; setTimeout(next, 1500); }
+let hinted = false; function hints() { if (hinted) return; hinted = true; const el = $('hint'), t = document.body.classList.contains('touch'), L = t ? ['Lean with the ring', 'Hold Flap to climb', 'Drag the sky to look around', 'Settings: steer by tilting the phone'] : ['Lean left and right with A and D', 'Hold Space to beat the wings and climb', 'Drag to look around. C changes view']; let i = 0; const next = () => { if (i >= L.length) return el.classList.remove('on'); el.textContent = L[i++]; el.classList.add('on'); setTimeout(() => { el.classList.remove('on'); setTimeout(next, 900); }, 4600); }; setTimeout(next, 1500); }
 
 // --- start
 const picked = chooseQuality(P.get('quality') ?? store.get('quality', null)); picked.then((q) => { S.quality ??= q.level; showQuality(); });

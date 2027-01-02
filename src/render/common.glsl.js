@@ -261,7 +261,7 @@ vec3 nibShade(Surface s, out float ambientShare){
     if (ndl > -mw && gdl > -0.05 - mw) {
       float sh = nibSunShadow(s.P, s.Ng, through ? 0.09 : mw * 0.03, through ? max(s.shadowSoft, 0.010) : s.shadowSoft) * smoothstep(-0.05 - mw, 0.12, gdl);
       vec3 wr = s.scatter, nl = mw > 0.0 ? max((ndl + wr) / ((1.0 + wr) * (1.0 + wr)), vec3(0.0)) : vec3(max(ndl, 0.0)), sh3 = mw > 0.0 ? pow(vec3(sh), 1.0 / (1.0 + 2.2 * wr)) : vec3(sh); float nls = max(ndl, 0.0);      // light creeps past the edge of shade, red furthest
-      direct += sunHere * cs * (nl * sh3 * diff / NIB_PI + nls * sh * nibSpec(s.N, s.V, uKeyDir, rough, F0));
+      direct += sunHere * cs * (nl * sh3 * diff / NIB_PI + min(nls * sh * nibSpec(s.N, s.V, uKeyDir, rough, F0), vec3(1.6)));      // five times a white wall at most: small curved things far off would glitter
       if (s.sheen.r + s.sheen.g + s.sheen.b > 0.0) { vec3 H = normalize(s.V + uKeyDir); float sn = sqrt(max(1.0 - pow(nibSat(dot(s.N, H)), 2.0), 0.0)), ia = 1.0 / max(s.sheenRough, 0.08); direct += sunHere * cs * s.sheen * (nls * sh * (2.0 + ia) * pow(sn, ia) / (2.0 * NIB_PI) / (4.0 * (nls + NdV - nls * NdV) + 1e-3)); }
       if (s.coat > 0.0) direct += sunHere * cs * nibSpec(normalize(mix(s.N, s.Ng, 0.6)), s.V, uKeyDir, max(s.coatRough, 0.05), vec3(0.04)) * (nls * sh * s.coat);
     }

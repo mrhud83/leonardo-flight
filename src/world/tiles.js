@@ -121,7 +121,7 @@ export function createClose({ buildings, mats, engine, group, quality }) { const
   const crook = (o) => o.traverse((m) => { if (!m.isMesh) return;
     if (m.isInstancedMesh) { const a = m.instanceMatrix.array, c = m.geometry.attributes.aClip?.array; for (let i = 0; i < m.count; i++) { const q = i * 16, x = a[q + 12], y = a[q + 13], z = a[q + 14]; bend(x, y, z, A); bend(x + a[q], y + a[q + 1], z + a[q + 2], Bx); bend(x + a[q + 4], y + a[q + 5], z + a[q + 6], By); for (let k = 0; k < 3; k++) { a[q + k] += Bx[k] - A[k]; a[q + 4 + k] += By[k] - A[k]; a[q + 12 + k] += A[k]; } if (c) c[i * 4 + 3] -= c[i * 4] * A[0] + c[i * 4 + 1] * A[1] + c[i * 4 + 2] * A[2]; } m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); return; }
     const p = m.geometry.attributes.position, a = p.array; for (let i = 0; i < p.count; i++) { bend(a[i * 3], a[i * 3 + 1], a[i * 3 + 2], A); a[i * 3] += A[0]; a[i * 3 + 1] += A[1]; a[i * 3 + 2] += A[2]; } p.needsUpdate = true; m.geometry.boundingSphere = null; });
-  const tick = { settled: true, live, setHero(h) { hero = h && h.length ? h : null; },
+  let jobs = 0; const tick = { settled: true, live, setHero(h) { hero = h && h.length ? h : null; },
     update(p, instant, cam) {
       // films: a long lens sees joinery from farther off, but only inside its narrow picture
       if (film && cam?.projectionMatrix) { const e = cam.projectionMatrix.elements, lens = Math.max(0.8, Math.min(3.4, Math.min(e[0], e[5]) / 1.944)); RW = RW0 * lens; cam.updateMatrixWorld(); view.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
@@ -130,8 +130,13 @@ export function createClose({ buildings, mats, engine, group, quality }) { const
       want.sort((a, b) => a.D - b.D); want.length = Math.min(want.length, MAX[quality] ?? 20); const keep = new Map(want.map((w) => [w.key, w]));
       for (const [k, e] of live) { const w = keep.get(k); if (!w && !(e.u.meshes && Math.hypot(e.h.cx - p.x, e.h.cz - p.z) - e.h.r < RW * (film ? 1 : 1.15) && (film || !instant))) drop(k, e); else if (!e.u.meshes) drop(k, e); }
       const t0 = instant ? 0 : 1; let made = 0; tick.settled = true;
-      for (const w of want) { let e = live.get(w.key); if (!e) live.set(w.key, e = { u: w.u, h: w.h }); const on = w.D < CAST * (e.on ? 1.25 : 1); e.on = on; shade(e.kit, on); if (e.kit || !w.h.f.length || !mats.buildFacades) continue; if (made && t0) { tick.settled = false; break; } made++;
-        e.kit = mats.buildFacades(w.h.f.map((f) => ({ L: f.L, H: f.H, floors: f.floors, seed: f.seed, style: f.style, palette: f.palette, jetty: f.jetty || undefined, slope: f.over < 0.1 ? 0 : f.slope, eave: RAFT || f.over < 0.1 ? null : { over: f.over, slope: f.slope }, matrix: new THREE.Matrix4().set(f.rx, 0, f.nx, f.x, 0, 1, 0, f.y, f.rz, 0, f.nz, f.z, 0, 0, 0, 1) }))); crook(e.kit); group.add(e.kit); fine(e.kit); shade(e.kit, e.on); holes(w.u, w.h, 1); }
+      for (const w of want) { let e = live.get(w.key); if (!e) live.set(w.key, e = { u: w.u, h: w.h }); const on = w.D < CAST * (e.on ? 1.25 : 1); e.on = on; shade(e.kit, on); if (e.kit || !w.h.f.length || !mats.buildFacades) continue; if (made && t0) { tick.settled = false; break; }
+        const list = () => w.h.f.map((f) => ({ L: f.L, H: f.H, floors: f.floors, seed: f.seed, style: f.style, palette: f.palette, jetty: f.jetty || undefined, slope: f.over < 0.1 ? 0 : f.slope, eave: RAFT || f.over < 0.1 ? null : { over: f.over, slope: f.slope }, matrix: new THREE.Matrix4().set(f.rx, 0, f.nx, f.x, 0, 1, 0, f.y, f.rz, 0, f.nz, f.z, 0, 0, 0, 1) }));
+        if (!instant && !film && mats.facadeShapes) {                                     // in flight: shapes come from the worker, one house a picture is hung up
+          if (!e.shapes) { tick.settled = false; if (!e.asked && jobs < 3) { e.asked = true; jobs++; mats.facadeShapes(list()).then((r) => { e.shapes = r; }, (x) => { console.warn('joinery', x); e.asked = false; }).finally(() => { jobs--; }); } continue; }
+          e.kit = mats.facadeGroup(e.shapes); e.shapes = null;
+        } else { e.kit = mats.buildFacades(list()); crook(e.kit); }
+        made++; group.add(e.kit); fine(e.kit); shade(e.kit, e.on); holes(w.u, w.h, 1); }
     }, dispose() { for (const [k, e] of live) drop(k, e); } };
   return tick;
 }

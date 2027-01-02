@@ -91,7 +91,7 @@ export function createShadows({ renderer, quality, reversed, sky }) {
     if (!active) return;
     if (lastDir.distanceToSquared(sky.keyDir) > 1e-9) frame = 0; lastDir.copy(sky.keyDir);
     if (machine && machine !== machineIn) { machine.traverse((o) => { o.userData.nibInMachine = machine; }); machineIn = machine; } const mp = machine ? machinePos.setFromMatrixPosition(machine.matrixWorld) : null;
-    const all = frame === 0 || (!hold && (fresh || set.age[count - 1] === 1)), todo = [0]; let begin = 0; S.tick++;
+    const all = frame === 0 || (!hold && (fresh || set.age[count - 1] === 1)), todo = [0]; let begin = 0; S.tick++; if (low && !all && !hold && set.age[count - 1] > 1 && S.tick % 2) todo.length = 0;      // low among the houses the wide first map holds hundreds of meshes: every second picture is enough
     if (all) { job = null; if (set.ends) fit(view); for (let i = 1; i < count; i++) todo.push(i); }
     else if (!hold) {
       let best = 0; for (let i = 1; i < count; i++) { age[i]++; if (job && job.i === i) continue; const need = Math.max(age[i] / set.age[i], moved(i, view, mp) / 0.12); if (need >= 1 && need > best) { best = need; begin = i; } }

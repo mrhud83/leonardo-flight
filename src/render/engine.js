@@ -16,7 +16,7 @@ import * as G from './post.js';
 export const QUALITY = {
   low:    { mp: 1.3, dpr: 1.5, scale: 1.0, min: 0.6, msaa: 4, taa: false, ao: false, taps: 4, pcss: false, dof: 0, blur: 6, wide: 1.0, mips: 5, dyn: true },
   medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.6, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 20, nearOnly: true, blur: 8, wide: 1.05, mips: 6, dyn: true, light: { most: 2300, reach: 500, start: 200 } },
-  high:   { mp: 5.6, dpr: 2, scale: 1.0, min: 0.6, msaa: 2, taa: true, ao: true, taps: 7, pcss: true, dof: 36, blur: 12, wide: 1.2, mips: 6, dyn: true, contact: true, light: { most: 4600, reach: 900 } },
+  high:   { mp: 1.75, dpr: 2, scale: 1.0, min: 0.6, msaa: 0, taa: true, ao: true, taps: 7, pcss: true, dof: 36, blur: 12, wide: 1.2, mips: 6, dyn: true, contact: true, light: { most: 4600, reach: 900 } },
   ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.6, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 44, blur: 16, wide: 1.35, mips: 7, dyn: true, contact: true },
   max:    { mp: 14, dpr: 2, scale: 1.0, min: 0.7, msaa: 4, taa: true, ao: true, fineAO: true, taps: 16, pcss: true, dof: 56, blur: 16, wide: 1.5, mips: 8, dyn: true, bounce: 12, gi: 96 },      // the desktop app: 24 pictures a second on the best chips
   cine:   { mp: 40, dpr: 2, scale: 1.0, min: 1, msaa: 4, taa: true, ao: true, taps: 16, pcss: true, dof: 56, blur: 16, wide: 1.7, mips: 8, dyn: false, film: true, bounce: 24, gi: 160 },
@@ -173,10 +173,10 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   let slow = 0, wait = 0, tried = null, hold = 0, upHold = 3000;
   let fps = 60; Object.defineProperty(E, 'targetFps', { get: () => fps, set: (v) => { v = clamp(+v || 60, 10, 240); if (v === fps) return; fps = v; slow = wait = hold = 0; tried = null; upHold = 3000; if (scale !== 1) { scale = 1; alloc(); } } });      // the page's own cadence; the scaler keeps to it
   function adapt(ms) {
-    if (!q.dyn || !E.dynamic || film || accum || still || ms > 250) return; slow = slow ? slow + (ms - slow) * 0.06 : ms; wait += ms; hold -= ms; if (wait < 1500) return; wait = 0;
+    if (!q.dyn || !E.dynamic || film || accum || still || ms > 250) return; slow = slow ? slow + (ms - slow) * 0.06 : ms; wait += ms; hold -= ms; if (wait < 800) return; wait = 0;
     const set = (v) => { scale = clamp(Math.round(v * 10) / 10, q.min, 1); alloc(); }, period = 1000 / fps, late = slow > period * 1.11;
     if (tried) { const t = tried; tried = null; if (t.dir < 0 && slow > t.was * 0.95) { set(scale + 0.1); hold = 20000; return; } if (t.dir > 0) { if (late) { set(scale - 0.1); upHold = Math.min(upHold * 2, 120000); hold = upHold; return; } upHold = 3000; } }
-    if (hold > 0) return; if (late && scale > q.min) { tried = { dir: -1, was: slow }; set(scale - 0.1); } else if (slow < period * 1.045 && scale < 1) { tried = { dir: 1, was: slow }; set(scale + 0.1); }
+    if (hold > 0) return; if (late && scale > q.min) { tried = { dir: -1, was: slow }; set(scale - (slow > period * 1.3 ? 0.2 : 0.1)); }      // far behind: a bigger step at once, so that it is over sooner else if (slow < period * 1.045 && scale < 1) { tried = { dir: 1, was: slow }; set(scale + 0.1); }
   }
 
   // ---- one frame
@@ -309,7 +309,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
     if (F?.exposureEV !== undefined) P.uManual.value.x = ex;
     else {
       P.uManual.value.x = 0; if (noBloom && T.eOk) return finish(); T.ei = 1 - (T.ei ?? 0); if (E.expoReset || !T.eOk) { P.uRate.value.set(1, 1); E.expoReset = false; T.eOk = true; } else P.uRate.value.set(1 - Math.exp(-dt / LOOK.meter.up), 1 - Math.exp(-dt / LOOK.meter.down));
-      P.uTex.value = T.bloom[Math.min(3, T.bloom.length - 1)].texture; P.uPrevE.value = T.e[1 - T.ei].texture; P.uMeter.value.set(nom, ev, 1.9 * (1 - clamp((s.keyDir.y - 0.2) / 0.4, 0, 1)), 0); runPass(renderer, mMeter, T.e[T.ei]); P.uExpo.value = T.e[T.ei].texture;
+      P.uTex.value = T.bloom[Math.min(3, T.bloom.length - 1)].texture; P.uPrevE.value = T.e[1 - T.ei].texture; P.uMeter.value.set(nom, ev, 2.6 * (1 - clamp((s.keyDir.y - 0.2) / 0.4, 0, 1)), 0); runPass(renderer, mMeter, T.e[T.ei]); P.uExpo.value = T.e[T.ei].texture;
     }
     finish();
     function finish() {

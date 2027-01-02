@@ -268,11 +268,18 @@ function torch(K, x, y) { K.tube('iron', [[x, y - .55, 0], [x, y - .5, .10], [x,
 // soft normals for cloth: average over corners that share a place
 function smooth(b) { const M = new Map(), key = (i) => `${Math.round(b.p[i * 3] * 2e3)},${Math.round(b.p[i * 3 + 1] * 2e3)},${Math.round(b.p[i * 3 + 2] * 2e3)}`; for (let i = 0; i < b.k; i++) { const k = key(i), a = M.get(k) || [0, 0, 0]; for (let j = 0; j < 3; j++) a[j] += b.n[i * 3 + j]; M.set(k, a); } for (let i = 0; i < b.k; i++) { const a = M.get(key(i)), l = Math.hypot(...a) || 1; for (let j = 0; j < 3; j++) b.n[i * 3 + j] = a[j] / l; } }
 // walls: [{ L, H, floors, seed, style, palette, matrix, eave?:{over,slope}, jetty?:{y,out}, cloth? }]. matrix: local x along the wall from its left end seen from outside, y up from the ground line, z out of the wall.
-export function buildFacades({ walls, mats, engine }) {
-  const K = new Kit(); for (const w of walls) { K.m.copy(w.matrix); const from = {}; for (const n in K.bins) from[n] = K.bins[n].k; wallParts(K, w); const y0 = w.matrix.elements[13], top = Math.max(w.H, 7);
-    for (const n in K.bins) { if (mats.get(n).userData.cityVis) continue; const b = K.bins[n]; for (let i = from[n] || 0; i < b.k; i++) { const u = Math.min(1, Math.max(0, (b.p[i * 3 + 1] - y0) / top)), shut = 1 - u * u * (3 - 2 * u); b.c[i * 4 + 3] *= 1 - .48 * shut; } } }      // the same narrowing of the sky towards the street as in the wall shader
-  const group = new THREE.Group(); let tris = 0; for (const name in K.bins) { const b = K.bins[name], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); const soft = name === 'cloth_dyed' || name === 'cloth_canvas' || name === 'cloth_banner'; if (soft) smooth(b); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 4)); if (soft) g.setAttribute('aSway', new THREE.Float32BufferAttribute(b.s, 4)); g.setIndex(b.i); tris += b.i.length / 3;
-    const m = new THREE.Mesh(g, mats.get(name)); m.name = 'kit-' + name; group.add(m); }
+// the shapes alone, plain arrays: runs in kit-worker.js too. vis(name): true, false or undefined = not known (then f holds the factor for the light)
+export function facadeShapes(walls, vis) {
+  const K = new Kit(), out = {}; const F = {}; for (const w of walls) { K.m.copy(w.matrix); const from = {}; for (const n in K.bins) from[n] = K.bins[n].k; wallParts(K, w); const y0 = w.matrix.elements[13], top = Math.max(w.H, 7);
+    for (const n in K.bins) { const v = vis(n); if (v) continue; const b = K.bins[n], q = v === undefined ? (F[n] ??= []) : null; for (let i = from[n] || 0; i < b.k; i++) { const u = Math.min(1, Math.max(0, (b.p[i * 3 + 1] - y0) / top)), shut = 1 - u * u * (3 - 2 * u); if (q) q[i] = 1 - .48 * shut; else b.c[i * 4 + 3] *= 1 - .48 * shut; } } }      // the same narrowing of the sky towards the street as in the wall shader
+  for (const name in K.bins) { const b = K.bins[name], soft = name === 'cloth_dyed' || name === 'cloth_canvas' || name === 'cloth_banner'; if (soft) smooth(b); out[name] = { p: Float32Array.from(b.p), n: Float32Array.from(b.n), u: Float32Array.from(b.u), c: Float32Array.from(b.c), s: soft ? Float32Array.from(b.s) : null, i: b.k > 65535 ? Uint32Array.from(b.i) : Uint16Array.from(b.i), f: F[name] ? Float32Array.from(F[name]) : null }; }
+  return out;
+}
+export function facadeGroup(shapes, { mats, engine }) {
+  const group = new THREE.Group(), A = (v, k) => new THREE.BufferAttribute(v, k); let tris = 0; for (const name in shapes) { const b = shapes[name], g = new THREE.BufferGeometry(), mat = mats.get(name); if (b.f && !mat.userData.cityVis) for (let i = 0; i < b.f.length; i++) b.c[i * 4 + 3] *= b.f[i];
+    g.setAttribute('position', A(b.p, 3)); g.setAttribute('normal', A(b.n, 3)); g.setAttribute('uv', A(b.u, 2)); g.setAttribute('color', A(b.c, 4)); if (b.s) g.setAttribute('aSway', A(b.s, 4)); g.setIndex(A(b.i, 1)); tris += b.i.length / 3; const m = new THREE.Mesh(g, mat); m.name = 'kit-' + name; group.add(m); }
   if (engine) engine.addShadowCaster(group); group.userData.triangles = tris; group.userData.dispose = () => group.children.forEach((c) => c.geometry.dispose()); return group;
 }
+export const matrixOf = (e) => new THREE.Matrix4().fromArray(e);
+export const buildFacades = ({ walls, mats, engine }) => facadeGroup(facadeShapes(walls, (n) => !!mats.get(n).userData.cityVis), { mats, engine });
 export const buildFacade = (wall, matrix, mats, engine) => buildFacades({ walls: [{ ...wall, matrix: matrix || wall.matrix }], mats, engine });
