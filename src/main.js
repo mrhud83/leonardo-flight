@@ -17,7 +17,11 @@ function fail(msg, err) { if (err) console.error(err); $('failText').textContent
 if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); $('tiltRow').hidden = false; }
 
 // If a phone closes the page in mid-flight, the next visit still knows how far it came, and flies with a lighter picture. Leaving in the usual way clears the note
+if (store.get('look', 0) !== 7) { store.set('look', 7); store.set('weak', 0); store.set('stage', ''); }      // a new picture for phones: try it once in full, whatever an older version remembered
 const broke = store.get('stage', ''), mark = (s) => store.set('stage', s); mark(''); addEventListener('pagehide', () => mark('')); const TOUCH = document.body.classList.contains('touch'), WEAK = P.has('weak') ? +P.get('weak') : Math.min(2, +store.get('weak', 0) + (broke && TOUCH ? 1 : 0)); if (!P.has('weak')) store.set('weak', WEAK); if (broke && TOUCH) { $('stopped').textContent = `Last time it closed at: ${broke}. It now flies with a lighter picture.`; $('stopped').hidden = false; }
+
+const HAND = TOUCH && !WEAK;      // phones that have never stopped: a sharper picture and the city's stored bounce light
+if (TOUCH) $('btnWalk').hidden = true;      // no walking on phones: what it needed goes into the picture (the owner)
 
 // --- choices
 const suns = [createSunpath($('setSun'), setTime)];
@@ -30,14 +34,15 @@ const showQuality = () => { seg($('setQuality'), S.quality); $('qNote').textCont
 
 // --- building a flight
 async function build(keep) {
-  const [{ createEngine }, { createSky }, { createWorld }, { createMachine }, rig, { createFlight }, { createCameras }] = await Promise.all([import('./render/engine.js'), import('./render/sky.js'), import('./world/world.js'), import('./craft/machine.js'), import('./craft/rig.js'), import('./flight/flight.js'), import('./flight/cameras.js')]), { createWalker } = await import('./flight/walk.js');
+  const [{ createEngine }, { createSky, TIMES }, { createWorld }, { createMachine }, rig, { createFlight }, { createCameras }] = await Promise.all([import('./render/engine.js'), import('./render/sky.js'), import('./world/world.js'), import('./craft/machine.js'), import('./craft/rig.js'), import('./flight/flight.js'), import('./flight/cameras.js')]), { createWalker } = await import('./flight/walk.js');
   const c = CITY[S.city], old = G; let from = null;
   if (old) { if (keep && old.city === S.city) from = { pos: old.flight.state.pos.clone(), quat: old.flight.state.quat.clone(), vel: old.flight.state.vel.clone() }; old.world.dispose?.(); old.machine.dispose?.(); }
-  mark('starting the picture'); const engine = old?.engine ?? createEngine({ canvas, quality: S.quality, weak: WEAK }); if (old) engine.setQuality(S.quality);
+  mark('starting the picture'); const engine = old?.engine ?? createEngine({ canvas, quality: S.quality, weak: WEAK, over: HAND ? { mp: 2.3, dpr: 2.25, scale: 0.9, min: 0.65, msaa: 0, taa: true, taps: 5, mips: 6, light: { most: 1100, reach: 320, start: 120 } } : null }); if (old) engine.setQuality(S.quality);
+  if (!TIMES.calm) { Object.defineProperty(TIMES, 'calm', { value: true }); for (const k in TIMES) Object.assign(TIMES[k], { sat: (TIMES[k].sat ?? 1) * 0.86, con: (TIMES[k].con ?? 1) * 0.97 }); }      // finer, quieter colours, as in the films
   const sky = createSky({ lat: c.lat, lon: c.lon, engine }); engine.setSky?.(sky); sky.setTime(S.time);
   const world = createWorld({ engine, sky, city: S.city, quality: S.quality, onProgress: progress }), machine = createMachine({ engine, quality: S.quality });
   mark('building the city'); await Promise.all([world.ready, machine.ready]);
-  engine.scene.add(world.group, machine.group); const glow = S.quality !== 'low' ? engine.loadLight?.(`data/${S.city}/light/`) : null;      // baked bounce light, when the city has it; it comes in while one is already flying
+  engine.scene.add(world.group, machine.group); const glow = S.quality !== 'low' || HAND ? engine.loadLight?.(`data/${S.city}/light/`) : null;      // baked bounce light, when the city has it; it comes in while one is already flying
   const flight = createFlight({ rig: rig.RIG ?? rig, heightAt: world.surfaceAt ?? world.heightAt, windField: world.windField, hit: world.hit, sunDir: sky.sunDir, city: S.city, edge: true, tuning: S.quality === 'low' ? { hz: 120 } : {} });
   if (P.has('at')) { const [x, y, z, h = 0, v = 13] = P.get('at').split(',').map(Number); world.spawn = { x, y, z, heading: h * Math.PI / 180, speed: v }; } flight.reset(from ?? world.spawn); const cams = createCameras({ engine, machine, flight, surfaceAt: world.surfaceAt }); cams.setView(S.view);
   cams.update(0.001, {}); world.update(engine.camera, 0.001, flight.state); await world.settled?.(); mark('preparing the surfaces'); engine.onBuilt = (p) => mark(`preparing the surfaces, ${Math.round(p * 100)} %`); await Promise.race([Promise.resolve(glow).then(() => engine.lightReady?.()).catch(() => {}), new Promise((r) => setTimeout(r, 9000))]); await engine.warm?.();      // every shader and the light near the start are ready before the first picture, so flight does not begin with a freeze
@@ -104,7 +109,7 @@ $('optAssist').onchange = (e) => G?.flight.setAssist?.(e.target.checked); $('opt
 $('optTilt').onchange = async (e) => { if (!await input.setTilt(e.target.checked)) e.target.checked = false; };
 let walked = false; function walkHints() { if (walked) return; walked = true; say(document.body.classList.contains('touch') ? ['Walk with the ring, hold Run to run', 'Drag the picture to look around', 'Fly lifts you back into the air'] : ['Walk with W A S D, hold Shift to run', 'Click the picture to look with the mouse', 'F lifts you back into the air'], 3200); }
 let saying = 0; function say(L, wait) { const el = $('hint'), me = ++saying; let i = 0; el.classList.remove('on'); const next = () => { if (me !== saying) return; if (i >= L.length) return el.classList.remove('on'); el.textContent = L[i++]; el.classList.add('on'); setTimeout(() => { if (me !== saying) return; el.classList.remove('on'); setTimeout(next, 900); }, 4600); }; setTimeout(next, wait); }
-let hinted = false; function hints() { if (hinted) return; hinted = true; const t = document.body.classList.contains('touch'), L = t ? ['Lean with the ring', 'Hold Flap to climb', 'Drag the sky to look around', 'Walk drops you into the nearest street'] : ['Lean left and right with A and D', 'Hold Space to beat the wings and climb', 'Drag to look around. C changes view', 'F drops you into the nearest street']; say(L, 1500); }
+let hinted = false; function hints() { if (hinted) return; hinted = true; const t = document.body.classList.contains('touch'), L = t ? ['Lean with the ring', 'Hold Flap to climb', 'Drag the sky to look around'] : ['Lean left and right with A and D', 'Hold Space to beat the wings and climb', 'Drag to look around. C changes view', 'F drops you into the nearest street']; say(L, 1500); }
 
 // --- start
 const picked = chooseQuality(P.get('quality') ?? store.get('quality', null)); picked.then((q) => { S.quality ??= q.level; showQuality(); });

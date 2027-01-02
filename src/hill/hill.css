@@ -1,6 +1,3 @@
-#places { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 2px; pointer-events: auto; }
-#hud #places button { position: static; top: auto; padding: 0 14px; background: rgba(20,17,13,.38); }
-#hud #places button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--sun); text-decoration-thickness: 2px; }
 #btnTime { right: calc(var(--pad) - 10px); }
 #btnSound { right: calc(var(--pad) + 86px); }
 #hint { transition: opacity .8s; } #hint.off { opacity: 0; }
@@ -8,4 +5,18 @@
 #lift { position: fixed; right: calc(24px + env(safe-area-inset-right)); bottom: calc(92px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
 #lift button { width: 68px; height: 68px; border: 1.5px solid rgba(241,231,211,.55); border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; }
 body.touch #stick { bottom: calc(86px + env(safe-area-inset-bottom)); }
-@media (max-width: 520px) { #hud #places button { padding: 0 9px; font-size: 14px; } }
+#spots { position: absolute; inset: 0; pointer-events: none; }
+#hud .spot { position: absolute; left: 0; top: 0; width: 44px; height: 44px; min-height: 0; margin: -22px 0 0 -22px; padding: 0; background: none; will-change: transform, opacity; }
+.spot i { position: absolute; left: 50%; top: 50%; width: 17px; height: 17px; margin: -8.5px; border-radius: 50%; border: 2px solid var(--linen); background: rgba(20,17,13,.45); box-shadow: 0 0 0 1px rgba(20,17,13,.45), 0 1px 10px rgba(0,0,0,.4); transition: transform .25s, background .25s; }
+.spot span { position: absolute; left: 36px; top: 50%; transform: translateY(-50%); white-space: nowrap; font: 400 19px/1 Goudy, serif; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.spot.named span, .spot:hover span, .spot:focus-visible span { opacity: 1; } .spot:hover i, .spot:focus-visible i { transform: scale(1.35); background: var(--sun); }
+#spots:has(.spot:hover) .spot.named:not(:hover) span { opacity: 0; }
+#card { position: fixed; left: max(6vw, env(safe-area-inset-left)); top: 50%; width: min(390px, 34vw); transform: translate(-14px, -50%); opacity: 0; transition: opacity .5s, transform .7s cubic-bezier(.2,.7,.2,1); text-shadow: 0 1px 14px rgba(0,0,0,.6); }
+#card.on { opacity: 1; transform: translate(0, -50%); transition-delay: .9s; }
+#card h2 { font: 400 clamp(32px, 3.2vw, 52px)/1.05 Goudy, serif; letter-spacing: -.01em; margin-bottom: 14px; text-wrap: balance; }
+#cardText { font-size: 17px; line-height: 1.55; text-wrap: pretty; } #cardFrom { margin-top: 10px; font: italic 400 17px/1.4 Goudy, serif; color: var(--dim); }
+#card div { display: flex; gap: 26px; margin-top: 14px; } #card button { padding: 0; text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--sun); text-decoration-thickness: 2px; }
+body.reading #touch { display: none !important; }
+body::after { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1s; background: linear-gradient(90deg, rgba(14,11,8,.62), rgba(14,11,8,.30) 34%, transparent 58%); z-index: 0; } body.reading::after { opacity: 1; } #card, #hud, #touch, #loading, #menu, #fail { z-index: 1; }
+@media (orientation: portrait) { #card { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 0 24px calc(18px + env(safe-area-inset-bottom)); transform: translateY(14px); } #card.on { transform: none; } #card h2 { font-size: 34px; margin-bottom: 8px; } #cardText { font-size: 16px; line-height: 1.5; } body::after { background: linear-gradient(0deg, rgba(14,11,8,.80), rgba(14,11,8,.55) 34%, transparent 56%); } .spot span { font-size: 18px; } }
+@media (prefers-reduced-motion: reduce) { #card { transition: opacity .2s; } }
