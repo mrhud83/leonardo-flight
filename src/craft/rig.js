@@ -265,7 +265,7 @@ export const FRAME = {
   uprights: { top: [0.305, 0.17, -0.40], bottom: [0.245, -0.185, -0.36], radius: 0.021, forkTravel: 0.13 },
   hoop: { z: -0.385, halfWidth: 0.180, topY: 0.185, footY: -0.150, band: 0.042, thick: 0.007 },
   centreStirrup: { z: [-0.52, -0.28], y: 0.29 },
-  hangers: { x: 0.205, topY: -0.24, bottomY: -0.415, z: 0.02 },                // the two hanging pegs with rollers under the board
+  hangers: { x: 0.205, topY: -0.24, bottomY: -0.256, z: 0.02 },                // the two hanging pegs, short, so that the stone under the board needs no holes
 // grooved wheels of the drive ropes: a pair on a cross axle behind the root poles, a pair beside the pilot's waist (from the desert-back render)
   wheels: { x: 0.205, upper: { y: 0.370, z: -0.262, radius: 0.046 }, lower: { y: -0.010, z: 0.110, radius: 0.050 }, groove: 0.009, width: 0.026, rope: 0.0060 }
 };
