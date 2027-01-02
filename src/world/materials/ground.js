@@ -2,6 +2,7 @@
 // near scans under the feet; borders are broken up by the height of the photographs, so no straight texel edges show.
 import * as THREE from 'three';
 import { vn } from './meadow.js';
+import { leanTexture } from '../lean.js';
 import { surfGLSL } from './surf.glsl.js';
 import { masonryGLSL, busyGLSL } from './masonry.glsl.js';
 import { RIVER_GLSL, SHORE_GLSL } from './shore.glsl.js';
@@ -255,12 +256,13 @@ const LAND = { map: { value: null }, on: { value: 0 } };
 // how the paving lies: axis of the street, one byte a cell, angle / 180 degrees from east towards south, one value for a whole street or square; first row = smallest z, box = [minX, minZ, sizeX, sizeZ].
 // wall (may be left out): { data, w, h }, same box, distance to the nearest wall in metres x 32, 0 inside the houses; its cells must be the same size or a whole number of times finer
 const COURSE = { map: { value: null }, on: { value: 0 }, box: { value: new THREE.Vector4(0, 0, 1, 1) } };
-export function setStreetDirection(data, w, h, box, wall) { COURSE.map.value?.dispose(); const W = wall?.w ?? w, H = wall?.h ?? h, k = W / w, d = new Uint8Array(W * H * 2); for (let j = 0, o = 0; j < H; j++) for (let i = 0; i < W; i++, o += 2) { d[o] = data[Math.floor(j / k) * w + Math.floor(i / k)]; d[o + 1] = wall ? wall.data[j * W + i] : 255; } const t = new THREE.DataTexture(d, W, H, THREE.RGFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true; COURSE.map.value = t; COURSE.box.value.fromArray(box); COURSE.on.value = k; }
+export function setStreetDirection(data, w, h, box, wall, small) { COURSE.map.value?.dispose(); const W = wall?.w ?? w, H = wall?.h ?? h, k = W / w, d = new Uint8Array(W * H * 2); for (let j = 0, o = 0; j < H; j++) for (let i = 0; i < W; i++, o += 2) { d[o] = data[Math.floor(j / k) * w + Math.floor(i / k)]; d[o + 1] = wall ? wall.data[j * W + i] : 255; } const t = new THREE.DataTexture(d, W, H, THREE.RGFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true; if (small) leanTexture(t); COURSE.map.value = t; COURSE.box.value.fromArray(box); COURSE.on.value = k; }
 // what stands in the street and what it does to the ground. rows [x, z, radius, kind], kind 0 water (left out: water), 1 straw and dung, 2 refuse, 3 chips and dust; or the 'inst' table of life.json: { well: [[x, z, turn, size ..] ..] .. }.
 // May be called again with more places: they add up. 1.37 m a cell, noise in the shader tears the edges
 const SPILL = { map: { value: null }, on: { value: 0 }, box: { value: new THREE.Vector4(-1400, -1400, 2800, 2800) }, data: null }, DOES = { well: [[2.6, 0]], barrels: [[1.5, 0]], vat: [[2.6, 0]], rack: [[1.4, 0]], washline: [[1.3, 0]], mule: [[2.2, 1]], cart: [[2.4, 1]], stall: [[2.1, 2]], stall_big: [[3.0, 2]], wood: [[2.0, 3]], scaffold: [[5.0, 3]], crane: [[6.0, 3]], beccherie: [[13, 2], [9, 0]] };
+let SN = 2048; export const smallSpills = () => { SN = 1024; };      // phones
 export function setSpills(list) {
-  const rows = Array.isArray(list) ? list : Object.entries(list ?? {}).flatMap(([k, v]) => (DOES[k.replace(/\d$/, '')] ?? []).flatMap(([r, c]) => v.map((q) => [q[0], q[1], r * (q[3] ?? 1), c]))), n = 2048, m = 2800 / n, d = (SPILL.data ??= new Uint8Array(n * n * 4));
+  const rows = Array.isArray(list) ? list : Object.entries(list ?? {}).flatMap(([k, v]) => (DOES[k.replace(/\d$/, '')] ?? []).flatMap(([r, c]) => v.map((q) => [q[0], q[1], r * (q[3] ?? 1), c]))), n = SN, m = 2800 / n, d = (SPILL.data ??= new Uint8Array(n * n * 4));
   for (const [x, z, r, c = 0] of rows) { if (!(r > 0)) continue; const R = r + m, a = (x + 1400) / m - 0.5, b = (z + 1400) / m - 0.5, k = R / m; for (let j = Math.max(0, Math.ceil(b - k)); j <= Math.min(n - 1, b + k); j++) for (let i = Math.max(0, Math.ceil(a - k)); i <= Math.min(n - 1, a + k); i++) { const o = (j * n + i) * 4 + c, v = 1 - Math.hypot(i - a, j - b) / k; d[o] = Math.min(255, Math.max(d[o], 255 * Math.min(1, v * 1.7))); } }
   if (!SPILL.map.value) { const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; SPILL.map.value = t; } SPILL.map.value.needsUpdate = true; SPILL.on.value = 1; return rows.length;
 }
@@ -274,7 +276,7 @@ export function loadLitter(small) {
 // distance to the nearest wall and straw at a place, as the shader has them; null outside the map
 const clamp1 = (v) => Math.max(0, Math.min(1, v)), step_ = (a, b, x) => { const t = clamp1((x - a) / (b - a)); return t * t * (3 - 2 * t); }, bil = (d, w, h, k, c, x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j; if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return null; const q = (a, b) => d[((j + b) * w + i + a) * k + c]; return (q(0, 0) * (1 - f) + q(1, 0) * f) * (1 - g) + (q(0, 1) * (1 - f) + q(1, 1) * f) * g; };
 export function wallAt(x, z) { const m = COURSE.map.value; if (!m || !COURSE.on.value) return null; const b = COURSE.box.value, { data, width: w, height: h } = m.image, v = bil(data, w, h, 2, 1, (x - b.x) / b.z * w - 0.5, (z - b.y) / b.w * h - 0.5); return v === null ? null : v / 32; }
-export function beastsAt(x, z) { return SPILL.data ? (bil(SPILL.data, 2048, 2048, 4, 1, (x + 1400) / 2800 * 2048 - 0.5, (z + 1400) / 2800 * 2048 - 0.5) ?? 0) / 255 : 0; }
+export function beastsAt(x, z) { return SPILL.data ? (bil(SPILL.data, SN, SN, 4, 1, (x + 1400) / 2800 * SN - 0.5, (z + 1400) / 2800 * SN - 0.5) ?? 0) / 255 : 0; }
 export function strawAt(x, z, wall = wallAt(x, z), beasts = beastsAt(x, z)) { const w = Math.exp(-Math.max(wall - 0.1, 0) / 0.4) * step_(0.54, 0.68, vn(x / 6.1, z / 6.1, 273)), o = 0.44 * step_(0.66, 0.95, vn(x / 4.3, z / 4.3, 270)), src = Math.max(0.95 * beasts, w, o); if (src < 0.05) return 0; const r = vn(x / 1.1, z / 1.1, 271) * 0.6 + vn(x / 0.33, z / 0.33, 272) * 0.4; return step_(0, 0.60, src - 0.34 - (0.5 - r) * 1.7) * step_(0.05, 0.30, src); }
 export function setLand(heightAt) { LAND.map.value?.dispose(); LAND.map.value = hollows(heightAt); LAND.on.value = 1; }
 export function groundUniforms() { loadLitter(); const t = new THREE.DataTexture(new Uint8Array([1]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return { uClass: { value: t }, uClassBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uClassOn: { value: 0 }, uClassDefault: { value: 1 }, uHollow: LAND.map, uHollowOn: LAND.on, uCourse: COURSE.map, uCourseBox: COURSE.box, uCourseOn: COURSE.on, uSpill: SPILL.map, uSpillBox: SPILL.box, uSpillOn: SPILL.on, tLitter: LITTER.map }; }

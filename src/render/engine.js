@@ -14,7 +14,7 @@ import { makePass, runPass, makeRT, u } from './pass.js';
 import * as G from './post.js';
 
 export const QUALITY = {
-  low:    { few: true, mp: 1.3, dpr: 1.5, scale: 1.0, min: 0.6, msaa: 4, taa: false, ao: false, taps: 4, pcss: false, dof: 0, blur: 6, wide: 1.0, mips: 5, dyn: true },
+  low:    { few: true, mp: 1.3, dpr: 1.5, scale: 1.0, min: 0.6, msaa: 2, taa: false, ao: false, taps: 4, pcss: false, dof: 0, blur: 0, wide: 1.0, mips: 5, dyn: true },
   medium: { mp: 2.3, dpr: 1.75, scale: 0.9, min: 0.6, msaa: 0, taa: true, ao: false, taps: 5, pcss: false, dof: 20, nearOnly: true, blur: 8, wide: 1.05, mips: 6, dyn: true, light: { most: 2300, reach: 500, start: 200 } },
   high:   { mp: 1.75, dpr: 2, scale: 1.0, min: 0.6, msaa: 0, taa: true, ao: true, taps: 7, pcss: true, dof: 36, blur: 12, wide: 1.2, mips: 6, dyn: true, contact: true, light: { most: 4600, reach: 900 } },
   ultra:  { mp: 8.4, dpr: 2, scale: 1.0, min: 0.6, msaa: 4, taa: true, ao: true, taps: 10, pcss: true, dof: 44, blur: 16, wide: 1.35, mips: 7, dyn: true, contact: true },
@@ -26,8 +26,8 @@ const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // colour of a light of k kelvin in linear sRGB, green = 1
 
-export function createEngine({ canvas, quality = 'high', sky = null, still = false, forceLogDepth = false, saver = false } = {}) {
-  const level = (id) => (saver && id === 'low' ? { ...QUALITY.low, mp: 0.8, msaa: 0 } : { ...QUALITY[id] });      // saver: after a visit that ended too early
+export function createEngine({ canvas, quality = 'high', sky = null, still = false, forceLogDepth = false, weak = 0 } = {}) {
+  const level = (id) => (weak && id === 'low' ? { ...QUALITY.low, ...[{}, { mp: 0.65 }, { mp: 0.45, msaa: 0, mips: 4 }][weak] } : { ...QUALITY[id] });      // weak 1, 2: phones on which an earlier visit ended too early
   if (!QUALITY[quality]) quality = 'high';
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('WebGL 2 is not available');
   const canReverse = !forceLogDepth && !!probe.getExtension('EXT_clip_control'); probe.getExtension('WEBGL_lose_context')?.loseContext();
@@ -37,7 +37,7 @@ export function createEngine({ canvas, quality = 'high', sky = null, still = fal
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, FAR); camera.rotation.order = 'YXZ'; if (reversed) camera._reversedDepth = true; scene.add(camera);
   const shared = { uFrameJit: u(new V4()), uPixelTan: u(0.001), uLamps: u(Array.from({ length: 12 }, () => new V4())), uLampC: u(new V4(1, 0.50, 0.17, 0)), uLampN: u(0), ...LIGHT_UNIFORMS() }, uniforms = { shared, defines: {}, materials: new Set() };
   let seenSky = -1, seenNom = 1;
-  const E = { renderer, scene, camera, sky: null, quality, time: 0, frame: 0, jitter: true, lens: 'chase', vibration: new V2(), vibrationHz: 0, fade: 1, uniforms: shared, defines: uniforms.defines, exposure: { ev: 0 }, machine: null, shutter: 0.5, dynamic: true };
+  const E = { renderer, scene, camera, sky: null, quality, weak, time: 0, frame: 0, jitter: true, lens: 'chase', vibration: new V2(), vibrationHz: 0, fade: 1, uniforms: shared, defines: uniforms.defines, exposure: { ev: 0 }, machine: null, shutter: 0.5, dynamic: true };
   E.stats = { gpuMs: null, cpuMs: 0, frameMs: 0, scale: 1, calls: 0, triangles: 0, shadowCalls: 0, width: 0, height: 0, bufferWidth: 0, bufferHeight: 0, passes: {}, timer: !!timer };
   let q, shadows, clouds, own = null, film = null, outW = 0, outH = 0, cssW = 0, cssH = 0, bufW = 0, bufH = 0, scale = 1, T = {}, hist = 0, keep = false, seq = 0, accum = null, gi = null, light = null, seen = false, subStep = 0, resW = 0, resH = 0;
 

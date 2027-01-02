@@ -10,14 +10,14 @@
 <link rel="stylesheet" href="./src/ui/ui.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
-<body data-screen="menu">
+<body data-screen="loading">
 <canvas id="view" aria-label="Flight view" tabindex="0"></canvas>
 <div id="fade" aria-hidden="true"></div>
 <div id="veil" aria-hidden="true"></div>
 
 <main id="menu">
   <h1>Florence <span>1505</span></h1>
-  <button id="fly" class="go">Fly</button><p id="stopped" class="note" hidden></p>
+  <p id="stopped" class="note" hidden></p>
 </main>
 
 <section id="loading" role="status" aria-live="polite"><p id="loadText">Lashing the wings</p><progress id="loadBar" max="1" value="0"></progress></section>

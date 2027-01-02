@@ -8,16 +8,16 @@ import { createAudio } from './audio/audio.js';
 const $ = (id) => document.getElementById(id), P = new URLSearchParams(location.search), store = { get: (k, d) => { try { return localStorage.getItem('leo.' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('leo.' + k, v); } catch {} } };
 const CITY = { florence: { lat: 43.7731, lon: 11.2560, name: 'Florence' }, rome: { lat: 41.8986, lon: 12.4769, name: 'Rome' }, venice: { lat: 45.4341, lon: 12.3388, name: 'Venice' } };
 const READY = ['florence'];                    // places that have passed review
-const S = { city: READY.includes(P.get('city')) ? P.get('city') : 'florence', time: TIMES.some(([k]) => k === P.get('time')) ? P.get('time') : 'golden', quality: null, view: P.get('view') === 'gopro' ? 'gopro' : 'chase', screen: 'menu' };
+const S = { city: READY.includes(P.get('city')) ? P.get('city') : 'florence', time: TIMES.some(([k]) => k === P.get('time')) ? P.get('time') : 'golden', quality: null, view: P.get('view') === 'gopro' ? 'gopro' : 'chase', screen: 'loading' };
 const canvas = $('view'), input = createInput(canvas), audio = createAudio();
 let faded = 0, G = null, busy = false, raf = 0, last = 0, held = false;
 
-const screen_ = (s) => { S.screen = s; document.body.dataset.screen = s; $('menu').inert = s !== 'menu'; $('hud').inert = s !== 'fly'; input.setEnabled(s === 'fly'); if (s === 'fly') canvas.focus({ preventScroll: true }); };
+const screen_ = (s) => { S.screen = s; document.body.dataset.screen = s; $('hud').inert = s !== 'fly'; input.setEnabled(s === 'fly'); if (s === 'fly') canvas.focus({ preventScroll: true }); };
 function fail(msg, err) { if (err) console.error(err); $('failText').textContent = msg; $('fail').hidden = false; cancelAnimationFrame(raf); }
 if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); $('tiltRow').hidden = false; }
 
 // If a phone closes the page in mid-flight, the next visit still knows how far it came, and flies with a lighter picture. Leaving in the usual way clears the note
-const broke = store.get('stage', ''), mark = (s) => store.set('stage', s); mark(''); addEventListener('pagehide', () => mark('')); const SAVE = !!broke || P.has('saver'); if (broke) { $('stopped').textContent = `Last time it stopped at: ${broke}. It now flies with a lighter picture.`; $('stopped').hidden = false; }
+const broke = store.get('stage', ''), mark = (s) => store.set('stage', s); mark(''); addEventListener('pagehide', () => mark('')); const TOUCH = document.body.classList.contains('touch'), WEAK = P.has('weak') ? +P.get('weak') : Math.min(2, +store.get('weak', 0) + (broke && TOUCH ? 1 : 0)); if (!P.has('weak')) store.set('weak', WEAK); if (broke && TOUCH) { $('stopped').textContent = `Last time it closed at: ${broke}. It now flies with a lighter picture.`; $('stopped').hidden = false; }
 
 // --- choices
 const suns = [createSunpath($('setSun'), setTime)];
@@ -33,7 +33,7 @@ async function build(keep) {
   const [{ createEngine }, { createSky }, { createWorld }, { createMachine }, rig, { createFlight }, { createCameras }] = await Promise.all([import('./render/engine.js'), import('./render/sky.js'), import('./world/world.js'), import('./craft/machine.js'), import('./craft/rig.js'), import('./flight/flight.js'), import('./flight/cameras.js')]);
   const c = CITY[S.city], old = G; let from = null;
   if (old) { if (keep && old.city === S.city) from = { pos: old.flight.state.pos.clone(), quat: old.flight.state.quat.clone(), vel: old.flight.state.vel.clone() }; old.world.dispose?.(); old.machine.dispose?.(); }
-  mark('starting the picture'); const engine = old?.engine ?? createEngine({ canvas, quality: S.quality, saver: SAVE }); if (old) engine.setQuality(S.quality);
+  mark('starting the picture'); const engine = old?.engine ?? createEngine({ canvas, quality: S.quality, weak: WEAK }); if (old) engine.setQuality(S.quality);
   const sky = createSky({ lat: c.lat, lon: c.lon, engine }); engine.setSky?.(sky); sky.setTime(S.time);
   const world = createWorld({ engine, sky, city: S.city, quality: S.quality, onProgress: progress }), machine = createMachine({ engine, quality: S.quality });
   mark('building the city'); await Promise.all([world.ready, machine.ready]);
@@ -49,7 +49,7 @@ function progress(p) { shown = Math.max(shown, Math.min(1, p)); $('loadBar').val
 // Chrome's usual way on Windows translates the surfaces very slowly
 const D3D = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), e = g?.getExtension('WEBGL_debug_renderer_info'), r = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; g?.getExtension('WEBGL_lose_context')?.loseContext(); return /Direct3D/.test(r); } catch { return false; } })();
 async function fly(keep) {
-  if (busy) return; busy = true; audio.start(); shown = 0; progress(0); screen_('loading'); cancelAnimationFrame(raf);
+  if (busy) return; busy = true; if (navigator.userActivation?.hasBeenActive) audio.start(); shown = 0; progress(0); screen_('loading'); cancelAnimationFrame(raf);
   try { S.quality ??= (await picked).level; if (!S.quality) return fail('This needs a browser with WebGL 2. Try the latest Chrome, Safari, Firefox or Edge.'); showQuality(); await build(keep); }
   catch (e) { return fail('The flight could not be loaded. Check your connection and try again.', e); } finally { busy = false; }
   mark('the first pictures'); const since = performance.now(); clearInterval(fly.t); fly.t = setInterval(() => { if (S.screen === 'fly' && !document.hidden) mark(`${Math.round((performance.now() - since) / 1000)} seconds in the air`); }, 2000); G.engine.targetFps = FPS; due = 0; audio.setPlace(S.city, S.time); viewLabel(); last = performance.now(); screen_('fly'); window.__ready = true; if (!held) raf = requestAnimationFrame(frame); hints();
@@ -72,7 +72,7 @@ function frame(t) {
   const dt = Math.min(.1, Math.max(FILM, t - last > FILM * 1.3 ? t - last : FILM) / 1000); due += FILM; last = t;
   if (!$('settings').open) { const c0 = performance.now(); if (meter) { if (meterAt) { meter.t.push(t - meterAt); if (t - meterAt > 45) meter.at.push([Math.round(t), Math.round(t - meterAt), ...G.flight.state.pos.toArray().map(Math.round)]); } meterAt = t; } try { tick(dt); if (meter) { meter.cpu.push(performance.now() - c0); if (meter.t.length % 30 === 0) { meterBox ??= Object.assign(document.body.appendChild(document.createElement('pre')), { style: 'position:fixed;left:8px;top:8px;margin:0;color:#fff;background:#0008;font:12px monospace;padding:4px;z-index:99' }); const m = meter.t.slice(-60).reduce((x, y) => x + y, 0) / Math.min(60, meter.t.length || 1); meterBox.textContent = `${(1000 / m).toFixed(0)} a second, scale ${G.engine.stats.scale}, ${G.engine.stats.width}x${G.engine.stats.height}, ${G.engine.stats.calls} calls, ${(G.engine.stats.triangles / 1e6).toFixed(1)} M`; } } } catch (e) { cancelAnimationFrame(raf); return fail('Something broke in mid-air. Reload to fly again.', e); } }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) audio.suspend(); else { audio.resume(); last = performance.now(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { mark(''); audio.suspend(); } else { audio.resume(); last = performance.now(); } });
 addEventListener('resize', () => G?.engine.resize());
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The graphics chip ran out of room. Reload and pick a lighter picture quality.'); });
 
@@ -84,15 +84,16 @@ $('settings').addEventListener('close', () => input.centreTilt());      // howev
 input.on.reset = () => { input.centreTilt(); G?.flight.reset(G.world.spawn); }; input.on.clean = () => document.body.classList.toggle('clean');
 input.on.menu = $('btnMenu').onclick = () => { $('settings').showModal(); };
 $('settings').addEventListener('close', () => { last = performance.now(); canvas.focus({ preventScroll: true }); });
-$('toMenu').onclick = () => { $('settings').close(); mark(''); clearInterval(fly.t); screen_('menu'); };
-$('fly').onclick = () => fly(false);
+$('toMenu').onclick = () => { $('settings').close(); input.centreTilt(); G?.flight.reset(G.world.spawn); };
+// browsers allow sound only after a touch, a click or a key
+for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => audio.start(), { once: true, capture: true });
 $('optAssist').onchange = (e) => G?.flight.setAssist?.(e.target.checked); $('optInvert').onchange = (e) => { input.opt.invert = e.target.checked; }; $('optSound').onchange = (e) => audio.setOn(e.target.checked); $('optGauge').onchange = (e) => document.body.classList.toggle('gauge', e.target.checked);
 $('optTilt').onchange = async (e) => { if (!await input.setTilt(e.target.checked)) e.target.checked = false; };
 let hinted = false; function hints() { if (hinted) return; hinted = true; const el = $('hint'), t = document.body.classList.contains('touch'), L = t ? ['Lean with the ring', 'Hold Flap to climb', 'Drag the sky to look around', 'Settings: steer by tilting the phone'] : ['Lean left and right with A and D', 'Hold Space to beat the wings and climb', 'Drag to look around. C changes view']; let i = 0; const next = () => { if (i >= L.length) return el.classList.remove('on'); el.textContent = L[i++]; el.classList.add('on'); setTimeout(() => { el.classList.remove('on'); setTimeout(next, 900); }, 4600); }; setTimeout(next, 1500); }
 
 // --- start
 const picked = chooseQuality(P.get('quality') ?? store.get('quality', null)); picked.then((q) => { S.quality ??= q.level; showQuality(); });
-pickCity(S.city); setTime(S.time); screen_('menu');
+pickCity(S.city); setTime(S.time); screen_('loading');
 // checks: hold the loop, step it by hand
 window.__leo = { S, get G() { return G; }, tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, hold(v = true) { held = v; if (v) cancelAnimationFrame(raf); }, fly, setTime, THREE, input };
-if (P.has('fly')) { if (P.has('hold')) held = true; fly(false); }
+if (P.has('hold')) held = true; fly(false);

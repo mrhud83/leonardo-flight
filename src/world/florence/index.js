@@ -3,6 +3,7 @@
 import { glassSurface } from './glass.js';
 import { ownSurface } from './own.js';
 import * as THREE from 'three';
+import { lean, handOver } from '../lean.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/meshopt_decoder.module.js';
 import { fallbackMaterials } from './fallback.js';
@@ -16,7 +17,7 @@ const LINES = { low: 720, medium: 900, high: 1080, ultra: 1440, cine: 2160 }, SL
 export async function loadManifest(base = './') { return (await fetch(base + 'data/florence/landmarks/index.json')).json(); }
 
 export async function build(ctx) {
-  const base = ctx.base ?? './', q = ctx.quality ?? 'high', man = ctx.manifest ?? await loadManifest(base);
+  const base = ctx.base ?? './', q = ctx.quality ?? 'high', PHONE = q === 'low' && !!ctx.engine, man = ctx.manifest ?? await loadManifest(base);
   const group = new THREE.Group(); group.name = 'florence-landmarks';
   const mats = ctx.materials ?? fallbackMaterials(base, q);
   if (q !== 'cine') MeshoptDecoder.useWorkers?.(1); const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
@@ -66,7 +67,7 @@ export async function build(ctx) {
   // The far mesh always exists. While a finer level is shown it stays in the group unseen: the river mirrors it in place of the finer one (water.js looks for
   // 'x:near' beside 'x:far', so the middle level carries the name ':near' too), and a twin of it on the shadow layer throws the wide shadows.
   const shadowLayer = ctx.engine?.SHADOW_LAYER ?? 1, one = mats.make ? oneMaterial(mats) : null;
-  const place = (it, p, lod, m) => { const o = new THREE.Mesh(geometry(unpack(p)), m); o.name = it.name + (lod === 'far' ? ':far' : ':near'); o.position.set(it.e.origin[0], it.y, it.e.origin[2]); o.updateMatrixWorld(true); o.matrixAutoUpdate = false; o.receiveShadow = true; o.castShadow = lod !== 'far'; o.visible = false; o.userData.lod = lod; o.userData.err = p.err; group.add(o); it.ready[lod] = o; return o; };
+  const place = (it, p, lod, m) => { const o = new THREE.Mesh(geometry(unpack(p)), m); o.name = it.name + (lod === 'far' ? ':far' : ':near'); o.position.set(it.e.origin[0], it.y, it.e.origin[2]); o.updateMatrixWorld(true); o.matrixAutoUpdate = false; o.receiveShadow = true; o.castShadow = lod !== 'far'; o.visible = false; o.userData.lod = lod; o.userData.err = p.err; if (PHONE && lod === 'mid') { o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); lean(o.geometry); handOver(ctx.engine.renderer, [o.geometry]); } group.add(o); it.ready[lod] = o; return o; };
   const show = (it, lod) => {
     if (it.shown === lod) return; for (const k in it.ready) it.ready[k].visible = k === lod; it.shown = lod; if (!one) return;
     const o = it.ready[lod], full = lod === 'near' || lod === 'cine'; o.traverse(m => { if (m.isMesh) { m.castShadow = true; if (full) m.userData.shadowCascades = [0, 1]; } }); if (it.twin) { it.twin.visible = it.twin.castShadow = full; }
@@ -80,6 +81,10 @@ export async function build(ctx) {
     const f = (LINES[q] ?? 1080) / 2 / Math.tan(fov * Math.PI / 360) / (SLIP[q] ?? 1.25), L = items.filter(it => it.e.files.near).map(it => ({ it, d: away(it, cam) })).sort((a, b) => a.d - b.d); let full = 0, first_ = true, ahead = 0;
     for (const { it, d } of L) {
       const e = it.e, was = it.shown; let want;
+      if (PHONE && one) {      // phones: the middle model is the finest, and it goes again once one has flown on. The full Duomo alone unpacks to 140 MB
+        const r = Math.min(0.5, it.ready.far?.userData.err ?? 0.5) * f; if (d < r * 1.3) middle(it); else if (d > r * 1.9 + 30 && it.ready.mid) { const o = it.ready.mid; show(it, 'far'); o.removeFromParent(); o.geometry.dispose(); delete it.ready.mid; delete it.lods.mid; }
+        want = d < r * (was === 'far' ? 1 : 1.12) && it.ready.mid ? 'mid' : 'far'; if (it.ready[want]) show(it, want); continue;
+      }
       if (!one) want = d < e.near ? 'near' : 'far';
       else {
         // the measured error is the worst corner of the model, so live play may cap it

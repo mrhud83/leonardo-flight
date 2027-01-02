@@ -66,10 +66,10 @@ export function createTerrain({ levels, classes, mats, engine, group, detail = 1
   };
 }
 
-const RANGE = { low: [170, 520], medium: [230, 700], high: [270, 820], ultra: [420, 1400], cine: [650, 3200] };      // films: the first two levels are the same geometry, the change to the plainer third lies beyond 3.2 km, where 90 mm shows 3 px a metre
+const RANGE = { low: [125, 390], medium: [230, 700], high: [270, 820], ultra: [420, 1400], cine: [650, 3200] };      // films: the first two levels are the same geometry, the change to the plainer third lies beyond 3.2 km, where 90 mm shows 3 px a metre
 
 export function createBuildings({ index, call, mats, engine, group, quality, nearWater }) { const RAFT = quality === 'cine' || quality === 'ultra';                 // rafters in the building mesh; below that the close kit has them
-  const AHEAD = quality === 'cine' ? 1.06 : 1.3, T = index.tile, [R0, R1] = RANGE[quality] || RANGE.high, W0 = quality === 'cine' ? 0.001 : R0 * 0.16, W1 = quality === 'cine' ? 0.001 : R1 * 0.14, U = () => ({ ...SKY, uFade: { value: new THREE.Vector4() } });
+  const AHEAD = quality === 'cine' ? 1.06 : quality === 'low' ? 1.1 : 1.3, EDGE = quality === 'low' ? 25 : 40, KEEP = quality === 'low' ? [1.15, 45] : [1.9, 100], T = index.tile, [R0, R1] = (RANGE[quality] || RANGE.high).map((r) => r * (quality === 'low' ? [1, 0.8, 0.6][engine.weak ?? 0] : 1)), W0 = quality === 'cine' ? 0.001 : R0 * 0.16, W1 = quality === 'cine' ? 0.001 : R1 * 0.14, U = () => ({ ...SKY, uFade: { value: new THREE.Vector4() } });
   const solid = [mats.make({ name: 'city-roof-solid', vertexShader: ROOF_VERT, fragmentShader: withCity(ROOF_FRAG, false), uniforms: { ...SKY } }), mats.make({ name: 'city-wall-solid', vertexShader: WALL_VERT, fragmentShader: withCity(WALL_FRAG.replace('if(holes&&d<0.0) discard;', ''), false), uniforms: { ...SKY } })], roof = mats.make({ name: 'city-roof', vertexShader: ROOF_VERT, fragmentShader: withCity(ROOF_FRAG, true), uniforms: U() }), wall = mats.make({ name: 'city-wall', vertexShader: WALL_VERT, fragmentShader: withCity(WALL_FRAG, true), uniforms: U() }), wood = mats.get('wood_dark'), cast = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   // real tiles near the eye, rows farther off, then the painted plane: src/world/materials/roofchain.js. It gets the roof planes of the nearest squares and picks its steps by size on the screen
   const chain = mats.createRoofChain?.({ group, wrap: (f) => withCity(f, false), uniforms: SKY }) || null;
@@ -93,7 +93,7 @@ export function createBuildings({ index, call, mats, engine, group, quality, nea
     units, roof, wall, chain, get pending() { return pending; }, near: units[0], RANGE: [R0, R1],
     setHero(h) { hero = h && h.length ? h : null; },
     update(p, dt, instant) {
-      const want = []; for (let k = 0; k < 3; k++) for (const u of units[k].values()) { u.d = far3(u.box, p); u.hero = k < 2 && inHero(u.box); const r = k === 2 ? 1e9 : RANGES[k] * AHEAD + 40; if ((u.d < r || u.hero) && u.state === 0) want.push(u); if (k < 2 && u.state === 2 && !u.hero && u.d > RANGES[k] * 1.9 + 100) unload(u); }
+      const want = []; for (let k = 0; k < 3; k++) for (const u of units[k].values()) { u.d = far3(u.box, p); u.hero = k < 2 && inHero(u.box); const r = k === 2 ? 1e9 : RANGES[k] * AHEAD + EDGE; if ((u.d < r || u.hero) && u.state === 0) want.push(u); if (k < 2 && u.state === 2 && !u.hero && u.d > RANGES[k] * KEEP[0] + KEEP[1]) unload(u); }
       want.sort((a, b) => (b.k === 2) - (a.k === 2) || (b.k - a.k) * 200 + a.d - b.d); const slots = instant ? 8 : 3; for (const u of want) { if (pending >= slots) break; load(u); }
       for (let k = 2; k >= 1; k--) for (const u of units[k].values()) {                    // inner edge of this level = outer edge of its children
         const R = RANGES[k - 1], w = k === 1 ? W0 : W1; if (u.hero && k === 1) { const ok = u.kids.every((c) => c.state === 2 || c.state === 3); u.R = ok ? 1e8 : 0; } else { let lim = R + w; for (const c of u.kids) if (c.d < lim && c.state !== 2) lim = c.d; const goal = Math.max(0, Math.min(R, lim - w)); u.R = instant || goal < u.R ? goal : Math.min(goal, u.R + R * dt / 0.7); if (k === 2 && u.kids.some((c) => c.hero)) { u.R = u.kids.every((c) => !c.hero || c.state === 2) ? u.R : u.R; } }
@@ -103,7 +103,7 @@ export function createBuildings({ index, call, mats, engine, group, quality, nea
     },
     hide(H) { for (let k = 0; k < 2; k++) for (const u of units[k].values()) if (u.vis && u.meshes && H.hides(u.box[0] - 2, u.box[2] - 2, u.box[3] + 2, u.box[5] + 2, u.box[4] + 6)) for (const m of u.meshes) if (!m.castShadow) m.visible = false; },
     ready: () => { for (const u of units[2].values()) if (u.state < 2) return false; return true; },
-    settled: () => { if (pending) return false; for (let k = 0; k < 3; k++) for (const u of units[k].values()) if (u.state === 0 && (k === 2 || u.hero || u.d < RANGES[k] * AHEAD + 40)) return false; return true; },
+    settled: () => { if (pending) return false; for (let k = 0; k < 3; k++) for (const u of units[k].values()) if (u.state === 0 && (k === 2 || u.hero || u.d < RANGES[k] * AHEAD + EDGE)) return false; return true; },
     reload() { for (const m of units) for (const u of m.values()) if (u.state) { unload(u); } },
     dispose() { S.reload(); chain?.dispose(); roof.dispose(); wall.dispose(); solid.forEach((m) => m.dispose()); },
   };

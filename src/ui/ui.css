@@ -9,12 +9,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 :focus-visible { outline: 2px solid var(--sun); outline-offset: 3px; border-radius: 3px; }
 [hidden] { display: none !important; }
 #veil { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(12,9,6,.78), rgba(12,9,6,.12) 55%, rgba(12,9,6,.32)); opacity: 0; transition: opacity .9s; }
-body[data-screen=menu] #veil, body[data-screen=loading] #veil { opacity: 1; }
+body[data-screen=loading] #veil { opacity: 1; }
 
 #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: clamp(28px, 6vh, 64px); padding: 24px var(--pad); text-align: center; transition: opacity .6s, visibility .6s; }
-body:not([data-screen=menu]) #menu { opacity: 0; visibility: hidden; }
+body[data-screen=fly] #menu { opacity: 0; visibility: hidden; }
 #menu h1 { font: 400 clamp(46px, 11.5vw, 168px)/1 Goudy, serif; letter-spacing: -.02em; text-wrap: balance; } #menu h1 span { white-space: nowrap; }
-#menu .go { min-width: 148px; }
 .go { background: var(--linen); color: var(--ink); padding: 0 30px; min-height: 52px; border-radius: 4px; font-weight: 560; transition: background .2s; }
 .go:hover { background: #fff; }
 
@@ -29,7 +28,7 @@ body:not([data-screen=menu]) #menu { opacity: 0; visibility: hidden; }
 .sunpath .names button { font-size: 14px; color: var(--dim); padding: 0 2px; }
 .sunpath .names button[aria-pressed=true] { color: var(--linen); text-decoration: underline; text-underline-offset: 5px; text-decoration-color: var(--sun); }
 
-#loading { position: fixed; left: var(--pad); right: var(--pad); bottom: calc(28px + env(safe-area-inset-bottom)); max-width: 560px; opacity: 0; visibility: hidden; transition: opacity .5s; }
+#loading { position: fixed; left: var(--pad); right: var(--pad); bottom: calc(28px + env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto; text-align: center; opacity: 0; visibility: hidden; transition: opacity .5s; }
 body[data-screen=loading] #loading { opacity: 1; visibility: visible; }
 #loading p { font: italic 400 24px/1.3 Goudy, serif; margin-bottom: 10px; }
 progress { appearance: none; width: 100%; height: 3px; border: 0; background: rgba(241,231,211,.22); }
